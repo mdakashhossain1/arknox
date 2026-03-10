@@ -1,0 +1,33 @@
+A PHP Error was encountered
+Severity: Warning
+
+Message: Attempt to read property "load" on null
+
+Filename: hooks/TimezoneHook.php
+
+Line Number: 19
+
+Backtrace:
+
+File: /home/u180592607/domains/arknox.in/public_html/application/hooks/TimezoneHook.php
+Line: 19
+Function: _error_handler
+
+File: /home/u180592607/domains/arknox.in/public_html/index.php
+Line: 355
+Function: require_once
+
+An uncaught Exception was encountered
+Type: Error
+
+Message: Call to a member function database() on null
+
+Filename: /home/u180592607/domains/arknox.in/public_html/application/hooks/TimezoneHook.php
+
+Line Number: 19
+
+Backtrace:
+
+File: /home/u180592607/domains/arknox.in/public_html/index.php
+Line: 355
+Function: require_once

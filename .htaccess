@@ -1,0 +1,65 @@
+# Enhanced .htaccess for better cross-server compatibility
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Handle HTTPS forwarding from reverse proxies (Cloudflare, AWS ELB, etc.)
+    RewriteCond %{HTTP:X-Forwarded-Proto} =https [OR]
+    RewriteCond %{HTTP:X-Forwarded-SSL} =on [OR]
+    RewriteCond %{HTTP:CF-Visitor} "https" [OR]
+    RewriteCond %{HTTPS} =on
+    RewriteRule ^(.*)$ - [E=PROTO:https]
+    RewriteCond %{ENV:PROTO} !=https
+    RewriteRule ^(.*)$ - [E=PROTO:http]
+
+    # Remove index.php from URLs
+    RewriteCond %{THE_REQUEST} /index\.php/([^\s\?]*) [NC]
+    RewriteRule ^index\.php/(.*)$ /$1 [R=301,L]
+
+    # Handle CodeIgniter routing
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php/$1 [L,QSA]
+</IfModule>
+
+# Fallback for servers without mod_rewrite
+<IfModule !mod_rewrite.c>
+    # If mod_rewrite is not available, you'll need to use index.php in URLs
+    # Example: http://example.com/index.php/controller/method
+    ErrorDocument 404 /index.php
+</IfModule>
+
+# Security headers for better protection across all servers
+<IfModule mod_headers.c>
+    # Prevent access to sensitive files
+    Header always set X-Content-Type-Options nosniff
+    Header always set X-Frame-Options DENY
+    Header always set X-XSS-Protection "1; mode=block"
+
+    # Handle HTTPS headers from reverse proxies
+    SetEnvIf X-Forwarded-Proto "https" HTTPS=on
+    SetEnvIf X-Forwarded-SSL "on" HTTPS=on
+    SetEnvIf CF-Visitor "https" HTTPS=on
+</IfModule>
+
+# Prevent access to sensitive files and directories
+<Files "*.ini">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</Files>
+
+# Cache static assets for better performance
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpg "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/gif "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>

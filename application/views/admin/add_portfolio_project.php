@@ -1,0 +1,287 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+?>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <title><?php echo $title; ?></title>
+    <?php $this->load->view('admin/adminheadertop') ?>
+
+    <!-- Custom fonts and styles -->
+    <link
+        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
+        rel="stylesheet">
+
+    <!-- SweetAlert CSS and JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Custom fonts for this template -->
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"
+        type="text/css">
+    <link
+        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
+        rel="stylesheet">
+
+    <!-- Custom styles for this template -->
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
+
+</head>
+
+<body id="page-top">
+
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+
+                <div class="container-fluid">
+                    <h1 class="h3 mb-2 text-gray-800">Add Portfolio Project</h1>
+                    <p class="mb-4">Add a new project to showcase in the portfolio section.</p>
+
+                    <!-- Form Card -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">Project Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <form id="portfolioForm" enctype="multipart/form-data">
+                                <div class="form-group">
+                                    <label for="title">Project Title</label>
+                                    <input type="text" class="form-control" id="title" name="title" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="description">Project Description</label>
+                                    <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="category">Category</label>
+                                    <select class="form-control" id="category" name="category" required>
+                                        <option value="web">Web Project</option>
+                                        <option value="app">App Project</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="project_url">Project URL (Optional)</label>
+                                    <input type="url" class="form-control" id="project_url" name="project_url">
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="project_images">Project Images</label>
+                                    <input type="file" class="form-control-file" id="project_images" name="project_images[]" multiple required>
+                                    <small class="form-text text-muted">Upload images of your project (max 2MB each, JPG/PNG/GIF). First image will be set as primary.</small>
+                                </div>
+
+                                <div id="image-preview-container" class="row mt-3 mb-3">
+                                    <!-- Image previews will be displayed here -->
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save"></i> Save Project
+                                </button>
+                                <a href="<?php echo base_url('admin/portfolio_projects'); ?>" class="btn btn-secondary">
+                                    <i class="fas fa-arrow-left"></i> Back to Projects
+                                </a>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <?php $this->load->view('admin/footer'); ?>
+        </div>
+    </div>
+
+    <!-- Scroll to Top Button-->
+    <a class="scroll-to-top rounded" href="#page-top">
+        <i class="fas fa-angle-up"></i>
+    </a>
+
+    <!-- Bootstrap core JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Core plugin JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+
+    <!-- Custom scripts for all pages-->
+    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
+
+    <!-- Additional libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.0/dist/browser-image-compression.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Preview images when selected
+            $('#project_images').on('change', function() {
+                const files = this.files;
+                const previewContainer = $('#image-preview-container');
+
+                // Clear previous previews
+                previewContainer.empty();
+
+                if (files.length > 0) {
+                    // Create preview for each selected file
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        const reader = new FileReader();
+
+                        reader.onload = function(e) {
+                            const preview = `
+                                <div class="col-md-3 mb-2">
+                                    <div class="card">
+                                        <img src="${e.target.result}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                                        <div class="card-body p-2">
+                                            <p class="card-text small mb-0">${file.name}</p>
+                                            <p class="card-text small text-muted">${(file.size / (1024 * 1024)).toFixed(2)} MB</p>
+                                            ${i === 0 ? '<span class="badge badge-primary">Primary</span>' : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                            previewContainer.append(preview);
+                        };
+
+                        reader.readAsDataURL(file);
+                    }
+                }
+            });
+
+            $('#portfolioForm').on('submit', function(e) {
+                e.preventDefault();
+
+                const formData = new FormData(this);
+                const files = $('#project_images')[0].files;
+
+                if (files.length === 0) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error!',
+                        text: 'Please select at least one image.'
+                    });
+                    return;
+                }
+
+                // Check if any file exceeds 2MB
+                let oversizedFiles = [];
+                for (let i = 0; i < files.length; i++) {
+                    if (files[i].size > 2 * 1024 * 1024) {
+                        oversizedFiles.push({
+                            index: i,
+                            file: files[i]
+                        });
+                    }
+                }
+
+                if (oversizedFiles.length > 0) {
+                    // Ask the user if they want to compress the images
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Some Images Exceed 2MB',
+                        text: 'Do you want to compress them?',
+                        showCancelButton: true,
+                        confirmButtonText: 'Yes, Compress',
+                        cancelButtonText: 'No, Keep Original'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            // Compress oversized images
+                            const compressionPromises = oversizedFiles.map(item => {
+                                return imageCompression(item.file, {
+                                    maxSizeMB: 2,
+                                    maxWidthOrHeight: 1024,
+                                    useWebWorker: true
+                                }).then(compressedFile => {
+                                    return {
+                                        index: item.index,
+                                        compressedFile: compressedFile
+                                    };
+                                });
+                            });
+
+                            Promise.all(compressionPromises).then(results => {
+                                // Replace original files with compressed ones
+                                results.forEach(result => {
+                                    formData.delete(`project_images[${result.index}]`);
+                                    formData.append('project_images[]', result.compressedFile, result.compressedFile.name);
+                                });
+
+                                // Submit the form
+                                submitForm(formData);
+                            });
+                        } else {
+                            // Submit the form without compression
+                            submitForm(formData);
+                        }
+                    });
+                } else {
+                    // Submit the form without compression
+                    submitForm(formData);
+                }
+            });
+
+            function submitForm(formData) {
+                // Show loading indicator
+                Swal.fire({
+                    title: 'Uploading...',
+                    text: 'Please wait while we upload your images.',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                $.ajax({
+                    url: '<?php echo base_url("admin/save_portfolio_project"); ?>',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.status === 'success') {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: 'Project added successfully.',
+                                showConfirmButton: false,
+                                timer: 2000
+                            }).then(() => {
+                                window.location.href = '<?php echo base_url("admin/portfolio_projects"); ?>';
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error!',
+                                text: response.message || 'Failed to add project.'
+                            });
+                        }
+                    },
+                    error: function() {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error!',
+                            text: 'An error occurred while adding the project.'
+                        });
+                    }
+                });
+            }
+        });
+    </script>
+
+        <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+</body>
+
+</html>
