@@ -199,7 +199,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 confirmButtonColor: '#F25C05',  // Custom color for the button
                 background: '#fefefe',  // Light background color
             });
-        <?php endif; ?>
+        <?php
+endif; ?>
     </script>
 
     <!-- jQuery (necessary for Owl Carousel) -->

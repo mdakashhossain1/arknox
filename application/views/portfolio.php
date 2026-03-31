@@ -313,7 +313,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                             data-image-index="<?php echo $imgIndex; ?>"
                                                             data-project-id="<?php echo $project['id']; ?>">
                                                     </div>
-                                                <?php endforeach; ?>
+                                                <?php
+            endforeach; ?>
                                             </div>
 
                                             <!-- Navigation Arrows -->
@@ -327,13 +328,16 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                 <?php foreach ($project['images'] as $imgIndex => $image): ?>
                                                     <div class="slider-dot <?php echo $imgIndex === 0 ? 'active' : ''; ?>"
                                                          data-index="<?php echo $imgIndex; ?>"></div>
-                                                <?php endforeach; ?>
+                                                <?php
+            endforeach; ?>
                                             </div>
                                         </div>
-                                    <?php else: ?>
+                                    <?php
+        else: ?>
                                         <img src="<?php echo base_url('assets/images/no-image.jpg'); ?>"
                                             class="d-block w-100 custom-img" loading="lazy" alt="No Image Available">
-                                    <?php endif; ?>
+                                    <?php
+        endif; ?>
 
                                     <div class="card-body">
                                         <h5 class="card-title"><?php echo $project['title']; ?></h5>
@@ -342,16 +346,20 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                             <a href="<?php echo $project['project_url']; ?>" target="_blank" class="btn btn-sm btn-primary">
                                                 <i class="fas fa-external-link-alt"></i> View Project
                                             </a>
-                                        <?php endif; ?>
+                                        <?php
+        endif; ?>
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
+                        <?php
+    endforeach; ?>
+                    <?php
+else: ?>
                         <div class="col-12 text-center">
                             <p>No web projects found.</p>
                         </div>
-                    <?php endif; ?>
+                    <?php
+endif; ?>
                 </div>
             </div>
 
@@ -372,7 +380,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                             data-image-index="<?php echo $imgIndex; ?>"
                                                             data-project-id="<?php echo $project['id']; ?>">
                                                     </div>
-                                                <?php endforeach; ?>
+                                                <?php
+            endforeach; ?>
                                             </div>
 
                                             <!-- Navigation Arrows -->
@@ -386,13 +395,16 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                 <?php foreach ($project['images'] as $imgIndex => $image): ?>
                                                     <div class="slider-dot <?php echo $imgIndex === 0 ? 'active' : ''; ?>"
                                                          data-index="<?php echo $imgIndex; ?>"></div>
-                                                <?php endforeach; ?>
+                                                <?php
+            endforeach; ?>
                                             </div>
                                         </div>
-                                    <?php else: ?>
+                                    <?php
+        else: ?>
                                         <img src="<?php echo base_url('assets/images/no-image.jpg'); ?>"
                                             class="d-block w-100 custom-img" loading="lazy" alt="No Image Available">
-                                    <?php endif; ?>
+                                    <?php
+        endif; ?>
 
                                     <div class="card-body">
                                         <h5 class="card-title"><?php echo $project['title']; ?></h5>
@@ -401,16 +413,20 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                             <a href="<?php echo $project['project_url']; ?>" target="_blank" class="btn btn-sm btn-primary">
                                                 <i class="fas fa-external-link-alt"></i> View Project
                                             </a>
-                                        <?php endif; ?>
+                                        <?php
+        endif; ?>
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
+                        <?php
+    endforeach; ?>
+                    <?php
+else: ?>
                         <div class="col-12 text-center">
                             <p>No app projects found.</p>
                         </div>
-                    <?php endif; ?>
+                    <?php
+endif; ?>
                 </div>
             </div>
         </div>
@@ -630,7 +646,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 confirmButtonColor: '#F25C05',  // Custom color for the button
                 background: '#fefefe',  // Light background color
             });
-        <?php endif; ?>
+        <?php
+endif; ?>
     </script>
 
 </body>

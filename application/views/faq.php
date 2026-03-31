@@ -31,8 +31,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 <div class="accordion" id="accordionExample">
 
                     <!-- Loop through FAQs dynamically -->
-                    <?php if (!empty($faqs)) : ?>
-                        <?php foreach ($faqs as $index => $faq) : ?>
+                    <?php if (!empty($faqs)): ?>
+                        <?php foreach ($faqs as $index => $faq): ?>
                             <div class="card" data-aos="fade-up" data-aos-duration="1500">
                                 <div class="card-header" id="heading<?php echo $index; ?>">
                                     <h2 class="mb-0">
@@ -54,10 +54,13 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                     </div>
                                 </div>
                             </div>
-                        <?php endforeach; ?>
-                    <?php else : ?>
+                        <?php
+    endforeach; ?>
+                    <?php
+else: ?>
                         <p>No FAQs available at the moment.</p>
-                    <?php endif; ?>
+                    <?php
+endif; ?>
 
                 </div>
             </div>

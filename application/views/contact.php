@@ -333,7 +333,8 @@ PIN Code: 799114</p>
                 confirmButtonColor: '#F25C05',  // Custom color for the button
                 background: '#fefefe',  // Light background color
             });
-        <?php endif; ?>
+        <?php
+endif; ?>
     </script>
 
     <!-- jQuery (necessary for Owl Carousel) -->
