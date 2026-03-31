@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo isset($title) ? $title : 'Blog - Arknox'; ?></title>
-    <?php $this->view('headtop'); ?>
+    <?php $this->load->view('headtop'); ?>
 
     <!-- Custom fonts for this template-->
     <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"

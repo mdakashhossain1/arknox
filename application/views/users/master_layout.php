@@ -1563,7 +1563,7 @@
     ?>
 
     <?php if (isset($profile_completion) && !$profile_completion['is_complete']): ?>
-    <div class="modal fade" id="profileCompletionModal" tabindex="-1" role="dialog" aria-labelledby="profileCompletionModalLabel" aria-hidden="true">
+    <div class="modal fade" id="profileCompletionModal" tabindex="-1" role="dialog" aria-labelledby="profileCompletionModalLabel" aria-modal="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header bg-warning text-dark">
@@ -1650,8 +1650,17 @@
     <script>
     $(document).ready(function() {
         // Auto-show modal on page load if profile is incomplete
+        var modalEl = document.getElementById('profileCompletionModal');
+        var modal = new bootstrap.Modal(modalEl, { focus: true });
+
+        // Move focus out before Bootstrap sets aria-hidden on hide, preventing the browser warning
+        modalEl.addEventListener('hide.bs.modal', function() {
+            if (document.activeElement && modalEl.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
         setTimeout(function() {
-            var modal = new bootstrap.Modal(document.getElementById('profileCompletionModal'));
             modal.show();
         }, 2000);
     });

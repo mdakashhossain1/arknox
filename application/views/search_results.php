@@ -8,7 +8,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $title; ?></title>
-    <?php $this->view('headtop'); ?>
+    <?php $this->load->view('headtop'); ?>
     <style>
         .search-header {
             background-color: #f9f9f9;

@@ -21,9 +21,38 @@ class Admin extends CI_Controller
         $this->load->model('Store_model');
         $this->load->library('upload');
         $this->load->library('Google2fa_lib');
-        $this->load->helper(['url', 'mail', 'text']);
+        $this->load->helper(['url', 'mail', 'text', 'layout']);
+    }
 
+    /**
+     * Render admin view with admin master layout
+     *
+     * @param string $view The view file to render
+     * @param array $data Data to pass to the view
+     * @return void
+     */
+    private function _render($view, $data = array())
+    {
+        // Ensure title is set
+        if (!isset($data['title'])) {
+            $data['title'] = 'Admin Panel | ARknox';
+        }
 
+        // Clear previous content sections
+        clear_sections();
+
+        // Load the view content and capture it
+        $content = $this->load->view($view, $data, true);
+
+        // Prepare layout data
+        $layout_data = array_merge($data, array(
+            'content'        => get_content() ?: $content,
+            'additional_css' => get_css(),
+            'additional_js'  => get_js(),
+        ));
+
+        // Render admin master layout
+        $this->load->view('admin/master_layout', $layout_data);
     }
 
     // ----------------- users ----------------

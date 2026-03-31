@@ -47,8 +47,6 @@ defined('BASEPATH') or exit('No direct script access allowed');
             <div id="content">
                 <?php $this->load->view('admin/topnav'); ?>
 
-
-
                 <div class="container-fluid">
                     <h1 class="h3 mb-2 text-gray-800">Active projects</h1>
                     <p class="mb-4">Below is the list of all the active project.</p>

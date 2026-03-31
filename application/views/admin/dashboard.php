@@ -1,31 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title><?php echo $title; ?></title>
-    <?php $this->load->view('admin/adminheadertop') ?>
-    <!-- Custom fonts and styles for the admin dashboard -->
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"
-        type="text/css">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-</head>
-
-<body id="page-top">
-
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-            </div>
-
-            <!-- Begin Page Content -->
-            <div class="container-fluid">
-
                 <!-- Page Heading -->
                 <div class="d-sm-flex align-items-center justify-content-between mb-4">
                     <h1 class="h3 mb-0 text-gray-800">Dashboard</h1>
@@ -1048,37 +1020,9 @@
                     </div>
                 </div>
 
-            </div>
-            <!-- container-fluid -->
+<?php start_js(); ?>
 
-            <?php $this->load->view('admin/footer'); ?>
-        </div>
-    </div>
-
-    <a class="scroll-to-top rounded" href="#page-top">
-        <i class="fas fa-angle-up"></i>
-    </a>
-    <!-- Bootstrap core JavaScript-->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-
-    <!-- Core plugin JavaScript-->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
-
-    <!-- Custom scripts for all pages-->
-    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-
-    <!-- Page level plugins -->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-
-    <!-- Page level custom scripts -->
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/datatables-demo.js"></script>
-
-    <!-- Page level plugins -->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/chart.js/Chart.min.js"></script>
-
-    <!-- Page level custom scripts -->
+    <!-- Dashboard-specific scripts -->
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registrations.js"></script>
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-revenue-demo.js"></script>
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-status-pie.js"></script>
@@ -1089,9 +1033,6 @@
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-message-activity-line.js"></script>
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registration-pie.js"></script>
     <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-method-bar.js"></script>
-
-    <!-- SweetAlert2 for better alerts -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
         $(document).ready(function () {
@@ -1288,9 +1229,4 @@
         });
     </script>
 
-    <!-- JavaScript for Notifications -->
-    <?php $this->load->view('admin/script'); ?>
-
-</body>
-
-</html>
+<?php end_js(); ?>

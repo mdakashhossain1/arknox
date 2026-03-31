@@ -183,10 +183,11 @@ defined('BASEPATH') or exit('No direct script access allowed');
     <!-- zxcvbn Library for Password Strength -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/zxcvbn/4.4.2/zxcvbn.js"></script>
 
+    <!-- base_url must be defined before phone-otp-handler.js loads -->
+    <script>var base_url = "<?php echo base_url(); ?>";</script>
+
     <!-- Phone OTP Handler - Centralized Module -->
     <script src="<?php echo base_url('assets/js/phone-otp-handler.js'); ?>"></script>
-
-    <?php $this->view('headtop'); ?>
 
     <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
 </head>
@@ -438,6 +439,20 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
         <!-- Custom JavaScript -->
         <script>
+            // Global: accessible from all $(document).ready() blocks
+            function checkFieldsValidity() {
+                var usernameError = $('#usernameError').text();
+                var isTermsChecked = $('#termsCheckbox').prop('checked');
+                var isPhoneVerified = $('#phoneVerified').val() === '1';
+                var isEmailVerified = $('#emailVerified').val() === '1';
+
+                if (usernameError === '' && isPhoneVerified && isEmailVerified && isTermsChecked) {
+                    $('#registerButton').prop('disabled', false);
+                } else {
+                    $('#registerButton').prop('disabled', true);
+                }
+            }
+
             $(document).ready(function () {
                 // Initialize Slider CAPTCHA
                 var captcha = sliderCaptcha({
@@ -507,23 +522,6 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         });
                     }
                 });
-
-                // Function to check if we should disable the register button
-                function checkFieldsValidity() {
-                    var usernameError = $('#usernameError').text();
-                    var emailError = $('#emailError').text();
-                    var phoneError = $('#phoneError').text();
-                    var isTermsChecked = $('#termsCheckbox').prop('checked');
-                    var isPhoneVerified = $('#phoneVerified').val() === '1';
-                    var isEmailVerified = $('#emailVerified').val() === '1';
-
-                    // Enable the button only if there are no errors, phone and email are verified, and the terms checkbox is checked
-                    if (usernameError === '' && isPhoneVerified && isEmailVerified && isTermsChecked) {
-                        $('#registerButton').prop('disabled', false);
-                    } else {
-                        $('#registerButton').prop('disabled', true);
-                    }
-                }
 
                 // Validate username
                 $('#exampleUsername').on('keyup', function () {

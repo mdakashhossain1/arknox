@@ -39,8 +39,9 @@ const PhoneOTPHandler = {
         }
 
         // Set URLs
-        this.config.sendOtpUrl = options.sendOtpUrl || base_url + 'users/send_phone_otp_settings';
-        this.config.verifyOtpUrl = options.verifyOtpUrl || base_url + 'users/verify_phone_otp_settings';
+        var _base = (typeof base_url !== 'undefined') ? base_url : '';
+        this.config.sendOtpUrl = options.sendOtpUrl || _base + 'users/send_phone_otp_settings';
+        this.config.verifyOtpUrl = options.verifyOtpUrl || _base + 'users/verify_phone_otp_settings';
 
         // Initialize
         this.bindEvents();
