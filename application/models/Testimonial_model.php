@@ -15,6 +15,10 @@ class Testimonial_model extends CI_Model
         return $this->db->get('video_testimonials')->result_array();
     }
 
+    public function get_testimonial_by_id($id) {
+        return $this->db->get_where('video_testimonials', ['id' => $id])->row_array();
+    }
+
     public function add_testimonial($data) {
         return $this->db->insert('video_testimonials', $data);
     }

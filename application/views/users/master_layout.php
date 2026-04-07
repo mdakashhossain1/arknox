@@ -34,7 +34,6 @@
 
     <!-- Custom Styles -->
     <style>
-        /* Dark Mode Variables */
         :root {
             --bg-primary: #ffffff;
             --bg-secondary: #f8f9fc;
@@ -49,22 +48,6 @@
             --input-bg: #ffffff;
             --hover-bg: #f8f9fa;
             --shadow: rgba(0, 0, 0, 0.08);
-        }
-
-        body.dark-mode {
-            --bg-primary: #1a1d23;
-            --bg-secondary: #0f1115;
-            --bg-sidebar: linear-gradient(180deg, #1a1d23 0%, #14161b 100%);
-            --bg-topnav: linear-gradient(135deg, #1a1d23 0%, #14161b 100%);
-            --text-primary: #e4e6eb;
-            --text-secondary: #b0b3b8;
-            --text-muted: #8a8d91;
-            --border-color: #3a3b3c;
-            --border-light: #2d2f33;
-            --card-bg: #242629;
-            --input-bg: #2d2f33;
-            --hover-bg: #2d2f33;
-            --shadow: rgba(0, 0, 0, 0.3);
         }
 
         body {
@@ -678,335 +661,70 @@
             font-size: 0.875rem;
         }
 
-        /* Dark Mode - Bootstrap Cards & Components */
-        body.dark-mode .card {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .card-body {
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .card-header {
-            background: var(--hover-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .text-gray-800,
-        body.dark-mode .h1, body.dark-mode .h2, body.dark-mode .h3,
-        body.dark-mode .h4, body.dark-mode .h5, body.dark-mode .h6,
-        body.dark-mode h1, body.dark-mode h2, body.dark-mode h3,
-        body.dark-mode h4, body.dark-mode h5, body.dark-mode h6 {
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode .text-gray-600 {
-            color: var(--text-secondary) !important;
-        }
-
-        body.dark-mode .text-gray-300,
-        body.dark-mode .text-muted {
-            color: var(--text-muted) !important;
-        }
-
-        body.dark-mode .bg-white {
-            background: var(--card-bg) !important;
-        }
-
-        body.dark-mode .bg-light {
-            background: var(--hover-bg) !important;
-        }
-
-        body.dark-mode .border {
-            border-color: var(--border-color) !important;
-        }
-
-        /* Dark Mode - Tables */
-        body.dark-mode .table {
-            color: var(--text-primary);
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .table thead th {
-            background: var(--hover-bg);
-            color: var(--text-primary);
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .table tbody td {
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .table-bordered {
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .table-striped tbody tr:nth-of-type(odd) {
-            background: var(--hover-bg);
-        }
-
-        body.dark-mode .table-hover tbody tr:hover {
-            background: var(--hover-bg);
-            color: var(--text-primary);
-        }
-
-        /* Dark Mode - Forms */
-        body.dark-mode .form-control,
-        body.dark-mode .form-select {
-            background: var(--input-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .form-control:focus,
-        body.dark-mode .form-select:focus {
-            background: var(--input-bg);
-            border-color: #F25C05;
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .form-control::placeholder {
-            color: var(--text-muted);
-        }
-
-        body.dark-mode .form-label {
-            color: var(--text-primary);
-        }
-
-        /* Dark Mode - Modals */
-        body.dark-mode .modal-content {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .modal-header {
-            background: var(--hover-bg);
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .modal-footer {
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .modal-title {
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .btn-close {
-            filter: invert(1);
-        }
-
-        /* Dark Mode - Alerts */
-        body.dark-mode .alert {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .alert-light {
-            background: var(--hover-bg);
-        }
-
-        /* Dark Mode - Badges */
-        body.dark-mode .badge {
-            color: white;
-        }
-
-        /* Dark Mode - List Groups */
-        body.dark-mode .list-group-item {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .list-group-item:hover {
-            background: var(--hover-bg);
-        }
-
-        /* Dark Mode - Pagination */
-        body.dark-mode .page-link {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .page-link:hover {
-            background: var(--hover-bg);
-            color: #F25C05;
-        }
-
-        body.dark-mode .page-item.active .page-link {
-            background: #F25C05;
-            border-color: #F25C05;
-        }
-
-        /* Dark Mode - Progress Bars */
-        body.dark-mode .progress {
-            background: var(--hover-bg);
-        }
-
-        /* Dark Mode - Breadcrumb */
-        body.dark-mode .breadcrumb {
-            background: var(--card-bg);
-        }
-
-        body.dark-mode .breadcrumb-item a {
-            color: var(--text-secondary);
-        }
-
-        body.dark-mode .breadcrumb-item.active {
-            color: var(--text-primary);
-        }
-
-        /* Dark Mode - DataTables */
-        body.dark-mode .dataTables_wrapper .dataTables_length,
-        body.dark-mode .dataTables_wrapper .dataTables_filter,
-        body.dark-mode .dataTables_wrapper .dataTables_info,
-        body.dark-mode .dataTables_wrapper .dataTables_paginate {
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_filter input {
-            background: var(--input-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode div.dataTables_wrapper div.dataTables_length select {
-            background: var(--input-bg);
-            border-color: var(--border-color);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_length label,
-        body.dark-mode .dataTables_wrapper .dataTables_filter label {
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .dataTables_empty {
-            background: var(--card-bg) !important;
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode table.dataTable tbody tr {
-            background: var(--card-bg);
-        }
-
-        body.dark-mode table.dataTable tbody td {
-            color: var(--text-primary);
-            background: var(--card-bg);
-        }
-
-        body.dark-mode table.dataTable.table-striped tbody tr:nth-of-type(odd) {
-            background: var(--hover-bg);
-        }
-
-        body.dark-mode table.dataTable.table-striped tbody tr:nth-of-type(odd) td {
-            background: var(--hover-bg);
-        }
-
-        body.dark-mode table.dataTable thead {
-            background: var(--hover-bg);
-        }
-
-        body.dark-mode table.dataTable thead th {
-            background: var(--hover-bg);
-            color: var(--text-primary);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button {
-            background: var(--card-bg);
-            color: var(--text-primary) !important;
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-            background: var(--hover-bg);
-            color: #F25C05 !important;
-            border-color: var(--border-color);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.current,
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-            background: #F25C05;
-            color: white !important;
-            border-color: #F25C05;
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
-            color: var(--text-muted) !important;
-        }
-
-        body.dark-mode table.dataTable.no-footer {
-            border-bottom-color: var(--border-color);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_scroll {
-            background: var(--card-bg);
-        }
-
-        body.dark-mode .dataTables_wrapper .dataTables_scrollBody {
-            background: var(--card-bg);
-        }
-
-        /* Dark Mode - Birthday Card & Custom Cards */
-        body.dark-mode #birthday-card {
-            background: linear-gradient(135deg, var(--card-bg) 0%, var(--hover-bg) 100%);
-        }
-
-        body.dark-mode .shadow,
-        body.dark-mode .shadow-sm {
-            box-shadow: 0 0.125rem 0.25rem var(--shadow) !important;
-        }
-
-        /* Dark Mode - Sidebar Navigation Active State */
-        body.dark-mode .sidebar-bootstrap .nav-link.active {
-            background: linear-gradient(90deg, rgba(242, 92, 5, 0.2) 0%, transparent 100%);
-            color: #F25C05;
-            border-left-color: #F25C05;
-        }
-
-        body.dark-mode .sidebar-bootstrap .sidebar-collapse .nav-link.active {
-            background: linear-gradient(90deg, rgba(242, 92, 5, 0.2) 0%, transparent 100%);
-            color: #F25C05;
-        }
-
-        /* Dark Mode - SweetAlert2 */
-        body.dark-mode .swal2-popup {
-            background: var(--card-bg) !important;
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode .swal2-title {
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode .swal2-html-container {
-            color: var(--text-secondary) !important;
-        }
-
-        body.dark-mode .swal2-input,
-        body.dark-mode .swal2-textarea {
-            background: var(--input-bg) !important;
-            border-color: var(--border-color) !important;
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode .swal2-input:focus,
-        body.dark-mode .swal2-textarea:focus {
-            border-color: #F25C05 !important;
-        }
-
-        body.dark-mode .swal2-close {
-            color: var(--text-primary) !important;
-        }
-
-        body.dark-mode .swal2-loader {
-            border-color: #F25C05 transparent #F25C05 transparent !important;
-        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         /* Icon-Only Transparent Buttons */
         .btn-icon-only {
@@ -1049,13 +767,7 @@
             color: #17a2b8;
         }
 
-        body.dark-mode .btn-icon-only {
-            color: var(--text-secondary);
-        }
 
-        body.dark-mode .btn-icon-only:hover {
-            color: #F25C05;
-        }
 
         /* Override Bootstrap Primary Color to Orange Brand Color */
         .text-primary {
@@ -1110,11 +822,6 @@
             color: #d14d04 !important;
         }
 
-        body.dark-mode .alert-primary {
-            background-color: #2d1a0a !important;
-            border-color: #F25C05 !important;
-            color: #F25C05 !important;
-        }
 
         /* Pagination Orange Brand Color */
         .pagination .page-item.active .page-link {
@@ -1151,77 +858,19 @@
             color: #d14d04 !important;
         }
 
-        body.dark-mode .pagination .page-link {
-            background-color: var(--card-bg);
-            border-color: var(--border-color);
-            color: #F25C05 !important;
-        }
 
-        body.dark-mode .pagination .page-item.active .page-link {
-            background-color: #F25C05 !important;
-            border-color: #F25C05 !important;
-            color: white !important;
-        }
 
-        body.dark-mode .pagination .page-link:hover {
-            background-color: var(--hover-bg) !important;
-            border-color: #F25C05 !important;
-            color: #F25C05 !important;
-        }
 
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.current,
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-            background: #F25C05 !important;
-            border-color: #F25C05 !important;
-            color: white !important;
-        }
 
-        body.dark-mode .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-            background: var(--hover-bg) !important;
-            border-color: #F25C05 !important;
-            color: #F25C05 !important;
-        }
 
-        /* Dark Mode - Topnav Dropdown */
-        body.dark-mode .topnav-dropdown-menu {
-            background: var(--card-bg);
-            border-color: var(--border-color);
-        }
 
-        body.dark-mode .topnav-dropdown-header {
-            background: var(--hover-bg);
-            color: var(--text-primary);
-            border-bottom-color: var(--border-color);
-        }
 
-        body.dark-mode .topnav-dropdown-item {
-            color: var(--text-secondary);
-        }
 
-        body.dark-mode .topnav-dropdown-item:hover {
-            background: var(--hover-bg) !important;
-            color: #F25C05 !important;
-        }
 
-        body.dark-mode .topnav-dropdown-item:hover::before {
-            background: #F25C05;
-        }
 
-        body.dark-mode .topnav-message-item {
-            border-bottom-color: var(--border-color);
-        }
 
-        body.dark-mode .topnav-message-item:hover {
-            background: var(--hover-bg);
-        }
 
-        body.dark-mode .topnav-message-title {
-            color: var(--text-primary);
-        }
 
-        body.dark-mode .topnav-message-time {
-            color: var(--text-muted);
-        }
     </style>
 
     <?php if (isset($additional_css)): ?>
@@ -1413,10 +1062,6 @@
                 <small class="text-muted text-nowrap" id="currentDate" style="font-size: 0.65rem;">Loading...</small>
             </div>
 
-            <!-- Dark Mode Toggle -->
-            <button class="topnav-icon-btn" id="darkModeToggle" title="Toggle Dark Mode">
-                <i class="fas fa-moon" id="darkModeIcon"></i>
-            </button>
 
             <!-- Messages Dropdown -->
             <div class="topnav-dropdown">
@@ -1672,30 +1317,6 @@
         <?php echo $additional_js; ?>
     <?php endif; ?>
 
-    <!-- Dark Mode Toggle Script -->
-    <script>
-    $(document).ready(function() {
-        // Check if dark mode was previously enabled
-        if (localStorage.getItem('darkMode') === 'enabled') {
-            $('body').addClass('dark-mode');
-            $('#darkModeIcon').removeClass('fa-moon').addClass('fa-sun');
-        }
-
-        // Toggle dark mode
-        $('#darkModeToggle').on('click', function() {
-            $('body').toggleClass('dark-mode');
-
-            // Update icon
-            if ($('body').hasClass('dark-mode')) {
-                $('#darkModeIcon').removeClass('fa-moon').addClass('fa-sun');
-                localStorage.setItem('darkMode', 'enabled');
-            } else {
-                $('#darkModeIcon').removeClass('fa-sun').addClass('fa-moon');
-                localStorage.setItem('darkMode', 'disabled');
-            }
-        });
-    });
-    </script>
 
     <!-- Real-time Clock Script -->
     <script>

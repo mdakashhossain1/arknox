@@ -1,485 +1,286 @@
-<!DOCTYPE html>
-<html lang="en">
+<?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title><?php echo isset($title) ? $title : 'Add Store Product'; ?></title>
+<?php start_css(); ?>
+<script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+<?php end_css(); ?>
 
-    <?php $this->load->view('admin/adminheadertop') ?>
-
-    <!-- Custom fonts and styles -->
-    <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-
-    <style>
-        .file-method-section {
-            border: 1px solid #e3e6f0;
-            border-radius: 0.35rem;
-            padding: 1rem;
-            background-color: #f8f9fc;
-        }
-
-        .url-input-group {
-            background-color: white;
-            border: 1px solid #d1d3e2;
-            border-radius: 0.25rem;
-            padding: 0.75rem;
-        }
-
-        .custom-control-label {
-            font-weight: 500;
-        }
-
-        .custom-control-label i {
-            margin-right: 0.25rem;
-        }
-    </style>
-</head>
-
-<body id="page-top">
-
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-
-                <div class="container-fluid">
-                    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-                        <h1 class="h3 mb-0 text-gray-800">Add New Store Product</h1>
-                        <a href="<?php echo base_url('admin/store_products'); ?>" class="d-none d-sm-inline-block btn btn-sm btn-secondary shadow-sm">
-                            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Products
-                        </a>
-                    </div>
-
-                    <!-- Add Product Form -->
-                    <div class="card shadow mb-4">
-                        <div class="card-header py-3">
-                            <h6 class="m-0 font-weight-bold text-primary">Product Information</h6>
-                        </div>
-                        <div class="card-body">
-                            <form id="addProductForm" enctype="multipart/form-data">
-                                <div class="row">
-                                    <div class="col-md-8">
-                                        <!-- Basic Information -->
-                                        <div class="form-group">
-                                            <label for="title">Product Title *</label>
-                                            <input type="text" class="form-control" id="title" name="title" required>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="slug">Slug</label>
-                                            <input type="text" class="form-control" id="slug" name="slug" readonly>
-                                            <small class="form-text text-muted">Auto-generated from title (URL-friendly version)</small>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="short_description">Short Description *</label>
-                                            <textarea class="form-control" id="short_description" name="short_description" rows="3" required></textarea>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="description">Full Description * <small class="text-warning">(CKEditor 4.22.1 - Not Secure Version)</small></label>
-                                            <textarea class="form-control" id="description" name="description" rows="8" required></textarea>
-                                            <small class="form-text text-muted">Use the rich text editor to format your product description</small>
-                                        </div>
-
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="price">Price (₹) *</label>
-                                                    <input type="number" class="form-control" id="price" name="price" step="0.01" required>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="discount_price">Discount Price (₹)</label>
-                                                    <input type="number" class="form-control" id="discount_price" name="discount_price" step="0.01">
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="category_id">Category *</label>
-                                                    <select class="form-control" id="category_id" name="category_id" required>
-                                                        <option value="">Select Category</option>
-                                                        <?php if (!empty($categories)): ?>
-                                                            <?php foreach ($categories as $category): ?>
-                                                                <option value="<?php echo $category['id']; ?>"><?php echo htmlspecialchars($category['name']); ?></option>
-                                                            <?php endforeach; ?>
-                                                        <?php endif; ?>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="status">Status *</label>
-                                                    <select class="form-control" id="status" name="status" required>
-                                                        <option value="draft">Draft</option>
-                                                        <option value="active">Active</option>
-                                                        <option value="inactive">Inactive</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="technologies">Technologies Used</label>
-                                            <input type="text" class="form-control" id="technologies" name="technologies" placeholder="e.g., PHP, MySQL, Bootstrap">
-                                            <small class="form-text text-muted">Separate multiple technologies with commas</small>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="demo_url">Demo URL</label>
-                                            <input type="url" class="form-control" id="demo_url" name="demo_url" placeholder="https://example.com/demo">
-                                        </div>
-
-                                        <div class="row">
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="file_size">File Size</label>
-                                                    <input type="text" class="form-control" id="file_size" name="file_size" placeholder="e.g., 2.5 MB">
-                                                    <small class="form-text text-muted">Approximate size of downloadable files</small>
-                                                </div>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <div class="form-group">
-                                                    <label for="version">Version</label>
-                                                    <input type="text" class="form-control" id="version" name="version" placeholder="e.g., 1.0" value="1.0">
-                                                    <small class="form-text text-muted">Current version of the product</small>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="features">Key Features</label>
-                                            <textarea class="form-control" id="features" name="features" rows="4" placeholder="List the main features of your product..."></textarea>
-                                            <small class="form-text text-muted">Describe the key features and functionality</small>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label for="requirements">System Requirements</label>
-                                            <textarea class="form-control" id="requirements" name="requirements" rows="3" placeholder="e.g., PHP 7.4+, MySQL 5.7+, Apache/Nginx..."></textarea>
-                                            <small class="form-text text-muted">Technical requirements to run this product</small>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <!-- Product Settings -->
-                                        <div class="card">
-                                            <div class="card-header">
-                                                <h6 class="m-0 font-weight-bold text-primary">Product Settings</h6>
-                                            </div>
-                                            <div class="card-body">
-                                                <div class="form-group">
-                                                    <div class="custom-control custom-checkbox">
-                                                        <input type="checkbox" class="custom-control-input" id="featured" name="featured" value="1">
-                                                        <label class="custom-control-label" for="featured">Featured Product</label>
-                                                    </div>
-                                                </div>
-
-                                                <div class="form-group">
-                                                    <label for="featured_image">Featured Image</label>
-                                                    <input type="file" class="form-control-file" id="featured_image" name="featured_image" accept="image/*">
-                                                    <small class="form-text text-muted">Recommended size: 800x600px</small>
-                                                </div>
-
-                                                <div class="form-group">
-                                                    <label for="gallery_images">Gallery Images</label>
-                                                    <input type="file" class="form-control-file" id="gallery_images" name="gallery_images[]" accept="image/*" multiple>
-                                                    <small class="form-text text-muted">You can select multiple images</small>
-                                                </div>
-
-                                                <div class="form-group">
-                                                    <label>Product Files</label>
-
-                                                    <!-- File Method Selection -->
-                                                    <div class="mb-3">
-                                                        <div class="custom-control custom-radio custom-control-inline">
-                                                            <input type="radio" id="file_method_upload" name="file_method" class="custom-control-input" value="upload" checked>
-                                                            <label class="custom-control-label" for="file_method_upload">
-                                                                <i class="fas fa-upload"></i> Upload Files
-                                                            </label>
-                                                        </div>
-                                                        <div class="custom-control custom-radio custom-control-inline">
-                                                            <input type="radio" id="file_method_url" name="file_method" class="custom-control-input" value="url">
-                                                            <label class="custom-control-label" for="file_method_url">
-                                                                <i class="fas fa-link"></i> External URLs
-                                                            </label>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- File Upload Section -->
-                                                    <div id="upload_section" class="file-method-section">
-                                                        <input type="file" class="form-control-file" id="product_files" name="product_files[]" multiple>
-                                                        <small class="form-text text-muted">
-                                                            Upload files (ZIP, RAR, PDF, DOC, etc.) - Max 100MB per file
-                                                        </small>
-                                                    </div>
-
-                                                    <!-- URL Input Section -->
-                                                    <div id="url_section" class="file-method-section" style="display: none;">
-                                                        <div id="url_inputs_container">
-                                                            <div class="url-input-group mb-2">
-                                                                <div class="row">
-                                                                    <div class="col-md-6">
-                                                                        <input type="url" class="form-control" name="file_urls[]" placeholder="https://example.com/file.zip">
-                                                                    </div>
-                                                                    <div class="col-md-4">
-                                                                        <input type="text" class="form-control" name="file_names[]" placeholder="File name/description">
-                                                                    </div>
-                                                                    <div class="col-md-2">
-                                                                        <select class="form-control" name="file_types[]">
-                                                                            <option value="source_code">Source Code</option>
-                                                                            <option value="documentation">Documentation</option>
-                                                                            <option value="database">Database</option>
-                                                                            <option value="zip_archive">ZIP Archive</option>
-                                                                            <option value="additional">Additional</option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <button type="button" class="btn btn-sm btn-outline-primary" id="add_url_input">
-                                                            <i class="fas fa-plus"></i> Add Another URL
-                                                        </button>
-                                                        <small class="form-text text-muted d-block mt-2">
-                                                            Enter external URLs for files hosted elsewhere (e.g., Google Drive, Dropbox, GitHub)
-                                                        </small>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="form-group mt-4">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="fas fa-save"></i> Save Product
-                                    </button>
-                                    <a href="<?php echo base_url('admin/store_products'); ?>" class="btn btn-secondary">
-                                        <i class="fas fa-times"></i> Cancel
-                                    </a>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <?php $this->load->view('admin/footer'); ?>
+<div>
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-base-content">Add New Product</h1>
+            <p class="text-base-content/60 text-sm mt-0.5">Create a new digital product for the store</p>
         </div>
+        <a href="<?php echo base_url('admin/store_products'); ?>" class="btn btn-sm btn-ghost gap-2">
+            <i class="fas fa-arrow-left fa-sm"></i> Back to Products
+        </a>
     </div>
 
-    <!-- Scroll to Top Button-->
-    <a class="scroll-to-top rounded" href="#page-top">
-        <i class="fas fa-angle-up"></i>
-    </a>
+    <?php if ($this->session->flashdata('error')): ?>
+    <div class="alert alert-error mb-4">
+        <i class="fas fa-exclamation-circle"></i>
+        <span><?php echo $this->session->flashdata('error'); ?></span>
+    </div>
+    <?php endif; ?>
 
-    <!-- Bootstrap core JavaScript-->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <form id="productForm" action="<?php echo base_url('admin/save_store_product'); ?>" method="post" enctype="multipart/form-data">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-    <!-- Core plugin JavaScript-->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+            <!-- Main Content (2/3) -->
+            <div class="lg:col-span-2 flex flex-col gap-6">
 
-    <!-- Custom scripts for all pages-->
-    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-
-    <!-- CKEditor 4.22.1 (Not Secure Version - As Requested) -->
-    <script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-
-    <!-- SweetAlert2 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <script>
-        $(document).ready(function() {
-            // Initialize CKEditor 4.22.1 for Full Description (Not Secure Version)
-            CKEDITOR.replace('description', {
-                height: 400,
-                toolbar: [
-                    { name: 'document', items: ['Source', '-', 'Save', 'NewPage', 'Preview', 'Print', '-', 'Templates'] },
-                    { name: 'clipboard', items: ['Cut', 'Copy', 'Paste', 'PasteText', 'PasteFromWord', '-', 'Undo', 'Redo'] },
-                    { name: 'editing', items: ['Find', 'Replace', '-', 'SelectAll', '-', 'Scayt'] },
-                    '/',
-                    { name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'Strike', 'Subscript', 'Superscript', '-', 'CopyFormatting', 'RemoveFormat'] },
-                    { name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent', '-', 'Blockquote', 'CreateDiv', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock', '-', 'BidiLtr', 'BidiRtl'] },
-                    { name: 'links', items: ['Link', 'Unlink', 'Anchor'] },
-                    { name: 'insert', items: ['Image', 'Table', 'HorizontalRule', 'Smiley', 'SpecialChar', 'PageBreak', 'Iframe'] },
-                    '/',
-                    { name: 'styles', items: ['Styles', 'Format', 'Font', 'FontSize'] },
-                    { name: 'colors', items: ['TextColor', 'BGColor'] },
-                    { name: 'tools', items: ['Maximize', 'ShowBlocks'] }
-                ],
-                // Security warning notice
-                on: {
-                    instanceReady: function() {
-                        console.warn('⚠️ CKEditor 4.22.1 is not secure. Please upgrade to CKEditor 5 for production use.');
-                    }
-                }
-            });
-
-            // Auto-generate slug from title
-            $('#title').on('input', function() {
-                var title = $(this).val();
-                var slug = generateSlug(title);
-                $('#slug').val(slug);
-            });
-
-            // Function to generate slug
-            function generateSlug(text) {
-                return text
-                    .toLowerCase()
-                    .trim()
-                    .replace(/[^\w\s-]/g, '') // Remove special characters
-                    .replace(/[\s_-]+/g, '-') // Replace spaces and underscores with hyphens
-                    .replace(/^-+|-+$/g, ''); // Remove leading/trailing hyphens
-            }
-
-            // Handle file method toggle
-            $('input[name="file_method"]').on('change', function() {
-                const method = $(this).val();
-                $('.file-method-section').hide();
-
-                if (method === 'upload') {
-                    $('#upload_section').show();
-                } else if (method === 'url') {
-                    $('#url_section').show();
-                }
-            });
-
-            // Add more URL inputs
-            $('#add_url_input').on('click', function() {
-                const urlInputGroup = `
-                    <div class="url-input-group mb-2">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <input type="url" class="form-control" name="file_urls[]" placeholder="https://example.com/file.zip">
+                <!-- Basic Info Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-box text-orange-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Product Information</h2>
+                    </div>
+                    <div class="p-6 flex flex-col gap-4">
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Product Title <span class="text-red-500">*</span></span></label>
+                            <input type="text" id="title" name="title" class="input input-bordered w-full" placeholder="Enter product title" required>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Slug</span></label>
+                            <input type="text" id="slug" name="slug" class="input input-bordered w-full bg-base-200" placeholder="Auto-generated from title" readonly>
+                            <p class="text-xs text-base-content/50 mt-1">URL-friendly version. Auto-generated from title.</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="label pb-1"><span class="label-text font-medium">Price (₹) <span class="text-red-500">*</span></span></label>
+                                <input type="number" id="price" name="price" class="input input-bordered w-full" step="0.01" min="0" placeholder="0.00" required>
                             </div>
-                            <div class="col-md-4">
-                                <input type="text" class="form-control" name="file_names[]" placeholder="File name/description">
-                            </div>
-                            <div class="col-md-1">
-                                <select class="form-control" name="file_types[]">
-                                    <option value="source_code">Source Code</option>
-                                    <option value="documentation">Documentation</option>
-                                    <option value="database">Database</option>
-                                    <option value="zip_archive">ZIP Archive</option>
-                                    <option value="additional">Additional</option>
-                                </select>
-                            </div>
-                            <div class="col-md-1">
-                                <button type="button" class="btn btn-sm btn-outline-danger remove-url-input">
-                                    <i class="fas fa-trash"></i>
-                                </button>
+                            <div>
+                                <label class="label pb-1"><span class="label-text font-medium">Discount Price (₹)</span></label>
+                                <input type="number" id="discount_price" name="discount_price" class="input input-bordered w-full" step="0.01" min="0" placeholder="Leave empty for none">
                             </div>
                         </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Short Description <span class="text-red-500">*</span></span></label>
+                            <textarea id="short_description" name="short_description" rows="3" class="textarea textarea-bordered w-full" placeholder="Brief description shown in product listings" required></textarea>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Full Description <span class="text-red-500">*</span></span></label>
+                            <textarea id="description" name="description" rows="8" class="textarea textarea-bordered w-full"></textarea>
+                        </div>
                     </div>
-                `;
-                $('#url_inputs_container').append(urlInputGroup);
-            });
+                </div>
 
-            // Remove URL input
-            $(document).on('click', '.remove-url-input', function() {
-                $(this).closest('.url-input-group').remove();
-            });
+                <!-- Details Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-list-check text-blue-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Product Details</h2>
+                    </div>
+                    <div class="p-6 flex flex-col gap-4">
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Technologies Used</span></label>
+                            <input type="text" id="technologies" name="technologies" class="input input-bordered w-full" placeholder="e.g., PHP, MySQL, Bootstrap">
+                            <p class="text-xs text-base-content/50 mt-1">Separate multiple technologies with commas.</p>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Demo URL</span></label>
+                            <input type="url" id="demo_url" name="demo_url" class="input input-bordered w-full" placeholder="https://example.com/demo">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="label pb-1"><span class="label-text font-medium">File Size</span></label>
+                                <input type="text" id="file_size" name="file_size" class="input input-bordered w-full" placeholder="e.g., 2.5 MB">
+                            </div>
+                            <div>
+                                <label class="label pb-1"><span class="label-text font-medium">Version</span></label>
+                                <input type="text" id="version" name="version" class="input input-bordered w-full" placeholder="e.g., 1.0" value="1.0">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Key Features</span></label>
+                            <textarea id="features" name="features" rows="4" class="textarea textarea-bordered w-full" placeholder="List the main features of your product..."></textarea>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">System Requirements</span></label>
+                            <textarea id="requirements" name="requirements" rows="3" class="textarea textarea-bordered w-full" placeholder="e.g., PHP 7.4+, MySQL 5.7+, Apache/Nginx..."></textarea>
+                        </div>
+                    </div>
+                </div>
 
-            // URL validation function
-            function isValidUrl(string) {
-                try {
-                    new URL(string);
-                    return true;
-                } catch (_) {
-                    return false;
-                }
-            }
+            </div>
 
-            $('#addProductForm').on('submit', function(e) {
-                e.preventDefault();
+            <!-- Sidebar (1/3) -->
+            <div class="flex flex-col gap-6">
 
-                // Update CKEditor data before submitting
-                for (var instance in CKEDITOR.instances) {
-                    CKEDITOR.instances[instance].updateElement();
-                }
+                <!-- Publish Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-paper-plane text-green-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Publish</h2>
+                    </div>
+                    <div class="p-6 flex flex-col gap-4">
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Status <span class="text-red-500">*</span></span></label>
+                            <select id="status" name="status" class="select select-bordered w-full" required>
+                                <option value="draft">Draft</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="label pb-1"><span class="label-text font-medium">Category <span class="text-red-500">*</span></span></label>
+                            <select id="category_id" name="category_id" class="select select-bordered w-full" required>
+                                <option value="">Select Category</option>
+                                <?php foreach ($categories as $category): ?>
+                                <option value="<?php echo $category['id']; ?>"><?php echo htmlspecialchars($category['name']); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="featured" name="featured" value="1" class="checkbox checkbox-warning checkbox-sm">
+                            <span class="label-text font-medium">Featured Product</span>
+                        </label>
+                        <button type="submit" class="btn btn-sm bg-orange-600 hover:bg-orange-700 text-white border-0 w-full">
+                            <i class="fas fa-plus mr-1"></i> Save Product
+                        </button>
+                    </div>
+                </div>
 
-                // Validate file inputs based on selected method
-                const fileMethod = $('input[name="file_method"]:checked').val();
-                let validationError = '';
+                <!-- Featured Image Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-image text-purple-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Featured Image</h2>
+                    </div>
+                    <div class="p-6">
+                        <input type="file" id="featured_image" name="featured_image" accept="image/*" class="file-input file-input-bordered w-full file-input-sm">
+                        <p class="text-xs text-base-content/50 mt-2">Recommended: 800×600px, max 5MB</p>
+                        <div id="featured-preview" class="mt-3 hidden">
+                            <img id="featured-preview-img" src="" alt="Preview" class="rounded object-cover" style="width:120px;height:80px;object-fit:cover;">
+                        </div>
+                    </div>
+                </div>
 
-                if (fileMethod === 'url') {
-                    // Validate URL inputs
-                    const urls = $('input[name="file_urls[]"]');
-                    const names = $('input[name="file_names[]"]');
+                <!-- Gallery Images Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-cyan-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-images text-cyan-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Gallery Images</h2>
+                    </div>
+                    <div class="p-6">
+                        <input type="file" id="gallery_images" name="gallery_images[]" accept="image/*" multiple class="file-input file-input-bordered w-full file-input-sm">
+                        <p class="text-xs text-base-content/50 mt-2">Select multiple images for the gallery.</p>
+                    </div>
+                </div>
 
-                    urls.each(function(index) {
-                        const url = $(this).val().trim();
-                        const name = names.eq(index).val().trim();
+                <!-- Product Files Card -->
+                <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm"
+                     x-data="{ fileMethod: 'upload', urlInputs: [{ url: '', name: '', type: 'source_code' }] }">
+                    <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+                            <i class="fas fa-file-zipper text-amber-600 text-sm"></i>
+                        </div>
+                        <h2 class="font-semibold text-base-content m-0">Product Files</h2>
+                    </div>
+                    <div class="p-6 flex flex-col gap-4">
+                        <!-- File Method Toggle -->
+                        <div class="flex gap-4">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="radio" name="file_method" value="upload" class="radio radio-warning radio-sm" @click="fileMethod = 'upload'" checked>
+                                <span class="text-sm font-medium"><i class="fas fa-upload mr-1 opacity-60"></i> Upload Files</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="radio" name="file_method" value="url" class="radio radio-warning radio-sm" @click="fileMethod = 'url'">
+                                <span class="text-sm font-medium"><i class="fas fa-link mr-1 opacity-60"></i> External URLs</span>
+                            </label>
+                        </div>
 
-                        if (url && !name) {
-                            validationError = 'Please provide a name/description for all URL entries.';
-                            return false;
-                        }
+                        <!-- Upload Section -->
+                        <div x-show="fileMethod === 'upload'">
+                            <input type="file" name="product_files[]" multiple class="file-input file-input-bordered w-full file-input-sm">
+                            <p class="text-xs text-base-content/50 mt-2">ZIP, RAR, PDF, DOC, etc. — Max 100MB per file</p>
+                        </div>
 
-                        if (url && !isValidUrl(url)) {
-                            validationError = 'Please provide valid URLs.';
-                            return false;
-                        }
-                    });
-                }
+                        <!-- URL Section -->
+                        <div x-show="fileMethod === 'url'" class="flex flex-col gap-3">
+                            <template x-for="(item, i) in urlInputs" :key="i">
+                                <div class="bg-base-200 rounded-lg p-3 flex flex-col gap-2">
+                                    <input type="url" name="file_urls[]" x-model="item.url" class="input input-bordered input-sm w-full" placeholder="https://example.com/file.zip">
+                                    <div class="flex gap-2">
+                                        <input type="text" name="file_names[]" x-model="item.name" class="input input-bordered input-sm flex-1" placeholder="File name/description">
+                                        <select name="file_types[]" x-model="item.type" class="select select-bordered select-sm w-32">
+                                            <option value="source_code">Source Code</option>
+                                            <option value="documentation">Docs</option>
+                                            <option value="database">Database</option>
+                                            <option value="zip_archive">ZIP Archive</option>
+                                            <option value="additional">Additional</option>
+                                        </select>
+                                        <button type="button" @click="urlInputs.splice(i, 1)"
+                                                class="btn btn-ghost btn-sm btn-square text-red-400 hover:text-red-600" x-show="urlInputs.length > 1">
+                                            <i class="fas fa-trash text-xs"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                            <button type="button" @click="urlInputs.push({ url: '', name: '', type: 'source_code' })"
+                                    class="btn btn-ghost btn-sm gap-2 self-start">
+                                <i class="fas fa-plus text-xs"></i> Add Another URL
+                            </button>
+                            <p class="text-xs text-base-content/50">External URLs (Google Drive, Dropbox, GitHub, etc.)</p>
+                        </div>
+                    </div>
+                </div>
 
-                if (validationError) {
-                    Swal.fire('Validation Error', validationError, 'error');
-                    return;
-                }
+            </div>
+        </div>
+    </form>
+</div>
 
-                var formData = new FormData(this);
+<?php start_js(); ?>
+<script>
+CKEDITOR.replace('description', {
+    height: 350,
+    toolbar: [
+        { name: 'clipboard', items: ['Cut', 'Copy', 'Paste', 'PasteText', 'PasteFromWord', '-', 'Undo', 'Redo'] },
+        { name: 'basicstyles', items: ['Bold', 'Italic', 'Underline', 'Strike', '-', 'RemoveFormat'] },
+        { name: 'paragraph', items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent', '-', 'Blockquote', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock'] },
+        { name: 'links', items: ['Link', 'Unlink'] },
+        { name: 'insert', items: ['Image', 'Table', 'HorizontalRule'] },
+        '/',
+        { name: 'styles', items: ['Styles', 'Format', 'Font', 'FontSize'] },
+        { name: 'colors', items: ['TextColor', 'BGColor'] },
+        { name: 'tools', items: ['Maximize', 'Source'] }
+    ]
+});
 
-                $.ajax({
-                    url: '<?php echo base_url("admin/save_store_product"); ?>',
-                    type: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    dataType: 'json',
-                    success: function(response) {
-                        if (response.status === 'success') {
-                            Swal.fire(
-                                'Success!',
-                                'Product has been added successfully.',
-                                'success'
-                            ).then(() => {
-                                window.location.href = '<?php echo base_url("admin/store_products"); ?>';
-                            });
-                        } else {
-                            Swal.fire(
-                                'Error!',
-                                response.message || 'Failed to add product.',
-                                'error'
-                            );
-                        }
-                    },
-                    error: function() {
-                        Swal.fire(
-                            'Error!',
-                            'An error occurred while adding the product.',
-                            'error'
-                        );
-                    }
-                });
-            });
-        });
-    </script>
+$(document).ready(function () {
+    $('#title').on('input', function () {
+        $('#slug').val($(this).val().toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, ''));
+    });
 
-        <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-</body>
+    $('#featured_image').on('change', function () {
+        var file = this.files[0];
+        if (file) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                $('#featured-preview-img').attr('src', e.target.result);
+                $('#featured-preview').removeClass('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+    });
 
-</html>
+    $('#productForm').on('submit', function (e) {
+        if (CKEDITOR.instances.description) {
+            $('#description').val(CKEDITOR.instances.description.getData());
+        }
+    });
+});
+</script>
+<?php end_js(); ?>

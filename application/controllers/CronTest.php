@@ -18,9 +18,27 @@ class CronTest extends CI_Controller {
         $this->load->helper('date');
         $this->load->helper('mail');
         $this->load->helper('sms');
+        $this->load->helper('layout');
         $this->load->library('session');
         $this->load->library('form_validation');
         $this->load->library('sms_lib');
+    }
+
+    private function _render_admin($view, $data = array()) {
+        if (!isset($data['title'])) {
+            $data['title'] = 'Admin Panel | ARknox';
+        }
+
+        clear_sections();
+        $content = $this->load->view($view, $data, true);
+
+        $layout_data = array_merge($data, array(
+            'content' => get_content() ?: $content,
+            'additional_css' => get_css(),
+            'additional_js' => get_js(),
+        ));
+
+        $this->load->view('admin/master_layout', $layout_data);
     }
 
     /**
@@ -30,7 +48,7 @@ class CronTest extends CI_Controller {
         $data['recent_logs'] = $this->Cron_model->get_recent_logs(5);
 
         $data['title'] = 'Cron Job Testing Area';
-        $this->load->view('admin/cron_test', $data);
+        $this->_render_admin('admin/cron_test', $data);
     }
 
     /**
@@ -42,7 +60,7 @@ class CronTest extends CI_Controller {
 
         $data['log'] = $log;
         $data['title'] = 'View Cron Log';
-        $this->load->view('admin/view_cron_log', $data);
+        $this->_render_admin('admin/view_cron_log', $data);
     }
 
     /**

@@ -1,233 +1,113 @@
-<?php
-defined('BASEPATH') or exit('No direct script access allowed');
-?>
-<!DOCTYPE html>
-<html lang="en">
+<?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="">
-    <meta name="author" content="">
-
-    <title>FAQs Management</title>
-    <?php $this->load->view('admin/adminheadertop') ?>
-
-    <!-- Custom fonts and styles -->
-    <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
-</head>
-
-<body id="page-top">
-
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-
-                <div class="container-fluid">
-                    <h1 class="h3 mb-2 text-gray-800">FAQs Management</h1>
-                    <p class="mb-4">Add and manage FAQs.</p>
-
-                    <!-- FAQ Form -->
-                    <div class="card shadow mb-4">
-                        <div class="card-header py-3">
-                            <h6 class="m-0 font-weight-bold text-primary">Add FAQ</h6>
-                        </div>
-                        <div class="card-body">
-                            <form id="faqForm">
-                                <div class="mb-3">
-                                    <label for="question" class="form-label">Question</label>
-                                    <input type="text" class="form-control" id="question" name="question" required>
-                                </div>
-
-                                <div class="mb-3">
-                                    <label for="answer" class="form-label">Answer</label>
-                                    <textarea class="form-control" id="answer" name="answer" rows="4" required></textarea>
-                                </div>
-
-                                <button type="submit" class="btn btn-success btn-icon-split">
-                                    <span class="icon text-white-50">
-                                        <i class="fas fa-check"></i>
-                                    </span>
-                                    <span class="text">Add FAQ</span>
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <!-- FAQ DataTable -->
-                    <div class="card shadow mb-4">
-                        <div class="card-header py-3">
-                            <h6 class="m-0 font-weight-bold text-primary">FAQs List</h6>
-                        </div>
-                        <div class="card-body">
-                            <div class="table-responsive">
-                                <table id="faqTable" class="table table-bordered" width="100%" cellspacing="0">
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Question</th>
-                                            <th>Answer</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php foreach ($faqs as $faq): ?>
-                                            <tr>
-                                                <td><?php echo $faq['id']; ?></td>
-                                                <td><?php echo $faq['question']; ?></td>
-                                                <td><?php echo $faq['answer']; ?></td>
-                                                <td>
-                                                    <button class="edit-faq btn btn-sm btn-primary" data-id="<?= $faq['id']; ?>" data-question="<?= $faq['question']; ?>" data-answer="<?= $faq['answer']; ?>"><i class="fa fa-edit"></i></button>
-                                                    <button class="delete-faq btn btn-sm btn-danger" data-id="<?= $faq['id']; ?>"><i class="fa fa-trash"></i></button>
-                                                </td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Edit FAQ Modal -->
-                <div class="modal fade" id="editFaqModal" tabindex="-1" aria-labelledby="editFaqModalLabel" aria-hidden="true">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="editFaqModalLabel">Edit FAQ</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body">
-                                <form id="editFaqForm">
-                                    <input type="hidden" id="editFaqId" name="id">
-                                    <div class="mb-3">
-                                        <label for="editQuestion" class="form-label">Question</label>
-                                        <input type="text" class="form-control" id="editQuestion" name="question" required>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label for="editAnswer" class="form-label">Answer</label>
-                                        <textarea class="form-control" id="editAnswer" name="answer" rows="4" required></textarea>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary">Update FAQ</button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-            <?php $this->load->view('admin/footer'); ?>
+<div x-data="{ open: false }">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-base-content">FAQs</h1>
+            <p class="text-base-content/60 text-sm mt-0.5">Add and manage frequently asked questions</p>
         </div>
     </div>
 
-    <!-- JavaScript imports -->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Add FAQ Form -->
+    <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm mb-6">
+        <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+                <i class="fas fa-plus text-orange-600 text-sm"></i>
+            </div>
+            <h2 class="font-semibold text-base-content m-0">Add FAQ</h2>
+        </div>
+        <div class="p-6">
+            <div id="faq-add-form-area"
+                 hx-get="<?php echo base_url('admin/faq_add_form'); ?>"
+                 hx-trigger="load"
+                 hx-swap="innerHTML">
+                <div class="flex justify-center py-4">
+                    <span class="loading loading-spinner loading-md text-orange-500"></span>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    <script>
-        $(document).ready(function() {
-            $('#faqTable').DataTable();
+    <!-- FAQ Table -->
+    <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm mb-6">
+        <div class="px-6 py-4 border-b border-base-300">
+            <h2 class="font-semibold text-base-content m-0">All FAQs</h2>
+        </div>
+        <div class="p-4 overflow-x-auto">
+            <table id="faqTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
+                <thead>
+                    <tr><th>ID</th><th>Question</th><th>Answer</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($faqs as $faq): ?>
+                    <tr>
+                        <td style="vertical-align:middle"><?php echo $faq['id']; ?></td>
+                        <td style="vertical-align:middle"><?php echo htmlspecialchars($faq['question']); ?></td>
+                        <td style="vertical-align:middle"><?php echo htmlspecialchars($faq['answer']); ?></td>
+                        <td style="vertical-align:middle" class="text-center">
+                            <div class="flex items-center justify-center gap-3">
+                                <button type="button" title="Edit FAQ"
+                                        class="text-amber-400 hover:text-amber-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                                        @click="open = true"
+                                        hx-get="<?php echo base_url('admin/faq_edit_form/' . $faq['id']); ?>"
+                                        hx-target="#edit-modal-body"
+                                        hx-swap="innerHTML">
+                                    <i class="far fa-pen-to-square text-base"></i>
+                                </button>
+                                <button type="button" title="Delete FAQ"
+                                        class="text-red-400 hover:text-red-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                                        hx-post="<?php echo base_url('admin/delete_faq/' . $faq['id']); ?>"
+                                        hx-target="closest tr"
+                                        hx-swap="outerHTML"
+                                        hx-confirm="Are you sure you want to delete this FAQ?">
+                                    <i class="far fa-trash-can text-base"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-            // Handle FAQ Form Submission
-            $('#faqForm').on('submit', function(event) {
-                event.preventDefault();
-                const formData = $(this).serialize();
+    <!-- Edit Modal -->
+    <div x-show="open"
+         x-cloak
+         @click.self="open = false"
+         class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+         style="background:rgba(0,0,0,0.55)">
+        <div class="bg-base-100 rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500 to-orange-600 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                        <i class="fas fa-edit text-white text-sm"></i>
+                    </div>
+                    <h3 class="font-bold text-white text-base m-0">Edit FAQ</h3>
+                </div>
+                <button type="button" @click="open = false"
+                        class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center text-white border-0 cursor-pointer transition-colors">
+                    <i class="fas fa-times text-sm"></i>
+                </button>
+            </div>
+            <div id="edit-modal-body" class="overflow-y-auto">
+                <div class="flex justify-center p-10">
+                    <span class="loading loading-spinner loading-lg text-orange-500"></span>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-base-300 shrink-0">
+                <button type="button" @click="open = false" class="btn btn-ghost btn-sm">Cancel</button>
+                <button type="button"
+                        onclick="document.querySelector('#edit-modal-body form').requestSubmit()"
+                        class="btn btn-sm bg-orange-600 hover:bg-orange-700 text-white border-0 shadow-sm">
+                    <span id="save-spinner" class="htmx-indicator loading loading-spinner loading-xs mr-1"></span>
+                    <i class="fas fa-save mr-1"></i> Update FAQ
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
-                $.ajax({
-                    url: '<?php echo base_url('admin/add_faq'); ?>',
-                    type: 'POST',
-                    data: formData,
-                    success: function(response) {
-                        const result = JSON.parse(response);
-                        if (result.status === 'success') {
-                            Swal.fire('Success', 'FAQ added successfully!', 'success').then(() => location.reload());
-                        } else {
-                            Swal.fire('Error', result.message, 'error');
-                        }
-                    }
-                });
-            });
-
-            // Open Edit Modal and populate data
-            $(document).on('click', '.edit-faq', function() {
-                const faqId = $(this).data('id');
-                const question = $(this).data('question');
-                const answer = $(this).data('answer');
-
-                $('#editFaqId').val(faqId);
-                $('#editQuestion').val(question);
-                $('#editAnswer').val(answer);
-
-                $('#editFaqModal').modal('show');
-            });
-
-            // Handle Edit FAQ Form Submission
-            $('#editFaqForm').on('submit', function(event) {
-                event.preventDefault();
-                const formData = $(this).serialize();
-
-                $.ajax({
-                    url: '<?php echo base_url("admin/update_faq"); ?>',
-                    type: 'POST',
-                    data: formData,
-                    success: function(response) {
-                        const result = JSON.parse(response);
-                        if (result.status === 'success') {
-                            Swal.fire('Updated!', 'FAQ updated successfully!', 'success').then(() => location.reload());
-                        } else {
-                            Swal.fire('Error!', result.message, 'error');
-                        }
-                    }
-                });
-            });
-
-            // Delete FAQ
-            $(document).on('click', '.delete-faq', function() {
-                const faqId = $(this).data('id');
-
-                Swal.fire({
-                    title: 'Are you sure?',
-                    text: 'This will delete the FAQ!',
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: 'Yes, delete it!',
-                    cancelButtonText: 'Cancel'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: '<?php echo base_url("admin/delete_faq"); ?>/' + faqId,
-                            type: 'POST',
-                            success: function(response) {
-                                const result = JSON.parse(response);
-                                if (result.status === 'success') {
-                                    Swal.fire('Deleted!', 'FAQ has been deleted.', 'success').then(() => location.reload());
-                                } else {
-                                    Swal.fire('Error!', 'An error occurred.', 'error');
-                                }
-                            }
-                        });
-                    }
-                });
-            });
-        });
-    </script>
-
-        <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-</body>
-
-</html>
+<?php start_js(); ?>
+<script>$(document).ready(function () { $('#faqTable').DataTable(); });</script>
+<?php end_js(); ?>

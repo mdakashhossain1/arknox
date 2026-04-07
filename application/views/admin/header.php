@@ -1,36 +1,11 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title>Head Code Management</title>
-    <?php $this->load->view('admin/adminheadertop') ?>
-
-    <!-- Custom fonts and styles -->
-    <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-
-    <!-- CodeMirror CSS -->
+<?php start_css(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.1/codemirror.min.css">
-</head>
+<?php end_css(); ?>
 
-<body id="page-top">
-
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-
-                <div class="container-fluid">
                     <h1 class="h3 mb-2 text-gray-800">Head Code Management</h1>
                     <p class="mb-4">Add, update, or remove HTML head codes like Google Analytics scripts.</p>
 
@@ -48,25 +23,12 @@ defined('BASEPATH') or exit('No direct script access allowed');
                             </form>
                         </div>
                     </div>
-                </div>
 
-            </div>
-
-            <?php $this->load->view('admin/footer'); ?>
-        </div>
-    </div>
-
-    <!-- JavaScript imports -->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <!-- CodeMirror JavaScript -->
+<?php start_js(); ?>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.1/codemirror.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.1/mode/javascript/javascript.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.1/mode/htmlmixed/htmlmixed.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.1/addon/display/placeholder.min.js"></script>
-
     <script>
         // Initialize CodeMirror editor
         const editor = CodeMirror.fromTextArea(document.getElementById('headCodeEditor'), {
@@ -96,9 +58,4 @@ defined('BASEPATH') or exit('No direct script access allowed');
             });
         });
     </script>
-
-    <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-</body>
-
-</html>
+<?php end_js(); ?>

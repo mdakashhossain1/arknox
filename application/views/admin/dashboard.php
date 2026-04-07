@@ -1,4 +1,4 @@
-                <!-- Page Heading -->
+﻿                <!-- Page Heading -->
                 <div class="d-sm-flex align-items-center justify-content-between mb-4">
                     <h1 class="h3 mb-0 text-gray-800">Dashboard</h1>
                     <a href="#" class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm"><i
@@ -32,7 +32,7 @@
 
                     <!-- user count -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-primary shadow h-100 py-2">
+                        <div class="card border-l-4 border-orange-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -51,7 +51,7 @@
 
                     <!-- Total Revenue Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card border-l-4 border-green-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -70,7 +70,7 @@
 
                     <!-- Pending Payments Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-warning shadow h-100 py-2">
+                        <div class="card border-l-4 border-yellow-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -91,7 +91,7 @@
 
                     <!-- Earnings (Monthly) Card Example -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-info shadow h-100 py-2">
+                        <div class="card border-l-4 border-cyan-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -125,7 +125,7 @@
                 <div class="row">
                     <!-- Active Projects Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-primary shadow h-100 py-2">
+                        <div class="card border-l-4 border-orange-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -144,7 +144,7 @@
 
                     <!-- Completed Projects Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card border-l-4 border-green-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -163,7 +163,7 @@
 
                     <!-- On-Hold Projects Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-warning shadow h-100 py-2">
+                        <div class="card border-l-4 border-yellow-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -189,7 +189,7 @@
 
                     <!-- Total Manual Payments Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-info shadow h-100 py-2">
+                        <div class="card border-l-4 border-cyan-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -212,7 +212,7 @@
 
                     <!-- Pending Manual Payments Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-warning shadow h-100 py-2">
+                        <div class="card border-l-4 border-yellow-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -233,7 +233,7 @@
 
                     <!-- Successful Manual Payments Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card border-l-4 border-green-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -254,7 +254,7 @@
 
                     <!-- Rejected Manual Payments Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-danger shadow h-100 py-2">
+                        <div class="card border-l-4 border-red-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -282,7 +282,7 @@
 
                     <!-- Total Razorpay Payments Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-info shadow h-100 py-2">
+                        <div class="card border-l-4 border-cyan-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -301,7 +301,7 @@
 
                     <!-- Successful Razorpay Payments Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card border-l-4 border-green-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -322,7 +322,7 @@
 
                     <!-- Failed Razorpay Payments Card -->
                     <div class="col-xl-4 col-md-6 mb-4">
-                        <div class="card border-left-danger shadow h-100 py-2">
+                        <div class="card border-l-4 border-red-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -348,7 +348,7 @@
 
                     <!-- Home Banners Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-primary shadow h-100 py-2">
+                        <div class="card border-l-4 border-orange-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -367,7 +367,7 @@
 
                     <!-- FAQs Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-info shadow h-100 py-2">
+                        <div class="card border-l-4 border-cyan-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -386,7 +386,7 @@
 
                     <!-- Testimonials Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card border-l-4 border-green-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -405,7 +405,7 @@
 
                     <!-- Portfolio Projects Card -->
                     <div class="col-xl-3 col-md-6 mb-4">
-                        <div class="card border-left-warning shadow h-100 py-2">
+                        <div class="card border-l-4 border-yellow-500 shadow h-100 py-2">
                             <div class="card-body">
                                 <div class="row no-gutters align-items-center">
                                     <div class="col mr-2">
@@ -952,46 +952,46 @@
                                         functions like sending birthday wishes and payment reminders.</p>
                                 </div>
 
-                            <div class="table-responsive">
-                                <table class="table table-bordered" width="100%" cellspacing="0">
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Date/Time</th>
-                                            <th>Preview</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <?php if (empty($recent_logs)): ?>
-                                        <tr>
-                                            <td colspan="4" class="text-center">No logs found</td>
-                                        </tr>
-                                        <?php else: ?>
-                                            <?php foreach ($recent_logs as $log): ?>
+                                <div class="table-responsive">
+                                    <table class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
+                                        <thead>
                                             <tr>
-                                                <td><?php echo $log['id']; ?></td>
-                                                <td><?php echo date('M d, Y H:i:s', strtotime($log['created_at'])); ?></td>
-                                                <td>
-                                                    <?php
-                                                    $preview = substr($log['log_content'], 0, 100);
-                                                    echo htmlspecialchars($preview) . (strlen($log['log_content']) > 100 ? '...' : '');
-                                                    ?>
-                                                </td>
-                                                <td>
-                                                    <a href="<?php echo base_url('crontest/view_log/' . $log['id']); ?>" class="btn btn-info btn-sm mr-1">
-                                                        <i class="fas fa-eye"></i> View
-                                                    </a>
-                                                    <button class="btn btn-danger btn-sm delete-log" data-id="<?php echo $log['id']; ?>">
-                                                        <i class="fas fa-trash"></i> Delete
-                                                    </button>
-                                                </td>
+                                                <th>ID</th>
+                                                <th>Date/Time</th>
+                                                <th>Preview</th>
+                                                <th>Actions</th>
                                             </tr>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-                                    </tbody>
-                                </table>
-                            </div>
+                                        </thead>
+                                        <tbody>
+                                            <?php if (empty($recent_logs)): ?>
+                                                <tr>
+                                                    <td colspan="4" class="text-center">No logs found</td>
+                                                </tr>
+                                            <?php else: ?>
+                                                <?php foreach ($recent_logs as $log): ?>
+                                                    <tr>
+                                                        <td><?php echo $log['id']; ?></td>
+                                                        <td><?php echo date('M d, Y H:i:s', strtotime($log['created_at'])); ?></td>
+                                                        <td>
+                                                            <?php
+                                                            $preview = substr($log['log_content'], 0, 100);
+                                                            echo htmlspecialchars($preview) . (strlen($log['log_content']) > 100 ? '...' : '');
+                                                            ?>
+                                                        </td>
+                                                        <td>
+                                                            <a href="<?php echo base_url('crontest/view_log/' . $log['id']); ?>" class="btn btn-info btn-sm mr-1">
+                                                                <i class="fas fa-eye"></i> View
+                                                            </a>
+                                                            <button class="btn btn-danger btn-sm delete-log" data-id="<?php echo $log['id']; ?>">
+                                                                <i class="fas fa-trash"></i> Delete
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
 
                                 <div class="mt-3">
                                     <h6 class="font-weight-bold">Cron Command for Shared Hosting</h6>
@@ -1020,107 +1020,107 @@
                     </div>
                 </div>
 
-<?php start_js(); ?>
+                <?php start_js(); ?>
 
-    <!-- Dashboard-specific scripts -->
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registrations.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-revenue-demo.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-status-pie.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-comparison-pie.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-project-status-pie.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-website-content-bar.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-revenue-registrations-line.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-message-activity-line.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registration-pie.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-method-bar.js"></script>
+                <!-- Dashboard-specific scripts -->
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registrations.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-revenue-demo.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-status-pie.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-comparison-pie.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-project-status-pie.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-website-content-bar.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-revenue-registrations-line.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-message-activity-line.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-user-registration-pie.js"></script>
+                <script src="<?php echo base_url(); ?>assets/admin/js/demo/chart-payment-method-bar.js"></script>
 
-    <script>
-        $(document).ready(function () {
-            // Handle chart refresh
-            $('#refreshRegistrationChart, #refreshRevenueChart, #refreshPaymentStatusChart, #refreshPaymentComparisonChart, #refreshProjectStatusChart, #refreshWebsiteContentChart, #refreshRevenueRegistrationsChart, #refreshMessageActivityChart, #refreshUserRegistrationPieChart, #refreshPaymentMethodChart').on('click', function (e) {
-                e.preventDefault();
+                <script>
+                    $(document).ready(function() {
+                        // Handle chart refresh
+                        $('#refreshRegistrationChart, #refreshRevenueChart, #refreshPaymentStatusChart, #refreshPaymentComparisonChart, #refreshProjectStatusChart, #refreshWebsiteContentChart, #refreshRevenueRegistrationsChart, #refreshMessageActivityChart, #refreshUserRegistrationPieChart, #refreshPaymentMethodChart').on('click', function(e) {
+                            e.preventDefault();
 
-                Swal.fire({
-                    title: 'Refreshing Data...',
-                    text: 'Please wait while we update the chart data.',
-                    allowOutsideClick: false,
-                    didOpen: () => {
-                        Swal.showLoading();
-                        // Reload the page to refresh the data
-                        location.reload();
-                    }
-                });
-            });
-
-            // Handle cron job actions
-            $('#runCronNow').on('click', function (e) {
-                e.preventDefault();
-
-                Swal.fire({
-                    title: 'Run Automated Tasks',
-                    text: 'This will execute all scheduled tasks now. Continue?',
-                    icon: 'question',
-                    showCancelButton: true,
-                    confirmButtonText: 'Yes, Run Now',
-                    cancelButtonText: 'Cancel'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        Swal.fire({
-                            title: 'Running Tasks...',
-                            text: 'Please wait while the tasks are being executed.',
-                            allowOutsideClick: false,
-                            didOpen: () => {
-                                Swal.showLoading();
-
-                                // Make AJAX call to run cron jobs
-                                $.ajax({
-                                    url: '<?php echo base_url("cron/master_cron"); ?>?token=8c6c7cf9698390d2f9e9b0189ff3434d',
-                                    type: 'GET',
-                                    success: function (response) {
-                                        Swal.fire({
-                                            title: 'Tasks Completed',
-                                            text: 'All automated tasks have been executed successfully.',
-                                            icon: 'success',
-                                            confirmButtonText: 'Reload Page'
-                                        }).then(() => {
-                                            location.reload();
-                                        });
-                                    },
-                                    error: function () {
-                                        Swal.fire({
-                                            title: 'Error',
-                                            text: 'There was an error running the tasks. Please check the logs.',
-                                            icon: 'error'
-                                        });
-                                    }
-                                });
-                            }
+                            Swal.fire({
+                                title: 'Refreshing Data...',
+                                text: 'Please wait while we update the chart data.',
+                                allowOutsideClick: false,
+                                didOpen: () => {
+                                    Swal.showLoading();
+                                    // Reload the page to refresh the data
+                                    location.reload();
+                                }
+                            });
                         });
-                    }
-                });
-            });
 
-            $('#viewCronLogs').on('click', function (e) {
-                e.preventDefault();
+                        // Handle cron job actions
+                        $('#runCronNow').on('click', function(e) {
+                            e.preventDefault();
 
-                // Show modal with logs
-                Swal.fire({
-                    title: 'Automated Task Logs',
-                    html: '<div style="max-height: 400px; overflow-y: auto;"><pre style="text-align: left; white-space: pre-wrap;">' +
-                        <?php echo json_encode(htmlspecialchars($latest_cron_log)); ?> +
-                        '</pre></div>',
-                    width: '80%',
-                    confirmButtonText: 'Close'
-                });
-            });
+                            Swal.fire({
+                                title: 'Run Automated Tasks',
+                                text: 'This will execute all scheduled tasks now. Continue?',
+                                icon: 'question',
+                                showCancelButton: true,
+                                confirmButtonText: 'Yes, Run Now',
+                                cancelButtonText: 'Cancel'
+                            }).then((result) => {
+                                if (result.isConfirmed) {
+                                    Swal.fire({
+                                        title: 'Running Tasks...',
+                                        text: 'Please wait while the tasks are being executed.',
+                                        allowOutsideClick: false,
+                                        didOpen: () => {
+                                            Swal.showLoading();
 
-            $('#setupCronHelp').on('click', function (e) {
-                e.preventDefault();
+                                            // Make AJAX call to run cron jobs
+                                            $.ajax({
+                                                url: '<?php echo base_url("cron/master_cron"); ?>?token=8c6c7cf9698390d2f9e9b0189ff3434d',
+                                                type: 'GET',
+                                                success: function(response) {
+                                                    Swal.fire({
+                                                        title: 'Tasks Completed',
+                                                        text: 'All automated tasks have been executed successfully.',
+                                                        icon: 'success',
+                                                        confirmButtonText: 'Reload Page'
+                                                    }).then(() => {
+                                                        location.reload();
+                                                    });
+                                                },
+                                                error: function() {
+                                                    Swal.fire({
+                                                        title: 'Error',
+                                                        text: 'There was an error running the tasks. Please check the logs.',
+                                                        icon: 'error'
+                                                    });
+                                                }
+                                            });
+                                        }
+                                    });
+                                }
+                            });
+                        });
 
-                // Show setup help
-                Swal.fire({
-                    title: 'Cron Job Setup Help',
-                    html: `
+                        $('#viewCronLogs').on('click', function(e) {
+                            e.preventDefault();
+
+                            // Show modal with logs
+                            Swal.fire({
+                                title: 'Automated Task Logs',
+                                html: '<div style="max-height: 400px; overflow-y: auto;"><pre style="text-align: left; white-space: pre-wrap;">' +
+                                    <?php echo json_encode(htmlspecialchars($latest_cron_log)); ?> +
+                                    '</pre></div>',
+                                width: '80%',
+                                confirmButtonText: 'Close'
+                            });
+                        });
+
+                        $('#setupCronHelp').on('click', function(e) {
+                            e.preventDefault();
+
+                            // Show setup help
+                            Swal.fire({
+                                title: 'Cron Job Setup Help',
+                                html: `
                         <div style="text-align: left;">
                             <p>To set up the automated tasks in your shared hosting environment:</p>
                             <ol>
@@ -1189,44 +1189,44 @@
                             <p><a href="<?php echo base_url('crontest'); ?>" class="btn btn-primary btn-sm mt-2">Visit Cron Testing Area</a></p>
                         </div>
                     `,
-                    width: '80%',
-                    confirmButtonText: 'Got it!'
-                });
-            });
-        });
-    </script>
+                                width: '80%',
+                                confirmButtonText: 'Got it!'
+                            });
+                        });
+                    });
+                </script>
 
-    <script>
-        $(document).ready(function() {
-            // Copy cron command to clipboard
-            $('#copyCronCommand').on('click', function(e) {
-                e.preventDefault();
-                const command = $('#fullCronCommand').text();
+                <script>
+                    $(document).ready(function() {
+                        // Copy cron command to clipboard
+                        $('#copyCronCommand').on('click', function(e) {
+                            e.preventDefault();
+                            const command = $('#fullCronCommand').text();
 
-                // Create a temporary textarea element
-                const textarea = document.createElement('textarea');
-                textarea.value = command;
-                document.body.appendChild(textarea);
+                            // Create a temporary textarea element
+                            const textarea = document.createElement('textarea');
+                            textarea.value = command;
+                            document.body.appendChild(textarea);
 
-                // Select and copy the text
-                textarea.select();
-                document.execCommand('copy');
+                            // Select and copy the text
+                            textarea.select();
+                            document.execCommand('copy');
 
-                // Remove the textarea
-                document.body.removeChild(textarea);
+                            // Remove the textarea
+                            document.body.removeChild(textarea);
 
-                // Show a success message
-                alert('Cron command copied to clipboard!');
-            });
+                            // Show a success message
+                            alert('Cron command copied to clipboard!');
+                        });
 
-            // Delete log with confirmation
-            $('.delete-log').on('click', function() {
-                const logId = $(this).data('id');
-                if (confirm('Are you sure you want to delete log #' + logId + '? This action cannot be undone.')) {
-                    window.location.href = '<?php echo base_url('crontest/delete_log/'); ?>' + logId;
-                }
-            });
-        });
-    </script>
+                        // Delete log with confirmation
+                        $('.delete-log').on('click', function() {
+                            const logId = $(this).data('id');
+                            if (confirm('Are you sure you want to delete log #' + logId + '? This action cannot be undone.')) {
+                                window.location.href = '<?php echo base_url('crontest/delete_log/'); ?>' + logId;
+                            }
+                        });
+                    });
+                </script>
 
-<?php end_js(); ?>
+                <?php end_js(); ?>

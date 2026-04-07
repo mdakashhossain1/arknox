@@ -1,34 +1,7 @@
-<?php
+﻿<?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
-    <meta charset="UTF-8">
-    <title><?php echo htmlspecialchars($title); ?></title>
-    <?php $this->load->view('admin/adminheadertop') ?>
-
-    <!-- Stylesheets -->
-    <link
-        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
-        rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"
-        type="text/css">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
-</head>
-
-<body id="page-top">
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-
-                <div class="container-fluid">
                     <h1 class="h3 mb-4 text-gray-800">Submit a New Message</h1>
 
                     <!-- Message Submission Form -->
@@ -54,10 +27,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                             </form>
                         </div>
                     </div>
-                </div>
 
                 <!-- Messages DataTable -->
-                <div class="container-fluid">
                     <h1 class="h3 mb-4 text-gray-800">See All Messages</h1>
                     <div class="card shadow mb-4">
                         <div class="card-header py-3">
@@ -65,7 +36,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table id="messagesTable" class="table table-bordered" width="100%" cellspacing="0">
+                                <table id="messagesTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
                                     <thead>
                                         <tr>
                                             <th>ID</th>
@@ -82,7 +53,6 @@ defined('BASEPATH') or exit('No direct script access allowed');
                             </div>
                         </div>
                     </div>
-                </div>
 
                 <!-- Edit Message Modal -->
                 <div class="modal fade" id="editMessageModal" tabindex="-1" role="dialog"
@@ -109,26 +79,11 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                     <button type="submit" class="btn btn-primary">Save Changes</button>
                                 </div>
                             </form>
-                        </div>
-                    </div>
-                </div>
+                        </div><!-- /.modal-content -->
+                    </div><!-- /.modal-dialog -->
+                </div><!-- /.modal -->
 
-            </div>
-
-            <?php $this->load->view('admin/footer'); ?>
-        </div>
-    </div>
-
-    <!-- JavaScript Imports -->
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
-
+<?php start_js(); ?>
     <script>
         $(document).ready(function () {
             // Initialize DataTable with AJAX data source
@@ -311,9 +266,4 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 
     </script>
-
-    <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-</body>
-
-</html>
+<?php end_js(); ?>

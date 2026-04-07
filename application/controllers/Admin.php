@@ -62,10 +62,10 @@ class Admin extends CI_Controller
         // Fetch data from the model
         $data['users'] = $this->User_model->get_all_users();
         $data['title'] = 'All users';
-        $this->load->view('admin/users', $data);
+        $this->_render('admin/users', $data);
     }
 
-    // ----------------- get user details for editing ----------------
+    // ----------------- get user details (JSON — kept for any other callers) ----------------
     public function get_user_details($id)
     {
         $user = $this->User_model->get_user_by_id_full($id);
@@ -74,6 +74,17 @@ class Admin extends CI_Controller
         } else {
             echo json_encode(['status' => 'error', 'message' => 'User not found']);
         }
+    }
+
+    // ----------------- get user edit form (HTML partial for htmx) ----------------
+    public function get_user_form($id)
+    {
+        $user = $this->User_model->get_user_by_id_full($id);
+        if (!$user) {
+            echo '<div class="p-8 text-center text-error"><i class="fas fa-exclamation-circle mr-2"></i>User not found.</div>';
+            return;
+        }
+        $this->load->view('admin/partials/user_edit_form', ['user' => (object) $user]);
     }
 
     // ----------------- update user ----------------
@@ -199,11 +210,23 @@ class Admin extends CI_Controller
         if (!empty($data)) {
             $result = $this->User_model->update_user_by_id($id, $data);
             if ($result) {
+                if ($this->input->server('HTTP_HX_REQUEST')) {
+                    header('HX-Redirect: ' . base_url('admin/users'));
+                    exit;
+                }
                 echo json_encode(['status' => 'success', 'message' => 'User updated successfully']);
             } else {
+                if ($this->input->server('HTTP_HX_REQUEST')) {
+                    echo '<div class="p-6 text-center text-error"><i class="fas fa-exclamation-circle mr-2"></i>Failed to update user. Please try again.</div>';
+                    return;
+                }
                 echo json_encode(['status' => 'error', 'message' => 'Failed to update user']);
             }
         } else {
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                header('HX-Redirect: ' . base_url('admin/users'));
+                exit;
+            }
             echo json_encode(['status' => 'error', 'message' => 'No data to update']);
         }
     }
@@ -213,6 +236,10 @@ class Admin extends CI_Controller
     {
         $result = $this->User_model->delete_user_by_id($id);
         if ($result) {
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                // Empty response — htmx removes the target row from the DOM
+                exit;
+            }
             echo json_encode(['status' => 'success', 'message' => 'User deleted successfully']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'Failed to delete user']);
@@ -250,6 +277,10 @@ class Admin extends CI_Controller
         $result = $this->User_model->update_user_by_id($id, $data);
 
         if ($result) {
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                header('HX-Redirect: ' . base_url('admin/users'));
+                exit;
+            }
             echo json_encode(['status' => 'success', 'message' => 'KYC document deleted successfully']);
         } else {
             echo json_encode(['status' => 'error', 'message' => 'Failed to update user record']);
@@ -275,7 +306,7 @@ class Admin extends CI_Controller
             $data['selected_user_id'] = $user_id;
         }
 
-        $this->load->view('admin/startnew', $data);
+        $this->_render('admin/startnew', $data);
     }
 
     public function save_project_order()
@@ -319,7 +350,7 @@ class Admin extends CI_Controller
         $payment_amounts = $this->input->post('payment_amounts');
 
 
-        foreach ($paymentDates as $index => $paymentDate) {
+        foreach ((array) $paymentDates as $index => $paymentDate) {
             $amount = $payment_amounts[$index] ?? 0;
 
             // Simplified payment data - amount is stored as entered by admin
@@ -343,6 +374,10 @@ class Admin extends CI_Controller
         // Send project creation notification email
         $this->send_project_creation_email($projectOrderId, $user_id);
 
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            header('HX-Redirect: ' . base_url('admin/start_new_project'));
+            exit;
+        }
         echo json_encode(['status' => 'success']);
     }
 
@@ -466,7 +501,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Email Template Testing';
         $data['email_templates'] = $this->get_available_email_templates();
-        $this->load->view('admin/email_testing', $data);
+        $this->_render('admin/email_testing', $data);
     }
 
     /**
@@ -969,6 +1004,17 @@ class Admin extends CI_Controller
 
         $user = $this->ProjectOrderModel->get_user_by_username($username);
 
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($user) {
+                echo '<input type="hidden" name="user_id" value="' . (int) $user->id . '">'
+                   . '<span class="text-xs text-success"><i class="fas fa-check mr-1"></i>Found: ' . htmlspecialchars($user->username ?? $username) . ' (ID: ' . (int) $user->id . ')</span>';
+            } else {
+                echo '<input type="hidden" name="user_id" value="">'
+                   . '<span class="text-xs text-error"><i class="fas fa-times mr-1"></i>User not found</span>';
+            }
+            return;
+        }
+
         if ($user) {
             echo json_encode(['status' => 'success', 'user_id' => $user->id]);
         } else {
@@ -989,7 +1035,7 @@ class Admin extends CI_Controller
 
         // Load the Send Message view and pass the data
         $data['title'] = 'Send Message';
-        $this->load->view('admin/view_message', $data);
+        $this->_render('admin/view_message', $data);
     }
 
 
@@ -998,6 +1044,17 @@ class Admin extends CI_Controller
     {
         $project = $this->ProjectOrderModel->getProjectById($project_id);
         echo json_encode($project); // Send project data as JSON
+    }
+
+    // ----------------- get project edit form (HTML partial for htmx) ----------------
+    public function get_project_form($id)
+    {
+        $project = $this->ProjectOrderModel->getProjectById($id);
+        if (!$project) {
+            echo '<div class="p-8 text-center text-error"><i class="fas fa-exclamation-circle mr-2"></i>Project not found.</div>';
+            return;
+        }
+        $this->load->view('admin/partials/project_edit_form', ['project' => (object) $project]);
     }
 
     /**
@@ -1034,7 +1091,16 @@ class Admin extends CI_Controller
 
         $existingProject = $this->ProjectOrderModel->getProjectById($projectId); // Fetch existing project data
 
+        // Clean price — strip any commas the user may have typed
+        $projectData['project_price'] = preg_replace('/[^0-9.]/', '', $projectData['project_price']);
+
         $this->ProjectOrderModel->updateProjectOrder($projectId, $projectData);
+
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $return = $this->input->server('HTTP_HX_CURRENT_URL') ?: base_url('admin/active_projects');
+            header('HX-Redirect: ' . $return);
+            exit;
+        }
         $this->session->set_flashdata('success', 'Project updated successfully.');
         redirect('admin/start_new_project');
     }
@@ -1049,6 +1115,9 @@ class Admin extends CI_Controller
         // Delete the project record from the database
         $this->ProjectOrderModel->deleteProject($projectId);
 
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            exit; // Empty response — htmx removes the target row
+        }
         echo json_encode(['status' => 'success']);
     }
 
@@ -1149,7 +1218,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Active Project';
         $data['projects'] = $this->ProjectOrderModel->get_active_projects();
-        $this->load->view('admin/activeprojects', $data);
+        $this->_render('admin/activeprojects', $data);
     }
 
     // ---------------- completed project ----------------//
@@ -1158,7 +1227,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Competed Project';
         $data['projects'] = $this->ProjectOrderModel->get_completed_projects();
-        $this->load->view('admin/competed_projects', $data);
+        $this->_render('admin/competed_projects', $data);
     }
 
     // ---------------- hold project ----------------//
@@ -1167,7 +1236,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Hold Project';
         $data['projects'] = $this->ProjectOrderModel->get_hold_projects();
-        $this->load->view('admin/hold_projects', $data);
+        $this->_render('admin/hold_projects', $data);
     }
 
     // ------------------ faq ------------------//
@@ -1175,7 +1244,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Faq';
         $data['faqs'] = $this->Faq_model->get_all_faqs();
-        $this->load->view('admin/faq', $data);
+        $this->_render('admin/faq', $data);
     }
 
     public function add_faq()
@@ -1185,23 +1254,47 @@ class Admin extends CI_Controller
             'answer' => $this->input->post('answer')
         ];
         $result = $this->Faq_model->add_faq($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/faq')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to add FAQ.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
+    }
+
+    public function faq_add_form()
+    {
+        $this->load->view('admin/partials/faq_add_form');
+    }
+
+    public function faq_edit_form($id)
+    {
+        $data['faq'] = $this->Faq_model->get_faq_by_id($id);
+        $this->load->view('admin/partials/faq_edit_form', $data);
     }
 
     public function delete_faq($id)
     {
         $result = $this->Faq_model->delete_faq($id);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200); exit;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
-    public function update_faq()
+    public function update_faq($id = null)
     {
-        $id = $this->input->post('id');
+        if (!$id) $id = $this->input->post('id');
         $data = [
             'question' => $this->input->post('question'),
             'answer' => $this->input->post('answer')
         ];
         $result = $this->Faq_model->update_faq($id, $data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/faq')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to update FAQ.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -1211,7 +1304,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Arknox | testimonials';
         $this->load->model('Testimonial_model');
         $data['testimonials'] = $this->Testimonial_model->get_testimonialss();
-        $this->load->view('admin/testimonials', $data);
+        $this->_render('admin/testimonials', $data);
     }
 
     public function add_testimonial()
@@ -1219,14 +1312,37 @@ class Admin extends CI_Controller
         $data = $this->input->post();
         $this->load->model('Testimonial_model');
         $result = $this->Testimonial_model->add_testimonial($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/testimonials')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to add testimonial.</div>';
+            return;
+        }
         echo json_encode($result ? ['status' => 'success'] : ['status' => 'error', 'message' => 'Failed to add testimonial']);
     }
 
-    public function update_testimonial()
+    public function testimonial_add_form()
+    {
+        $this->load->view('admin/partials/testimonial_add_form');
+    }
+
+    public function testimonial_edit_form($id)
+    {
+        $this->load->model('Testimonial_model');
+        $data['testimonial'] = $this->Testimonial_model->get_testimonial_by_id($id);
+        $this->load->view('admin/partials/testimonial_edit_form', $data);
+    }
+
+    public function update_testimonial($id = null)
     {
         $data = $this->input->post();
         $this->load->model('Testimonial_model');
+        if ($id) $data['id'] = $id;
         $result = $this->Testimonial_model->update_testimonial($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/testimonials')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to update testimonial.</div>';
+            return;
+        }
         echo json_encode($result ? ['status' => 'success'] : ['status' => 'error', 'message' => 'Failed to update testimonial']);
     }
 
@@ -1234,6 +1350,9 @@ class Admin extends CI_Controller
     {
         $this->load->model('Testimonial_model');
         $result = $this->Testimonial_model->delete_testimonial($id);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200); exit;
+        }
         echo json_encode($result ? ['status' => 'success'] : ['status' => 'error', 'message' => 'Failed to delete testimonial']);
     }
 
@@ -1243,7 +1362,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Arknox | Header';
         $this->load->model('Head_code_model');
         $data['head_code'] = $this->Head_code_model->get_head_code();
-        $this->load->view('admin/header', $data);
+        $this->_render('admin/header', $data);
     }
 
     public function save_head_code()
@@ -1261,7 +1380,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Arknox | footer add';
         $this->load->model('Footer_code_model');
         $data['footer_code'] = $this->Footer_code_model->get_footer_code();
-        $this->load->view('admin/footeradd', $data);
+        $this->_render('admin/footeradd', $data);
     }
 
     public function save_footer_code()
@@ -1279,7 +1398,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Arknox | json add';
         $this->load->model('Json_code_model');
         $data['json_code'] = $this->Json_code_model->get_json_code();
-        $this->load->view('admin/jsonadd', $data);
+        $this->_render('admin/jsonadd', $data);
     }
 
     public function save_json_code()
@@ -1298,7 +1417,7 @@ class Admin extends CI_Controller
         $file_path = FCPATH . 'sitemap.xml';
         $data['sitemap_content'] = file_exists($file_path) ? file_get_contents($file_path) : '';
         $data['title'] = 'Arknox | Sitemap';
-        $this->load->view('admin/sitemap', $data);
+        $this->_render('admin/sitemap', $data);
     }
 
     public function save_sitemap()
@@ -1351,7 +1470,7 @@ class Admin extends CI_Controller
         $data['robots_content'] = file_exists($file_path) ? file_get_contents($file_path) : '';
 
         // Load the view
-        $this->load->view('admin/robots', $data);
+        $this->_render('admin/robots', $data);
     }
 
     public function save_robots()
@@ -1371,7 +1490,7 @@ class Admin extends CI_Controller
     public function see_all_messages()
     {
         $data['title'] = 'Arknox | see all messages';
-        $this->load->view('admin/see_all_messages', $data);
+        $this->_render('admin/see_all_messages', $data);
     }
 
     public function get_messages()
@@ -1421,7 +1540,7 @@ class Admin extends CI_Controller
     public function see_all_new_messages()
     {
         $data['title'] = 'Arknox | see all new messages';
-        $this->load->view('admin/see_all_new_messages', $data);
+        $this->_render('admin/see_all_new_messages', $data);
     }
 
     public function get_new_messages()
@@ -1435,7 +1554,7 @@ class Admin extends CI_Controller
     public function see_all_unseen_messages()
     {
         $data['title'] = 'Arknox | Unseen messages';
-        $this->load->view('admin/see_all_unseen_messages', $data);
+        $this->_render('admin/see_all_unseen_messages', $data);
     }
 
     public function get_unseen_messages()
@@ -1498,7 +1617,7 @@ class Admin extends CI_Controller
     public function see_all_seen_messages()
     {
         $data['title'] = 'Arknox | Seen messages';
-        $this->load->view('admin/see_all_seen_messages', $data);
+        $this->_render('admin/see_all_seen_messages', $data);
     }
 
     public function get_seen_messages()
@@ -1568,20 +1687,21 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Portfolio Projects';
         $data['projects'] = $this->Portfolio_model->get_all_projects();
-        $this->load->view('admin/portfolio_projects', $data);
+        $this->_render('admin/portfolio_projects', $data);
     }
 
     public function add_portfolio_project()
     {
         $data['title'] = 'Add Portfolio Project';
-        $this->load->view('admin/add_portfolio_project', $data);
+        $this->_render('admin/add_portfolio_project', $data);
     }
 
     public function save_portfolio_project()
     {
         // Check if files were uploaded
         if (!isset($_FILES['project_images']) || empty($_FILES['project_images']['name'][0])) {
-            echo json_encode(['status' => 'error', 'message' => 'Please select at least one image']);
+            $this->session->set_flashdata('error', 'Please select at least one image.');
+            redirect('admin/add_portfolio_project');
             return;
         }
 
@@ -1599,7 +1719,8 @@ class Admin extends CI_Controller
         $project_id = $this->Portfolio_model->insert_project($project_data);
 
         if (!$project_id) {
-            echo json_encode(['status' => 'error', 'message' => 'Failed to add project']);
+            $this->session->set_flashdata('error', 'Failed to add project.');
+            redirect('admin/add_portfolio_project');
             return;
         }
 
@@ -1654,16 +1775,12 @@ class Admin extends CI_Controller
         if (empty($uploaded_files)) {
             // Delete the project since no images were uploaded
             $this->Portfolio_model->delete_project($project_id);
-            echo json_encode(['status' => 'error', 'message' => 'Failed to upload any images: ' . implode(', ', $upload_errors)]);
+            $this->session->set_flashdata('error', 'Failed to upload any images: ' . implode(', ', $upload_errors));
+            redirect('admin/add_portfolio_project');
             return;
         }
 
-        // Return success response
-        echo json_encode([
-            'status' => 'success',
-            'message' => 'Project added successfully with ' . count($uploaded_files) . ' images',
-            'errors' => $upload_errors // Include any errors that occurred during upload
-        ]);
+        redirect('admin/portfolio_projects');
     }
 
     public function edit_portfolio_project($id)
@@ -1675,7 +1792,7 @@ class Admin extends CI_Controller
             redirect('admin/portfolio_projects');
         }
 
-        $this->load->view('admin/edit_portfolio_project', $data);
+        $this->_render('admin/edit_portfolio_project', $data);
     }
 
     public function update_portfolio_project()
@@ -1684,7 +1801,8 @@ class Admin extends CI_Controller
         $project = $this->Portfolio_model->get_project_by_id($project_id);
 
         if (empty($project)) {
-            echo json_encode(['status' => 'error', 'message' => 'Project not found']);
+            $this->session->set_flashdata('error', 'Project not found.');
+            redirect('admin/portfolio_projects');
             return;
         }
 
@@ -1749,7 +1867,8 @@ class Admin extends CI_Controller
             }
         }
 
-        echo json_encode(['status' => 'success', 'message' => 'Project updated successfully']);
+        $this->session->set_flashdata('success', 'Project updated successfully.');
+        redirect('admin/edit_portfolio_project/' . $project_id);
     }
 
     public function set_primary_image()
@@ -1758,19 +1877,27 @@ class Admin extends CI_Controller
         $project_id = $this->input->post('project_id');
 
         if (!$image_id || !$project_id) {
-            echo json_encode(['status' => 'error', 'message' => 'Invalid request']);
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                $this->output->set_status_header(422);
+                echo '<span class="text-red-500 text-xs">Invalid request</span>';
+                exit;
+            }
             return;
         }
 
         $this->Portfolio_model->set_primary_image($image_id, $project_id);
-        echo json_encode(['status' => 'success', 'message' => 'Primary image updated']);
+
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            header('HX-Redirect: ' . base_url('admin/edit_portfolio_project/' . $project_id));
+            exit;
+        }
     }
 
     public function delete_project_image($image_id)
     {
         if (!$image_id) {
-            echo json_encode(['status' => 'error', 'message' => 'Invalid image ID']);
-            return;
+            $this->output->set_status_header(422);
+            exit;
         }
 
         // Get image details
@@ -1778,8 +1905,8 @@ class Admin extends CI_Controller
         $image = $this->db->get('portfolio_project_images')->row_array();
 
         if (!$image) {
-            echo json_encode(['status' => 'error', 'message' => 'Image not found']);
-            return;
+            $this->output->set_status_header(422);
+            exit;
         }
 
         // Delete the image file
@@ -1801,7 +1928,10 @@ class Admin extends CI_Controller
             }
         }
 
-        echo json_encode(['status' => 'success', 'message' => 'Image deleted successfully']);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200);
+            exit;
+        }
     }
 
     public function delete_portfolio_project($id)
@@ -1843,7 +1973,7 @@ class Admin extends CI_Controller
         $data['payment_reminder_settings'] = $this->Settings_model->get_payment_reminder_settings();
         $data['turnstile_settings'] = $this->Settings_model->get_turnstile_settings();
         $data['social_media_settings'] = $this->Settings_model->get_social_media_settings();
-        $this->load->view('admin/general_setting_admin', $data);
+        $this->_render('admin/general_setting_admin', $data);
     }
 
     /**
@@ -2190,7 +2320,7 @@ class Admin extends CI_Controller
     public function add_admin_view()
     {
         $data['title'] = 'Arknox | Add Admin';
-        $this->load->view('admin/add_admin_view', $data);
+        $this->_render('admin/add_admin_view', $data);
     }
 
     //------------------- get the admin settings ----------------//
@@ -2401,7 +2531,7 @@ class Admin extends CI_Controller
     public function add_employee_view()
     {
         $data['title'] = 'Arknox | Add Employee';
-        $this->load->view('admin/add_employee', $data);
+        $this->_render('admin/add_employee', $data);
     }
 
     // Main employee management page (handles both GET and POST)
@@ -2449,7 +2579,7 @@ class Admin extends CI_Controller
         } else {
             // GET request - show the employee management page
             $data['title'] = 'Arknox | Employee Management';
-            $this->load->view('admin/add_employee', $data);
+            $this->_render('admin/add_employee', $data);
         }
     }
 
@@ -2514,7 +2644,7 @@ class Admin extends CI_Controller
     public function pending_payments()
     {
         $data['title'] = 'Pending Payments';
-        $this->load->view('admin/pending_payments', $data);
+        $this->_render('admin/pending_payments', $data);
     }
 
     /**
@@ -2571,7 +2701,7 @@ class Admin extends CI_Controller
     public function rejected_payment()
     {
         $data['title'] = 'Rejected Payments';
-        $this->load->view('admin/rejected_payments', $data);
+        $this->_render('admin/rejected_payments', $data);
     }
 
     /**
@@ -2591,7 +2721,7 @@ class Admin extends CI_Controller
     public function success_payment()
     {
         $data['title'] = 'Success Payments';
-        $this->load->view('admin/success_payments', $data);
+        $this->_render('admin/success_payments', $data);
     }
     /**
      * Get All Success Payments
@@ -2608,7 +2738,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Offline Payment Settings';
         $data['settings'] = $this->Admin_model->get_offline_payment_settings();
-        $this->load->view('admin/offline_payment_settings', $data);
+        $this->_render('admin/offline_payment_settings', $data);
     }
     /**
      * Update Offline Payment Settings
@@ -2726,7 +2856,7 @@ class Admin extends CI_Controller
     public function payment_pending()
     {
         $data['title'] = 'All Pending Payments';
-        $this->load->view('admin/payment_pending', $data);
+        $this->_render('admin/payment_pending', $data);
     }
 
     /**
@@ -2777,7 +2907,7 @@ class Admin extends CI_Controller
     public function payment_completed()
     {
         $data['title'] = 'All Completed Payments';
-        $this->load->view('admin/payment_completed', $data);
+        $this->_render('admin/payment_completed', $data);
     }
 
     /**
@@ -2799,7 +2929,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Blog Posts Management';
         $data['posts'] = $this->Blog_model->get_all_posts();
-        $this->load->view('admin/blog_posts', $data);
+        $this->_render('admin/blog_posts', $data);
     }
 
     /**
@@ -2810,7 +2940,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Add New Blog Post';
         $data['categories'] = $this->Blog_model->get_all_categories();
         $data['tags'] = $this->Blog_model->get_all_tags();
-        $this->load->view('admin/add_blog_post', $data);
+        $this->_render('admin/add_blog_post', $data);
     }
 
     /**
@@ -2851,7 +2981,8 @@ class Admin extends CI_Controller
                 $upload_data = $this->upload->data();
                 $post_data['featured_image'] = $upload_data['file_name'];
             } else {
-                echo json_encode(['status' => 'error', 'message' => $this->upload->display_errors()]);
+                $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+                redirect('admin/add_blog_post');
                 return;
             }
         }
@@ -2868,13 +2999,14 @@ class Admin extends CI_Controller
             // Update sitemap if post is published
             if ($post_data['status'] === 'published') {
                 $this->load->library('sitemap_manager');
-                $post_data['id'] = $post_id; // Add the post ID for sitemap management
+                $post_data['id'] = $post_id;
                 $this->sitemap_manager->add_blog_post($post_data);
             }
 
-            echo json_encode(['status' => 'success', 'message' => 'Blog post created successfully']);
+            redirect('admin/blog_posts');
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'Failed to create blog post']);
+            $this->session->set_flashdata('error', 'Failed to create blog post. Please try again.');
+            redirect('admin/add_blog_post');
         }
     }
 
@@ -2895,7 +3027,7 @@ class Admin extends CI_Controller
         $data['tags'] = $this->Blog_model->get_all_tags();
         $data['post_tags'] = array_column($data['post']['tags'], 'id');
 
-        $this->load->view('admin/edit_blog_post', $data);
+        $this->_render('admin/edit_blog_post', $data);
     }
 
     /**
@@ -2941,7 +3073,8 @@ class Admin extends CI_Controller
                 $upload_data = $this->upload->data();
                 $post_data['featured_image'] = $upload_data['file_name'];
             } else {
-                echo json_encode(['status' => 'error', 'message' => $this->upload->display_errors()]);
+                $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+                redirect('admin/edit_blog_post/' . $id);
                 return;
             }
         }
@@ -2963,13 +3096,15 @@ class Admin extends CI_Controller
                 $new_post_data['id'] = $id;
                 $this->sitemap_manager->update_blog_post($old_post, $new_post_data);
 
-                echo json_encode(['status' => 'success', 'message' => 'Blog post updated successfully']);
+                redirect('admin/blog_posts');
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'Failed to update blog post. Please check the data and try again.']);
+                $this->session->set_flashdata('error', 'Failed to update blog post. Please check the data and try again.');
+                redirect('admin/edit_blog_post/' . $id);
             }
         } catch (Exception $e) {
             log_message('error', 'Admin update_blog_post exception: ' . $e->getMessage());
-            echo json_encode(['status' => 'error', 'message' => 'An unexpected error occurred while updating the blog post.']);
+            $this->session->set_flashdata('error', 'An unexpected error occurred while updating the blog post.');
+            redirect('admin/edit_blog_post/' . $id);
         }
     }
 
@@ -3055,7 +3190,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Blog Categories Management';
         $data['categories'] = $this->Blog_model->get_all_categories();
-        $this->load->view('admin/blog_categories', $data);
+        $this->_render('admin/blog_categories', $data);
     }
 
     /**
@@ -3070,7 +3205,23 @@ class Admin extends CI_Controller
         ];
 
         $result = $this->Blog_model->create_category($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/blog_categories')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to add category.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
+    }
+
+    public function blog_category_add_form()
+    {
+        $this->load->view('admin/partials/blog_category_add_form');
+    }
+
+    public function blog_category_edit_form($id)
+    {
+        $data['category'] = $this->Blog_model->get_category_by_id($id);
+        $this->load->view('admin/partials/blog_category_edit_form', $data);
     }
 
     /**
@@ -3085,6 +3236,11 @@ class Admin extends CI_Controller
         ];
 
         $result = $this->Blog_model->update_category($id, $data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/blog_categories')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to update category.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3094,6 +3250,9 @@ class Admin extends CI_Controller
     public function delete_blog_category($id)
     {
         $result = $this->Blog_model->delete_category($id);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200); exit;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3106,7 +3265,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Blog Tags Management';
         $data['tags'] = $this->Blog_model->get_all_tags();
-        $this->load->view('admin/blog_tags', $data);
+        $this->_render('admin/blog_tags', $data);
     }
 
     /**
@@ -3120,7 +3279,23 @@ class Admin extends CI_Controller
         ];
 
         $result = $this->Blog_model->create_tag($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/blog_tags')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to add tag.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
+    }
+
+    public function blog_tag_add_form()
+    {
+        $this->load->view('admin/partials/blog_tag_add_form');
+    }
+
+    public function blog_tag_edit_form($id)
+    {
+        $data['tag'] = $this->Blog_model->get_tag_by_id($id);
+        $this->load->view('admin/partials/blog_tag_edit_form', $data);
     }
 
     /**
@@ -3134,6 +3309,11 @@ class Admin extends CI_Controller
         ];
 
         $result = $this->Blog_model->update_tag($id, $data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/blog_tags')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to update tag.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3143,6 +3323,9 @@ class Admin extends CI_Controller
     public function delete_blog_tag($id)
     {
         $result = $this->Blog_model->delete_tag($id);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200); exit;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3156,7 +3339,7 @@ class Admin extends CI_Controller
         $data['title'] = 'Store Products Management';
         $data['products'] = $this->Store_model->get_all_products();
         $data['categories'] = $this->Store_model->get_all_categories();
-        $this->load->view('admin/store_products', $data);
+        $this->_render('admin/store_products', $data);
     }
 
     /**
@@ -3166,7 +3349,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Add New Product';
         $data['categories'] = $this->Store_model->get_all_categories();
-        $this->load->view('admin/add_store_product', $data);
+        $this->_render('admin/add_store_product', $data);
     }
 
     /**
@@ -3174,7 +3357,6 @@ class Admin extends CI_Controller
      */
     public function save_store_product()
     {
-        $this->output->set_content_type('application/json');
 
         $product_data = [
             'title' => $this->input->post('title'),
@@ -3213,7 +3395,8 @@ class Admin extends CI_Controller
                 $upload_data = $this->upload->data();
                 $product_data['featured_image'] = $upload_data['file_name'];
             } else {
-                echo json_encode(['status' => 'error', 'message' => $this->upload->display_errors()]);
+                $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+                redirect('admin/add_store_product');
                 return;
             }
         }
@@ -3274,9 +3457,10 @@ class Admin extends CI_Controller
             // Handle product files (both upload and URL)
             $this->_handle_product_files($product_id);
 
-            echo json_encode(['status' => 'success', 'message' => 'Product created successfully', 'product_id' => $product_id]);
+            redirect('admin/store_products');
         } else {
-            echo json_encode(['status' => 'error', 'message' => 'Failed to create product']);
+            $this->session->set_flashdata('error', 'Failed to create product. Please try again.');
+            redirect('admin/add_store_product');
         }
     }
 
@@ -3294,7 +3478,7 @@ class Admin extends CI_Controller
             redirect('admin/store_products');
         }
 
-        $this->load->view('admin/edit_store_product', $data);
+        $this->_render('admin/edit_store_product', $data);
     }
 
     /**
@@ -3302,22 +3486,21 @@ class Admin extends CI_Controller
      */
     public function update_store_product($product_id = null)
     {
-        $this->output->set_content_type('application/json');
-
         // Get product ID from URL parameter or POST data
         if (!$product_id) {
             $product_id = $this->input->post('product_id');
         }
 
         if (!$product_id) {
-            echo json_encode(['status' => 'error', 'message' => 'Product ID is required']);
+            $this->session->set_flashdata('error', 'Product ID is required.');
+            redirect('admin/store_products');
             return;
         }
 
         $product = $this->Store_model->get_product_by_id($product_id);
 
         if (!$product) {
-            echo json_encode(['status' => 'error', 'message' => 'Product not found']);
+            redirect('admin/store_products');
             return;
         }
 
@@ -3363,7 +3546,8 @@ class Admin extends CI_Controller
                 $upload_data = $this->upload->data();
                 $product_data['featured_image'] = $upload_data['file_name'];
             } else {
-                echo json_encode(['status' => 'error', 'message' => $this->upload->display_errors()]);
+                $this->session->set_flashdata('error', strip_tags($this->upload->display_errors()));
+                redirect('admin/edit_store_product/' . $product_id);
                 return;
             }
         }
@@ -3434,13 +3618,15 @@ class Admin extends CI_Controller
                 // Handle product files (both upload and URL)
                 $this->_handle_product_files($product_id);
 
-                echo json_encode(['status' => 'success', 'message' => 'Product updated successfully']);
+                redirect('admin/store_products');
             } else {
-                echo json_encode(['status' => 'error', 'message' => 'Failed to update product. Please check the data and try again.']);
+                $this->session->set_flashdata('error', 'Failed to update product. Please check the data and try again.');
+                redirect('admin/edit_store_product/' . $product_id);
             }
         } catch (Exception $e) {
             log_message('error', 'Admin update_store_product exception: ' . $e->getMessage());
-            echo json_encode(['status' => 'error', 'message' => 'An unexpected error occurred while updating the product.']);
+            $this->session->set_flashdata('error', 'An unexpected error occurred while updating the product.');
+            redirect('admin/edit_store_product/' . $product_id);
         }
     }
 
@@ -3476,8 +3662,14 @@ class Admin extends CI_Controller
             }
 
             $result = $this->Store_model->delete_product($id);
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                $this->output->set_status_header(200); exit;
+            }
             echo json_encode(['status' => $result ? 'success' : 'error']);
         } else {
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                $this->output->set_status_header(404); exit;
+            }
             echo json_encode(['status' => 'error', 'message' => 'Product not found']);
         }
     }
@@ -3583,9 +3775,15 @@ class Admin extends CI_Controller
                 unlink(FCPATH . $file['file_path']);
             }
 
-            $result = $this->Store_model->delete_product_file($file_id);
-            echo json_encode(['status' => $result ? 'success' : 'error']);
+            $this->Store_model->delete_product_file($file_id);
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                $this->output->set_status_header(200); exit;
+            }
+            echo json_encode(['status' => 'success']);
         } else {
+            if ($this->input->server('HTTP_HX_REQUEST')) {
+                $this->output->set_status_header(404); exit;
+            }
             echo json_encode(['status' => 'error', 'message' => 'File not found']);
         }
     }
@@ -3597,7 +3795,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Store Categories Management';
         $data['categories'] = $this->Store_model->get_all_categories();
-        $this->load->view('admin/store_categories', $data);
+        $this->_render('admin/store_categories', $data);
     }
 
     /**
@@ -3613,7 +3811,23 @@ class Admin extends CI_Controller
 
         // Let the model handle slug generation
         $result = $this->Store_model->create_category($data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/store_categories')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to add category.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
+    }
+
+    public function store_category_add_form()
+    {
+        $this->load->view('admin/partials/store_category_add_form');
+    }
+
+    public function store_category_edit_form($id)
+    {
+        $data['category'] = $this->Store_model->get_category_by_id($id);
+        $this->load->view('admin/partials/store_category_edit_form', $data);
     }
 
     /**
@@ -3629,6 +3843,11 @@ class Admin extends CI_Controller
         ];
 
         $result = $this->Store_model->update_category($id, $data);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            if ($result) { header('HX-Redirect: ' . base_url('admin/store_categories')); exit; }
+            echo '<div class="alert alert-error text-sm rounded-lg mt-3"><i class="fas fa-circle-xmark mr-2"></i>Failed to update category.</div>';
+            return;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3638,6 +3857,9 @@ class Admin extends CI_Controller
     public function delete_store_category($id)
     {
         $result = $this->Store_model->delete_category($id);
+        if ($this->input->server('HTTP_HX_REQUEST')) {
+            $this->output->set_status_header(200); exit;
+        }
         echo json_encode(['status' => $result ? 'success' : 'error']);
     }
 
@@ -3648,7 +3870,7 @@ class Admin extends CI_Controller
     {
         $data['title'] = 'Store Orders Management';
         $data['orders'] = $this->Store_model->get_all_orders();
-        $this->load->view('admin/store_orders', $data);
+        $this->_render('admin/store_orders', $data);
     }
 
     /**
@@ -3795,7 +4017,7 @@ class Admin extends CI_Controller
         $data['product_files'] = $this->Store_model->get_product_files_enhanced($order['product_id']);
         $data['download_history'] = $this->Store_model->get_download_history($order['user_id'], $order['product_id']);
 
-        $this->load->view('admin/order_downloads', $data);
+        $this->_render('admin/order_downloads', $data);
     }
 
     /**
@@ -4081,6 +4303,9 @@ class Admin extends CI_Controller
                         unlink($file_path);
                     }
 
+                    if ($this->input->server('HTTP_HX_REQUEST')) {
+                        echo ''; exit;
+                    }
                     echo json_encode(['status' => 'success', 'message' => 'Gallery image removed successfully']);
                 } else {
                     echo json_encode(['status' => 'error', 'message' => 'Failed to update database']);
@@ -4097,3 +4322,5 @@ class Admin extends CI_Controller
 
 
 }
+
+

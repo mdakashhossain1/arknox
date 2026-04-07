@@ -1,20 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="Offline Payment Settings">
-    <meta name="author" content="">
-    <title>Offline Payment Settings</title>
-    <?php $this->load->view('admin/adminheadertop'); ?>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-    <!-- Include Summernote CSS -->
+
+<?php start_css(); ?>
     <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-bs4.min.css" rel="stylesheet">
     <style>
         /* Custom styles for the editor */
@@ -48,14 +36,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
             color: #4e73df;
         }
     </style>
-</head>
-<body id="page-top">
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-                <div class="container-fluid">
+<?php end_css(); ?>
+
                     <!-- Page Heading -->
                     <div class="d-sm-flex align-items-center justify-content-between mb-4">
                         <h1 class="h3 mb-0 text-gray-800">
@@ -185,20 +167,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         </div>
                     </div>
                     <?php endif; ?>
-                </div>
-                <?php $this->load->view('admin/footer'); ?>
-            </div>
-        </div>
 
-        <!-- JavaScript imports -->
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-        <!-- Include Summernote JS -->
+<?php start_js(); ?>
         <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-bs4.min.js"></script>
-        
         <script>
         $(document).ready(function() {
             // Store original content for cancel functionality
@@ -382,9 +353,4 @@ defined('BASEPATH') or exit('No direct script access allowed');
             });
         });
         </script>
-
-            <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-     
-    </body>
-</html>
+<?php end_js(); ?>

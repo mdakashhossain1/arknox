@@ -1,21 +1,8 @@
-<?php
+﻿<?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
-<!DOCTYPE html>
-<html lang="en">
 
-<head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="All Pending Payments Management">
-    <meta name="author" content="">
-    <title><?php echo $title; ?></title>
-    <?php $this->load->view('admin/adminheadertop'); ?>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
-    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
-    <link href="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+<?php start_css(); ?>
     <style>
         .payment-status {
             padding: 5px 10px;
@@ -35,15 +22,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
             color: white;
         }
     </style>
-</head>
+<?php end_css(); ?>
 
-<body id="page-top">
-    <div id="wrapper">
-        <?php $this->load->view('admin/sidebar'); ?>
-        <div id="content-wrapper" class="d-flex flex-column">
-            <div id="content">
-                <?php $this->load->view('admin/topnav'); ?>
-                <div class="container-fluid">
                     <h1 class="h3 mb-2 text-gray-800">All Pending Payments</h1>
                     <p class="mb-4">View and manage all pending payments across all users. Send payment reminders to users with pending payments.</p>
 
@@ -54,7 +34,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table id="pendingPaymentsTable" class="table table-bordered" width="100%" cellspacing="0">
+                                <table id="pendingPaymentsTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
                                     <thead>
                                         <tr>
                                             <th>Actions</th>
@@ -71,19 +51,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
                             </div>
                         </div>
                     </div>
-                </div>
-                <?php $this->load->view('admin/footer'); ?>
-            </div>
-        </div>
 
-        <!-- JavaScript imports -->
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
-        <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?php start_js(); ?>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
         <script>
             $(document).ready(function () {
@@ -185,9 +154,4 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 });
             });
         </script>
-
-            <!-- JavaScript for Notifications -->
-     <?php $this->load->view('admin/script'); ?>
-</body>
-
-</html>
+<?php end_js(); ?>
