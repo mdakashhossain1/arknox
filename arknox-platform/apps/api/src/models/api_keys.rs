@@ -1,0 +1,97 @@
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use loco_rs::prelude::*;
+use rand::RngCore;
+use sea_orm::{ActiveValue::Set, QueryOrder};
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+pub use super::_entities::api_keys::{self, ActiveModel, Column, Entity, Model};
+
+const KEY_PREFIX: &str = "ak_";
+const SHOWN_PREFIX_LENGTH: usize = 10;
+
+impl ActiveModelBehavior for ActiveModel {}
+
+/// A plain SHA-256 is enough here: the input is 256 random bits, not a password.
+fn digest(key: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(key.as_bytes()))
+}
+
+impl Model {
+    /// Returns the stored row and the full key, which cannot be recovered later.
+    ///
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn issue(
+        db: &DatabaseConnection,
+        organization_id: i64,
+        name: &str,
+    ) -> ModelResult<(Self, String)> {
+        let mut bytes = [0_u8; 32];
+        rand::rng().fill_bytes(&mut bytes);
+        let key = format!("{KEY_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes));
+        let row = ActiveModel {
+            pid: Set(Uuid::new_v4()),
+            organization_id: Set(organization_id),
+            name: Set(name.to_owned()),
+            prefix: Set(key.chars().take(SHOWN_PREFIX_LENGTH).collect()),
+            key_hash: Set(digest(&key)),
+            ..Default::default()
+        }
+        .insert(db)
+        .await?;
+        Ok((row, key))
+    }
+
+    /// # Errors
+    ///
+    /// `EntityNotFound` for an unknown or revoked key.
+    pub async fn authenticate(db: &DatabaseConnection, key: &str) -> ModelResult<Self> {
+        let row = Entity::find()
+            .filter(Column::KeyHash.eq(digest(key)))
+            .filter(Column::RevokedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        let mut active: ActiveModel = row.into();
+        active.last_used_at = Set(Some(chrono::Utc::now().into()));
+        Ok(active.update(db).await?)
+    }
+
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn list_active(
+        db: &DatabaseConnection,
+        organization_id: i64,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(Entity::find()
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::RevokedAt.is_null())
+            .order_by_desc(Column::Id)
+            .all(db)
+            .await?)
+    }
+
+    /// # Errors
+    ///
+    /// `EntityNotFound` when the key is not an active key of this organization.
+    pub async fn revoke(
+        db: &DatabaseConnection,
+        organization_id: i64,
+        pid: Uuid,
+    ) -> ModelResult<()> {
+        let row = Entity::find()
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::Pid.eq(pid))
+            .filter(Column::RevokedAt.is_null())
+            .one(db)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        let mut active: ActiveModel = row.into();
+        active.revoked_at = Set(Some(chrono::Utc::now().into()));
+        active.update(db).await?;
+        Ok(())
+    }
+}

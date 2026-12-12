@@ -1,0 +1,28 @@
+---
+import { nav, site } from '../data/site';
+import Icon from './Icon.astro';
+
+const current = Astro.url.pathname.replace(/\.html$/, '');
+---
+
+<header class="sticky top-0 z-10 border-b border-line bg-page">
+  <div class="wrap flex h-16 items-center justify-between gap-6">
+    <a href="/" class="flex items-center gap-2 text-xl font-bold">
+      <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
+      {site.name}
+    </a>
+    <nav aria-label="Main" class="hidden items-center gap-7 md:flex">
+      {nav.map((item) => (
+        <a href={item.href} aria-current={current === item.href ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
+          {item.label}
+        </a>
+      ))}
+    </nav>
+    <details class="relative md:hidden">
+      <summary class="flex cursor-pointer list-none p-2" aria-label="Menu"><Icon name="list" class="size-6" /></summary>
+      <nav aria-label="Main" class="absolute right-0 mt-2 grid w-48 rounded-lg border border-line bg-page p-2 shadow-lg">
+        {nav.map((item) => <a href={item.href} class="rounded-lg px-3 py-2 hover:bg-surface">{item.label}</a>)}
+      </nav>
+    </details>
+  </div>
+</header>

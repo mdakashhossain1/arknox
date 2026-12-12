@@ -1,0 +1,15 @@
+---
+interface Props {
+  title: string;
+  lead?: string;
+}
+
+const { title, lead } = Astro.props;
+---
+
+<div class="border-b border-line bg-surface">
+  <div class="wrap py-14 md:py-20">
+    <h1 class="text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
+    {lead && <p class="mt-4 max-w-2xl text-lg text-muted">{lead}</p>}
+  </div>
+</div>

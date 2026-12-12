@@ -1,0 +1,56 @@
+---
+import Icon from '../components/Icon.astro';
+import PageHeader from '../components/PageHeader.astro';
+import { site } from '../data/site';
+import Base from '../layouts/Base.astro';
+
+const services = ['App Development', 'Web Development', 'Source Code Purchase', 'Consultation', 'Other'];
+---
+
+<Base title="Arknox | Contact Us" description={`Contact Arknox by phone ${site.phone}, email ${site.email} or WhatsApp.`}>
+  <PageHeader title="Contact Us" lead="Send your requirement and continue the conversation on WhatsApp." />
+  <div class="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr]">
+    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp}>
+      <label class="grid gap-2 font-medium">Name<input class="field" name="name" autocomplete="name" required maxlength="80" /></label>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <label class="grid gap-2 font-medium">Email<input class="field" type="email" name="email" autocomplete="email" required maxlength="120" /></label>
+        <label class="grid gap-2 font-medium">Phone (10 digits)<input class="field" type="tel" name="phone" autocomplete="tel-national" inputmode="numeric" pattern="[0-9]{10}" required /></label>
+      </div>
+      <label class="grid gap-2 font-medium">Service
+        <select class="field" name="services" required>
+          <option value="">Choose a service</option>
+          {services.map((service) => <option>{service}</option>)}
+        </select>
+      </label>
+      <label class="grid gap-2 font-medium">Message<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
+      <button type="submit" class="btn-primary justify-self-start"><Icon name="whatsapp-logo" />Send on WhatsApp</button>
+      <noscript><p class="text-muted">This form needs JavaScript. Please call or email us instead.</p></noscript>
+    </form>
+    <div class="space-y-6 self-start rounded-lg bg-surface p-7">
+      <div>
+        <h2 class="font-bold">Phone</h2>
+        <a href={`tel:${site.tel}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="phone" />{site.phone}</a>
+      </div>
+      <div>
+        <h2 class="font-bold">Email</h2>
+        <a href={`mailto:${site.email}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="envelope-simple" />{site.email}</a>
+      </div>
+      <div>
+        <h2 class="font-bold">Office address</h2>
+        <address class="mt-1 text-muted not-italic">{site.address.map((line) => <span class="block">{line}</span>)}</address>
+      </div>
+    </div>
+  </div>
+  <script>
+    const form = document.querySelector<HTMLFormElement>('#contact-form');
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const text = ['name', 'email', 'phone', 'services', 'message']
+        .map((key) => `${key[0].toUpperCase()}${key.slice(1)}: ${data.get(key)}`)
+        .join('\n');
+      location.assign(`https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(text)}`);
+    });
+  </script>
+</Base>

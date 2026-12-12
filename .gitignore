@@ -1,0 +1,8 @@
+/andoid_app/
+/arknox-legacy-code/
+/creativlab-laravel/
+
+.env
+.env.*
+!.env.example
+.claude/settings.local.json

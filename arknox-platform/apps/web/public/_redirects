@@ -1,0 +1,17 @@
+/home / 301
+/home/index / 301
+/home/about /about 301
+/home/services /services 301
+/home/contact /contact 301
+/home/terms /terms 301
+/home/privacy /privacy 301
+/home/certificate /certificate 301
+/home/faq /faq 301
+/home/portfolio /portfolio 301
+/home/testimonials /testimonials 301
+/home/ceo /ceo 301
+/home/project_terms /project-terms 301
+/home/return /return 301
+/home/shipping /shipping 301
+/index.php / 301
+/index.php/* /:splat 301

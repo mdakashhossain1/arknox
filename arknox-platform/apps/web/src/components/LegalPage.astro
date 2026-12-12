@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHeader from './PageHeader.astro';
+
+interface Props {
+  title: string;
+  pageTitle: string;
+  body: string;
+}
+
+const { title, pageTitle, body } = Astro.props;
+---
+
+<Base title={pageTitle} description={`${title} of Arknox Technology.`}>
+  <PageHeader title={title} />
+  <article class="prose-legal wrap max-w-3xl py-12" set:html={body} />
+</Base>

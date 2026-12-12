@@ -1,0 +1,205 @@
+use std::sync::OnceLock;
+
+use loco_rs::{
+    auth::{
+        session::{CurrentUser, Session},
+        session_store,
+    },
+    hash,
+    prelude::*,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    mailers::auth::AuthMailer,
+    models::{
+        audit_logs,
+        users::{self, LoginParams, RegisterParams},
+    },
+    views::auth::CurrentResponse,
+};
+
+const PASSWORD_LENGTH: std::ops::RangeInclusive<usize> = 10..=128;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct EmailParams {
+    pub email: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ResetParams {
+    pub token: String,
+    pub password: String,
+}
+
+fn normalize_email(email: &str) -> String {
+    email.trim().to_lowercase()
+}
+
+fn check_password(password: &str) -> Result<()> {
+    if PASSWORD_LENGTH.contains(&password.chars().count()) {
+        Ok(())
+    } else {
+        bad_request("password must be 10 to 128 characters")
+    }
+}
+
+/// Verifies against a throwaway hash so an unknown email costs as much time as a known one.
+fn waste_time_like_a_real_check(password: &str) {
+    static DUMMY: OnceLock<String> = OnceLock::new();
+    let dummy =
+        DUMMY.get_or_init(|| hash::hash_password("not-a-real-password").unwrap_or_default());
+    let _ = hash::verify_password(password, dummy);
+}
+
+#[debug_handler]
+async fn register(
+    State(ctx): State<AppContext>,
+    Json(mut params): Json<RegisterParams>,
+) -> Result<Response> {
+    check_password(&params.password)?;
+    params.email = normalize_email(&params.email);
+    params.name = params.name.trim().to_owned();
+    let name_length = params.name.chars().count();
+    if !(2..=100).contains(&name_length) || params.name.contains(['<', '>']) {
+        return bad_request("name must be 2 to 100 characters without < or >");
+    }
+
+    let user = match users::Model::create_with_password(&ctx.db, &params).await {
+        Ok(user) => user,
+        Err(err) => {
+            // Same answer as success, so the form cannot be used to find accounts.
+            tracing::info!(error = err.to_string(), "could not register user");
+            return format::json(());
+        }
+    };
+    let user = user
+        .into_active_model()
+        .set_email_verification_sent(&ctx.db)
+        .await?;
+    AuthMailer::send_welcome(&ctx, &user).await?;
+    format::json(())
+}
+
+#[debug_handler]
+async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
+    let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &token).await else {
+        return unauthorized("invalid token");
+    };
+    if user.email_verified_at.is_none() {
+        user.into_active_model().verified(&ctx.db).await?;
+    }
+    format::json(())
+}
+
+#[debug_handler]
+async fn resend_verification(
+    State(ctx): State<AppContext>,
+    Json(params): Json<EmailParams>,
+) -> Result<Response> {
+    let email = normalize_email(&params.email);
+    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
+        return format::json(());
+    };
+    if user.email_verified_at.is_none() {
+        let user = user
+            .into_active_model()
+            .set_email_verification_sent(&ctx.db)
+            .await?;
+        AuthMailer::send_welcome(&ctx, &user).await?;
+    }
+    format::json(())
+}
+
+#[debug_handler]
+async fn forgot(
+    State(ctx): State<AppContext>,
+    Json(params): Json<EmailParams>,
+) -> Result<Response> {
+    let email = normalize_email(&params.email);
+    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
+        return format::json(());
+    };
+    let user = user
+        .into_active_model()
+        .set_forgot_password_sent(&ctx.db)
+        .await?;
+    AuthMailer::forgot_password(&ctx, &user).await?;
+    format::json(())
+}
+
+#[debug_handler]
+async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
+    check_password(&params.password)?;
+    let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &params.token).await else {
+        return format::json(());
+    };
+    let pid = user.pid.to_string();
+    let user_id = user.id;
+    user.into_active_model()
+        .reset_password(&ctx.db, &params.password)
+        .await?;
+    session_store::sign_out_everywhere(&ctx, &pid).await?;
+    audit_logs::Model::record(&ctx.db, None, Some(user_id), "auth.password_reset").await?;
+    format::json(())
+}
+
+#[debug_handler]
+async fn login(
+    State(ctx): State<AppContext>,
+    session: Session,
+    Json(params): Json<LoginParams>,
+) -> Result<Response> {
+    let email = normalize_email(&params.email);
+    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
+        waste_time_like_a_real_check(&params.password);
+        return unauthorized("invalid credentials");
+    };
+    if !user.verify_password(&params.password) {
+        audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login_failed").await?;
+        return unauthorized("invalid credentials");
+    }
+    audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login").await?;
+    let session = session.renew().set_user_id(user.pid.to_string());
+    Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
+}
+
+#[debug_handler(state = AppContext)]
+async fn logout(session: Session) -> Result<Response> {
+    Ok((session.clear(), format::json(())?).into_response())
+}
+
+#[debug_handler]
+async fn logout_all(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    session: Session,
+) -> Result<Response> {
+    session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
+    Ok((session.clear(), format::json(())?).into_response())
+}
+
+#[debug_handler(state = AppContext)]
+async fn current(CurrentUser(user): CurrentUser<users::Model>) -> Result<Response> {
+    format::json(CurrentResponse::new(&user))
+}
+
+/// Endpoints that accept a password or send mail; these are rate limited.
+pub fn guarded_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth")
+        .add("/register", post(register))
+        .add("/login", post(login))
+        .add("/forgot", post(forgot))
+        .add("/reset", post(reset))
+        .add("/resend-verification-mail", post(resend_verification))
+}
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth")
+        .add("/verify/{token}", get(verify))
+        .add("/current", get(current))
+        .add("/logout", post(logout))
+        .add("/logout-all", post(logout_all))
+}

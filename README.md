@@ -1,3 +1,6 @@
-# arknox
+# Arknox
 
-The legacy CodeIgniter project lives on the `arknox-legacy` branch.
+The new Arknox website and platform, rebuilt from scratch.
+
+The code is in [`arknox-platform`](arknox-platform/README.md). The old CodeIgniter
+site is on the `arknox-legacy` branch.

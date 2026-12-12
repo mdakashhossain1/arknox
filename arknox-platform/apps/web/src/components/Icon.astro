@@ -1,0 +1,17 @@
+---
+const files = import.meta.glob<string>(
+  '/node_modules/@phosphor-icons/core/assets/regular/{arrow-right,brain,browser,cloud,desktop,device-mobile,envelope-simple,facebook-logo,google-play-logo,instagram-logo,list,pen-nib,phone,whatsapp-logo,x-logo,youtube-logo}.svg',
+  { query: '?raw', import: 'default', eager: true },
+);
+
+interface Props {
+  name: string;
+  class?: string;
+}
+
+const { name, class: className = 'size-5' } = Astro.props;
+const svg = files[`/node_modules/@phosphor-icons/core/assets/regular/${name}.svg`];
+if (!svg) throw new Error(`Unknown icon: ${name}`);
+---
+
+<span class:list={['inline-block shrink-0 [&>svg]:size-full [&>svg]:fill-current', className]} aria-hidden="true" set:html={svg} />

@@ -1,0 +1,32 @@
+---
+import { footerLinks, site } from '../data/site';
+import Icon from './Icon.astro';
+---
+
+<footer class="border-t border-line bg-surface">
+  <div class="wrap grid gap-10 py-14 md:grid-cols-[2fr_1fr_1fr]">
+    <div class="space-y-3">
+      <p class="text-lg font-bold">Arknox Technology</p>
+      <address class="text-muted not-italic">
+        {site.address.map((line) => <span class="block">{line}</span>)}
+      </address>
+      <p><a href={`mailto:${site.email}`} class="hover:text-accent">{site.email}</a></p>
+      <p><a href={`tel:${site.tel}`} class="hover:text-accent">{site.phone}</a></p>
+      <ul class="flex gap-4 pt-2">
+        {site.social.map((item) => (
+          <li><a href={item.href} aria-label={item.label} rel="noopener" class="text-muted hover:text-accent"><Icon name={item.icon} class="size-6" /></a></li>
+        ))}
+      </ul>
+      <a href={site.playStore} rel="noopener" class="btn-ghost mt-2"><Icon name="google-play-logo" />Android app</a>
+    </div>
+    {footerLinks.map((group) => (
+      <nav aria-label={group.title}>
+        <p class="mb-3 font-bold">{group.title}</p>
+        <ul class="space-y-2 text-muted">
+          {group.links.map((link) => <li><a href={link.href} class="hover:text-accent">{link.label}</a></li>)}
+        </ul>
+      </nav>
+    ))}
+  </div>
+  <p class="wrap pb-8 text-sm text-muted">&copy; 2024-{new Date().getFullYear()} Arknox Technology. All rights reserved.</p>
+</footer>
