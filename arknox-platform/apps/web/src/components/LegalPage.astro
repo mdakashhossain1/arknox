@@ -1,5 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+import { m } from '../paraglide/messages';
+import { baseLocale, getLocale } from '../paraglide/runtime';
 import PageHeader from './PageHeader.astro';
 
 interface Props {
@@ -9,9 +11,10 @@ interface Props {
 }
 
 const { title, pageTitle, body } = Astro.props;
+const translated = getLocale() !== baseLocale;
 ---
 
-<Base title={pageTitle} description={`${title} of Arknox Technology.`}>
-  <PageHeader title={title} />
-  <article class="prose-legal wrap max-w-3xl py-12" set:html={body} />
+<Base title={pageTitle} description={m.legal_description({ title })} englishContent>
+  <PageHeader title={title} lead={translated ? m.legal_english_only() : undefined} />
+  <article class="prose-legal wrap max-w-3xl py-12" lang="en" dir="ltr" set:html={body} />
 </Base>

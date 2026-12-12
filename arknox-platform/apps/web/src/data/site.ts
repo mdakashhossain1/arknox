@@ -1,3 +1,5 @@
+import { m } from '../paraglide/messages';
+
 export const site = {
   name: 'Arknox',
   email: 'support@arknox.in',
@@ -18,35 +20,37 @@ export const site = {
   ],
 } as const;
 
+export const isolatedPhone = `\u2066${site.phone.replaceAll('-', '\u2011')}\u2069`;
+
 export const nav = [
-  { href: '/about', label: 'About' },
-  { href: '/services', label: 'Services' },
-  { href: '/portfolio', label: 'Portfolio' },
-  { href: '/ceo', label: 'CEO' },
-  { href: '/contact', label: 'Contact' },
-] as const;
+  { href: '/about', label: m.nav_about },
+  { href: '/services', label: m.nav_services },
+  { href: '/portfolio', label: m.nav_portfolio },
+  { href: '/ceo', label: m.nav_ceo },
+  { href: '/contact', label: m.nav_contact },
+];
 
 export const footerLinks = [
   {
-    title: 'Company',
+    title: m.footer_company,
     links: [
-      { href: '/about', label: 'About Us' },
-      { href: '/services', label: 'Services' },
-      { href: '/portfolio', label: 'Portfolio' },
-      { href: '/testimonials', label: 'Testimonials' },
-      { href: '/certificate', label: 'Certificates' },
-      { href: '/faq', label: 'FAQs' },
+      { href: '/about', label: m.footer_about },
+      { href: '/services', label: m.nav_services },
+      { href: '/portfolio', label: m.nav_portfolio },
+      { href: '/testimonials', label: m.footer_testimonials },
+      { href: '/certificate', label: m.footer_certificates },
+      { href: '/faq', label: m.footer_faqs },
     ],
   },
   {
-    title: 'Policies',
+    title: m.footer_policies,
     links: [
-      { href: '/privacy', label: 'Privacy Policy' },
-      { href: '/terms', label: 'Terms & Conditions' },
-      { href: '/project-terms', label: 'Project Terms' },
-      { href: '/refund-cancellation-policy', label: 'Refund & Cancellation' },
-      { href: '/return', label: 'Return Policy' },
-      { href: '/shipping', label: 'Shipping Policy' },
+      { href: '/privacy', label: m.footer_privacy },
+      { href: '/terms', label: m.footer_terms },
+      { href: '/project-terms', label: m.footer_project_terms },
+      { href: '/refund-cancellation-policy', label: m.footer_refund },
+      { href: '/return', label: m.footer_return },
+      { href: '/shipping', label: m.footer_shipping },
     ],
   },
-] as const;
+];

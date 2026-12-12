@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from './api'
+import { m } from './paraglide/messages'
 import { useSubmit } from './useSubmit'
 
 export function ResetPassword() {
@@ -13,18 +14,19 @@ export function ResetPassword() {
 
   return (
     <main className="card narrow">
-      <h1>Choose a new password</h1>
+      <h1>{m.reset_heading()}</h1>
       {done ? (
         <p className="notice">
-          If the link was still valid, your password is changed. <a href="/">Sign in</a>
+          {m.reset_done()} <a href="/">{m.auth_login()}</a>
         </p>
       ) : (
         <form onSubmit={onSubmit}>
           <label>
-            New password
+            {m.reset_new_password()}
             <input
               name="password"
               type="password"
+              dir="ltr"
               required
               minLength={10}
               maxLength={128}
@@ -32,7 +34,7 @@ export function ResetPassword() {
             />
           </label>
           {error && <p className="error">{error}</p>}
-          <button disabled={busy}>Save password</button>
+          <button type="submit" disabled={busy}>{m.reset_save()}</button>
         </form>
       )}
     </main>

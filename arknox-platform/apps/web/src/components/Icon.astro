@@ -1,8 +1,25 @@
 ---
-const files = import.meta.glob<string>(
-  '/node_modules/@phosphor-icons/core/assets/regular/{arrow-right,brain,browser,cloud,desktop,device-mobile,envelope-simple,facebook-logo,google-play-logo,instagram-logo,list,pen-nib,phone,whatsapp-logo,x-logo,youtube-logo}.svg',
-  { query: '?raw', import: 'default', eager: true },
-);
+import { icons } from '@iconify-json/hugeicons';
+
+const names: Record<string, string> = {
+  'arrow-right': 'arrow-right-02',
+  brain: 'ai-brain-01',
+  browser: 'browser',
+  cloud: 'cloud',
+  desktop: 'computer',
+  'device-mobile': 'smart-phone-01',
+  'envelope-simple': 'mail-01',
+  'facebook-logo': 'facebook-01',
+  globe: 'globe-02',
+  'google-play-logo': 'play-store',
+  'instagram-logo': 'instagram',
+  list: 'menu-01',
+  'pen-nib': 'pen-tool-03',
+  phone: 'call',
+  'whatsapp-logo': 'whatsapp',
+  'x-logo': 'new-twitter',
+  'youtube-logo': 'youtube',
+};
 
 interface Props {
   name: string;
@@ -10,8 +27,10 @@ interface Props {
 }
 
 const { name, class: className = 'size-5' } = Astro.props;
-const svg = files[`/node_modules/@phosphor-icons/core/assets/regular/${name}.svg`];
-if (!svg) throw new Error(`Unknown icon: ${name}`);
+const icon = icons.icons[names[name]];
+if (!icon) throw new Error(`Unknown icon: ${name}`);
 ---
 
-<span class:list={['inline-block shrink-0 [&>svg]:size-full [&>svg]:fill-current', className]} aria-hidden="true" set:html={svg} />
+<span class:list={['inline-block shrink-0', className]} aria-hidden="true">
+  <svg class="size-full" viewBox="0 0 24 24" set:html={icon.body} />
+</span>

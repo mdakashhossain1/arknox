@@ -1,0 +1,67 @@
+---
+import Icon from '../../components/Icon.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { site } from '../../data/site';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+
+// The values go into the WhatsApp message, which the team reads in English.
+const services = [
+  ['App Development', m.option_app()],
+  ['Web Development', m.option_web()],
+  ['Source Code Purchase', m.option_source()],
+  ['Consultation', m.option_consultation()],
+  ['Other', m.option_other()],
+];
+---
+
+<Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
+  <PageHeader title={m.contact_heading()} lead={m.contact_lead()} />
+  <div class="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr]">
+    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp}>
+      <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" required maxlength="120" /></label>
+        <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
+      </div>
+      <label class="grid gap-2 font-medium">{m.contact_service()}
+        <select class="field" name="services" required>
+          <option value="">{m.contact_choose()}</option>
+          {services.map(([value, label]) => <option value={value}>{label}</option>)}
+        </select>
+      </label>
+      <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
+      <button type="submit" class="btn-primary justify-self-start"><Icon name="whatsapp-logo" />{m.contact_send()}</button>
+      <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
+    </form>
+    <div class="space-y-6 self-start rounded-lg bg-surface p-7">
+      <div>
+        <h2 class="font-bold">{m.contact_phone_heading()}</h2>
+        <a href={`tel:${site.tel}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="phone" /><bdi dir="ltr">{site.phone}</bdi></a>
+      </div>
+      <div>
+        <h2 class="font-bold">{m.contact_email()}</h2>
+        <a href={`mailto:${site.email}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="envelope-simple" />{site.email}</a>
+      </div>
+      <div>
+        <h2 class="font-bold">{m.contact_address()}</h2>
+        <address class="mt-1 text-muted not-italic">{site.address.map((line) => <span class="block"><bdi>{line}</bdi></span>)}</address>
+      </div>
+    </div>
+  </div>
+  <script>
+    const form = document.querySelector<HTMLFormElement>('#contact-form');
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const text = ['name', 'email', 'phone', 'services', 'message']
+        .map((key) => `${key[0].toUpperCase()}${key.slice(1)}: ${data.get(key)}`)
+        .join('\n');
+      location.assign(`https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(text)}`);
+    });
+  </script>
+</Base>

@@ -1,0 +1,50 @@
+---
+import ContactBand from '../../components/ContactBand.astro';
+import Icon from '../../components/Icon.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { services } from '../../data/services';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<Base title={m.services_title()} description={m.services_description()}>
+  <PageHeader title={m.services_heading()} lead={m.services_lead()} />
+  <div class="wrap space-y-16 py-16">
+    {services.filter((service) => 'stack' in service).map((service) => (
+      <section class="reveal grid gap-8 md:grid-cols-[1fr_1.4fr]">
+        <div>
+          <Icon name={service.icon} class="size-10 text-accent" />
+          <h2 class="mt-4 text-2xl font-bold">{service.title()}</h2>
+          <p class="mt-3 text-muted">{service.summary()}</p>
+        </div>
+        <dl class="grid gap-6 rounded-lg bg-surface p-7">
+          {[
+            { label: m.services_platforms(), values: service.platforms! },
+            { label: m.services_stack(), values: service.stack! },
+            { label: m.services_uses(), values: service.uses!.map((use) => use()) },
+          ].map(({ label, values }) => (
+            <div>
+              <dt class="font-bold">{label}</dt>
+              <dd class="mt-2 flex flex-wrap gap-2">
+                {values.map((value) => <span class="rounded-lg border border-line bg-page px-3 py-1 text-sm"><bdi>{value}</bdi></span>)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+    <ul class="grid gap-4 md:grid-cols-3">
+      {services.filter((service) => !('stack' in service)).map((service) => (
+        <li class="reveal rounded-lg bg-surface p-7">
+          <Icon name={service.icon} class="size-8 text-accent" />
+          <h2 class="mt-4 text-xl font-bold">{service.title()}</h2>
+          <p class="mt-2 text-muted">{service.summary()}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <ContactBand />
+</Base>

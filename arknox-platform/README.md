@@ -25,6 +25,8 @@ npm run dev                                 # http://localhost:5173
 Sending mail needs an SMTP server on port 1025 (for example Mailpit). Without one,
 registration still works and the mail job fails in the queue.
 
+Restart the panel's `npm run dev` after `npm run build`; both write `src/paraglide`.
+
 ## Website
 
 ```powershell
@@ -36,11 +38,20 @@ npx wrangler dev   # serve dist with the real redirects and headers
 ```
 
 Restart `wrangler dev` after a rebuild. Old `/home/*` URLs redirect from
-`public/_redirects`. Add new public pages to `src/pages/sitemap.xml.ts`.
+`public/_redirects`. Pages live in `src/pages/[...locale]`; add new public pages to
+`src/pages/sitemap.xml.ts`.
 Legal text in `src/content/legal` was copied verbatim from the old site.
 
 Before this replaces the live site, `/blog`, `/store`, `/login` and `/register`
 must exist or redirect.
+
+## Languages
+
+English, Hindi and Arabic, with Paraglide JS. Each app keeps its text in
+`messages/<language>.json`; add a new key to every file, or the build fails. The website
+serves English at `/`, the others at `/hi` and `/ar`. Legal pages stay in English.
+The panel remembers the chosen language in the browser; emails from the API are still
+English only.
 
 ## Checks
 

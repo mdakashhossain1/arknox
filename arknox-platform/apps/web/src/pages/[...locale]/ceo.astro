@@ -1,0 +1,21 @@
+---
+import ContactBand from '../../components/ContactBand.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<Base title={m.ceo_title()} description={m.ceo_description()}>
+  <PageHeader title="Akash Hossain" lead={m.ceo_role()} />
+  <div class="wrap max-w-3xl space-y-8 py-16">
+    <blockquote class="border-s-4 border-accent ps-6 text-2xl leading-snug font-medium">
+      “{m.ceo_quote()}”
+    </blockquote>
+    <p class="text-muted">{m.ceo_text()}</p>
+    <img src="/assets/images/signature.webp" alt={m.ceo_signature()} width="1049" height="238" loading="lazy" class="w-56 rounded-lg bg-white p-3" />
+  </div>
+  <ContactBand />
+</Base>

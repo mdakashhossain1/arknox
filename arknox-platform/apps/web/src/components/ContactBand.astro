@@ -1,16 +1,18 @@
 ---
-import { site } from '../data/site';
+import { isolatedPhone, site } from '../data/site';
+import { localePath } from '../i18n';
+import { m } from '../paraglide/messages';
 import Icon from './Icon.astro';
 ---
 
 <section class="wrap py-20">
   <div class="reveal grid items-center gap-8 rounded-lg bg-tint p-8 md:grid-cols-[1fr_auto] md:p-12">
     <div>
-      <h2 class="h2">Tell us what you want to build</h2>
-      <p class="mt-3 max-w-xl text-muted">The first 30-minute consultation call is free. Call {site.phone} or send us a message.</p>
+      <h2 class="h2">{m.band_title()}</h2>
+      <p class="mt-3 max-w-xl text-muted">{m.band_text({ phone: isolatedPhone })}</p>
       <div class="mt-6 flex flex-wrap gap-3">
-        <a href="/contact" class="btn-primary">Contact us<Icon name="arrow-right" /></a>
-        <a href={`tel:${site.tel}`} class="btn-ghost"><Icon name="phone" />Call now</a>
+        <a href={localePath('/contact')} class="btn-primary">{m.contact_us()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+        <a href={`tel:${site.tel}`} class="btn-ghost"><Icon name="phone" />{m.call_now()}</a>
       </div>
     </div>
     <img src="/assets/images/contact-mi.jpeg" alt="" width="225" height="225" loading="lazy" class="hidden size-52 rounded-lg md:block" />

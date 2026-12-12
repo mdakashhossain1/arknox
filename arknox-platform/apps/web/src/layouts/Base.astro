@@ -3,15 +3,21 @@ import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { site } from '../data/site';
+import { localePath, pagePath } from '../i18n';
+import { baseLocale, getLocale, getTextDirection, locales } from '../paraglide/runtime';
 
 interface Props {
   title: string;
   description: string;
   noindex?: boolean;
+  englishContent?: boolean;
 }
 
-const { title, description, noindex = false } = Astro.props;
-const canonical = new URL(Astro.url.pathname.replace(/\.html$/, ''), Astro.site);
+const { title, description, noindex = false, englishContent = false } = Astro.props;
+const locale = getLocale();
+const path = pagePath(Astro.url.pathname);
+const urlFor = (target: string) => new URL(localePath(path, target), Astro.site).href;
+const canonical = urlFor(englishContent ? baseLocale : locale);
 const organization = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
@@ -25,18 +31,20 @@ const organization = {
 ---
 
 <!doctype html>
-<html lang="en" class="scroll-smooth">
+<html lang={locale} dir={getTextDirection()} class="scroll-smooth">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical.href} />}
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    {!noindex && !englishContent && locales.map((item) => <link rel="alternate" hreflang={item} href={urlFor(item)} />)}
+    {!noindex && !englishContent && <link rel="alternate" hreflang="x-default" href={urlFor(baseLocale)} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical.href} />
+    <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL('/android-icon-192x192.png', Astro.site).href} />
     <meta name="theme-color" content="#f25c05" />
     <link rel="icon" href="/favicon.ico" sizes="any" />

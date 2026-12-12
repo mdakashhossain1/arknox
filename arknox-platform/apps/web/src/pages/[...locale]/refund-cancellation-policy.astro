@@ -1,0 +1,10 @@
+---
+import LegalPage from '../../components/LegalPage.astro';
+import body from '../../content/legal/refund-cancellation-policy.html?raw';
+import { localePaths } from '../../i18n';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<LegalPage title={m.legal_refund()} pageTitle={m.title_refund()} body={body} />

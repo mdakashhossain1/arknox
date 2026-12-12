@@ -1,5 +1,7 @@
 ---
 import { footerLinks, site } from '../data/site';
+import { localePath } from '../i18n';
+import { m } from '../paraglide/messages';
 import Icon from './Icon.astro';
 ---
 
@@ -8,25 +10,25 @@ import Icon from './Icon.astro';
     <div class="space-y-3">
       <p class="text-lg font-bold">Arknox Technology</p>
       <address class="text-muted not-italic">
-        {site.address.map((line) => <span class="block">{line}</span>)}
+        {site.address.map((line) => <span class="block"><bdi>{line}</bdi></span>)}
       </address>
       <p><a href={`mailto:${site.email}`} class="hover:text-accent">{site.email}</a></p>
-      <p><a href={`tel:${site.tel}`} class="hover:text-accent">{site.phone}</a></p>
+      <p><a href={`tel:${site.tel}`} class="hover:text-accent"><bdi dir="ltr">{site.phone}</bdi></a></p>
       <ul class="flex gap-4 pt-2">
         {site.social.map((item) => (
           <li><a href={item.href} aria-label={item.label} rel="noopener" class="text-muted hover:text-accent"><Icon name={item.icon} class="size-6" /></a></li>
         ))}
       </ul>
-      <a href={site.playStore} rel="noopener" class="btn-ghost mt-2"><Icon name="google-play-logo" />Android app</a>
+      <a href={site.playStore} rel="noopener" class="btn-ghost mt-2"><Icon name="google-play-logo" />{m.footer_android()}</a>
     </div>
     {footerLinks.map((group) => (
-      <nav aria-label={group.title}>
-        <p class="mb-3 font-bold">{group.title}</p>
+      <nav aria-label={group.title()}>
+        <p class="mb-3 font-bold">{group.title()}</p>
         <ul class="space-y-2 text-muted">
-          {group.links.map((link) => <li><a href={link.href} class="hover:text-accent">{link.label}</a></li>)}
+          {group.links.map((link) => <li><a href={localePath(link.href)} class="hover:text-accent">{link.label()}</a></li>)}
         </ul>
       </nav>
     ))}
   </div>
-  <p class="wrap pb-8 text-sm text-muted">&copy; 2024-{new Date().getFullYear()} Arknox Technology. All rights reserved.</p>
+  <p class="wrap pb-8 text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox Technology.</bdi> {m.footer_rights()}</p>
 </footer>

@@ -1,0 +1,31 @@
+---
+import ContactBand from '../../components/ContactBand.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { faqs } from '../../data/faqs';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+
+const items = faqs.map((faq) => ({ question: faq.question(), answer: faq.answer() }));
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: items.map((faq) => ({ '@type': 'Question', name: faq.question, acceptedAnswer: { '@type': 'Answer', text: faq.answer } })),
+};
+---
+
+<Base title={m.faq_title()} description={m.faq_description()}>
+  <PageHeader title={m.faq_heading()} />
+  <div class="wrap max-w-3xl space-y-3 py-16">
+    {items.map((faq) => (
+      <details class="rounded-lg bg-surface p-5">
+        <summary class="cursor-pointer font-bold">{faq.question}</summary>
+        <p class="mt-3 text-muted">{faq.answer}</p>
+      </details>
+    ))}
+  </div>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <ContactBand />
+</Base>

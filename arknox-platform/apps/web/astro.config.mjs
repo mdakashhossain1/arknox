@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
@@ -5,5 +6,8 @@ export default defineConfig({
   site: 'https://arknox.in',
   trailingSlash: 'never',
   build: { format: 'file', inlineStylesheets: 'never' },
-  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
+  vite: { plugins: [
+      paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide', strategy: ['url', 'baseLocale'], emitTsDeclarations: true }),
+      tailwindcss(),
+    ], build: { assetsInlineLimit: 0 } },
 });

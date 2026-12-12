@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { errorText } from './api'
 
 /** Runs a form action, tracking the busy state and the error to show. */
 export function useSubmit(action: (fields: Record<string, string>) => Promise<void>) {
@@ -15,11 +16,11 @@ export function useSubmit(action: (fields: Record<string, string>) => Promise<vo
       await action(fields)
       form.reset()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Something went wrong')
+      setError(errorText(cause))
     } finally {
       setBusy(false)
     }
   }
 
-  return { busy, error, onSubmit }
+  return { busy, error, onSubmit, clearError: () => setError('') }
 }

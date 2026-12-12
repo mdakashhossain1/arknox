@@ -1,0 +1,14 @@
+---
+import ContactBand from '../../components/ContactBand.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<Base title={m.testimonials_title()} description={m.testimonials_description()} noindex>
+  <PageHeader title={m.footer_testimonials()} lead={m.testimonials_lead()} />
+  <ContactBand />
+</Base>

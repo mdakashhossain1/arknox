@@ -1,41 +1,31 @@
+import { m } from '../paraglide/messages';
+
 export const services = [
   {
     icon: 'device-mobile',
-    title: 'Mobile App Development',
-    summary: 'Android and iOS apps built with Flutter, React Native and native tools.',
+    title: m.service_mobile,
+    summary: m.service_mobile_text,
     platforms: ['Android', 'iOS'],
     stack: ['Flutter', 'React Native', 'Android Studio', 'Kotlin', 'Swift'],
-    uses: ['Education', 'Health and fitness', 'Shopping', 'Travel', 'News', 'Social networking', 'Gaming'],
+    uses: [m.use_education, m.use_health, m.use_shopping, m.use_travel, m.use_news, m.use_social, m.use_gaming],
   },
   {
     icon: 'browser',
-    title: 'Web Development',
-    summary: 'Responsive websites and web applications that can grow with your business.',
+    title: m.service_web,
+    summary: m.service_web_text,
     platforms: ['Web'],
     stack: ['React', 'Angular', 'Node.js', 'Laravel', 'PHP', 'Python', 'Java', 'MySQL'],
-    uses: ['E-commerce', 'CRM systems', 'Project management', 'Scheduling', 'Learning', 'Blogging', 'Document control'],
+    uses: [m.use_ecommerce, m.use_crm, m.use_projects, m.use_scheduling, m.use_learning, m.use_blogging, m.use_documents],
   },
   {
     icon: 'desktop',
-    title: 'Desktop Development',
-    summary: 'Desktop applications for Windows, macOS and Linux.',
+    title: m.service_desktop,
+    summary: m.service_desktop_text,
     platforms: ['Windows', 'macOS', 'Linux', 'Raspberry Pi'],
     stack: ['Java Spring', 'C++', 'C#', 'Python', 'Swift', 'Rust', 'React'],
-    uses: ['System utilities', 'Productivity tools', 'Security tools', 'Photo and video editing', 'Custom solutions'],
+    uses: [m.use_utilities, m.use_productivity, m.use_security, m.use_media, m.use_custom],
   },
-  {
-    icon: 'pen-nib',
-    title: 'UI/UX Design',
-    summary: 'Clear, intuitive interfaces that people find easy to use.',
-  },
-  {
-    icon: 'cloud',
-    title: 'Cloud Solutions',
-    summary: 'Deploy and manage applications on AWS, Azure and Google Cloud.',
-  },
-  {
-    icon: 'brain',
-    title: 'AI/ML Solutions',
-    summary: 'Add artificial intelligence to automate processes and find useful insights.',
-  },
-] as const;
+  { icon: 'pen-nib', title: m.service_design, summary: m.service_design_text },
+  { icon: 'cloud', title: m.service_cloud, summary: m.service_cloud_text },
+  { icon: 'brain', title: m.service_ai, summary: m.service_ai_text },
+];

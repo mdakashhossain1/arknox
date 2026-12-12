@@ -1,0 +1,14 @@
+---
+import ContactBand from '../../components/ContactBand.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<Base title={m.notfound_title()} description={m.notfound_text()} noindex>
+  <PageHeader title={m.notfound_heading()} lead={m.notfound_text()} />
+  <ContactBand />
+</Base>

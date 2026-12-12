@@ -1,27 +1,45 @@
 ---
 import { nav, site } from '../data/site';
+import { localePath, pagePath } from '../i18n';
+import { m } from '../paraglide/messages';
+import { getLocale, locales } from '../paraglide/runtime';
 import Icon from './Icon.astro';
 
-const current = Astro.url.pathname.replace(/\.html$/, '');
+const current = pagePath(Astro.url.pathname);
+const locale = getLocale();
+const target = current === '/404' ? '/' : current;
+const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([code], { type: 'language' }).of(code) }));
 ---
 
 <header class="sticky top-0 z-10 border-b border-line bg-page">
-  <div class="wrap flex h-16 items-center justify-between gap-6">
-    <a href="/" class="flex items-center gap-2 text-xl font-bold">
+  <div class="wrap flex h-16 items-center justify-between gap-4">
+    <a href={localePath('/')} class="flex items-center gap-2 text-xl font-bold">
       <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
       {site.name}
     </a>
-    <nav aria-label="Main" class="hidden items-center gap-7 md:flex">
+    <nav aria-label={m.nav_main()} class="ms-auto hidden items-center gap-7 md:flex">
       {nav.map((item) => (
-        <a href={item.href} aria-current={current === item.href ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
-          {item.label}
+        <a href={localePath(item.href)} aria-current={current === item.href ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
+          {item.label()}
         </a>
       ))}
     </nav>
-    <details class="relative md:hidden">
-      <summary class="flex cursor-pointer list-none p-2" aria-label="Menu"><Icon name="list" class="size-6" /></summary>
-      <nav aria-label="Main" class="absolute right-0 mt-2 grid w-48 rounded-lg border border-line bg-page p-2 shadow-lg">
-        {nav.map((item) => <a href={item.href} class="rounded-lg px-3 py-2 hover:bg-surface">{item.label}</a>)}
+    <details class="relative ms-auto md:ms-0" name="header-menu">
+      <summary class="flex cursor-pointer list-none p-2 text-muted hover:text-ink" aria-label={m.language()}><Icon name="globe" class="size-6" /></summary>
+      <ul class="absolute end-0 mt-2 grid w-40 rounded-lg border border-line bg-page p-2 shadow-lg">
+        {languages.map((item) => (
+          <li>
+            <a href={localePath(target, item.code)} hreflang={item.code} lang={item.code} aria-current={locale === item.code ? 'true' : undefined} class="block rounded-lg px-3 py-2 hover:bg-surface aria-[current=true]:text-accent">
+              {item.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+    <details class="relative md:hidden" name="header-menu">
+      <summary class="flex cursor-pointer list-none p-2" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
+      <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid w-48 rounded-lg border border-line bg-page p-2 shadow-lg">
+        {nav.map((item) => <a href={localePath(item.href)} aria-current={current === item.href ? 'page' : undefined} class="rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
       </nav>
     </details>
   </div>
