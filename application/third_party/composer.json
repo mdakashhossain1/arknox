@@ -1,6 +1,0 @@
-{
-    "require": {
-        "google/apiclient": "^2.4",
-        "razorpay/razorpay": "2.8.7"
-    }
-}
