@@ -819,6 +819,12 @@ class Admin_model extends CI_Model
             $project_order_id = $payment_info['project_order_id'];
             $user_id = $payment_info['user_id'];
 
+            // A monthly SEO service stays active after each paid month.
+            $service = $this->db->select('service_type')->get_where('project_orders', ['id' => $project_order_id])->row_array();
+            if ($service && $service['service_type'] === 'seo') {
+                return true;
+            }
+
             // Check if all payments for this project are successful
             $this->db->select('COUNT(*) as total_payments, SUM(CASE WHEN payment_status = "success" THEN 1 ELSE 0 END) as success_payments');
             $this->db->from('payment_periods');

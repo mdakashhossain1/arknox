@@ -9,8 +9,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $title; ?></title>
 
-    <?php $this->load->view('headtop'); ?>
-    
+    <?php $this->view('headtop'); ?>
 </head>
 
 <body>
@@ -178,8 +177,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 confirmButtonColor: '#F25C05',  // Custom color for the button
                 background: '#fefefe',  // Light background color
             });
-        <?php
-endif; ?>
+        <?php endif; ?>
     </script>
 
     <!-- jQuery (necessary for Owl Carousel) -->

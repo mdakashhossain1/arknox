@@ -13,10 +13,7 @@ class Faq_model extends CI_Model {
         $query = $this->db->get('faqs');
         return $query->result_array();
     }
-
-    public function get_faq_by_id($id) {
-        return $this->db->get_where('faqs', ['id' => $id])->row_array();
-    }
+    
 
     public function add_faq($data) {
         return $this->db->insert('faqs', $data);

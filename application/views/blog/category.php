@@ -8,7 +8,7 @@
     <?php if (isset($meta_description)): ?>
         <meta name="description" content="<?php echo htmlspecialchars($meta_description); ?>">
     <?php endif; ?>
-    <?php $this->load->view('headtop'); ?>
+    <?php $this->view('headtop'); ?>
 
         <!-- Custom fonts for this template-->
     <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">

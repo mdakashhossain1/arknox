@@ -574,6 +574,7 @@ $progressPercentage = ($completedSteps / $totalSteps) * 100;
 
 <?php start_js(); ?>
 <script>
+const base_url = '<?php echo base_url(); ?>';
 
 // Copy username function
 function copyUsername() {

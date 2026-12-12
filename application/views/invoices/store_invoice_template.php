@@ -102,7 +102,7 @@
             font-weight: bold;
         }
         .amount {
-            font-family: monospace;
+            font-family: dejavusans;
         }
         .footer {
             margin-top: 40px;
@@ -133,24 +133,27 @@
 <body>
     <div class="invoice-container">
         <!-- Header -->
-        <div class="header clearfix">
-            <div class="company-info">
-                <div class="company-name"><?= $company_name ?></div>
-                <div class="company-details">
-                    <?= $company_address ?><br>
-                    <?= $company_website ?><br>
-                    <?= $company_email ?>
-                </div>
-            </div>
-            <div class="invoice-info">
-                <div class="invoice-title">INVOICE</div>
-                <div class="invoice-date"><?= $invoice_date ?></div>
-            </div>
-        </div>
+        <table width="100%" cellpadding="0" cellspacing="0" style="border-bottom: 2px solid #F25C05; margin-bottom: 20px;">
+            <tr>
+                <td width="14%" valign="middle"><img src="<?= FCPATH ?>assets/images/invoice-logo.png" width="70"></td>
+                <td width="46%" valign="middle">
+                    <div class="company-name"><?= $company_name ?></div>
+                    <div class="company-details">
+                        <?= $company_address ?><br>
+                        <?= $company_website ?><br>
+                        <?= $company_email ?>
+                    </div>
+                </td>
+                <td width="40%" valign="middle" align="right">
+                    <div class="invoice-title">INVOICE</div>
+                    <div class="invoice-date"><?= $invoice_date ?></div>
+                </td>
+            </tr>
+        </table>
 
         <!-- Billing Information -->
-        <div class="billing-info clearfix">
-            <div class="billing-section">
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 20px;">
+            <tr><td width="50%" valign="top">
                 <div class="section-title">Bill To</div>
                 <div class="billing-details">
                     <?= htmlspecialchars($order['first_name'] . ' ' . $order['last_name']) ?><br>
@@ -159,8 +162,7 @@
                     <?= htmlspecialchars($order['phone']) ?><br>
                     <?php endif; ?>
                 </div>
-            </div>
-            <div class="billing-section">
+            </td><td width="50%" valign="top">
                 <div class="section-title">Order Details</div>
                 <div class="billing-details">
                     Order #: <?= htmlspecialchars($order['order_number']) ?><br>
@@ -174,8 +176,8 @@
                     Razorpay ID: <?= htmlspecialchars($order['razorpay_payment_id']) ?><br>
                     <?php endif; ?>
                 </div>
-            </div>
-        </div>
+            </td></tr>
+        </table>
 
         <!-- Order Items -->
         <table class="order-table">

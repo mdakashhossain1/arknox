@@ -42,7 +42,8 @@
                 <h3 class="text-lg font-semibold text-blue-800 mb-3">Payment Breakdown</h3>
                 <?php
                     $base_amount = floatval($payment['amount']);
-                    $tax_rate = 18.0;
+                    $this->load->model('PaymentModel');
+                    $tax_rate = $this->PaymentModel->get_tax_rate_for_payment($payment['id']);
                     $tax_amount = round($base_amount * ($tax_rate / 100), 2);
                     $total_amount = $base_amount + $tax_amount;
                 ?>
@@ -51,10 +52,12 @@
                         <span class="text-gray-700">Base Amount:</span>
                         <span class="font-medium">₹<?php echo number_format($base_amount, 2); ?></span>
                     </div>
+                    <?php if ($tax_rate > 0): ?>
                     <div class="flex justify-between">
                         <span class="text-gray-700">GST (18%):</span>
                         <span class="font-medium">₹<?php echo number_format($tax_amount, 2); ?></span>
                     </div>
+                    <?php endif; ?>
                     <hr class="border-blue-200">
                     <div class="flex justify-between text-lg font-bold">
                         <span class="text-blue-800">Total Amount:</span>
@@ -77,7 +80,7 @@
                 </div>
 
                 <div class="mb-6">
-                    <label for="amount" class="block text-gray-700 text-sm font-bold mb-2">You will pay (including GST)</label>
+                    <label for="amount" class="block text-gray-700 text-sm font-bold mb-2">You will pay<?php echo $tax_rate > 0 ? ' (including GST)' : ''; ?></label>
                     <input type="text" id="amount" name="amount_display" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline font-bold text-lg"
                            value="₹<?php echo number_format($total_amount, 2); ?>"
                            required readonly>
@@ -127,7 +130,7 @@
                 </button>
 
                 <p class="text-xs text-gray-500 mt-3 text-center">
-                    Secure payment • 18% GST included
+                    Secure payment<?php echo $tax_rate > 0 ? ' • 18% GST included' : ''; ?>
                 </p>
             </form>
         </div>

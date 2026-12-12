@@ -105,3 +105,5 @@ $db['default'] = array(
 	// Set MySQL timezone to Asia/Kolkata (+05:30) on connection
 	'port' => 3306
 );
+
+$db['default']['failover'] = array_fill(0, 2, array_diff_key($db['default'], ['failover' => 1]));

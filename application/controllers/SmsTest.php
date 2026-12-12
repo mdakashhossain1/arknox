@@ -13,28 +13,9 @@ class SmsTest extends CI_Controller
         parent::__construct();
         $this->load->library('sms_lib');
         $this->load->helper('sms');
-        $this->load->helper('layout');
         
         // Check if user is logged in as admin (you may want to add proper authentication)
         // For now, we'll allow access for testing purposes
-    }
-
-    private function _render_admin($view, $data = array())
-    {
-        if (!isset($data['title'])) {
-            $data['title'] = 'Admin Panel | ARknox';
-        }
-
-        clear_sections();
-        $content = $this->load->view($view, $data, true);
-
-        $layout_data = array_merge($data, array(
-            'content' => get_content() ?: $content,
-            'additional_css' => get_css(),
-            'additional_js' => get_js(),
-        ));
-
-        $this->load->view('admin/master_layout', $layout_data);
     }
 
     /**
@@ -45,7 +26,7 @@ class SmsTest extends CI_Controller
         $data['title'] = 'SMS Test Interface';
         $data['templates'] = $this->sms_lib->get_templates();
         
-        $this->_render_admin('admin/sms_test', $data);
+        $this->load->view('admin/sms_test', $data);
     }
 
     /**

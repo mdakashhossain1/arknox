@@ -87,6 +87,32 @@ if (!function_exists('generate_project_invoice_pdf')) {
     }
 }
 
+if (!function_exists('project_payment_invoice_data')) {
+    /** Invoice fields for one paid payment period. $payment['amount'] already includes GST once paid. */
+    function project_payment_invoice_data($user, $payment, $tax_rate, $transaction_id, $title = 'Project Payment', $gateway = 'razorpay') {
+        $base_amount = $payment['amount'] / (1 + $tax_rate / 100);
+        return [
+            'id' => $payment['id'],
+            'order_number' => 'PAY-' . str_pad($payment['id'], 6, '0', STR_PAD_LEFT),
+            'first_name' => $user['first_name'],
+            'last_name' => $user['last_name'],
+            'email' => $user['email'],
+            'phone' => $user['phone'] ?? '',
+            'product_title' => $title,
+            'price' => $base_amount,
+            'subtotal' => $base_amount,
+            'tax_rate' => $tax_rate,
+            'tax_amount' => $payment['amount'] - $base_amount,
+            'total_amount' => $payment['amount'],
+            'payment_method' => $gateway,
+            'payment_status' => 'completed',
+            'created_at' => $payment['last_payment_date'] ?? date('Y-m-d H:i:s'),
+            'transaction_id' => $transaction_id,
+            'razorpay_payment_id' => $transaction_id,
+        ];
+    }
+}
+
 if (!function_exists('generate_pdf_from_html')) {
     /**
      * Convert HTML to PDF using available libraries

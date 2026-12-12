@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+use Razorpay\Api\Api;
+
 class Users extends CI_Controller
 {
 
@@ -280,6 +282,49 @@ class Users extends CI_Controller
         ];
 
         $this->load->view('invoices/invoice_template', $data);
+    }
+
+    /** PDF invoice for one of the signed-in user's own paid bills. */
+    public function payment_invoice($payment_id)
+    {
+        $user_id = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $payment = $this->db->select('p.*, o.project_name')
+            ->from('payment_periods p')
+            ->join('project_orders o', 'o.id = p.project_order_id', 'left')
+            ->where(['p.id' => (int) $payment_id, 'p.user_id' => (int) $user_id, 'p.payment_status' => 'success'])
+            ->get()->row_array();
+        if (!$payment) {
+            show_404();
+        }
+
+        $online = $this->db->select('transaction_id')
+            ->where('payment_id', $payment['id'])
+            ->order_by('id', 'DESC')->limit(1)
+            ->get('online_payments')->row_array();
+
+        $this->load->model('PaymentModel');
+        $this->load->helper('pdf');
+        $title = !empty($payment['billing_month']) ? $payment['label'] : ($payment['project_name'] ?: 'Project Payment');
+        $data = project_payment_invoice_data(
+            $this->User_model->getUserById($user_id),
+            $payment,
+            $this->PaymentModel->get_tax_rate_for_payment($payment['id']),
+            $online['transaction_id'] ?? 'PAY-' . $payment['id'],
+            $title,
+            $online ? 'online' : 'offline'
+        );
+
+        $path = generate_project_invoice_pdf($data);
+        if (!$path || !file_exists($path)) {
+            $this->session->set_flashdata('error', 'Could not create the invoice. Please try again.');
+            redirect('users/completed_payment');
+        }
+        $pdf = file_get_contents($path);
+        cleanup_temp_pdf($path);
+
+        $this->output->set_content_type('application/pdf')
+            ->set_header('Content-Disposition: attachment; filename="invoice-PAY-' . str_pad($payment['id'], 6, '0', STR_PAD_LEFT) . '.pdf"')
+            ->set_output($pdf);
     }
 
     //----------------------- pending_payment --------------------------//
@@ -1267,6 +1312,514 @@ class Users extends CI_Controller
             'message' => 'Please use the secure account deletion process.',
             'show_secure_delete' => true
         ]);
+    }
+
+    // ==================== Hosting cost check ====================
+
+    public function cost_probe()
+    {
+        $data['title']      = 'Check Hosting Cost | ARknox';
+        $data['usd_to_inr'] = $this->_get_usd_to_inr_rate();
+        $data['probe_code'] = file_get_contents(APPPATH . 'views/users/probe/arknox-probe.txt');
+
+        $this->_render('users/cost_probe', $data);
+    }
+
+    public function cost_probe_download()
+    {
+        $this->load->helper('download');
+        force_download('arknox-probe.php', file_get_contents(APPPATH . 'views/users/probe/arknox-probe.txt'));
+    }
+
+    // ==================== Database Monitor ====================
+
+    public function db_monitor()
+    {
+        $user_id     = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+
+        $this->load->model('Settings_model');
+        $rzp_keys = $this->Settings_model->get_active_razorpay_keys();
+        $cf_keys  = $this->Settings_model->get_active_cashfree_keys();
+
+        $data['title']       = 'Database Monitor | ARknox';
+        $data['monitor_url'] = $monitor_url ? rtrim($monitor_url, '/') : null;
+        $data['rzp_active']  = !empty($rzp_keys['is_active']) && !empty($rzp_keys['key_id']);
+        $data['cf_active']   = !empty($cf_keys['is_active'])  && !empty($cf_keys['app_id']);
+        $data['cf_mode']     = ($cf_keys['environment'] ?? 'sandbox') === 'live' ? 'production' : 'sandbox';
+        $data['usd_to_inr']  = $this->_get_usd_to_inr_rate();
+
+        $this->_render('users/db_monitor', $data);
+    }
+
+    // Fetch live USD→INR rate, cached in /tmp for 1 hour.
+    // Tries two free APIs; falls back to stale cache, then hardcoded value.
+    private function _get_usd_to_inr_rate()
+    {
+        $cache_file = sys_get_temp_dir() . '/arknox_usd_inr_rate.json';
+        $fallback   = 84.0;
+
+        // Return cached rate if still fresh (< 1 hour old)
+        if (file_exists($cache_file) && (time() - filemtime($cache_file)) < 3600) {
+            $cached = json_decode(file_get_contents($cache_file), true);
+            if (!empty($cached['rate']) && (float) $cached['rate'] > 50) {
+                return (float) $cached['rate'];
+            }
+        }
+
+        // Try two free APIs in order
+        $apis = [
+            [
+                'url'    => 'https://open.er-api.com/v6/latest/USD',
+                'parser' => fn($d) => $d['rates']['INR'] ?? null,
+            ],
+            [
+                'url'    => 'https://api.frankfurter.app/latest?from=USD&to=INR',
+                'parser' => fn($d) => $d['rates']['INR'] ?? null,
+            ],
+        ];
+
+        foreach ($apis as $api) {
+            $ch = curl_init($api['url']);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_USERAGENT      => 'ArknoxMonitor/1.0',
+            ]);
+            $response = curl_exec($ch);
+            curl_close($ch);
+
+            if ($response) {
+                $data = json_decode($response, true);
+                $rate = ($api['parser'])($data);
+                if ($rate && (float) $rate > 50) {
+                    file_put_contents($cache_file, json_encode(['rate' => $rate, 'fetched_at' => date('c')]));
+                    return (float) $rate;
+                }
+            }
+        }
+
+        // Use stale cache rather than hardcoded fallback
+        if (file_exists($cache_file)) {
+            $cached = json_decode(file_get_contents($cache_file), true);
+            if (!empty($cached['rate']) && (float) $cached['rate'] > 50) {
+                return (float) $cached['rate'];
+            }
+        }
+
+        return $fallback;
+    }
+
+    public function db_monitor_create_razorpay_order()
+    {
+        $this->output->set_content_type('application/json');
+
+        $user_id     = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+
+        if (!$monitor_url) {
+            $this->output->set_output(json_encode(['error' => 'No monitor URL assigned']));
+            return;
+        }
+
+        $secret = $this->User_model->get_monitor_api_secret($user_id);
+
+        $year  = (int)$this->input->post('year');
+        $month = (int)$this->input->post('month');
+
+        if (!$year || !$month) {
+            $this->output->set_output(json_encode(['error' => 'Year and month are required']));
+            return;
+        }
+
+        $invoice = $this->_fetch_monitor_invoice($monitor_url, $year, $month, $secret);
+        if (!$invoice) {
+            $this->output->set_output(json_encode(['error' => 'Failed to fetch invoice from monitor']));
+            return;
+        }
+
+        $base_usd    = (float)$invoice['total_usd'];
+        if ($base_usd <= 0) {
+            $this->output->set_output(json_encode(['error' => 'Invoice amount is zero']));
+            return;
+        }
+
+        // Convert USD invoice amount to INR before charging
+        $usd_to_inr  = $this->_get_usd_to_inr_rate();
+        $base_amount = round($base_usd * $usd_to_inr, 2); // INR
+
+        $tax_rate    = 18.0;
+        $tax_amount  = round($base_amount * ($tax_rate / 100), 2);
+        $total_paise = (int)(($base_amount + $tax_amount) * 100);
+
+        $this->load->model('Settings_model');
+        $active_keys  = $this->Settings_model->get_active_razorpay_keys();
+        $razorpay_key = $active_keys['key_id'];
+
+        if (empty($razorpay_key)) {
+            $this->output->set_output(json_encode(['error' => 'Razorpay not configured']));
+            return;
+        }
+
+        require_once APPPATH . '/third_party/vendor/autoload.php';
+        $api = new Api($razorpay_key, $active_keys['key_secret']);
+
+        try {
+            $order = $api->order->create([
+                'amount'   => $total_paise,
+                'currency' => 'INR',
+                'receipt'  => 'dbmon_' . $user_id . '_' . $year . '_' . $month,
+                'notes'    => ['year' => $year, 'month' => $month, 'user_id' => $user_id],
+            ]);
+
+            $user = $this->User_model->get_user_by_id_full($user_id);
+
+            $this->output->set_output(json_encode([
+                'order_id'    => $order['id'],
+                'amount'      => $total_paise,
+                'base_amount' => $base_amount,
+                'tax_rate'    => $tax_rate,
+                'tax_amount'  => $tax_amount,
+                'key'         => $razorpay_key,
+                'name'        => trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')),
+                'email'       => $user['email'] ?? '',
+                'phone'       => $user['phone'] ?? '',
+                'currency'    => 'INR',
+                'year'        => $year,
+                'month'       => $month,
+            ]));
+        } catch (\Exception $e) {
+            $this->output->set_output(json_encode(['error' => 'Order creation failed: ' . $e->getMessage()]));
+        }
+    }
+
+    public function db_monitor_verify_razorpay()
+    {
+        $this->output->set_content_type('application/json');
+
+        $input   = json_decode(file_get_contents('php://input'), true);
+        $user_id = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+        $secret      = $this->User_model->get_monitor_api_secret($user_id);
+
+        if (!$monitor_url ||
+            empty($input['razorpay_payment_id']) ||
+            empty($input['razorpay_order_id']) ||
+            empty($input['razorpay_signature'])) {
+            $this->output->set_output(json_encode(['error' => 'Missing parameters']));
+            return;
+        }
+
+        $this->load->model('Settings_model');
+        $active_keys = $this->Settings_model->get_active_razorpay_keys();
+
+        $expected_sig = hash_hmac('sha256',
+            $input['razorpay_order_id'] . '|' . $input['razorpay_payment_id'],
+            $active_keys['key_secret']
+        );
+
+        if (!hash_equals($expected_sig, $input['razorpay_signature'])) {
+            $this->output->set_output(json_encode(['error' => 'Payment verification failed']));
+            return;
+        }
+
+        require_once APPPATH . '/third_party/vendor/autoload.php';
+        try {
+            $order = (new Api($active_keys['key_id'], $active_keys['key_secret']))->order->fetch($input['razorpay_order_id']);
+            $notes = $order['notes'];
+        } catch (\Exception $e) {
+            $this->output->set_output(json_encode(['error' => 'Could not verify order']));
+            return;
+        }
+
+        $year  = (int)($notes['year']  ?? 0);
+        $month = (int)($notes['month'] ?? 0);
+
+        if ((int)($notes['user_id'] ?? 0) !== (int)$user_id || !$year || $month < 1 || $month > 12) {
+            $this->output->set_output(json_encode(['error' => 'Order does not belong to this invoice']));
+            return;
+        }
+
+        $marked = $this->_mark_monitor_paid($monitor_url, $year, $month, $secret);
+
+        $this->output->set_output(json_encode(['success' => true, 'marked' => $marked]));
+    }
+
+    public function db_monitor_create_cashfree_order()
+    {
+        ob_start();
+        header('Content-Type: application/json');
+        $this->output->set_content_type('application/json');
+
+        $user_id     = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+
+        if (!$monitor_url) {
+            echo json_encode(['error' => 'No monitor URL assigned']); ob_end_flush(); return;
+        }
+
+        $secret = $this->User_model->get_monitor_api_secret($user_id);
+
+        $year  = (int)$this->input->post('year');
+        $month = (int)$this->input->post('month');
+
+        if (!$year || !$month) {
+            echo json_encode(['error' => 'Year and month are required']); ob_end_flush(); return;
+        }
+
+        $invoice = $this->_fetch_monitor_invoice($monitor_url, $year, $month, $secret);
+        if (!$invoice) {
+            echo json_encode(['error' => 'Failed to fetch invoice']); ob_end_flush(); return;
+        }
+
+        $base_usd    = (float)$invoice['total_usd'];
+        if ($base_usd <= 0) {
+            echo json_encode(['error' => 'Invoice amount is zero']); ob_end_flush(); return;
+        }
+
+        // Convert USD invoice amount to INR before charging
+        $usd_to_inr   = $this->_get_usd_to_inr_rate();
+        $base_amount  = round($base_usd * $usd_to_inr, 2); // INR
+
+        $tax_rate     = 18.0;
+        $tax_amount   = round($base_amount * ($tax_rate / 100), 2);
+        $total_amount = round($base_amount + $tax_amount, 2);
+
+        $this->load->model('Settings_model');
+        $active_keys = $this->Settings_model->get_active_cashfree_keys();
+
+        if (!$active_keys['is_active'] || empty($active_keys['app_id'])) {
+            echo json_encode(['error' => 'Cashfree not configured']); ob_end_flush(); return;
+        }
+
+        $api_url = $active_keys['environment'] === 'live'
+            ? 'https://api.cashfree.com/pg/orders'
+            : 'https://sandbox.cashfree.com/pg/orders';
+
+        $order_id = 'DBMON_' . $user_id . '_' . $year . '_' . $month . '_' . time();
+
+        $user       = $this->User_model->get_user_by_id_full($user_id);
+        $user_name  = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: 'Guest';
+        $user_email = $user['email'] ?? '';
+        $user_phone = !empty($user['phone']) ? $user['phone'] : '0000000000';
+
+        $payload = json_encode([
+            'order_id'         => $order_id,
+            'order_amount'     => $total_amount,
+            'order_currency'   => 'INR',
+            'customer_details' => [
+                'customer_id'    => 'USER_' . $user_id,
+                'customer_name'  => $user_name,
+                'customer_email' => $user_email,
+                'customer_phone' => $user_phone,
+            ],
+            'order_meta' => [
+                'return_url' => base_url('users/db_monitor_cashfree_return') . '?order_id={order_id}&year=' . $year . '&month=' . $month,
+                'notify_url' => base_url('payment/db_monitor_cashfree_webhook'),
+            ],
+            'order_note' => 'DB Monitor Invoice ' . $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT),
+        ]);
+
+        $ch = curl_init($api_url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => 1,
+            CURLOPT_POSTFIELDS     => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'x-api-version: 2023-08-01',
+                'x-client-id: '     . $active_keys['app_id'],
+                'x-client-secret: ' . $active_keys['secret_key'],
+            ],
+        ]);
+        $response  = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($http_code === 200) {
+            $result = json_decode($response, true);
+            if (empty($result['payment_session_id'])) {
+                echo json_encode(['error' => $result['message'] ?? 'Cashfree did not return a payment session']);
+                ob_end_flush(); return;
+            }
+            echo json_encode([
+                'success'            => true,
+                'order_id'           => $order_id,
+                'payment_session_id' => $result['payment_session_id'],
+                'base_amount'        => $base_amount,
+                'tax_rate'           => $tax_rate,
+                'tax_amount'         => $tax_amount,
+                'total_amount'       => $total_amount,
+                'year'               => $year,
+                'month'              => $month,
+            ]);
+        } else {
+            $err = json_decode($response, true);
+            echo json_encode(['error' => $err['message'] ?? 'Cashfree order failed']);
+        }
+        ob_end_flush();
+    }
+
+    public function db_monitor_cashfree_return()
+    {
+        $order_id    = $this->input->get('order_id');
+        $year        = (int)$this->input->get('year');
+        $month       = (int)$this->input->get('month');
+        $user_id     = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+        $secret      = $this->User_model->get_monitor_api_secret($user_id);
+
+        if (!$order_id || !$monitor_url || !preg_match('/^DBMON_(\d+)_(\d{4})_(\d{1,2})_/', $order_id, $m) || (int)$m[1] !== (int)$user_id) {
+            $this->session->set_flashdata('monitor_error', 'Invalid callback parameters.');
+            redirect('users/db_monitor');
+            return;
+        }
+
+        $year  = (int)$m[2];
+        $month = (int)$m[3];
+
+        $this->load->model('Settings_model');
+        $active_keys = $this->Settings_model->get_active_cashfree_keys();
+
+        $api_url = ($active_keys['environment'] === 'live'
+            ? 'https://api.cashfree.com/pg/orders/'
+            : 'https://sandbox.cashfree.com/pg/orders/') . $order_id;
+
+        $ch = curl_init($api_url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => [
+                'x-api-version: 2023-08-01',
+                'x-client-id: '     . $active_keys['app_id'],
+                'x-client-secret: ' . $active_keys['secret_key'],
+            ],
+        ]);
+        $response  = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($http_code === 200) {
+            $order_data = json_decode($response, true);
+            if (($order_data['order_status'] ?? '') === 'PAID') {
+                $this->_mark_monitor_paid($monitor_url, $year, $month, $secret);
+                $this->session->set_flashdata('monitor_success', 'Payment successful! Invoice marked as paid.');
+            } else {
+                $this->session->set_flashdata('monitor_error', 'Payment was not completed. Please try again.');
+            }
+        } else {
+            $this->session->set_flashdata('monitor_error', 'Could not verify payment status.');
+        }
+
+        redirect('users/db_monitor');
+    }
+
+    public function db_monitor_proxy()
+    {
+        $this->output->set_content_type('application/json');
+
+        $user_id     = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $monitor_url = $this->User_model->get_monitor_api_url($user_id);
+        $secret      = $this->User_model->get_monitor_api_secret($user_id);
+
+        if (!$monitor_url) {
+            $this->output->set_output(json_encode(['success' => false, 'error' => 'No monitor URL assigned']));
+            return;
+        }
+
+        $ep     = $this->input->get('ep') ?: 'health';
+        $method = strtoupper($this->input->server('REQUEST_METHOD'));
+
+        // Whitelist allowed endpoints
+        $allowed = [
+            'health',
+            'usage', 'usage/daily',
+            'invoice', 'invoices',
+            'r2/usage', 'r2/usage/daily', 'r2/estimate', 'r2/live', 'r2/summary',
+            'redis/usage', 'redis/usage/daily', 'redis/live',
+        ];
+        if (!in_array($ep, $allowed, true)) {
+            $this->output->set_output(json_encode(['success' => false, 'error' => 'Invalid endpoint']));
+            return;
+        }
+
+        // Build query string for GET params
+        $params = $_GET;
+        unset($params['ep']);
+        $qs  = $params ? '?' . http_build_query($params) : '';
+        $url = rtrim($monitor_url, '/') . '/' . $ep . $qs;
+
+        $ch = curl_init($url);
+        $headers = ['Accept: application/json'];
+        if ($secret) $headers[] = 'X-Monitor-Token: ' . $secret;
+
+        if ($method === 'POST') {
+            $body = file_get_contents('php://input');
+            curl_setopt($ch, CURLOPT_POST, 1);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+            $headers[] = 'Content-Type: application/json';
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+
+        $response  = curl_exec($ch);
+        $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curl_err  = curl_error($ch);
+        curl_close($ch);
+
+        if ($curl_err) {
+            $this->output->set_output(json_encode(['success' => false, 'error' => 'Connection failed: ' . $curl_err]));
+            return;
+        }
+
+        http_response_code($http_code);
+        $this->output->set_output($response ?: json_encode(['success' => false, 'error' => 'Empty response']));
+    }
+
+    private function _fetch_monitor_invoice($monitor_url, $year, $month, $secret = null)
+    {
+        $url     = rtrim($monitor_url, '/') . '/invoice?year=' . $year . '&month=' . $month;
+        $headers = ['Accept: application/json'];
+        if ($secret) $headers[] = 'X-Monitor-Token: ' . $secret;
+        $ch  = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+        $response = curl_exec($ch);
+        curl_close($ch);
+
+        if (!$response) return null;
+        $data = json_decode($response, true);
+        return ($data['success'] ?? false) ? $data['invoice'] : null;
+    }
+
+    private function _mark_monitor_paid($monitor_url, $year, $month, $secret = null)
+    {
+        $url     = rtrim($monitor_url, '/') . '/invoice/mark-paid';
+        $headers = ['Content-Type: application/json', 'Accept: application/json'];
+        if ($secret) $headers[] = 'X-Monitor-Token: ' . $secret;
+        $ch  = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => 1,
+            CURLOPT_POSTFIELDS     => json_encode(['year' => $year, 'month' => $month]),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+        $response = curl_exec($ch);
+        curl_close($ch);
+
+        if (!$response) return false;
+        $data = json_decode($response, true);
+        return $data['success'] ?? false;
     }
 
 

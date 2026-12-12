@@ -257,6 +257,12 @@ class Cron extends CI_Controller {
                 echo "Skipping remember token cleanup job (last run: $last_cleanup_run).\n\n";
             }
 
+            // SEO monthly bills: safe to run every time, a month is billed only once
+            $this->load->model('Seo_model');
+            $seo_bills = $this->Seo_model->generate_due_bills();
+            $this->Seo_model->notify_new_bills($seo_bills);
+            echo "SEO bills created: " . count($seo_bills) . "\n\n";
+
             // Add more cron jobs here as needed
 
             echo "=== Cron Job Completed at " . date('Y-m-d H:i:s') . " ===\n";

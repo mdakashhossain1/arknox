@@ -767,5 +767,33 @@ class User_model extends CI_Model
         $query = $this->db->get();
         return $query->result_array();
     }
+
+    public function get_monitor_api_url($user_id)
+    {
+        $this->db->select('monitor_api_url');
+        $this->db->where('id', $user_id);
+        $row = $this->db->get('users')->row_array();
+        return $row ? ($row['monitor_api_url'] ?? null) : null;
+    }
+
+    public function set_monitor_api_url($user_id, $url)
+    {
+        $this->db->where('id', $user_id);
+        return $this->db->update('users', ['monitor_api_url' => $url ?: null]);
+    }
+
+    public function get_monitor_api_secret($user_id)
+    {
+        $this->db->select('monitor_api_secret');
+        $this->db->where('id', $user_id);
+        $row = $this->db->get('users')->row_array();
+        return $row ? ($row['monitor_api_secret'] ?? null) : null;
+    }
+
+    public function set_monitor_api_secret($user_id, $secret)
+    {
+        $this->db->where('id', $user_id);
+        return $this->db->update('users', ['monitor_api_secret' => $secret ?: null]);
+    }
 }
 

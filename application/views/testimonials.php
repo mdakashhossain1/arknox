@@ -8,7 +8,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?php echo isset($title) ? $title : 'Arknox | Testimonials'; ?></title>
-    <?php $this->load->view('headtop'); ?>
+    <?php $this->view('headtop'); ?>
 
     <!-- load the head code -->
     <?php

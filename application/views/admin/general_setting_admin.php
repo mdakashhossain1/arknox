@@ -1,8 +1,28 @@
-﻿<?php
+<?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
+<!DOCTYPE html>
+<html lang="en">
 
-<?php start_css(); ?>
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="">
+    <meta name="author" content="">
+
+    <title><?php echo $title; ?></title>
+    <?php $this->load->view('admin/adminheadertop') ?>
+
+    <link
+        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"
+        type="text/css">
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+
     <style>
         .icon-option:hover {
             background-color: #f8f9fa !important;
@@ -49,10 +69,20 @@ defined('BASEPATH') or exit('No direct script access allowed');
             margin-bottom: 15px;
         }
     </style>
-<?php end_css(); ?>
+</head>
 
+<body id="page-top">
+
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+
+                <div class="container-fluid">
                     <h1 class="h3 mb-2 text-gray-800">General Settings</h1>
-                    <p class="mb-4">Configure system-wide settings for your application.</p>
+                    <p class="mb-4"></p>Configure system-wide settings for your application.</p>
 
                     <!-- Settings Tabs -->
                     <div class="card shadow mb-4">
@@ -675,7 +705,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                 <div class="tab-pane fade" id="messages" role="tabpanel" aria-labelledby="messages-tab">
                                     <h5 class="mb-3">Support Messages</h5>
                                     <div class="table-responsive">
-                                        <table id="messagesTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
+                                        <table id="messagesTable" class="table table-bordered" width="100%" cellspacing="0">
                                             <thead>
                                                 <tr>
                                                     <th>ID</th>
@@ -688,15 +718,33 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                     <th>Action</th>
                                                 </tr>
                                             </thead>
+                                            <tbody>
+                                            </tbody>
                                         </table>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
 
-<?php start_js(); ?>
+            <?php $this->load->view('admin/footer'); ?>
+        </div>
+    </div>
+
+    <!-- JavaScript imports -->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Include Moment.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+
+
     <script>
         $(document).ready(function () {
             // Initialize the DataTable
@@ -1669,4 +1717,53 @@ defined('BASEPATH') or exit('No direct script access allowed');
             });
         });
     </script>
-<?php end_js(); ?>
+
+        <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+
+    <!-- Icon Picker Modal -->
+    <div class="modal fade" id="iconPickerModal" tabindex="-1" role="dialog" aria-labelledby="iconPickerModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="iconPickerModalLabel">
+                        <i class="fas fa-icons"></i> Select Social Media Icon
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <!-- Search Box -->
+                    <div class="form-group">
+                        <label for="iconSearch">Search Icons</label>
+                        <input type="text" class="form-control" id="iconSearch" placeholder="Search for icons...">
+                    </div>
+
+                    <!-- Popular Social Media Icons -->
+                    <div class="mb-4">
+                        <h6 class="text-primary"><i class="fab fa-font-awesome"></i> Popular Social Media Icons</h6>
+                        <div class="row" id="popularIcons">
+                            <!-- Popular icons will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- All FontAwesome Icons -->
+                    <div class="mb-4">
+                        <h6 class="text-secondary"><i class="fas fa-th"></i> All FontAwesome Icons</h6>
+                        <div class="row" id="allIcons" style="max-height: 300px; overflow-y: auto;">
+                            <!-- All icons will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="selectIconBtn" disabled>Select Icon</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>

@@ -38,8 +38,7 @@ class PaymentController extends CI_Controller
             redirect('payment');
         }
 
-        // Get payment details
-        $payment = $this->PaymentModel->getPaymentById($paymentId);
+        $payment = $this->own_pending_period($paymentId);
 
         if (!$payment) {
             $this->session->set_flashdata('error', 'Payment not found.');
@@ -76,8 +75,7 @@ class PaymentController extends CI_Controller
             return;
         }
 
-        // Get payment details
-        $payment = $this->PaymentModel->getPaymentById($paymentId);
+        $payment = $this->own_pending_period($paymentId);
 
         if (!$payment) {
             echo json_encode([
@@ -86,6 +84,7 @@ class PaymentController extends CI_Controller
             ]);
             return;
         }
+        $userId = $payment['user_id'];
 
         // Validate amount matches payment record
         if ($amount != $payment['amount']) {
@@ -172,8 +171,7 @@ class PaymentController extends CI_Controller
             redirect('payment');
         }
 
-        // Get payment details
-        $payment = $this->PaymentModel->getPaymentById($paymentId);
+        $payment = $this->own_pending_period($paymentId);
 
         if (!$payment) {
             $this->session->set_flashdata('error', 'Payment not found.');
@@ -197,15 +195,15 @@ class PaymentController extends CI_Controller
         // Set JSON response header
         $this->output->set_content_type('application/json');
 
-        // Validate required POST parameters
-        if (!$this->input->post('amount') || !$this->input->post('payment_id') || !$this->input->post('user_id')) {
-            $this->output->set_output(json_encode(['error' => 'Missing required parameters']));
+        $payment = $this->own_pending_period($this->input->post('payment_id'));
+        if (!$payment) {
+            $this->output->set_output(json_encode(['error' => 'This payment is not available']));
             return;
         }
 
-        $base_amount = (float)$this->input->post('amount'); // Base amount without tax
-        $paymentId = $this->input->post('payment_id');
-        $userId = $this->input->post('user_id');
+        $base_amount = (float) $payment['amount'];
+        $paymentId = $payment['id'];
+        $userId = $payment['user_id'];
 
         // Validate base amount
         if ($base_amount <= 0) {
@@ -220,7 +218,7 @@ class PaymentController extends CI_Controller
         }
 
         // Calculate total amount with 18% GST automatically
-        $tax_rate = 18.0; // 18% GST
+        $tax_rate = $this->PaymentModel->get_tax_rate_for_payment($paymentId);
         $tax_amount = round($base_amount * ($tax_rate / 100), 2);
         $total_amount = $base_amount + $tax_amount;
 
@@ -367,6 +365,15 @@ class PaymentController extends CI_Controller
         }
     }
 
+    /** The signed-in user's own unpaid payment period. Amount and owner always come from here, never from the browser. */
+    private function own_pending_period($paymentId)
+    {
+        $userId = $this->session->userdata('user_id') ?: $this->session->userdata('id');
+        $payment = $userId && $paymentId ? $this->PaymentModel->getPaymentById((int) $paymentId) : null;
+
+        return ($payment && (int) $payment['user_id'] === (int) $userId && $payment['payment_status'] === 'pending') ? $payment : null;
+    }
+
     /**
      * Send payment confirmation email to user
      *
@@ -508,34 +515,10 @@ class PaymentController extends CI_Controller
             // Load required libraries
             $this->load->library('parser');
 
-            // Calculate GST breakdown for invoice
-            $total_amount = $payment['amount'];
-            $base_amount = $total_amount / 1.18; // Amount before GST
-            $gst_amount = $total_amount - $base_amount; // GST amount
+            $tax_rate = $this->PaymentModel->get_tax_rate_for_payment($payment['id']);
+            $title = !empty($payment['billing_month']) ? $payment['label'] : 'Project Payment';
 
-            // Prepare order data in the format expected by the PDF generator
-            $order_data = [
-                'id' => $payment['id'],
-                'order_number' => 'PAY-' . str_pad($payment['id'], 6, '0', STR_PAD_LEFT),
-                'first_name' => $user['first_name'],
-                'last_name' => $user['last_name'],
-                'email' => $user['email'],
-                'phone' => $user['phone'] ?? '',
-                'product_title' => 'Project Payment',
-                'price' => $base_amount, // Base price before GST
-                'subtotal' => $base_amount,
-                'tax_rate' => 18.00,
-                'tax_amount' => $gst_amount,
-                'total_amount' => $payment['amount'],
-                'payment_method' => 'razorpay',
-                'payment_status' => 'completed',
-                'created_at' => $payment['created_at'] ?? date('Y-m-d H:i:s'),
-                'transaction_id' => $transaction_id,
-                'razorpay_payment_id' => $transaction_id
-            ];
-
-            // Generate PDF using the project-specific helper function
-            return generate_project_invoice_pdf($order_data);
+            return generate_project_invoice_pdf(project_payment_invoice_data($user, $payment, $tax_rate, $transaction_id, $title));
 
         } catch (Exception $e) {
             log_message('error', 'Exception in generate_project_payment_invoice_pdf: ' . $e->getMessage());
@@ -674,16 +657,16 @@ class PaymentController extends CI_Controller
                 return;
             }
 
-            // Validate required POST parameters
-            if (!$this->input->post('amount') || !$this->input->post('payment_id') || !$this->input->post('user_id')) {
-                echo json_encode(['error' => 'Missing required parameters']);
+            $payment = $this->own_pending_period($this->input->post('payment_id'));
+            if (!$payment) {
+                echo json_encode(['error' => 'This payment is not available']);
                 ob_end_flush();
                 return;
             }
 
-            $base_amount = (float)$this->input->post('amount');
-            $paymentId = $this->input->post('payment_id');
-            $userId = $this->input->post('user_id');
+            $base_amount = (float) $payment['amount'];
+            $paymentId = $payment['id'];
+            $userId = $payment['user_id'];
 
             // Validate base amount
             if ($base_amount <= 0) {
@@ -693,7 +676,7 @@ class PaymentController extends CI_Controller
             }
 
             // Calculate total amount with 18% GST
-            $tax_rate = 18.0;
+            $tax_rate = $this->PaymentModel->get_tax_rate_for_payment($paymentId);
             $tax_amount = round($base_amount * ($tax_rate / 100), 2);
             $total_amount = $base_amount + $tax_amount;
 
@@ -1098,6 +1081,59 @@ class PaymentController extends CI_Controller
             log_message('error', 'Cashfree Payment Success Handler Exception: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * DB Monitor Cashfree webhook — handles ArknoxMonitor invoice mark-paid.
+     * Called server-to-server by Cashfree; no user session required.
+     */
+    public function db_monitor_cashfree_webhook()
+    {
+        $this->output->set_content_type('application/json');
+        $raw  = file_get_contents('php://input');
+
+        $this->load->model('Settings_model');
+        $secret_for_sig = ($this->Settings_model->get_cashfree_settings()['webhook_secret'] ?? '')
+            ?: ($this->Settings_model->get_active_cashfree_keys()['secret_key'] ?? '');
+        $expected = base64_encode(hash_hmac('sha256', $this->input->get_request_header('x-webhook-timestamp', true) . $raw, $secret_for_sig, true));
+        if ($secret_for_sig === '' || !hash_equals($expected, (string) $this->input->get_request_header('x-webhook-signature', true))) {
+            $this->output->set_status_header(401);
+            $this->output->set_output(json_encode(['status' => 'error', 'message' => 'Invalid signature']));
+            return;
+        }
+
+        $data = json_decode($raw, true);
+
+        if (!$data || ($data['type'] ?? '') !== 'PAYMENT_SUCCESS_WEBHOOK') {
+            $this->output->set_output(json_encode(['status' => 'ok']));
+            return;
+        }
+
+        $order_id = $data['data']['order']['order_id'] ?? '';
+        if (preg_match('/^DBMON_(\d+)_(\d{4})_(\d{1,2})_/', $order_id, $m)) {
+            $uid         = (int)$m[1];
+            $year        = (int)$m[2];
+            $month       = (int)$m[3];
+            $monitor_url = $this->User_model->get_monitor_api_url($uid);
+            $secret      = $this->User_model->get_monitor_api_secret($uid);
+            if ($monitor_url) {
+                $mark_url = rtrim($monitor_url, '/') . '/invoice/mark-paid';
+                $headers  = ['Content-Type: application/json', 'Accept: application/json'];
+                if ($secret) $headers[] = 'X-Monitor-Token: ' . $secret;
+                $ch = curl_init($mark_url);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => 1,
+                    CURLOPT_POSTFIELDS     => json_encode(['year' => $year, 'month' => $month]),
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT        => 10,
+                    CURLOPT_HTTPHEADER     => $headers,
+                ]);
+                curl_exec($ch);
+                curl_close($ch);
+            }
+        }
+
+        $this->output->set_output(json_encode(['status' => 'ok']));
     }
 
     /**

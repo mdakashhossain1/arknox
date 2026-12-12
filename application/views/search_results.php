@@ -8,7 +8,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $title; ?></title>
-    <?php $this->load->view('headtop'); ?>
+    <?php $this->view('headtop'); ?>
     <style>
         .search-header {
             background-color: #f9f9f9;
@@ -178,48 +178,26 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                 <div>
                                                     <span class="result-type-badge badge
                                                         <?php
-            switch ($result['type']) {
-                case 'blog':
-                    echo 'bg-primary';
-                    break;
-                case 'store':
-                    echo 'bg-success';
-                    break;
-                case 'portfolio':
-                    echo 'bg-warning text-dark';
-                    break;
-                case 'faq':
-                    echo 'bg-info';
-                    break;
-                case 'page':
-                    echo 'bg-secondary';
-                    break;
-                default:
-                    echo 'bg-dark';
-            }
-?>">
+                                                        switch($result['type']) {
+                                                            case 'blog': echo 'bg-primary'; break;
+                                                            case 'store': echo 'bg-success'; break;
+                                                            case 'portfolio': echo 'bg-warning text-dark'; break;
+                                                            case 'faq': echo 'bg-info'; break;
+                                                            case 'page': echo 'bg-secondary'; break;
+                                                            default: echo 'bg-dark';
+                                                        }
+                                                        ?>">
                                                         <i class="fas
                                                             <?php
-            switch ($result['type']) {
-                case 'blog':
-                    echo 'fa-blog';
-                    break;
-                case 'store':
-                    echo 'fa-shopping-cart';
-                    break;
-                case 'portfolio':
-                    echo 'fa-briefcase';
-                    break;
-                case 'faq':
-                    echo 'fa-question-circle';
-                    break;
-                case 'page':
-                    echo 'fa-file-alt';
-                    break;
-                default:
-                    echo 'fa-file';
-            }
-?> me-1"></i>
+                                                            switch($result['type']) {
+                                                                case 'blog': echo 'fa-blog'; break;
+                                                                case 'store': echo 'fa-shopping-cart'; break;
+                                                                case 'portfolio': echo 'fa-briefcase'; break;
+                                                                case 'faq': echo 'fa-question-circle'; break;
+                                                                case 'page': echo 'fa-file-alt'; break;
+                                                                default: echo 'fa-file';
+                                                            }
+                                                            ?> me-1"></i>
                                                         <?php echo ucfirst($result['type']); ?>
                                                     </span>
                                                 </div>
@@ -227,8 +205,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                     <small class="text-muted" style="color: #F25C05 !important;">
                                                         <i class="fas fa-tag me-1"></i><?php echo $result['category']; ?>
                                                     </small>
-                                                <?php
-            endif; ?>
+                                                <?php endif; ?>
                                             </div>
 
                                             <h3 class="card-title" style="color: var(--primary-color); font-weight: bold; font-family: 'Karla', sans-serif; font-size: 1.2rem; line-height: 1.5;">
@@ -252,20 +229,17 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                                             <i class="fas fa-calendar me-1" style="color: #F25C05;"></i>
                                                             <?php echo date('M j, Y', strtotime($result['date'])); ?>
                                                         </small>
-                                                    <?php
-            endif; ?>
+                                                    <?php endif; ?>
                                                     <?php if (isset($result['price'])): ?>
                                                         <small class="ms-3" style="color: #F25C05; font-weight: bold;">
                                                             <i class="fas fa-tag me-1"></i>₹<?php echo number_format($result['price']); ?>
                                                         </small>
-                                                    <?php
-            endif; ?>
+                                                    <?php endif; ?>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-                                <?php
-        endforeach; ?>
+                                <?php endforeach; ?>
                             </div>
 
                     <!-- Pagination -->
@@ -273,11 +247,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         <div class="d-flex justify-content-center mt-4">
                             <?php echo $pagination; ?>
                         </div>
-                    <?php
-        endif; ?>
+                    <?php endif; ?>
 
-                        <?php
-    else: ?>
+                        <?php else: ?>
                             <!-- No Results -->
                             <div class="card shadow-sm">
                                 <div class="card-body">
@@ -313,11 +285,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
                                     </div>
                                 </div>
                             </div>
-                        <?php
-    endif; ?>
+                        <?php endif; ?>
 
-                    <?php
-else: ?>
+                    <?php else: ?>
                         <!-- Empty Search -->
                         <div class="card shadow-sm">
                             <div class="card-body">
@@ -328,8 +298,7 @@ else: ?>
                                 </div>
                             </div>
                         </div>
-                    <?php
-endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

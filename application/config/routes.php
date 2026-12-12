@@ -55,6 +55,12 @@ $route['500_override'] = 'ErrorControllers/override_internal_server_error';
 $route['translate_uri_dashes'] = FALSE;
 
 $route['default_controller'] = 'home';
+
+// SEO monthly service (admin)
+$route['admin/seo_services'] = 'SeoServices/index';
+$route['admin/seo_services/(create|amount|period_amount|status|delete)'] = 'SeoServices/$1';
+$route['admin/seo_services/periods/(:num)'] = 'SeoServices/periods/$1';
+$route['users/payment_invoice/(:num)'] = 'Users/payment_invoice/$1';
 $route['about'] = 'home/about';
 $route['services'] = 'home/services';
 $route['contact'] = 'home/contact';
@@ -305,6 +311,21 @@ $route['payment/verify_payment'] = 'PaymentController/verify_payment';
 $route['payment/create_cashfree_order'] = 'PaymentController/create_cashfree_order';
 $route['payment/cashfree_callback'] = 'PaymentController/cashfree_callback';
 $route['payment/cashfree_webhook'] = 'PaymentController/cashfree_webhook';
+
+/* -------------- DB Monitor routes ------------------------------*/
+$route['admin/assign_monitor_url/(:num)'] = 'admin/assign_monitor_url/$1';
+$route['admin/get_monitor_url/(:num)']    = 'admin/get_monitor_url/$1';
+$route['admin/monitor_proxy/(:num)']      = 'admin/monitor_proxy/$1';
+$route['admin/monitor_action/(:num)']     = 'admin/monitor_action/$1';
+$route['users/db_monitor'] = 'users/db_monitor';
+$route['users/cost_probe']          = 'users/cost_probe';
+$route['users/cost_probe_download'] = 'users/cost_probe_download';
+$route['users/db_monitor_create_razorpay_order'] = 'users/db_monitor_create_razorpay_order';
+$route['users/db_monitor_verify_razorpay']       = 'users/db_monitor_verify_razorpay';
+$route['users/db_monitor_create_cashfree_order'] = 'users/db_monitor_create_cashfree_order';
+$route['users/db_monitor_cashfree_return']        = 'users/db_monitor_cashfree_return';
+$route['payment/db_monitor_cashfree_webhook']    = 'PaymentController/db_monitor_cashfree_webhook';
+$route['users/db_monitor_proxy']                 = 'users/db_monitor_proxy';
 
 
 /* -------------- cron test routes ------------------------------*/

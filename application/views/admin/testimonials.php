@@ -1,105 +1,256 @@
 <?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
+<!DOCTYPE html>
+<html lang="en">
 
-<div x-data="{ open: false }">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-base-content">Testimonials</h1>
-            <p class="text-base-content/60 text-sm mt-0.5">Add and manage client testimonials</p>
-        </div>
-    </div>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title><?php echo $title; ?></title>
 
-    <!-- Add Form -->
-    <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm mb-6">
-        <div class="px-6 py-4 border-b border-base-300 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center shrink-0"><i class="fas fa-plus text-orange-600 text-sm"></i></div>
-            <h2 class="font-semibold text-base-content m-0">Add Testimonial</h2>
-        </div>
-        <div class="p-6">
-            <div id="testimonial-add-form-area"
-                 hx-get="<?php echo base_url('admin/testimonial_add_form'); ?>"
-                 hx-trigger="load"
-                 hx-swap="innerHTML">
-                <div class="flex justify-center py-4">
-                    <span class="loading loading-spinner loading-md text-orange-500"></span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <?php $this->load->view('admin/adminheadertop') ?>
 
-    <!-- Table -->
-    <div class="bg-base-100 rounded-xl border border-base-300 shadow-sm mb-6">
-        <div class="px-6 py-4 border-b border-base-300"><h2 class="font-semibold text-base-content m-0">All Testimonials</h2></div>
-        <div class="p-4 overflow-x-auto">
-            <table id="testimonialTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0">
-                <thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Thumbnail</th><th>Video</th><th>Actions</th></tr></thead>
-                <tbody>
-                    <?php foreach ($testimonials as $t): ?>
-                    <tr>
-                        <td style="vertical-align:middle"><?php echo $t['id']; ?></td>
-                        <td style="vertical-align:middle"><?php echo htmlspecialchars($t['name']); ?></td>
-                        <td style="vertical-align:middle"><?php echo htmlspecialchars($t['role']); ?></td>
-                        <td style="vertical-align:middle"><img src="<?php echo htmlspecialchars($t['thumbnail_url']); ?>" width="80" class="rounded"></td>
-                        <td style="vertical-align:middle"><a href="<?php echo htmlspecialchars($t['video_url']); ?>" target="_blank" class="text-blue-500 hover:underline text-xs">View</a></td>
-                        <td style="vertical-align:middle" class="text-center">
-                            <div class="flex items-center justify-center gap-3">
-                                <button type="button" title="Edit" class="text-amber-400 hover:text-amber-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-                                        @click="open = true"
-                                        hx-get="<?php echo base_url('admin/testimonial_edit_form/' . $t['id']); ?>"
-                                        hx-target="#edit-modal-body"
-                                        hx-swap="innerHTML">
-                                    <i class="far fa-pen-to-square text-base"></i>
-                                </button>
-                                <button type="button" title="Delete" class="text-red-400 hover:text-red-600 transition-colors bg-transparent border-0 p-0 cursor-pointer"
-                                        hx-post="<?php echo base_url('admin/delete_testimonial/' . $t['id']); ?>"
-                                        hx-target="closest tr"
-                                        hx-swap="outerHTML"
-                                        hx-confirm="Are you sure you want to delete this testimonial?">
-                                    <i class="far fa-trash-can text-base"></i>
-                                </button>
+    <!-- Custom fonts and styles -->
+    <link
+        href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet"
+        type="text/css">
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+</head>
+
+<body id="page-top">
+
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+
+                <div class="container-fluid">
+                    <h1 class="h3 mb-2 text-gray-800">Testimonials</h1>
+                    <p class="mb-4">Add and manage testimonials.</p>
+
+                    <!-- Add Testimonial Form -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">Add Testimonial</h6>
+                        </div>
+                        <div class="card-body">
+                            <form id="testimonialForm">
+                                <div class="mb-3">
+                                    <label for="name" class="form-label">Name</label>
+                                    <input type="text" class="form-control" id="name" name="name" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="role" class="form-label">Role</label>
+                                    <input type="text" class="form-control" id="role" name="role" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="thumbnail_url" class="form-label">Thumbnail URL</label>
+                                    <input type="text" class="form-control" id="thumbnail_url" name="thumbnail_url"
+                                        required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="video_url" class="form-label">Video URL</label>
+                                    <input type="text" class="form-control" id="video_url" name="video_url" required>
+                                </div>
+                                <button type="submit" class="btn btn-success">Add Testimonial</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Testimonials Table -->
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">Testimonials List</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table id="testimonialTable" class="table table-bordered" width="100%" cellspacing="0">
+                                    <thead>
+                                        <tr>
+                                            <th>ID</th>
+                                            <th>Name</th>
+                                            <th>Role</th>
+                                            <th>Thumbnail</th>
+                                            <th>Video</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($testimonials as $testimonial): ?>
+                                            <tr>
+                                                <td><?php echo $testimonial['id']; ?></td>
+                                                <td><?php echo $testimonial['name']; ?></td>
+                                                <td><?php echo $testimonial['role']; ?></td>
+                                                <td><img src="<?php echo $testimonial['thumbnail_url']; ?>" alt="Thumbnail"
+                                                        width="100">
+                                                </td>
+                                                <td><a href="<?php echo $testimonial['video_url']; ?>" target="_blank">View
+                                                        Video</a>
+                                                </td>
+                                                <td>
+                                                    <button class="edit-testimonial btn btn-sm btn-primary"
+                                                        data-id="<?php echo $testimonial['id']; ?>"
+                                                        data-name="<?php echo $testimonial['name']; ?>"
+                                                        data-role="<?php echo $testimonial['role']; ?>"
+                                                        data-thumbnail="<?php echo $testimonial['thumbnail_url']; ?>"
+                                                        data-video="<?php echo $testimonial['video_url']; ?>"><i
+                                                            class="fa fa-edit"></i></button>
+                                                    <button class="delete-testimonial btn btn-sm btn-danger"
+                                                        data-id="<?php echo $testimonial['id']; ?>"><i
+                                                            class="fa fa-trash"></i></button>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
                             </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+                        </div>
+                    </div>
+
+                    <!-- Edit Testimonial Modal -->
+                    <div class="modal fade" id="editTestimonialModal" tabindex="-1"
+                        aria-labelledby="editTestimonialModalLabel" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="editTestimonialModalLabel">Edit Testimonial</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                        aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <form id="editTestimonialForm">
+                                        <input type="hidden" id="editTestimonialId" name="id">
+                                        <div class="mb-3">
+                                            <label for="editName" class="form-label">Name</label>
+                                            <input type="text" class="form-control" id="editName" name="name" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="editRole" class="form-label">Role</label>
+                                            <input type="text" class="form-control" id="editRole" name="role" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="editThumbnailUrl" class="form-label">Thumbnail URL</label>
+                                            <input type="text" class="form-control" id="editThumbnailUrl"
+                                                name="thumbnail_url" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label for="editVideoUrl" class="form-label">Video URL</label>
+                                            <input type="text" class="form-control" id="editVideoUrl" name="video_url"
+                                                required>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary">Update Testimonial</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <?php $this->load->view('admin/footer'); ?>
         </div>
     </div>
 
-    <!-- Edit Modal -->
-    <div x-show="open"
-         x-cloak
-         @click.self="open = false"
-         class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
-         style="background:rgba(0,0,0,0.55)">
-        <div class="bg-base-100 rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden">
-            <div class="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-orange-500 to-orange-600 shrink-0">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center"><i class="fas fa-edit text-white text-sm"></i></div>
-                    <h3 class="font-bold text-white text-base m-0">Edit Testimonial</h3>
-                </div>
-                <button type="button" @click="open = false"
-                        class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center text-white border-0 cursor-pointer transition-colors">
-                    <i class="fas fa-times text-sm"></i>
-                </button>
-            </div>
-            <div id="edit-modal-body" class="overflow-y-auto">
-                <div class="flex justify-center p-10">
-                    <span class="loading loading-spinner loading-lg text-orange-500"></span>
-                </div>
-            </div>
-            <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-base-300 shrink-0">
-                <button type="button" @click="open = false" class="btn btn-ghost btn-sm">Cancel</button>
-                <button type="button"
-                        onclick="document.querySelector('#edit-modal-body form').requestSubmit()"
-                        class="btn btn-sm bg-orange-600 hover:bg-orange-700 text-white border-0 shadow-sm">
-                    <span id="save-spinner" class="htmx-indicator loading loading-spinner loading-xs mr-1"></span>
-                    <i class="fas fa-save mr-1"></i> Update
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+    <!-- JavaScript imports -->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-<?php start_js(); ?>
-<script>$(document).ready(function () { $('#testimonialTable').DataTable(); });</script>
-<?php end_js(); ?>
+    <script>
+        $(document).ready(function () {
+            $('#testimonialTable').DataTable();
+
+            // Add Testimonial
+            $('#testimonialForm').on('submit', function (event) {
+                event.preventDefault();
+                const formData = $(this).serialize();
+                $.ajax({
+                    url: '<?php echo base_url("admin/add_testimonial"); ?>',
+                    type: 'POST',
+                    data: formData,
+                    success: function (response) {
+                        Swal.fire('Success', 'Testimonial added successfully!', 'success').then(() => location.reload());
+                    }
+                });
+            });
+
+            // Delete Testimonial
+            $(document).on('click', '.delete-testimonial', function () {
+                const testimonialId = $(this).data('id');
+                Swal.fire({
+                    title: 'Are you sure?',
+                    text: 'This will delete the testimonial!',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, delete it!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: '<?php echo base_url("admin/delete_testimonial"); ?>/' + testimonialId,
+                            type: 'POST',
+                            success: function () {
+                                Swal.fire('Deleted!', 'Testimonial has been deleted.', 'success').then(() => location.reload());
+                            }
+                        });
+                    }
+                });
+            });
+        });
+        $(document).ready(function () {
+            // Open Edit Modal and populate data
+            $(document).on('click', '.edit-testimonial', function () {
+                const id = $(this).data('id');
+                const name = $(this).data('name');
+                const role = $(this).data('role');
+                const thumbnailUrl = $(this).data('thumbnail');
+                const videoUrl = $(this).data('video');
+
+                $('#editTestimonialId').val(id);
+                $('#editName').val(name);
+                $('#editRole').val(role);
+                $('#editThumbnailUrl').val(thumbnailUrl);
+                $('#editVideoUrl').val(videoUrl);
+
+                $('#editTestimonialModal').modal('show');
+            });
+
+            // Handle Edit Form Submission
+            $('#editTestimonialForm').on('submit', function (event) {
+                event.preventDefault();
+                const formData = $(this).serialize();
+
+                $.ajax({
+                    url: '<?php echo base_url("admin/update_testimonial"); ?>',
+                    type: 'POST',
+                    data: formData,
+                    success: function (response) {
+                        const result = JSON.parse(response);
+                        if (result.status === 'success') {
+                            Swal.fire('Updated!', 'Testimonial updated successfully!', 'success').then(() => location.reload());
+                        } else {
+                            Swal.fire('Error!', 'An error occurred while updating.', 'error');
+                        }
+                    }
+                });
+            });
+        });
+
+    </script>
+
+    <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+</body>
+
+</html>

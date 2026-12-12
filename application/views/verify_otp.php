@@ -10,7 +10,7 @@
 
     <title><?php echo $title; ?></title>
 
-    <?php $this->load->view('headtop'); ?>
+    <?php $this->view('headtop'); ?>
 
     <!-- Custom fonts for this template-->
     <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">

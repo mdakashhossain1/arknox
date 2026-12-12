@@ -283,6 +283,14 @@ class PaymentModel extends CI_Model
                 return false;
             }
 
+            // The bill and payer are the ones this order was created for, and an order settles only once.
+            if ((int) $orderDetails['payment_id'] !== (int) $data['payment_id']
+                || (int) $orderDetails['user_id'] !== (int) $data['user_id']
+                || $orderDetails['status'] === 'completed') {
+                log_message('error', 'Order does not match the payment being verified: ' . $data['razorpay_order_id']);
+                return false;
+            }
+
             // Verify token expiry
             if (strtotime($orderDetails['token_expiry']) < time()) {
                 log_message('error', 'Token expired for order: ' . $data['razorpay_order_id']);
@@ -436,6 +444,12 @@ class PaymentModel extends CI_Model
 
             $project_order_id = $payment_info['project_order_id'];
             $user_id = $payment_info['user_id'];
+
+            // A monthly SEO service stays active after each paid month.
+            $service = $this->db->select('service_type')->get_where('project_orders', ['id' => $project_order_id])->row_array();
+            if ($service && $service['service_type'] === 'seo') {
+                return true;
+            }
 
             // Check if all payments for this project are successful
             $this->db->select('COUNT(*) as total_payments, SUM(CASE WHEN payment_status = "success" THEN 1 ELSE 0 END) as success_payments');
@@ -647,7 +661,16 @@ class PaymentModel extends CI_Model
             return false;
         }
     }
+
+    public function get_tax_rate_for_payment($paymentId)
+    {
+        $row = $this->db->select('po.gst_applicable')
+            ->from('payment_periods pp')
+            ->join('project_orders po', 'po.id = pp.project_order_id')
+            ->where('pp.id', $paymentId)
+            ->get()
+            ->row_array();
+
+        return ($row && (int) $row['gst_applicable'] === 0) ? 0.0 : 18.0;
+    }
 }
-
-
-

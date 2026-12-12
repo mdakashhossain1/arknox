@@ -1,0 +1,75 @@
+<?php
+/**
+ * Arknox Probe: records requests on your own site, in your own storage.
+ *
+ * 1. Change the secret below.
+ * 2. Add this line at the very top of your site's entry point (index.php):
+ *        require_once __DIR__ . '/arknox-probe.php';
+ *    Sites with many entry files can load it once from .htaccess instead:
+ *        php_value auto_prepend_file "/full/path/to/arknox-probe.php"
+ * 3. After a few days, open this address and save the file it returns:
+ *        https://your-site.com/?arknox_probe=export&days=31&key=YOUR_SECRET
+ *    (or copy the .log files from the arknox-probe-data folder).
+ * 4. Upload that file on the Arknox "Check hosting cost" page.
+ *
+ * Stored per request: time, an anonymous visitor code, method, page route (no query string,
+ * numbers replaced by {id}), status code, and PHP time. No IP address and no cookies.
+ * Needs PHP 7.0 or newer. Works with any framework or with plain PHP.
+ */
+
+const ARKNOX_PROBE_SECRET = 'CHANGE-ME';
+
+(function () {
+    if (PHP_SAPI === 'cli') return;
+
+    $dir = getenv('ARKNOX_PROBE_DIR') ?: __DIR__ . '/arknox-probe-data';
+    $secret = getenv('ARKNOX_PROBE_SECRET') ?: ARKNOX_PROBE_SECRET;
+
+    if (($_GET['arknox_probe'] ?? '') === 'export') {
+        $key = $_SERVER['HTTP_X_ARKNOX_KEY'] ?? $_GET['key'] ?? '';
+        if ($secret === 'CHANGE-ME' || !hash_equals($secret, (string) $key)) {
+            http_response_code(403);
+            exit('Forbidden');
+        }
+        $days = max(1, min(366, (int) ($_GET['days'] ?? 31)));
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Content-Disposition: attachment; filename="arknox-probe-export.tsv"');
+        header('Cache-Control: no-store');
+        echo "#arknox-probe v1\n";
+        foreach ((array) glob($dir . '/*.log') as $file) {
+            if (filemtime($file) >= time() - ($days + 1) * 86400) readfile($file);
+        }
+        exit;
+    }
+
+    register_shutdown_function(function () use ($dir, $secret) {
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        try {
+            $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+            $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+            if (in_array($method, ['HEAD', 'OPTIONS'], true)) return;
+            if (preg_match('/\.(css|js|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|mp4|pdf|txt|xml)$/i', $path)) return;
+
+            $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
+            $ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+            $now = time();
+            $line = implode("\t", [
+                $now,
+                substr(sha1($ip . '|' . $ua . '|' . $secret), 0, 12),
+                $method,
+                preg_replace(['~/\d+(?=/|$)~', '~/[0-9a-f]{8,}(?=/|$)~i'], '/{id}', $path),
+                http_response_code() ?: 200,
+                (int) round((microtime(true) - ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true))) * 1000),
+                (int) (bool) preg_match('/bot|crawl|spider|slurp|go-http|python|curl|wget|scan/i', $ua),
+            ]) . "\n";
+
+            if (!is_dir($dir)) {
+                mkdir($dir, 0750, true);
+                file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n");
+                file_put_contents($dir . '/index.html', '');
+            }
+            file_put_contents($dir . '/' . gmdate('Y-m-d', $now) . '.log', $line, FILE_APPEND | LOCK_EX);
+        } catch (Throwable $e) {
+        }
+    });
+})();

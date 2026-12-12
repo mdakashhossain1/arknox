@@ -1,6 +1,13 @@
-<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+<!DOCTYPE html>
+<html lang="en">
 
-<?php start_css(); ?>
+<head>
+    <meta charset="UTF-8">
+    <title><?php echo $title; ?></title>
+    <?php $this->load->view('admin/adminheadertop') ?>
+    <!-- Custom fonts and styles for the admin dashboard -->
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
     <style>
         .log-content {
             background-color: #f8f9fc;
@@ -13,7 +20,19 @@
             overflow-y: auto;
         }
     </style>
-<?php end_css(); ?>
+</head>
+
+<body id="page-top">
+
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+
+                <!-- Begin Page Content -->
+                <div class="container-fluid">
 
                     <!-- Page Heading -->
                     <div class="d-sm-flex align-items-center justify-content-between mb-4">
@@ -52,7 +71,34 @@
                         </div>
                     </div>
 
-<?php start_js(); ?>
+                </div>
+                <!-- /.container-fluid -->
+
+            </div>
+            <!-- End of Main Content -->
+
+            <?php $this->load->view('admin/footer'); ?>
+        </div>
+        <!-- End of Content Wrapper -->
+
+    </div>
+    <!-- End of Page Wrapper -->
+
+    <!-- Scroll to Top Button-->
+    <a class="scroll-to-top rounded" href="#page-top">
+        <i class="fas fa-angle-up"></i>
+    </a>
+
+    <!-- Bootstrap core JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Core plugin JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+
+    <!-- Custom scripts for all pages-->
+    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
+
     <script>
         $(document).ready(function() {
             // Copy log to clipboard
@@ -83,4 +129,9 @@
             });
         });
     </script>
-<?php end_js(); ?>
+
+        <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+</body>
+
+</html>

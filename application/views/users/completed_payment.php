@@ -118,6 +118,7 @@ end_css();
                         <th>Completed Date</th>
                         <th>Mode of Payment</th>
                         <th>Status</th>
+                        <th>Invoice</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -136,6 +137,11 @@ end_css();
                                     <span class="status-completed">
                                         <i class="fas fa-check-circle"></i> <?php echo ucfirst($payment['payment_status']); ?>
                                     </span>
+                                </td>
+                                <td>
+                                    <a href="<?php echo base_url('users/payment_invoice/' . (int) $payment['id']); ?>" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-file-download"></i> Invoice
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

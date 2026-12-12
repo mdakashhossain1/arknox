@@ -1,7 +1,35 @@
-﻿<?php
+<?php
 defined('BASEPATH') or exit('No direct script access allowed');
 ?>
+<!DOCTYPE html>
+<html lang="en">
 
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="Pending Payments Management">
+    <meta name="author" content="">
+    <title>Pending Payments</title>
+    <?php $this->load->view('admin/adminheadertop'); ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
+
+        <!-- Custom fonts and styles -->
+    <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,700,700i,800,800i,900,900i" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
+
+</head>
+
+<body id="page-top">
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+                <div class="container-fluid">
                     <h1 class="h3 mb-2 text-gray-800">Pending Payments</h1>
                     <p class="mb-4">View and approve pending payments submitted by users.</p>
 
@@ -12,7 +40,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
                         </div>
                         <div class="card-body">
                             <div class="table-responsive">
-                                <table id="pendingPaymentsTable" class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%"
+                                <table id="pendingPaymentsTable" class="table table-bordered" width="100%"
                                     cellspacing="0">
                                     <thead>
                                         <tr>
@@ -31,8 +59,17 @@ defined('BASEPATH') or exit('No direct script access allowed');
                             </div>
                         </div>
                     </div>
+                </div>
+                <?php $this->load->view('admin/footer'); ?>
+            </div>
+        </div>
 
-<?php start_js(); ?>
+        <!-- JavaScript imports -->
+        <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+        <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+        <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/jquery.dataTables.min.js"></script>
+        <script src="<?php echo base_url(); ?>assets/admin/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
         <script>
             $(document).ready(function () {
                 const pendingPaymentsTable = $('#pendingPaymentsTable').DataTable({
@@ -104,4 +141,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
                 });
             });
         </script>
-<?php end_js(); ?>
+
+            <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+</body>
+
+</html>

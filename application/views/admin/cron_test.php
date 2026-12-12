@@ -1,6 +1,16 @@
-﻿<?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
+<!DOCTYPE html>
+<html lang="en">
 
-<?php start_css(); ?>
+<head>
+    <meta charset="UTF-8">
+    <title><?php echo $title; ?></title>
+    <?php $this->load->view('admin/adminheadertop') ?>
+    <!-- Custom fonts and styles for the admin dashboard -->
+    <link href="<?php echo base_url(); ?>assets/admin/vendor/fontawesome-free/css/all.min.css" rel="stylesheet" type="text/css">
+    <link href="<?php echo base_url(); ?>assets/admin/css/sb-admin-2.min.css" rel="stylesheet">
+
+    <!-- SweetAlert2 CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <style>
         .log-output {
             max-height: 300px;
@@ -31,7 +41,19 @@
             padding: 0.25rem 0.5rem;
         }
     </style>
-<?php end_css(); ?>
+</head>
+
+<body id="page-top">
+
+    <div id="wrapper">
+        <?php $this->load->view('admin/sidebar'); ?>
+
+        <div id="content-wrapper" class="d-flex flex-column">
+            <div id="content">
+                <?php $this->load->view('admin/topnav'); ?>
+
+                <!-- Begin Page Content -->
+                <div class="container-fluid">
 
                     <!-- Page Heading -->
                     <div class="d-sm-flex align-items-center justify-content-between mb-4">
@@ -197,7 +219,7 @@
                             <div class="row">
                                 <!-- Payment Reminder Email Test -->
                                 <div class="col-md-6 mb-4">
-                                    <div class="card test-card border-l-4 border-yellow-500">
+                                    <div class="card test-card border-left-warning">
                                         <div class="card-header bg-warning text-white">
                                             <h6 class="m-0 font-weight-bold">
                                                 <i class="fas fa-money-bill-wave"></i> Payment Reminder Email
@@ -230,7 +252,7 @@
 
                                 <!-- Birthday Email Test -->
                                 <div class="col-md-6 mb-4">
-                                    <div class="card test-card border-l-4 border-green-500">
+                                    <div class="card test-card border-left-success">
                                         <div class="card-header bg-success text-white">
                                             <h6 class="m-0 font-weight-bold">
                                                 <i class="fas fa-birthday-cake"></i> Birthday Email
@@ -286,7 +308,7 @@
                             <p class="mb-4">Test SMS functionality using Fast2SMS DLT approved templates. All templates are pre-approved and ready for testing.</p>
 
                             <!-- Birthday Wish SMS -->
-                            <div class="card mb-4 border-l-4 border-green-500">
+                            <div class="card mb-4 border-left-success">
                                 <div class="card-header bg-success text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-birthday-cake"></i> Birthday Wish SMS (Template ID: 197635)
@@ -317,7 +339,7 @@
                             </div>
 
                             <!-- Thank You Shopping SMS -->
-                            <div class="card mb-4 border-l-4 border-cyan-500">
+                            <div class="card mb-4 border-left-info">
                                 <div class="card-header bg-info text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-shopping-cart"></i> Thank You Shopping SMS (Template ID: 197636)
@@ -354,7 +376,7 @@
                             </div>
 
                             <!-- Payment Failed SMS -->
-                            <div class="card mb-4 border-l-4 border-red-500">
+                            <div class="card mb-4 border-left-danger">
                                 <div class="card-header bg-danger text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-exclamation-triangle"></i> Payment Failed SMS (Template ID: 197637)
@@ -391,7 +413,7 @@
                             </div>
 
                             <!-- Project Payment Received SMS -->
-                            <div class="card mb-4 border-l-4 border-green-500">
+                            <div class="card mb-4 border-left-success">
                                 <div class="card-header bg-success text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-check-circle"></i> Project Payment Received SMS (Template ID: 197638)
@@ -428,7 +450,7 @@
                             </div>
 
                             <!-- Pending Payment SMS -->
-                            <div class="card mb-4 border-l-4 border-yellow-500">
+                            <div class="card mb-4 border-left-warning">
                                 <div class="card-header bg-warning text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-clock"></i> Pending Payment SMS (Template ID: 197639)
@@ -465,7 +487,7 @@
                             </div>
 
                             <!-- OTP Template SMS -->
-                            <div class="card mb-4 border-l-4 border-orange-500">
+                            <div class="card mb-4 border-left-primary">
                                 <div class="card-header bg-primary text-white">
                                     <h6 class="m-0 font-weight-bold">
                                         <i class="fas fa-key"></i> OTP Template SMS (Template ID: 197640)
@@ -554,7 +576,7 @@
                             <!-- Date Range Filter -->
                             <div class="row mb-3">
                                 <div class="col-md-12">
-                                    <div class="card border-l-4 border-cyan-500">
+                                    <div class="card border-left-info">
                                         <div class="card-body py-3">
                                             <div class="row align-items-center">
                                                 <div class="col-md-3">
@@ -624,7 +646,7 @@
                             </div>
 
                             <div class="table-responsive">
-                                <table class="table border-collapse border border-base-300 [&_th]:border [&_th]:border-base-300 [&_td]:border [&_td]:border-base-300 [&_thead_th]:bg-base-200 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:uppercase [&_thead_th]:tracking-wide" width="100%" cellspacing="0" id="logsTable">
+                                <table class="table table-bordered" width="100%" cellspacing="0" id="logsTable">
                                     <thead>
                                         <tr>
                                             <th width="40">
@@ -686,7 +708,37 @@
                         </div>
                     </div>
 
-<?php start_js(); ?>
+                </div>
+                <!-- /.container-fluid -->
+
+            </div>
+            <!-- End of Main Content -->
+
+            <?php $this->load->view('admin/footer'); ?>
+        </div>
+        <!-- End of Content Wrapper -->
+
+    </div>
+    <!-- End of Page Wrapper -->
+
+    <!-- Scroll to Top Button-->
+    <a class="scroll-to-top rounded" href="#page-top">
+        <i class="fas fa-angle-up"></i>
+    </a>
+
+    <!-- Bootstrap core JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery/jquery.min.js"></script>
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Core plugin JavaScript-->
+    <script src="<?php echo base_url(); ?>assets/admin/vendor/jquery-easing/jquery.easing.min.js"></script>
+
+    <!-- Custom scripts for all pages-->
+    <script src="<?php echo base_url(); ?>assets/admin/js/sb-admin-2.min.js"></script>
+
+    <!-- SweetAlert2 JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
     <script>
         $(document).ready(function() {
             // Copy cron command to clipboard
@@ -1263,4 +1315,9 @@
             }
         });
     </script>
-<?php end_js(); ?>
+
+        <!-- JavaScript for Notifications -->
+     <?php $this->load->view('admin/script'); ?>
+</body>
+
+</html>

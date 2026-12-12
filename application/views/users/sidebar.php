@@ -136,6 +136,27 @@ $current_segment = $CI->uri->segment(2);
 
     <hr class="sidebar-divider">
 
+    <!-- Database Monitor Section -->
+    <div class="sidebar-heading">Database</div>
+    <ul class="sidebar-nav">
+        <li class="sidebar-nav-item">
+            <a class="sidebar-nav-link <?php echo ($current_segment == 'db_monitor') ? 'active' : ''; ?>"
+               href="<?php echo base_url('users/db_monitor'); ?>">
+                <i class="fas fa-database"></i>
+                <span>DB Monitor</span>
+            </a>
+        </li>
+        <li class="sidebar-nav-item">
+            <a class="sidebar-nav-link <?php echo ($current_segment == 'cost_probe') ? 'active' : ''; ?>"
+               href="<?php echo base_url('users/cost_probe'); ?>">
+                <i class="fas fa-calculator"></i>
+                <span>Check Hosting Cost</span>
+            </a>
+        </li>
+    </ul>
+
+    <hr class="sidebar-divider">
+
     <!-- Account Section -->
     <div class="sidebar-heading">Account</div>
     <ul class="sidebar-nav">

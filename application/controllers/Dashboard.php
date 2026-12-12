@@ -74,37 +74,6 @@ class Dashboard extends CI_Controller
     }
 
     /**
-     * Render admin view with admin master layout
-     *
-     * @param string $view The view file to render
-     * @param array $data Data to pass to the view
-     * @return void
-     */
-    private function _render_admin($view, $data = array())
-    {
-        // Ensure title is set
-        if (!isset($data['title'])) {
-            $data['title'] = 'Admin Dashboard | ARknox';
-        }
-
-        // Clear previous content sections
-        clear_sections();
-
-        // Load the view content and capture it
-        $content = $this->load->view($view, $data, true);
-
-        // Prepare layout data
-        $layout_data = array_merge($data, array(
-            'content'        => get_content() ?: $content,
-            'additional_css' => get_css(),
-            'additional_js'  => get_js(),
-        ));
-
-        // Render admin master layout
-        $this->load->view('admin/master_layout', $layout_data);
-    }
-
-    /**
      * Check if today is the user's birthday
      *
      * @param string $dob Date of birth in Y-m-d format
@@ -215,8 +184,14 @@ class Dashboard extends CI_Controller
         $data['user_registration_distribution'] = $this->Admin_model->get_user_registration_distribution();
         $data['payment_method_distribution'] = $this->Admin_model->get_payment_method_distribution();
 
+        // Get clients with ArknoxMonitor URLs assigned
+        $this->db->select('id, first_name, last_name, email, monitor_api_url');
+        $this->db->where('monitor_api_url IS NOT NULL', null, false);
+        $this->db->where('monitor_api_url !=', '');
+        $data['monitor_clients'] = $this->db->get('users')->result_array();
+
         $data['title'] = 'Admin Dashboard';
-        $this->_render_admin('admin/dashboard', $data);
+        $this->load->view('admin/dashboard', $data);
     }
 
     // User dashboard method
