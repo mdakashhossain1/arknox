@@ -16,6 +16,16 @@ planning any feature.
 - Suggest better placement or flow in the wireframe; the user decides. Record each decision
   in the feature's spec under `docs/specs`.
 
+## Public identifiers
+
+A database row number (`id`) never leaves the server: not in a URL, an API response, a form
+field, an email or a page, for users, admins or the public. Use the row's random `pid`
+(UUID v4); every table whose rows are referred to from outside has one. An unguessable id is
+not access control: check ownership on every request.
+
+Build order: sign in, sign up and dashboard first, then legacy features one at a time. The
+public website waits.
+
 ## Global from the start
 
 Arknox is for every country, not only India.

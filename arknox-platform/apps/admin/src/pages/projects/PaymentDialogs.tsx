@@ -1,0 +1,273 @@
+import { useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { CurrencyField } from '../../components/CurrencyField'
+import { DateField } from '../../components/DateField'
+import { FormDialog } from '../../components/FormDialog'
+import { MethodName } from '../../components/MethodName'
+import { MoneyField } from '../../components/MoneyField'
+import { SelectField } from '../../components/SelectField'
+import { TextField } from '../../components/TextField'
+import { api, paymentMethods, type Payment, type PaymentMethod, type Project } from '../../data'
+import { ledger, minorUnits, taxOf, today, type InstalmentLine } from '../../data/projectMath'
+import { formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
+import { m } from '../../paraglide/messages'
+
+export type PaymentTask =
+  | { kind: 'record'; line?: InstalmentLine }
+  | { kind: 'instalment'; line?: InstalmentLine }
+  | { kind: 'split'; line: InstalmentLine }
+  | { kind: 'remove'; line: InstalmentLine }
+  | { kind: 'receipt'; payment: Payment }
+
+type Props = { project: Project; onClose: () => void; onDone: () => void }
+
+export function PaymentDialog({ task, ...props }: Props & { task: PaymentTask }) {
+  if (task.kind === 'record') return <RecordPayment line={task.line} {...props} />
+  if (task.kind === 'instalment') return <EditInstalment line={task.line} {...props} />
+  if (task.kind === 'split') return <SplitInstalment line={task.line} {...props} />
+  if (task.kind === 'remove') return <RemoveInstalment line={task.line} {...props} />
+  return <Receipt payment={task.payment} {...props} />
+}
+
+function Lines({ rows }: { rows: [label: string, value: ReactNode][] }) {
+  return (
+    <dl className="divide-y rounded-xl border text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-center justify-between gap-4 px-3 py-2">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-medium tabular-nums">
+            <bdi>{value}</bdi>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function RecordPayment({ project, line, onClose, onDone }: Props & { line?: InstalmentLine }) {
+  const books = ledger(project)
+  const open = books.lines.filter((item) => item.remaining > 0)
+  const start = line ?? open[0]
+  const [target, setTarget] = useState(start?.pid ?? 'advance')
+  const [amount, setAmount] = useState<number | null>(start?.remaining ?? books.pending)
+  const [date, setDate] = useState<string | undefined>(today())
+  const [method, setMethod] = useState<PaymentMethod>('bank_transfer')
+  const [reference, setReference] = useState('')
+  const [foreign, setForeign] = useState(false)
+  const [chargedCurrency, setChargedCurrency] = useState(project.currency === 'USD' ? 'EUR' : 'USD')
+  const [charged, setCharged] = useState<number | null>(null)
+  const chosen = open.find((item) => item.pid === target)
+  const money = (value: number) => formatMoney(value, project.currency)
+  const tooMuch = !!amount && amount > books.pending
+  const tax = taxOf(amount ?? 0, project.taxRate)
+
+  return (
+    <FormDialog
+      title={m.payment_record()}
+      description={m.payment_record_hint()}
+      submitLabel={m.payment_record()}
+      done={m.payment_recorded()}
+      blocked={!amount || tooMuch || !date || (foreign && !charged)}
+      onClose={onClose}
+      onSubmit={async () => {
+        await api.recordPayment(project.pid, {
+          amount: amount!,
+          date: date!,
+          method,
+          reference: reference.trim(),
+          instalmentPid: chosen?.pid,
+          charged: foreign ? { amount: charged!, currency: chargedCurrency } : undefined,
+        })
+        onDone()
+      }}
+    >
+      <SelectField
+        name="instalment"
+        label={m.payment_for()}
+        value={target}
+        onValueChange={(value) => {
+          setTarget(value)
+          const next = open.find((item) => item.pid === value)
+          if (next) setAmount(next.remaining)
+        }}
+        items={[
+          ...open.map((item) => ({ value: item.pid, label: `${item.title} · ${money(item.remaining)}` })),
+          { value: 'advance', label: m.payment_as_advance() },
+        ]}
+      />
+      <MoneyField
+        name="amount"
+        label={m.amount_before_tax()}
+        currency={project.currency}
+        value={amount}
+        onValueChange={setAmount}
+        error={tooMuch ? m.error_over_pending() : undefined}
+        hint={chosen && amount && amount > chosen.remaining ? m.payment_extra({ amount: money(amount - chosen.remaining) }) : m.payment_part_hint()}
+      />
+      <Lines
+        rows={[
+          [m.tax_at({ rate: formatRate(project.taxRate) }), money(tax)],
+          [m.payment_total_received(), money((amount ?? 0) + tax)],
+        ]}
+      />
+      <Label className="flex items-center gap-2">
+        <Checkbox checked={foreign} onCheckedChange={setForeign} />
+        {m.payment_other_currency()}
+      </Label>
+      {foreign && (
+        <div className="flex flex-col gap-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CurrencyField name="charged_currency" label={m.payment_charged_currency()} value={chargedCurrency} onValueChange={setChargedCurrency} />
+            <MoneyField name="charged" label={m.payment_charged()} currency={chargedCurrency} value={charged} onValueChange={setCharged} />
+          </div>
+          {!!charged && !!amount && (
+            <p className="text-muted-foreground text-xs" aria-live="polite">
+              {formatExchange((amount + tax) / minorUnits(project.currency) / (charged / minorUnits(chargedCurrency)), chargedCurrency, project.currency)}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <DateField label={m.column_date()} value={date} onValueChange={setDate} max={today()} />
+        <SelectField
+          name="method"
+          label={m.payment_method()}
+          value={method}
+          onValueChange={setMethod}
+          items={paymentMethods.map((value) => ({ value, label: <MethodName method={value} /> }))}
+        />
+      </div>
+      <TextField name="reference" label={m.payment_reference()} autoComplete="off" dir="ltr" value={reference} onValueChange={setReference} />
+    </FormDialog>
+  )
+}
+
+function EditInstalment({ project, line, onClose, onDone }: Props & { line?: InstalmentLine }) {
+  const { unscheduled } = ledger(project)
+  const [title, setTitle] = useState(line?.title ?? '')
+  const [amount, setAmount] = useState<number | null>(line?.amount ?? unscheduled)
+  const [due, setDue] = useState(line?.due)
+  const max = unscheduled + (line?.amount ?? 0)
+  const error = !amount ? undefined : amount > max ? m.error_over_unscheduled() : amount < (line?.paid ?? 0) ? m.error_below_paid() : undefined
+
+  return (
+    <FormDialog
+      title={line ? m.instalment_edit() : m.instalment_add()}
+      submitLabel={line ? m.save() : m.instalment_add()}
+      done={m.saved()}
+      blocked={!amount || !!error}
+      onClose={onClose}
+      onSubmit={async () => {
+        await api.saveInstalment(project.pid, { pid: line?.pid, title: title.trim(), amount: amount!, due })
+        onDone()
+      }}
+    >
+      <TextField name="title" label={m.instalment_title()} required pattern=".*\S.*" autoComplete="off" value={title} onValueChange={setTitle} />
+      <MoneyField
+        name="amount"
+        label={m.amount_before_tax()}
+        currency={project.currency}
+        value={amount}
+        onValueChange={setAmount}
+        error={error}
+        hint={m.instalment_limit({ amount: formatMoney(max, project.currency) })}
+      />
+      <DateField label={m.column_due()} value={due} onValueChange={setDue} />
+    </FormDialog>
+  )
+}
+
+function SplitInstalment({ project, line, onClose, onDone }: Props & { line: InstalmentLine }) {
+  const [title, setTitle] = useState<string>(m.instalment_split_title({ title: line.title }))
+  const [amount, setAmount] = useState<number | null>(Math.floor(line.remaining / 2))
+  const [due, setDue] = useState<string>()
+  const money = (value: number) => formatMoney(value, project.currency)
+  const left = line.amount - (amount ?? 0)
+  const error = !amount ? undefined : left <= 0 || left < line.paid ? m.error_split_too_large() : undefined
+
+  return (
+    <FormDialog
+      title={m.instalment_split()}
+      description={m.instalment_split_hint({ title: line.title, amount: money(line.amount) })}
+      submitLabel={m.instalment_split()}
+      done={m.saved()}
+      blocked={!amount || !!error}
+      onClose={onClose}
+      onSubmit={async () => {
+        await api.splitInstalment(project.pid, line.pid, { title: title.trim(), amount: amount!, due })
+        onDone()
+      }}
+    >
+      <MoneyField name="amount" label={m.instalment_new_amount()} currency={project.currency} value={amount} onValueChange={setAmount} error={error} />
+      <TextField name="title" label={m.instalment_new_title()} required pattern=".*\S.*" autoComplete="off" value={title} onValueChange={setTitle} />
+      <DateField label={m.column_due()} value={due} onValueChange={setDue} />
+      <Lines
+        rows={[
+          [line.title, money(Math.max(0, left))],
+          [title, money(amount ?? 0)],
+        ]}
+      />
+    </FormDialog>
+  )
+}
+
+function RemoveInstalment({ project, line, onClose, onDone }: Props & { line: InstalmentLine }) {
+  return (
+    <FormDialog
+      title={m.instalment_remove()}
+      description={m.instalment_remove_hint({ title: line.title, amount: formatMoney(line.amount, project.currency) })}
+      submitLabel={m.instalment_remove()}
+      done={m.saved()}
+      destructive
+      onClose={onClose}
+      onSubmit={async () => {
+        await api.removeInstalment(project.pid, line.pid)
+        onDone()
+      }}
+    />
+  )
+}
+
+function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
+  const money = (value: number) => formatMoney(value, project.currency)
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogPopup className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {m.payment_receipt()} <bdi dir="ltr">{payment.number}</bdi>
+          </DialogTitle>
+          <DialogDescription>
+            {project.client.name} · {project.name}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel className="flex flex-col gap-4">
+          <Lines
+            rows={[
+              [m.column_date(), formatDueDate(payment.date)],
+              [m.payment_method(), <MethodName key="method" method={payment.method} />],
+              ...(payment.reference ? ([[m.payment_reference(), payment.reference]] as [string, string][]) : []),
+              [m.amount_before_tax(), money(payment.amount)],
+              [m.tax_at({ rate: formatRate(payment.taxRate) }), money(payment.tax)],
+              [m.payment_total_received(), money(payment.amount + payment.tax)],
+              ...(payment.charged
+                ? ([
+                    [m.payment_charged(), formatMoney(payment.charged.amount, payment.charged.currency)],
+                    [m.payment_rate(), formatExchange(payment.charged.rate, payment.charged.currency, project.currency)],
+                  ] as [string, string][])
+                : []),
+            ]}
+          />
+          <p className="text-muted-foreground text-xs">{m.payment_recorded_by({ name: payment.by })}</p>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>{m.close()}</DialogClose>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  )
+}

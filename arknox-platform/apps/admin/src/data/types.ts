@@ -1,0 +1,386 @@
+import { gateways, type GatewayId } from '../gateways'
+
+export type { GatewayId }
+
+export const staffRoles = ['owner', 'support', 'finance'] as const
+export type StaffRole = (typeof staffRoles)[number]
+
+export type Staff = {
+  pid: string
+  name: string
+  email: string
+  role: StaffRole
+  status: 'active' | 'invited' | 'disabled'
+  twoFactor: boolean
+  lastSignInAt?: string
+  invitedAt: string
+}
+
+export const auditActions = [
+  'sign_in',
+  'sign_in_failed',
+  'password_reset',
+  'password_changed',
+  'organization_renamed',
+  'key_created',
+  'key_revoked',
+  'organization_suspended',
+  'organization_unsuspended',
+  'verification_resent',
+  'password_reset_sent',
+  'staff_invited',
+  'staff_role_changed',
+  'staff_two_factor_reset',
+  'staff_disabled',
+  'staff_enabled',
+  'invite_resent',
+  'invite_cancelled',
+  'settings_updated',
+  'test_email_sent',
+  'profile_updated',
+  'authenticator_changed',
+  'backup_codes_replaced',
+  'project_created',
+  'project_updated',
+  'project_status_changed',
+  'amount_changed',
+  'instalments_changed',
+  'payment_recorded',
+  'message_resent',
+  'reminder_sent',
+  'transfer_approved',
+  'transfer_rejected',
+] as const
+export type AuditAction = (typeof auditActions)[number]
+
+export type AuditEvent = {
+  pid: string
+  at: string
+  actor: { pid: string; name: string; kind: 'staff' | 'customer' }
+  action: AuditAction
+  organization?: { pid: string; name: string }
+  target?: string
+  ip?: string
+  reason?: string
+}
+
+export type OrganizationStatus = 'active' | 'suspended'
+export const attentionFilters = ['failed_sign_ins', 'unverified'] as const
+export type AttentionFilter = (typeof attentionFilters)[number]
+
+export type OrganizationSummary = {
+  pid: string
+  name: string
+  owner: { name: string; email: string }
+  members: number
+  activeKeys: number
+  createdAt: string
+  status: OrganizationStatus
+  match?: { kind: 'email' | 'prefix'; value: string }
+}
+
+export type Member = {
+  pid: string
+  name: string
+  email: string
+  role: 'owner' | 'admin' | 'member'
+  verified: boolean
+  lastSignInAt?: string
+}
+
+export type ApiKey = {
+  pid: string
+  name: string
+  prefix: string
+  createdAt: string
+  lastUsedAt?: string
+  revokedAt?: string
+}
+
+export type OrganizationDetail = OrganizationSummary & {
+  suspension?: { reason: string; by: string; at: string }
+  people: Member[]
+  keys: ApiKey[]
+}
+
+export type SortKey = 'name' | 'members' | 'activeKeys' | 'createdAt'
+
+export type OrganizationQuery = {
+  search: string
+  status?: OrganizationStatus
+  attention?: AttentionFilter
+  sort: SortKey
+  descending: boolean
+  page: number
+  pageSize: number
+}
+
+export type Page<T> = { items: T[]; total: number; totalUnfiltered: number }
+
+export type Overview = {
+  totals: { users: number; organizations: number; activeKeys: number }
+  lastDay: { signUps: number; keysCreated: number; keysRevoked: number }
+  signUps: { date: string; count: number }[]
+  attention: { failedSignIns: number; unverified: number; suspended: number }
+  recent: AuditEvent[]
+}
+
+export type AuditQuery = {
+  actor?: string
+  action?: AuditAction
+  organization?: string
+  from?: string
+  to?: string
+  cursor?: string
+}
+
+export type AuditPage = { items: AuditEvent[]; next?: string }
+
+export type Session = { step: 'anonymous' | 'code' | 'setup' } | { step: 'ready'; staff: Staff; expiresAt: number }
+
+export type ErrorCode =
+  | 'invalid_credentials'
+  | 'too_many_attempts'
+  | 'invalid_code'
+  | 'invite_expired'
+  | 'already_invited'
+  | 'email_failed'
+  | 'already_revoked'
+  | 'wrong_password'
+  | 'same_password'
+  | 'send_failed'
+  | 'already_paid'
+  | 'below_paid'
+  | 'below_scheduled'
+  | 'over_pending'
+  | 'over_unscheduled'
+  | 'invalid_amount'
+  | 'not_pending'
+  | 'keys_missing'
+  | 'not_found'
+  | 'network'
+
+export class ApiError extends Error {
+  code: ErrorCode
+  constructor(code: ErrorCode) {
+    super(code)
+    this.code = code
+  }
+}
+
+export type Secret = { set: boolean; updatedAt?: string }
+
+export const socialPlatforms = ['facebook', 'instagram', 'x', 'linkedin', 'youtube', 'github', 'whatsapp'] as const
+export type SocialPlatform = (typeof socialPlatforms)[number]
+export type SocialLink = { pid: string; platform: SocialPlatform; url: string; active: boolean }
+
+export type Maintenance = { on: boolean; title: string; message: string }
+export type MailSettings = {
+  host: string
+  port: number
+  encryption: 'tls' | 'ssl'
+  username: string
+  password: Secret
+  fromName: string
+  fromAddress: string
+}
+export type MailInput = Omit<MailSettings, 'password'> & { password?: string }
+export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret }
+export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret }
+
+export type Settings = {
+  maintenance: Maintenance
+  links: SocialLink[]
+  mail: MailSettings
+  google: GoogleSignIn
+  botCheck: BotCheck
+  taxRate: number
+  gateways: Gateway[]
+  gatewayOrder: Record<GatewayRegion, GatewayId[]>
+}
+
+export type Account = { backupCodesLeft: number; passwordChangedAt: string; authenticatorSince: string }
+
+export const projectStatuses = ['ongoing', 'on_hold', 'completed'] as const
+export type ProjectStatus = (typeof projectStatuses)[number]
+export const paymentMethods = [...gateways.map((gateway) => gateway.id), 'bank_transfer', 'upi', 'card', 'cash', 'cheque', 'other'] as const
+export type PaymentMethod = (typeof paymentMethods)[number]
+
+export type Client = { pid: string; name: string; email: string; customer: boolean }
+export type Instalment = { pid: string; title: string; amount: number; due?: string }
+export type Payment = {
+  pid: string
+  number: string
+  date: string
+  amount: number
+  tax: number
+  taxRate: number
+  method: PaymentMethod
+  reference?: string
+  by: string
+  charged?: { amount: number; currency: string; rate: number }
+}
+export type Application = { paymentPid: string; instalmentPid: string; amount: number }
+export type AmountChange = { pid: string; at: string; by: string; delta: number; reason: string }
+export type ProjectMessage = {
+  pid: string
+  at: string
+  channel: 'email' | 'notification'
+  kind: 'payment_received' | 'amount_changed' | 'reminder'
+  to: string
+  status: 'delivered' | 'failed'
+}
+export type Project = {
+  pid: string
+  name: string
+  client: Client
+  currency: string
+  status: ProjectStatus
+  description: string
+  createdAt: string
+  createdBy: string
+  agreedAmount: number
+  taxRate: number
+  changes: AmountChange[]
+  instalments: Instalment[]
+  payments: Payment[]
+  applications: Application[]
+  messages: ProjectMessage[]
+}
+export type ProjectSummary = Pick<Project, 'pid' | 'name' | 'currency' | 'status'> & {
+  client: string
+  total: number
+  paid: number
+  pending: number
+  overdue: number
+  nextDue?: string
+}
+export type ProjectSortKey = 'name' | 'client' | 'total' | 'paid' | 'pending' | 'nextDue'
+export type ProjectQuery = {
+  status: ProjectStatus
+  search: string
+  sort: ProjectSortKey
+  descending: boolean
+  page: number
+  pageSize: number
+}
+export type ProjectPage = { items: ProjectSummary[]; total: number; counts: Record<ProjectStatus, number> }
+export type PaymentInput = {
+  amount: number
+  date: string
+  method: PaymentMethod
+  reference?: string
+  instalmentPid?: string
+  charged?: { amount: number; currency: string }
+}
+export type InstalmentInput = { pid?: string; title: string; amount: number; due?: string }
+export type NewProjectInput = {
+  client: { pid: string } | { name: string; email: string }
+  name: string
+  currency: string
+  amount: number
+  advance?: { amount: number; method: PaymentMethod; title: string }
+  instalments?: Omit<InstalmentInput, 'pid'>[]
+}
+
+type ProjectRef = { projectPid: string; project: string; client: string; currency: string }
+export type DueItem = ProjectRef & { instalmentPid: string; title: string; due: string; remaining: number; overdue: boolean }
+export type Transfer = ProjectRef & {
+  pid: string
+  instalmentPid: string
+  instalment: string
+  amount: number
+  tax: number
+  reference: string
+  submittedAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  decidedBy?: string
+  decidedAt?: string
+  reason?: string
+}
+export type HistoryItem = ProjectRef & { payment: Payment }
+export type BankTransfer = { on: boolean; instructions: string }
+export type BillingOverview = { due: DueItem[]; transfers: Transfer[]; history: HistoryItem[]; bankTransfer: BankTransfer }
+
+export const gatewayRegions = ['domestic', 'international'] as const
+export type GatewayRegion = (typeof gatewayRegions)[number]
+export type Gateway = {
+  id: GatewayId
+  on: boolean
+  mode: 'test' | 'live'
+  international: boolean
+  secrets: Partial<Record<string, Secret>>
+}
+export type GatewayInput = Pick<Gateway, 'on' | 'mode' | 'international'> & { secrets: Record<string, string> }
+
+export interface ProjectApi {
+  billing(): Promise<BillingOverview>
+  decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string): Promise<void>
+  saveBankTransfer(input: BankTransfer): Promise<void>
+  projects(query: ProjectQuery): Promise<ProjectPage>
+  project(pid: string): Promise<Project>
+  clients(): Promise<Client[]>
+  createProject(input: NewProjectInput): Promise<string>
+  setProjectStatus(pid: string, status: ProjectStatus): Promise<void>
+  saveProjectDetails(pid: string, input: { name: string; description: string }): Promise<void>
+  changeAmount(pid: string, delta: number, reason: string): Promise<void>
+  saveInstalment(pid: string, input: InstalmentInput): Promise<void>
+  splitInstalment(pid: string, instalmentPid: string, part: { title: string; amount: number; due?: string }): Promise<void>
+  removeInstalment(pid: string, instalmentPid: string): Promise<void>
+  recordPayment(pid: string, input: PaymentInput): Promise<void>
+  applyAdvance(pid: string, instalmentPid: string): Promise<void>
+  remindInstalment(pid: string, instalmentPid: string): Promise<void>
+  resendMessage(pid: string, messagePid: string): Promise<void>
+}
+
+export interface AdminApi extends ProjectApi {
+  saveTaxRate(rate: number): Promise<void>
+  saveGateway(id: GatewayId, input: GatewayInput): Promise<void>
+  saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
+  settings(): Promise<Settings>
+  saveMaintenance(input: Maintenance): Promise<void>
+  saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
+  removeSocialLink(pid: string): Promise<void>
+  saveMail(input: MailInput): Promise<void>
+  sendTestEmail(to: string): Promise<void>
+  saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }): Promise<void>
+  saveBotCheck(input: { required: boolean; siteKey: string; secretKey?: string }): Promise<void>
+  account(): Promise<Account>
+  updateProfile(name: string): Promise<Session>
+  changePassword(current: string, next: string): Promise<void>
+  checkOwnCode(code: string): Promise<void>
+  replaceBackupCodes(code: string): Promise<{ backupCodes: string[] }>
+  session(): Promise<Session>
+  signIn(email: string, password: string): Promise<Session>
+  acceptInvite(token: string, name: string, password: string): Promise<Session>
+  invite(token: string): Promise<{ email: string }>
+  twoFactorSecret(): Promise<{ secret: string; uri: string }>
+  confirmTwoFactor(code: string): Promise<{ backupCodes: string[] }>
+  finishTwoFactor(): Promise<Session>
+  verifyCode(code: string): Promise<{ session: Session; backupCodesLeft?: number }>
+  extendSession(): Promise<Session>
+  signOut(): Promise<void>
+
+  overview(): Promise<Overview>
+  organizations(query: OrganizationQuery): Promise<Page<OrganizationSummary>>
+  organization(pid: string): Promise<OrganizationDetail>
+  organizationActivity(pid: string, scope: 'organization' | 'sign_ins'): Promise<AuditEvent[]>
+  suspend(pid: string, reason: string): Promise<void>
+  unsuspend(pid: string, reason: string): Promise<void>
+  revokeKey(organizationPid: string, keyPid: string, reason: string): Promise<void>
+  resendVerification(memberPid: string): Promise<void>
+  sendPasswordReset(memberPid: string): Promise<void>
+
+  staff(): Promise<Staff[]>
+  inviteStaff(email: string, role: StaffRole, code: string): Promise<void>
+  changeStaff(
+    pid: string,
+    change:
+      | { kind: 'role'; role: StaffRole }
+      | { kind: 'reset_two_factor' | 'disable' | 'enable' | 'resend_invite' | 'cancel_invite' },
+    reason: string,
+    code: string,
+  ): Promise<void>
+
+  audit(query: AuditQuery): Promise<AuditPage>
+}

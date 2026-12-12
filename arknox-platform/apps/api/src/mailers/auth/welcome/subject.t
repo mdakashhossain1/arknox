@@ -1,1 +1,1 @@
-Welcome {{name}}
+Welcome to Arknox

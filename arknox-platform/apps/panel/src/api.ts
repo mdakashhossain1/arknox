@@ -1,25 +1,33 @@
 import { m } from './paraglide/messages'
 
-export type User = { pid: string; name: string; email: string; is_verified: boolean }
+export type User = { pid: string; name: string; email: string; email_verified: boolean }
 export type Organization = { pid: string; name: string; role: 'owner' | 'admin' | 'member' }
 export type ApiKey = { pid: string; name: string; prefix: string; last_used_at: string | null }
 export type IssuedKey = { key: string; details: ApiKey }
 
 export class ApiError extends Error {
   readonly status: number
+  readonly code: string | undefined
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
-export const errorText = (cause: unknown) => (cause instanceof ApiError ? cause.message : m.error_generic())
+export function errorText(cause: unknown) {
+  if (cause instanceof ApiError) return cause.message
+  return cause instanceof TypeError ? m.error_network() : m.error_generic()
+}
 
-function errorMessage(path: string, status: number) {
+function errorMessage(path: string, status: number, code?: string) {
+  if (code === 'too_many_attempts') return m.error_try_later()
   if (status === 400 || status === 422) {
     if (path === '/auth/register') return m.error_register()
-    return path === '/auth/reset' ? m.error_password() : m.error_invalid()
+    if (path === '/auth/reset' || path === '/auth/password') return m.error_password()
+    if (path === '/auth/current') return m.error_profile_name()
+    return path.startsWith('/organizations') ? m.error_name() : m.error_invalid()
   }
   if (status === 401) return path === '/auth/login' ? m.error_credentials() : m.error_session()
   if (status === 403) return m.error_forbidden()
@@ -37,7 +45,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   if (!response.ok) {
     // An ended session: reloading shows the sign-in screen instead of a dead dashboard.
     if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.location.reload()
-    throw new ApiError(response.status, errorMessage(path, response.status))
+    const code = typeof data?.error === 'string' ? data.error : undefined
+    throw new ApiError(response.status, errorMessage(path, response.status, code), code)
   }
   return data as T
 }

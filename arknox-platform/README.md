@@ -75,5 +75,6 @@ Each service keeps to itself so it can later be deployed on its own:
 ## Production settings
 
 `SESSION_SECRET` (32+ random characters), `DATABASE_URL`, `QUEUE_URL`, `HOST` (https URL),
-`MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD`, and `CLIENT_IP_HEADER` when a trusted
-proxy sits in front.
+`PANEL_URL` (https URL of the panel, used in email links), `MAILER_HOST`, `MAILER_USER`,
+`MAILER_PASSWORD`, and either `CLIENT_IP_HEADER` (behind a trusted proxy) or
+`CLIENT_IP_DIRECT=true` (no proxy).

@@ -106,6 +106,7 @@ auth:
     ttl: 86400
 
 settings:
+  panel_url: http://panel.example.org
   auth_rate_limit:
     per_seconds: 60
     burst: 10

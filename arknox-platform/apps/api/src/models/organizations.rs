@@ -33,7 +33,7 @@ impl Role {
     }
 
     #[must_use]
-    pub const fn can_manage_api_keys(self) -> bool {
+    pub const fn can_manage(self) -> bool {
         matches!(self, Self::Owner | Self::Admin)
     }
 }
@@ -72,6 +72,20 @@ impl Model {
     /// # Errors
     ///
     /// On a database error.
+    pub async fn owned_ids<C: ConnectionTrait>(db: &C, user_id: i64) -> ModelResult<Vec<i64>> {
+        Ok(memberships::Entity::find()
+            .filter(memberships::Column::UserId.eq(user_id))
+            .filter(memberships::Column::Role.eq(Role::Owner.as_str()))
+            .all(db)
+            .await?
+            .into_iter()
+            .map(|membership| membership.organization_id)
+            .collect())
+    }
+
+    /// # Errors
+    ///
+    /// On a database error.
     pub async fn list_for_user(
         db: &DatabaseConnection,
         user_id: i64,
@@ -88,6 +102,15 @@ impl Model {
                 organization.map(|o| (o, Role::parse(&membership.role)))
             })
             .collect())
+    }
+
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn rename(self, db: &DatabaseConnection, name: &str) -> ModelResult<Self> {
+        let mut organization = self.into_active_model();
+        organization.name = Set(name.to_owned());
+        Ok(organization.update(db).await?)
     }
 
     /// The organization and the user's role in it. An organization the user does not

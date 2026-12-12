@@ -1,0 +1,35 @@
+import { createContext, useContext } from 'react'
+import type { ApiKey, Organization, User } from '../api'
+import { m } from '../paraglide/messages'
+
+export type Keys = { org: string; data?: ApiKey[]; error?: string }
+
+export type Panel = {
+  user: User
+  setUser: (user: User) => void
+  signOut: (everywhere?: boolean) => Promise<void>
+  organizations: Organization[]
+  setOrganizations: (organizations: Organization[]) => void
+  refreshOrganizations: () => Promise<void>
+  current: Organization | undefined
+  keys: Keys | undefined
+  reloadKeys: () => Promise<void>
+  openFind: () => void
+  guardFind: (ask: (() => void) | null) => void
+  openNewOrganization: () => void
+  notify: (message: string) => void
+}
+
+export const PanelContext = createContext<Panel | null>(null)
+
+export function usePanel() {
+  return useContext(PanelContext)!
+}
+
+export const canManage = (organization: Organization) => organization.role !== 'member'
+
+export const roleLabel = {
+  owner: () => m.role_owner(),
+  admin: () => m.role_admin(),
+  member: () => m.role_member(),
+}

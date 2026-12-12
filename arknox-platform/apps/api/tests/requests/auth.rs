@@ -1,8 +1,31 @@
-use arknox_api::{app::App, models::users};
-use loco_rs::testing::prelude::*;
+use arknox_api::{
+    app::App,
+    models::_entities::{api_keys as api_key_rows, audit_logs, memberships},
+    models::{
+        api_keys, organizations,
+        users::{self, PasswordCheck, RegisterParams},
+    },
+};
+use axum::http::StatusCode;
+use chrono::{Duration, Utc};
+use loco_rs::{
+    app::{AppContext, Hooks},
+    boot::StartMode,
+    config::Config,
+    environment::Environment,
+    hash,
+    testing::prelude::*,
+    TestServer,
+};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrait, IntoActiveModel,
+    QuerySelect, TransactionTrait,
+};
+use serde_json::{json, Value};
 use serial_test::serial;
+use std::time::Instant;
 
-use super::prepare_data::{register, sign_in, PASSWORD};
+use super::prepare_data::{register, sign_in, verify_email, PASSWORD};
 
 const EMAIL: &str = "person@example.org";
 
@@ -166,6 +189,567 @@ async fn responses_carry_security_headers_and_hide_the_framework() {
         assert!(response.maybe_header("strict-transport-security").is_some());
         assert_eq!(response.header("x-content-type-options"), "nosniff");
         assert!(response.maybe_header("x-powered-by").is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_user_can_change_their_name() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        request
+            .patch("/api/v1/auth/current")
+            .json(&json!({ "name": "Nobody" }))
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+
+        sign_in(&mut request, &ctx, EMAIL).await;
+        for name in ["a", "<b>Bold</b>", &"x".repeat(101)] {
+            request
+                .patch("/api/v1/auth/current")
+                .json(&json!({ "name": name }))
+                .expect_failure()
+                .await
+                .assert_status_bad_request();
+        }
+        let changed: Value = request
+            .patch("/api/v1/auth/current")
+            .json(&json!({ "name": "  New Name  " }))
+            .await
+            .json();
+        assert_eq!(changed["name"], "New Name");
+        assert_eq!(changed["email"], EMAIL);
+        let current: Value = request.get("/api/v1/auth/current").await.json();
+        assert_eq!(current["name"], "New Name");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn changing_the_password_ends_only_the_other_sessions() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let credentials = json!({ "email": EMAIL, "password": PASSWORD });
+        let other = request
+            .post("/api/v1/auth/login")
+            .json(&credentials)
+            .await
+            .cookie("arknox_session");
+        request.clear_cookies();
+        let before = request
+            .post("/api/v1/auth/login")
+            .json(&credentials)
+            .await
+            .cookie("arknox_session");
+
+        let changed = request
+            .post("/api/v1/auth/password")
+            .json(&json!({ "current_password": PASSWORD, "password": "a-brand-new-password" }))
+            .await;
+        changed.assert_status_ok();
+        request.get("/api/v1/auth/current").await.assert_status_ok();
+
+        for stale in [other, before] {
+            request.clear_cookies();
+            request
+                .get("/api/v1/auth/current")
+                .add_cookie(stale)
+                .expect_failure()
+                .await
+                .assert_status_unauthorized();
+        }
+
+        request
+            .post("/api/v1/auth/login")
+            .json(&credentials)
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+        request
+            .post("/api/v1/auth/login")
+            .json(&json!({ "email": EMAIL, "password": "a-brand-new-password" }))
+            .await
+            .assert_status_ok();
+        assert!(audit_actions(&ctx.db)
+            .await
+            .contains(&"auth.password_changed".to_owned()));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_refused_password_change_keeps_the_password_and_the_session() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let wrong = request
+            .post("/api/v1/auth/password")
+            .json(&json!({ "current_password": "wrong-password-here", "password": "a-brand-new-password" }))
+            .expect_failure()
+            .await;
+        wrong.assert_status_bad_request();
+        assert_eq!(wrong.json::<Value>()["error"], "invalid_current_password");
+
+        for password in ["short", &"x".repeat(129)] {
+            request
+                .post("/api/v1/auth/password")
+                .json(&json!({ "current_password": PASSWORD, "password": password }))
+                .expect_failure()
+                .await
+                .assert_status_bad_request();
+        }
+
+        request.get("/api/v1/auth/current").await.assert_status_ok();
+        let user = users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap();
+        assert!(user.verify_password(PASSWORD));
+        let actions = audit_actions(&ctx.db).await;
+        assert!(actions.contains(&"auth.password_change_failed".to_owned()));
+        assert!(!actions.contains(&"auth.password_changed".to_owned()));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn password_change_guesses_are_rate_limited() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let mut statuses = Vec::new();
+        for _ in 0..10 {
+            let response = request
+                .post("/api/v1/auth/password")
+                .json(&json!({ "current_password": "wrong-password-here", "password": "a-brand-new-password" }))
+                .expect_failure()
+                .await;
+            statuses.push(response.status_code().as_u16());
+        }
+        // Five wrong guesses lock the account; registration, login and eight
+        // of these then use up the address's burst of ten.
+        assert_eq!(statuses[..5], [400; 5]);
+        assert_eq!(statuses[5..], [429; 5]);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn wrong_current_passwords_lock_password_changes_for_that_user() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, EMAIL).await;
+        let change = |current: &str| {
+            request
+                .post("/api/v1/auth/password")
+                .json(&json!({ "current_password": current, "password": "a-brand-new-password" }))
+        };
+        for _ in 0..5 {
+            change("wrong-password-here")
+                .expect_failure()
+                .await
+                .assert_status_bad_request();
+        }
+        let locked = change(PASSWORD).expect_failure().await;
+        locked.assert_status(StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(locked.json::<Value>()["error"], "too_many_attempts");
+
+        for log in audit_logs::Entity::find().all(&ctx.db).await.unwrap() {
+            let mut log = log.into_active_model();
+            log.created_at = Set((Utc::now() - Duration::minutes(16)).into());
+            log.update(&ctx.db).await.unwrap();
+        }
+        change(PASSWORD).await.assert_status_ok();
+        let user = users::Model::find_by_pid(&ctx.db, &user.pid.to_string())
+            .await
+            .unwrap();
+        assert!(user.verify_password("a-brand-new-password"));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_password_check_is_refused_while_another_is_running() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, EMAIL).await;
+        let other = ctx.db.begin().await.unwrap();
+        users::users::Entity::find_by_id(user.id)
+            .lock_exclusive()
+            .one(&other)
+            .await
+            .unwrap();
+
+        let refused = user
+            .check_current_password(&ctx.db, PASSWORD)
+            .await
+            .unwrap();
+        assert_eq!(refused, PasswordCheck::TooManyAttempts);
+        other.rollback().await.unwrap();
+        let allowed = user
+            .check_current_password(&ctx.db, PASSWORD)
+            .await
+            .unwrap();
+        assert_eq!(allowed, PasswordCheck::Correct);
+    })
+    .await;
+}
+
+async fn audit_actions(db: &DatabaseConnection) -> Vec<String> {
+    audit_logs::Entity::find()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|log| log.action)
+        .collect()
+}
+
+/// The production `settings` block on top of the test configuration.
+fn production_config(folder: &str, variables: &[(&str, &str)]) -> loco_rs::Result<Config> {
+    let production = std::fs::read_to_string("config/production.yaml").unwrap();
+    let test = std::fs::read_to_string("config/test.yaml").unwrap();
+    let mut settings = production[production.find("\nsettings:").unwrap()..].to_owned();
+    for (name, value) in variables {
+        let start = settings
+            .find(&format!("<%= get_env(name=\"{name}\""))
+            .unwrap();
+        let end = start + settings[start..].find("%>").unwrap() + 2;
+        settings.replace_range(start..end, value);
+    }
+    let merged = format!("{}{settings}", &test[..test.find("\nsettings:").unwrap()]);
+    let folder = std::env::temp_dir().join(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("production.yaml"), merged).unwrap();
+    Config::from_folder(&Environment::Production, &folder)
+}
+
+async fn boot_production(folder: &str, variables: &[(&str, &str)]) -> loco_rs::Result<()> {
+    let config = production_config(folder, variables)?;
+    App::boot(StartMode::ServerOnly, &Environment::Production, config).await?;
+    Ok(())
+}
+
+#[tokio::test]
+#[serial]
+async fn production_needs_a_client_address_source_and_a_panel_url() {
+    let folder = "arknox-production-settings";
+    let panel = ("PANEL_URL", "https://panel.example.org");
+    let direct = ("CLIENT_IP_DIRECT", "true");
+
+    let refused = boot_production(folder, &[panel]).await.unwrap_err();
+    assert!(refused.to_string().contains("CLIENT_IP_HEADER"));
+    boot_production(folder, &[panel, ("CLIENT_IP_HEADER", "cf-connecting-ip")])
+        .await
+        .unwrap();
+    boot_production(folder, &[panel, direct]).await.unwrap();
+
+    assert!(production_config(folder, &[direct]).is_err());
+    let refused = boot_production(folder, &[direct, ("PANEL_URL", "\"\"")])
+        .await
+        .unwrap_err();
+    assert!(refused.to_string().contains("PANEL_URL"));
+}
+
+#[tokio::test]
+#[serial]
+async fn a_direct_deployment_does_not_trust_a_client_address_header() {
+    let config = production_config(
+        "arknox-production-rate-limit",
+        &[
+            ("PANEL_URL", "https://panel.example.org"),
+            ("CLIENT_IP_DIRECT", "true"),
+        ],
+    )
+    .unwrap();
+    let boot = App::boot(StartMode::ServerOnly, &Environment::Production, config)
+        .await
+        .unwrap();
+    let request = TestServer::new(boot.router.unwrap()).unwrap();
+    let mut statuses = Vec::new();
+    for attempt in 0..12 {
+        let address = format!("203.0.113.{attempt}");
+        let response = request
+            .post("/api/v1/auth/login")
+            .expect_failure()
+            .add_header("x-client-ip-not-configured", address.as_str())
+            .add_header("cf-connecting-ip", address.as_str())
+            .add_header("x-forwarded-for", address.as_str())
+            .json(&json!({ "email": EMAIL, "password": "wrong-password-here" }))
+            .await;
+        statuses.push(response.status_code().as_u16());
+    }
+    assert_eq!(statuses[..10], [401; 10]);
+    assert_eq!(statuses[10..], [429; 2]);
+}
+
+/// Sent mail with the quoted-printable line wrapping undone.
+fn mails(ctx: &AppContext) -> Vec<String> {
+    ctx.mailer
+        .as_ref()
+        .unwrap()
+        .deliveries()
+        .messages
+        .iter()
+        .map(|message| message.replace("=\r\n", "").replace("=3D", "="))
+        .collect()
+}
+
+async fn user_by_email(ctx: &AppContext) -> users::Model {
+    users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap()
+}
+
+async fn requested_reset_token(request: &TestServer, ctx: &AppContext) -> String {
+    request
+        .post("/api/v1/auth/forgot")
+        .json(&json!({ "email": EMAIL }))
+        .await
+        .assert_status_ok();
+    user_by_email(ctx).await.reset_token.unwrap()
+}
+
+async fn assert_reset_refused(request: &TestServer, token: &str) {
+    let refused = request
+        .post("/api/v1/auth/reset")
+        .json(&json!({ "token": token, "password": "another-new-password" }))
+        .expect_failure()
+        .await;
+    refused.assert_status_bad_request();
+    assert_eq!(refused.json::<Value>()["error"], "invalid_reset_token");
+}
+
+#[tokio::test]
+#[serial]
+async fn unknown_expired_and_spent_reset_tokens_are_refused() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        assert_reset_refused(&request, "not-a-token").await;
+
+        let token = requested_reset_token(&request, &ctx).await;
+        let mut user = user_by_email(&ctx).await.into_active_model();
+        user.reset_sent_at = Set(Some((Utc::now() - Duration::minutes(31)).into()));
+        user.update(&ctx.db).await.unwrap();
+        assert_reset_refused(&request, &token).await;
+        assert!(user_by_email(&ctx).await.verify_password(PASSWORD));
+
+        let token = requested_reset_token(&request, &ctx).await;
+        request
+            .post("/api/v1/auth/reset")
+            .json(&json!({ "token": token, "password": "a-brand-new-password" }))
+            .await
+            .assert_status_ok();
+        assert_reset_refused(&request, &token).await;
+        assert!(user_by_email(&ctx)
+            .await
+            .verify_password("a-brand-new-password"));
+    })
+    .await;
+}
+
+/// Gives the user a key in their own organization and in one where they are only an
+/// admin, resets the password, and reports which of the two keys still work.
+async fn keys_after_reset(request: &TestServer, ctx: &AppContext, verified: bool) -> [bool; 2] {
+    register(request, "host@example.org").await;
+    register(request, EMAIL).await;
+    if verified {
+        verify_email(ctx, EMAIL).await;
+    }
+    let user = user_by_email(ctx).await;
+    let host = users::Model::find_by_email(&ctx.db, "host@example.org")
+        .await
+        .unwrap();
+    let own = organizations::Model::owned_ids(&ctx.db, user.id)
+        .await
+        .unwrap()[0];
+    let other = organizations::Model::owned_ids(&ctx.db, host.id)
+        .await
+        .unwrap()[0];
+    memberships::ActiveModel {
+        organization_id: Set(other),
+        user_id: Set(user.id),
+        role: Set("admin".to_owned()),
+        ..Default::default()
+    }
+    .insert(&ctx.db)
+    .await
+    .unwrap();
+    let mut keys = Vec::new();
+    for organization_id in [own, other] {
+        let (row, _) = api_keys::Model::issue(&ctx.db, organization_id, "server")
+            .await
+            .unwrap();
+        keys.push(row);
+    }
+
+    let token = requested_reset_token(request, ctx).await;
+    request
+        .post("/api/v1/auth/reset")
+        .json(&json!({ "token": token, "password": "a-brand-new-password" }))
+        .await
+        .assert_status_ok();
+    assert!(user_by_email(ctx).await.email_verified_at.is_some());
+
+    let mut active = [false; 2];
+    for (slot, key) in active.iter_mut().zip(keys) {
+        *slot = api_key_rows::Entity::find_by_id(key.id)
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap()
+            .revoked_at
+            .is_none();
+    }
+    active
+}
+
+#[tokio::test]
+#[serial]
+async fn resetting_a_never_verified_account_verifies_it_and_revokes_its_keys() {
+    request::<App, _, _>(|request, ctx| async move {
+        assert_eq!(keys_after_reset(&request, &ctx, false).await, [false, true]);
+        assert!(user_by_email(&ctx).await.email_verification_token.is_none());
+        assert!(audit_actions(&ctx.db)
+            .await
+            .contains(&"api_key.revoked".to_owned()));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn resetting_a_verified_account_keeps_its_keys() {
+    request::<App, _, _>(|request, ctx| async move {
+        assert_eq!(keys_after_reset(&request, &ctx, true).await, [true, true]);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_mail_link_verifies_the_address_once() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let current: Value = request.get("/api/v1/auth/current").await.json();
+        assert_eq!(current["email_verified"], false);
+
+        let token = user_by_email(&ctx).await.email_verification_token.unwrap();
+        let url = format!("/api/v1/auth/verify/{token}");
+        request.get(&url).await.assert_status_ok();
+        let current: Value = request.get("/api/v1/auth/current").await.json();
+        assert_eq!(current["email_verified"], true);
+
+        for url in [url.as_str(), "/api/v1/auth/verify/unknown"] {
+            let refused = request.get(url).expect_failure().await;
+            refused.assert_status_bad_request();
+            assert_eq!(
+                refused.json::<Value>()["error"],
+                "invalid_verification_token"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_signed_in_user_can_ask_for_the_verification_mail_again() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        request
+            .post("/api/v1/auth/verification")
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let sent = mails(&ctx).len();
+
+        request
+            .post("/api/v1/auth/verification")
+            .await
+            .assert_status_ok();
+        let token = user_by_email(&ctx).await.email_verification_token.unwrap();
+        assert_eq!(mails(&ctx).len(), sent + 1);
+        assert!(mails(&ctx)[sent].contains(&format!("/verify-email#{token}")));
+
+        verify_email(&ctx, EMAIL).await;
+        request
+            .post("/api/v1/auth/verification")
+            .await
+            .assert_status_ok();
+        assert_eq!(mails(&ctx).len(), sent + 1);
+        assert!(user_by_email(&ctx).await.email_verification_token.is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn asking_for_the_verification_mail_is_rate_limited() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        for _ in 0..8 {
+            request
+                .post("/api/v1/auth/verification")
+                .await
+                .assert_status_ok();
+        }
+        request
+            .post("/api/v1/auth/verification")
+            .expect_failure()
+            .await
+            .assert_status(StatusCode::TOO_MANY_REQUESTS);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn mail_links_point_to_the_panel_and_hide_unverified_names() {
+    request::<App, _, _>(|request, ctx| async move {
+        let name = "Claim your prize at evil.example";
+        request
+            .post("/api/v1/auth/register")
+            .json(&json!({ "name": name, "email": EMAIL, "password": PASSWORD }))
+            .await
+            .assert_status_ok();
+        let verification = user_by_email(&ctx).await.email_verification_token.unwrap();
+        let reset = requested_reset_token(&request, &ctx).await;
+
+        let sent = mails(&ctx);
+        assert_eq!(sent.len(), 2);
+        for (mail, link) in sent.iter().zip([
+            format!("http://panel.example.org/verify-email#{verification}"),
+            format!("http://panel.example.org/reset-password#{reset}"),
+        ]) {
+            assert!(mail.contains(&link), "{mail}");
+            assert!(!mail.contains("evil.example"), "{mail}");
+            assert!(!mail.contains(";<html>"), "{mail}");
+        }
+
+        verify_email(&ctx, EMAIL).await;
+        requested_reset_token(&request, &ctx).await;
+        assert!(mails(&ctx)[2].contains(name));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn registering_a_taken_email_still_hashes_the_password() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let started = Instant::now();
+        hash::hash_password(PASSWORD).unwrap();
+        let hashing = started.elapsed();
+
+        let params = RegisterParams {
+            email: EMAIL.to_owned(),
+            password: PASSWORD.to_owned(),
+            name: "Test User".to_owned(),
+        };
+        let started = Instant::now();
+        assert!(users::Model::create_with_password(&ctx.db, &params)
+            .await
+            .is_err());
+        assert!(started.elapsed() >= hashing / 2);
     })
     .await;
 }

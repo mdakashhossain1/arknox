@@ -1,8 +1,9 @@
 use axum::http::StatusCode;
-use loco_rs::{auth::session::CurrentUser, controller::ErrorDetail, prelude::*};
+use loco_rs::{auth::session::CurrentUser, prelude::*};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::coded_error;
 use crate::{
     models::{
         api_keys, audit_logs,
@@ -32,14 +33,15 @@ async fn manageable(
     ctx: &AppContext,
     pid: Uuid,
     user: &users::Model,
-) -> Result<organizations::Model> {
+) -> Result<(organizations::Model, Role)> {
     let (organization, role) = organizations::Model::find_for_member(&ctx.db, pid, user.id).await?;
-    if role.can_manage_api_keys() {
-        Ok(organization)
+    if role.can_manage() {
+        Ok((organization, role))
     } else {
-        Err(Error::CustomError(
+        Err(coded_error(
             StatusCode::FORBIDDEN,
-            ErrorDetail::new("forbidden", "your role cannot manage API keys"),
+            "forbidden",
+            "your role cannot manage this organization",
         ))
     }
 }
@@ -69,12 +71,31 @@ async fn create(
 }
 
 #[debug_handler]
+async fn update(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<Uuid>,
+    Json(params): Json<NameParams>,
+) -> Result<Response> {
+    let (organization, role) = manageable(&ctx, pid, &user).await?;
+    let organization = organization.rename(&ctx.db, params.checked()?).await?;
+    audit_logs::Model::record(
+        &ctx.db,
+        Some(organization.id),
+        Some(user.id),
+        "organization.renamed",
+    )
+    .await?;
+    format::json(OrganizationResponse::new(&organization, role))
+}
+
+#[debug_handler]
 async fn list_keys(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     Path(pid): Path<Uuid>,
 ) -> Result<Response> {
-    let organization = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx, pid, &user).await?;
     let keys = api_keys::Model::list_active(&ctx.db, organization.id).await?;
     format::json(keys.iter().map(ApiKeyResponse::new).collect::<Vec<_>>())
 }
@@ -86,7 +107,14 @@ async fn create_key(
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let organization = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx, pid, &user).await?;
+    if user.email_verified_at.is_none() {
+        return Err(coded_error(
+            StatusCode::FORBIDDEN,
+            "email_not_verified",
+            "verify your email address before creating API keys",
+        ));
+    }
     let (row, key) = api_keys::Model::issue(&ctx.db, organization.id, params.checked()?).await?;
     audit_logs::Model::record(
         &ctx.db,
@@ -107,7 +135,7 @@ async fn revoke_key(
     State(ctx): State<AppContext>,
     Path((pid, key_pid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response> {
-    let organization = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx, pid, &user).await?;
     api_keys::Model::revoke(&ctx.db, organization.id, key_pid).await?;
     audit_logs::Model::record(
         &ctx.db,
@@ -123,6 +151,7 @@ pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
         .add("/", get(list).post(create))
+        .add("/{pid}", patch(update))
         .add("/{pid}/api-keys", get(list_keys).post(create_key))
         .add("/{pid}/api-keys/{key_pid}", delete(revoke_key))
 }

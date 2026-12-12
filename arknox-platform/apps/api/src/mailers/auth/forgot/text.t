@@ -1,3 +1,3 @@
 Reset your password with this link:
 
-{{host}}/reset-password#{{resetToken}}
+{{panelUrl}}/reset-password#{{resetToken}}

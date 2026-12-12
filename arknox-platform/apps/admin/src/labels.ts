@@ -1,0 +1,99 @@
+import type { AuditAction, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
+import { gateways, type GatewayId } from './gateways'
+import type { PermissionId } from './permissions'
+import { m } from './paraglide/messages'
+
+export const roleLabel: Record<StaffRole, () => string> = {
+  owner: m.role_owner,
+  support: m.role_support,
+  finance: m.role_finance,
+}
+
+export const memberRoleLabel = { owner: m.role_owner, admin: m.role_admin, member: m.role_member }
+
+export const projectStatusLabel: Record<ProjectStatus, () => string> = {
+  ongoing: m.project_ongoing,
+  on_hold: m.project_on_hold,
+  completed: m.project_completed,
+}
+
+const gatewayNames = Object.fromEntries(gateways.map((gateway) => [gateway.id, () => gateway.name])) as Record<GatewayId, () => string>
+
+export const paymentMethodLabel: Record<PaymentMethod, () => string> = {
+  ...gatewayNames,
+  bank_transfer: m.method_bank_transfer,
+  upi: m.method_upi,
+  card: m.method_card,
+  cash: m.method_cash,
+  cheque: m.method_cheque,
+  other: m.method_other,
+}
+
+export const actionLabel: Record<AuditAction, () => string> = {
+  project_created: m.action_project_created,
+  project_updated: m.action_project_updated,
+  project_status_changed: m.action_project_status_changed,
+  amount_changed: m.action_amount_changed,
+  instalments_changed: m.action_instalments_changed,
+  payment_recorded: m.action_payment_recorded,
+  message_resent: m.action_message_resent,
+  reminder_sent: m.action_reminder_sent,
+  transfer_approved: m.action_transfer_approved,
+  transfer_rejected: m.action_transfer_rejected,
+  sign_in: m.action_sign_in,
+  sign_in_failed: m.action_sign_in_failed,
+  password_reset: m.action_password_reset,
+  password_changed: m.action_password_changed,
+  organization_renamed: m.action_organization_renamed,
+  key_created: m.action_key_created,
+  key_revoked: m.action_key_revoked,
+  organization_suspended: m.action_organization_suspended,
+  organization_unsuspended: m.action_organization_unsuspended,
+  verification_resent: m.action_verification_resent,
+  password_reset_sent: m.action_password_reset_sent,
+  staff_invited: m.action_staff_invited,
+  staff_role_changed: m.action_staff_role_changed,
+  staff_two_factor_reset: m.action_staff_two_factor_reset,
+  staff_disabled: m.action_staff_disabled,
+  staff_enabled: m.action_staff_enabled,
+  invite_resent: m.action_invite_resent,
+  invite_cancelled: m.action_invite_cancelled,
+  settings_updated: m.action_settings_updated,
+  test_email_sent: m.action_test_email_sent,
+  profile_updated: m.action_profile_updated,
+  authenticator_changed: m.action_authenticator_changed,
+  backup_codes_replaced: m.action_backup_codes_replaced,
+}
+
+export const permissionLabel: Record<PermissionId, () => string> = {
+  view_customers: m.permission_view_customers,
+  support_actions: m.permission_support_actions,
+  suspend: m.permission_suspend,
+  manage_staff: m.permission_manage_staff,
+  manage_settings: m.permission_manage_settings,
+  audit: m.permission_audit,
+  billing: m.permission_billing,
+}
+
+export const errorText: Record<ErrorCode, () => string> = {
+  already_paid: m.error_already_paid,
+  below_paid: m.error_below_paid,
+  below_scheduled: m.error_below_scheduled,
+  over_pending: m.error_over_pending,
+  over_unscheduled: m.error_over_unscheduled,
+  invalid_amount: m.error_invalid_amount,
+  not_pending: m.error_not_pending,
+  keys_missing: m.error_keys_missing,
+  invalid_credentials: m.error_invalid_credentials,
+  too_many_attempts: m.error_too_many_attempts,
+  invalid_code: m.error_invalid_code,
+  invite_expired: m.error_invite_expired,
+  already_invited: m.error_already_invited,
+  email_failed: m.error_email_failed,
+  already_revoked: m.error_already_revoked,
+  wrong_password: m.error_wrong_password,
+  same_password: m.error_same_password,
+  send_failed: m.error_send_failed,
+  not_found: m.error_not_found,
+  network: m.error_network,
+}

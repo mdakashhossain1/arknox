@@ -1,31 +1,150 @@
-import { useEffect, useState } from 'react'
-import { api, type User } from './api'
-import { AuthScreen } from './AuthScreen'
-import { Dashboard } from './Dashboard'
-import { LanguageSelect } from './LanguageSelect'
-import { ResetPassword } from './ResetPassword'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { api, ApiError, errorText, type User } from './api'
+import { AuthShell } from './auth/AuthShell'
+import { ForgotPassword } from './auth/ForgotPassword'
+import { FormError, primaryButton } from './auth/parts'
+import { Register } from './auth/Register'
+import { ResetPassword } from './auth/ResetPassword'
+import { SignIn } from './auth/SignIn'
+import { VerifyEmail } from './auth/VerifyEmail'
+import { Account } from './pages/Account'
+import { Home } from './pages/Home'
+import { Keys } from './pages/Keys'
+import { OrganizationSettings } from './pages/OrganizationSettings'
+import { Project } from './pages/Project'
+import { Projects } from './pages/Projects'
+import { m } from './paraglide/messages'
+import { AppShell, ShellSkeleton } from './shell/AppShell'
+import { NotFound } from './shell/Page'
+import { usePanel } from './shell/panel'
+
+type Session = { user: User | null; left?: boolean } | { failure: unknown } | undefined
 
 export default function App() {
+  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <Screens /> }]))
+  return <RouterProvider router={router} />
+}
+
+function Screens() {
+  const [session, setSession] = useState<Session>()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const load = useCallback(() => {
+    api<User>('/auth/current').then(
+      (user) => setSession({ user }),
+      (failure) =>
+        setSession(failure instanceof ApiError && failure.status === 401 ? { user: null } : { failure }),
+    )
+  }, [])
+  useEffect(load, [load])
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setSession(undefined)
+      load()
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [load])
+
+  const setUser = (user: User) => setSession({ user })
+
+  async function signOut(everywhere?: boolean) {
+    await api(everywhere ? '/auth/logout-all' : '/auth/logout', 'POST')
+    setSession({ user: null, left: true })
+    void navigate('/login', { replace: true })
+  }
+
+  function withSession(render: (user: User | null, left?: boolean) => ReactNode, pending: ReactNode) {
+    if (!session) return pending
+    if ('failure' in session) {
+      return (
+        <div className="mx-auto flex min-h-svh w-full max-w-sm flex-col justify-center gap-4 px-4 py-16">
+          <FormError error={errorText(session.failure)} />
+          <Button
+            className={primaryButton}
+            onClick={() => {
+              setSession(undefined)
+              load()
+            }}
+          >
+            {m.retry()}
+          </Button>
+        </div>
+      )
+    }
+    return render(session.user, session.left)
+  }
+
+  const spinner = (
+    <div className="grid flex-1 place-items-center py-16">
+      <Spinner className="size-8 text-muted-foreground" />
+    </div>
+  )
+  const from = (location.state as { from?: string } | null)?.from
+  const guest = (screen: ReactNode) =>
+    withSession((user) => (user ? <Navigate to={from ?? '/'} replace /> : screen), spinner)
+
   return (
-    <>
-      <LanguageSelect />
-      <Screen />
-    </>
+    <Routes>
+      <Route
+        element={withSession(
+          (user, left) =>
+            user ? (
+              <AppShell user={user} setUser={setUser} signOut={signOut} />
+            ) : (
+              <Navigate to="/login" replace state={left ? null : { from: location.pathname }} />
+            ),
+          <ShellSkeleton />,
+        )}
+      >
+        <Route index element={<FirstHome />} />
+        <Route path="/o/:org" element={<InOrganization />}>
+          <Route index element={<Home />} />
+          <Route path="keys" element={<Keys />} />
+          <Route path="projects" element={<Projects />} />
+          <Route path="projects/:project" element={<Project />} />
+          <Route path="settings" element={<OrganizationSettings />} />
+        </Route>
+        <Route path="/account" element={<Account />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+      <Route
+        element={
+          <AuthShell>
+            <Outlet />
+          </AuthShell>
+        }
+      >
+        <Route path="/login" element={guest(<SignIn onSignedIn={setUser} />)} />
+        <Route path="/register" element={guest(<Register />)} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+      </Route>
+    </Routes>
   )
 }
 
-function Screen() {
-  const [user, setUser] = useState<User | null>()
+function FirstHome() {
+  const { current, openNewOrganization } = usePanel()
+  if (current) return <Navigate to={`/o/${current.pid}`} replace />
 
-  useEffect(() => {
-    api<User>('/auth/current').then(setUser, () => setUser(null))
-  }, [])
-
-  if (window.location.pathname === '/reset-password') return <ResetPassword />
-  if (user === undefined) return null
-  return user ? (
-    <Dashboard user={user} onSignedOut={() => setUser(null)} />
-  ) : (
-    <AuthScreen onSignedIn={setUser} />
+  return (
+    <div className="mx-auto flex flex-col items-center gap-4 py-8">
+      <p className="font-bold">{m.organization_none()}</p>
+      <Button onClick={openNewOrganization}>{m.organization_new()}</Button>
+    </div>
   )
+}
+
+function InOrganization() {
+  const { organizations } = usePanel()
+  const { org } = useParams()
+  return organizations.some((organization) => organization.pid === org) ? <Outlet /> : <NotFound />
 }

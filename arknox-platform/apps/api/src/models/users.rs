@@ -1,13 +1,27 @@
 use async_trait::async_trait;
-use chrono::{offset::Local, Duration};
+use chrono::{offset::Local, Duration, Utc};
 use loco_rs::{auth::session::SessionUser, hash, prelude::*};
+use sea_orm::{
+    sea_query::{LockBehavior, LockType},
+    QuerySelect,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
-use super::organizations;
+use super::{api_keys, audit_logs, organizations};
 
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
+pub const PASSWORD_FAILURE_LIMIT: u64 = 5;
+pub const PASSWORD_FAILURE_WINDOW_MIN: i64 = 15;
+const PASSWORD_CHANGE_FAILED: &str = "auth.password_change_failed";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasswordCheck {
+    Correct,
+    Wrong,
+    TooManyAttempts,
+}
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct LoginParams {
@@ -105,18 +119,20 @@ impl Model {
         user.ok_or_else(|| ModelError::EntityNotFound)
     }
 
-    /// finds a user by the provided reset token
+    /// finds a user by the provided reset token, locking the row when `db` is a
+    /// transaction
     ///
     /// # Errors
     ///
     /// When could not find user by the given token or DB query error
-    pub async fn find_by_reset_token(db: &DatabaseConnection, token: &str) -> ModelResult<Self> {
+    pub async fn find_by_reset_token<C: ConnectionTrait>(db: &C, token: &str) -> ModelResult<Self> {
         let user = users::Entity::find()
             .filter(
                 model::query::condition()
                     .eq(users::Column::ResetToken, token)
                     .build(),
             )
+            .lock_exclusive()
             .one(db)
             .await?;
 
@@ -129,15 +145,60 @@ impl Model {
                     user_pid = user.pid.to_string(),
                     "reset token expired for the user."
                 );
-                Err(ModelError::msg("reset token expired"))
+                Err(ModelError::EntityNotFound)
             }
         } else {
             tracing::error!(
                 user_pid = user.pid.to_string(),
                 "reset token sent time does not exist"
             );
-            Err(ModelError::msg("reset token sent time not exists"))
+            Err(ModelError::EntityNotFound)
         }
+    }
+
+    /// Spends a reset token and sets the new password. `None` for an unknown,
+    /// expired or spent token.
+    ///
+    /// The link proves who owns the mailbox. An account that never did may have been
+    /// opened by someone else, so it is verified and its organizations' keys revoked.
+    ///
+    /// # Errors
+    ///
+    /// On a database error or when the password cannot be hashed.
+    pub async fn reset_password_with_token(
+        db: &DatabaseConnection,
+        token: &str,
+        password: &str,
+    ) -> ModelResult<Option<Self>> {
+        let txn = db.begin().await?;
+        let user = match Self::find_by_reset_token(&txn, token).await {
+            Ok(user) => user,
+            Err(ModelError::EntityNotFound) => return Ok(None),
+            Err(err) => return Err(err),
+        };
+        let never_verified = user.email_verified_at.is_none();
+        let mut user = user.into_active_model();
+        if never_verified {
+            user.email_verified_at = ActiveValue::Set(Some(Local::now().into()));
+            user.email_verification_token = ActiveValue::Set(None);
+        }
+        let user = user.reset_password(&txn, password).await?;
+        if never_verified {
+            for organization_id in organizations::Model::owned_ids(&txn, user.id).await? {
+                if api_keys::Model::revoke_all(&txn, organization_id).await? > 0 {
+                    audit_logs::Model::record(
+                        &txn,
+                        Some(organization_id),
+                        Some(user.id),
+                        "api_key.revoked",
+                    )
+                    .await?;
+                }
+            }
+        }
+        audit_logs::Model::record(&txn, None, Some(user.id), "auth.password_reset").await?;
+        txn.commit().await?;
+        Ok(Some(user))
     }
 
     /// finds a user by the provided pid
@@ -168,6 +229,41 @@ impl Model {
         hash::verify_password(password, &self.password)
     }
 
+    /// Checks the current password of a signed-in user and records a wrong one.
+    /// The row lock stops parallel guesses from all passing the count; a request
+    /// that finds it taken is refused rather than queued.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn check_current_password(
+        &self,
+        db: &DatabaseConnection,
+        password: &str,
+    ) -> ModelResult<PasswordCheck> {
+        let txn = db.begin().await?;
+        let Some(user) = users::Entity::find_by_id(self.id)
+            .lock_with_behavior(LockType::NoKeyUpdate, LockBehavior::SkipLocked)
+            .one(&txn)
+            .await?
+        else {
+            return Ok(PasswordCheck::TooManyAttempts);
+        };
+        let since = Utc::now() - Duration::minutes(PASSWORD_FAILURE_WINDOW_MIN);
+        let failures =
+            audit_logs::Model::count_since(&txn, user.id, PASSWORD_CHANGE_FAILED, since).await?;
+        let check = if failures >= PASSWORD_FAILURE_LIMIT {
+            PasswordCheck::TooManyAttempts
+        } else if user.verify_password(password) {
+            PasswordCheck::Correct
+        } else {
+            audit_logs::Model::record(&txn, None, Some(user.id), PASSWORD_CHANGE_FAILED).await?;
+            PasswordCheck::Wrong
+        };
+        txn.commit().await?;
+        Ok(check)
+    }
+
     /// Asynchronously creates a user with a password and saves it to the
     /// database.
     ///
@@ -178,6 +274,9 @@ impl Model {
         db: &DatabaseConnection,
         params: &RegisterParams,
     ) -> ModelResult<Self> {
+        // Hashed before the lookup, so a taken email costs as much time as a free one.
+        let password_hash =
+            hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
         let txn = db.begin().await?;
 
         if users::Entity::find()
@@ -193,8 +292,6 @@ impl Model {
             return Err(ModelError::EntityAlreadyExists {});
         }
 
-        let password_hash =
-            hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
         let user = users::ActiveModel {
             email: ActiveValue::set(params.email.clone()),
             password: ActiveValue::set(password_hash),
@@ -249,6 +346,14 @@ impl ActiveModel {
         self.update(db).await.map_err(ModelError::from)
     }
 
+    /// # Errors
+    ///
+    /// When the name fails validation or the row cannot be written.
+    pub async fn rename(mut self, db: &DatabaseConnection, name: String) -> ModelResult<Model> {
+        self.name = ActiveValue::Set(name);
+        self.update(db).await.map_err(ModelError::from)
+    }
+
     /// Records the verification time when a user verifies their
     /// email and updates it in the database.
     ///
@@ -274,9 +379,9 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error or could not hashed the given password
-    pub async fn reset_password(
+    pub async fn reset_password<C: ConnectionTrait>(
         mut self,
-        db: &DatabaseConnection,
+        db: &C,
         password: &str,
     ) -> ModelResult<Model> {
         self.password =

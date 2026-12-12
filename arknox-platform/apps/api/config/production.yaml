@@ -127,7 +127,9 @@ auth:
     ttl: 86400
 
 settings:
+  panel_url: <%= get_env(name="PANEL_URL") %>
   auth_rate_limit:
     per_seconds: 6
     burst: 10
-    client_ip_header: <%= get_env(name="CLIENT_IP_HEADER", default="x-client-ip-not-configured") %>
+    client_ip_header: <%= get_env(name="CLIENT_IP_HEADER", default="") %>
+    direct_clients: <%= get_env(name="CLIENT_IP_DIRECT", default="false") %>

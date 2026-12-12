@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { errorText } from './api'
 
 /** Runs a form action, tracking the busy state and the error to show. */
-export function useSubmit(action: (fields: Record<string, string>) => Promise<void>) {
+export function useSubmit(action: (fields: Record<string, string>) => Promise<void>, { reset = true } = {}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -14,7 +14,7 @@ export function useSubmit(action: (fields: Record<string, string>) => Promise<vo
     setError('')
     try {
       await action(fields)
-      form.reset()
+      if (reset) form.reset()
     } catch (cause) {
       setError(errorText(cause))
     } finally {

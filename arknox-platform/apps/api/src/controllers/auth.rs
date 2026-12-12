@@ -1,5 +1,6 @@
 use std::sync::OnceLock;
 
+use axum::http::StatusCode;
 use loco_rs::{
     auth::{
         session::{CurrentUser, Session},
@@ -10,11 +11,12 @@ use loco_rs::{
 };
 use serde::{Deserialize, Serialize};
 
+use super::coded_error;
 use crate::{
     mailers::auth::AuthMailer,
     models::{
         audit_logs,
-        users::{self, LoginParams, RegisterParams},
+        users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     views::auth::CurrentResponse,
 };
@@ -32,6 +34,17 @@ pub struct ResetParams {
     pub password: String,
 }
 
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ProfileParams {
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct PasswordParams {
+    pub current_password: String,
+    pub password: String,
+}
+
 fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
 }
@@ -41,6 +54,15 @@ fn check_password(password: &str) -> Result<()> {
         Ok(())
     } else {
         bad_request("password must be 10 to 128 characters")
+    }
+}
+
+fn check_name(name: &str) -> Result<String> {
+    let name = name.trim();
+    if (2..=100).contains(&name.chars().count()) && !name.contains(['<', '>']) {
+        Ok(name.to_owned())
+    } else {
+        bad_request("name must be 2 to 100 characters without < or >")
     }
 }
 
@@ -59,11 +81,7 @@ async fn register(
 ) -> Result<Response> {
     check_password(&params.password)?;
     params.email = normalize_email(&params.email);
-    params.name = params.name.trim().to_owned();
-    let name_length = params.name.chars().count();
-    if !(2..=100).contains(&name_length) || params.name.contains(['<', '>']) {
-        return bad_request("name must be 2 to 100 characters without < or >");
-    }
+    params.name = check_name(&params.name)?;
 
     let user = match users::Model::create_with_password(&ctx.db, &params).await {
         Ok(user) => user,
@@ -73,18 +91,30 @@ async fn register(
             return format::json(());
         }
     };
+    send_verification_mail(&ctx, user).await?;
+    format::json(())
+}
+
+async fn send_verification_mail(ctx: &AppContext, user: users::Model) -> Result<()> {
     let user = user
         .into_active_model()
         .set_email_verification_sent(&ctx.db)
         .await?;
-    AuthMailer::send_welcome(&ctx, &user).await?;
-    format::json(())
+    AuthMailer::send_welcome(ctx, &user).await
 }
 
 #[debug_handler]
 async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
-    let Ok(user) = users::Model::find_by_verification_token(&ctx.db, &token).await else {
-        return unauthorized("invalid token");
+    let user = match users::Model::find_by_verification_token(&ctx.db, &token).await {
+        Ok(user) => user,
+        Err(ModelError::EntityNotFound) => {
+            return Err(coded_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_verification_token",
+                "the verification link is not valid",
+            ));
+        }
+        Err(err) => return Err(err.into()),
     };
     if user.email_verified_at.is_none() {
         user.into_active_model().verified(&ctx.db).await?;
@@ -102,11 +132,18 @@ async fn resend_verification(
         return format::json(());
     };
     if user.email_verified_at.is_none() {
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&ctx.db)
-            .await?;
-        AuthMailer::send_welcome(&ctx, &user).await?;
+        send_verification_mail(&ctx, user).await?;
+    }
+    format::json(())
+}
+
+#[debug_handler]
+async fn send_verification(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    if user.email_verified_at.is_none() {
+        send_verification_mail(&ctx, user).await?;
     }
     format::json(())
 }
@@ -131,16 +168,16 @@ async fn forgot(
 #[debug_handler]
 async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
     check_password(&params.password)?;
-    let Ok(user) = users::Model::find_by_reset_token(&ctx.db, &params.token).await else {
-        return format::json(());
+    let Some(user) =
+        users::Model::reset_password_with_token(&ctx.db, &params.token, &params.password).await?
+    else {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_reset_token",
+            "the reset link is not valid or has expired",
+        ));
     };
-    let pid = user.pid.to_string();
-    let user_id = user.id;
-    user.into_active_model()
-        .reset_password(&ctx.db, &params.password)
-        .await?;
-    session_store::sign_out_everywhere(&ctx, &pid).await?;
-    audit_logs::Model::record(&ctx.db, None, Some(user_id), "auth.password_reset").await?;
+    session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
     format::json(())
 }
 
@@ -184,6 +221,57 @@ async fn current(CurrentUser(user): CurrentUser<users::Model>) -> Result<Respons
     format::json(CurrentResponse::new(&user))
 }
 
+#[debug_handler]
+async fn update_current(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Json(params): Json<ProfileParams>,
+) -> Result<Response> {
+    let name = check_name(&params.name)?;
+    let user = user.into_active_model().rename(&ctx.db, name).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
+#[debug_handler]
+async fn change_password(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    session: Session,
+    Json(params): Json<PasswordParams>,
+) -> Result<Response> {
+    match user
+        .check_current_password(&ctx.db, &params.current_password)
+        .await?
+    {
+        PasswordCheck::Correct => {}
+        PasswordCheck::Wrong => {
+            return Err(coded_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_current_password",
+                "the current password is wrong",
+            ));
+        }
+        PasswordCheck::TooManyAttempts => {
+            return Err(coded_error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_attempts",
+                "too many attempts, try again later",
+            ));
+        }
+    }
+    check_password(&params.password)?;
+    let pid = user.pid.to_string();
+    let user_id = user.id;
+    user.into_active_model()
+        .reset_password(&ctx.db, &params.password)
+        .await?;
+    session_store::sign_out_everywhere(&ctx, &pid).await?;
+    audit_logs::Model::record(&ctx.db, None, Some(user_id), "auth.password_changed").await?;
+    // The line above also dropped this session, so it gets a fresh one.
+    let session = session.renew().set_user_id(pid);
+    Ok((session, format::json(())?).into_response())
+}
+
 /// Endpoints that accept a password or send mail; these are rate limited.
 pub fn guarded_routes() -> Routes {
     Routes::new()
@@ -192,14 +280,16 @@ pub fn guarded_routes() -> Routes {
         .add("/login", post(login))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
+        .add("/password", post(change_password))
         .add("/resend-verification-mail", post(resend_verification))
+        .add("/verification", post(send_verification))
 }
 
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
         .add("/verify/{token}", get(verify))
-        .add("/current", get(current))
+        .add("/current", get(current).patch(update_current))
         .add("/logout", post(logout))
         .add("/logout-all", post(logout_all))
 }

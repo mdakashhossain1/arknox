@@ -14,7 +14,9 @@ use migration::Migrator;
 use std::path::Path;
 
 #[allow(unused_imports)]
-use crate::{controllers, initializers::rate_limit, models::_entities::users, tasks};
+use crate::{
+    controllers, initializers::rate_limit, models::_entities::users, settings::Settings, tasks,
+};
 
 pub struct App;
 #[async_trait]
@@ -39,6 +41,11 @@ impl Hooks for App {
         config: Config,
     ) -> Result<BootResult> {
         Box::pin(create_app::<Self, Migrator>(mode, environment, config)).await
+    }
+
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        Settings::load(&ctx.config)?.check(&ctx.environment)?;
+        Ok(ctx)
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {

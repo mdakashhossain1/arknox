@@ -4,7 +4,7 @@
 use loco_rs::prelude::*;
 use serde_json::json;
 
-use crate::models::users;
+use crate::{models::users, settings::Settings};
 
 static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
 static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
@@ -25,9 +25,8 @@ impl AuthMailer {
             mailer::Args {
                 to: user.email.clone(),
                 locals: json!({
-                  "name": user.name,
                   "verifyToken": user.email_verification_token,
-                  "host": ctx.config.server.full_url()
+                  "panelUrl": Settings::load(&ctx.config)?.panel_url
                 }),
                 ..Default::default()
             },
@@ -49,9 +48,9 @@ impl AuthMailer {
             mailer::Args {
                 to: user.email.clone(),
                 locals: json!({
-                  "name": user.name,
+                  "name": user.email_verified_at.map(|_| &user.name),
                   "resetToken": user.reset_token,
-                  "host": ctx.config.server.full_url()
+                  "panelUrl": Settings::load(&ctx.config)?.panel_url
                 }),
                 ..Default::default()
             },

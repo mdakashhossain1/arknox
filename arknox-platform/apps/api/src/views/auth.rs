@@ -7,7 +7,7 @@ pub struct CurrentResponse {
     pub pid: String,
     pub name: String,
     pub email: String,
-    pub is_verified: bool,
+    pub email_verified: bool,
 }
 
 impl CurrentResponse {
@@ -17,7 +17,7 @@ impl CurrentResponse {
             pid: user.pid.to_string(),
             name: user.name.clone(),
             email: user.email.clone(),
-            is_verified: user.email_verified_at.is_some(),
+            email_verified: user.email_verified_at.is_some(),
         }
     }
 }

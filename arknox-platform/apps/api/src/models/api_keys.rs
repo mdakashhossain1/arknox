@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use loco_rs::prelude::*;
 use rand::RngCore;
-use sea_orm::{ActiveValue::Set, QueryOrder};
+use sea_orm::{sea_query::Expr, ActiveValue::Set, QueryOrder};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
@@ -72,6 +72,21 @@ impl Model {
             .order_by_desc(Column::Id)
             .all(db)
             .await?)
+    }
+
+    /// Returns how many keys were revoked.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn revoke_all<C: ConnectionTrait>(db: &C, organization_id: i64) -> ModelResult<u64> {
+        Ok(Entity::update_many()
+            .col_expr(Column::RevokedAt, Expr::current_timestamp())
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::RevokedAt.is_null())
+            .exec(db)
+            .await?
+            .rows_affected)
     }
 
     /// # Errors

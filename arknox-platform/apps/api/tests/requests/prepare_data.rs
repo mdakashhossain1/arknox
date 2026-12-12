@@ -1,5 +1,6 @@
 use arknox_api::models::users;
 use loco_rs::{app::AppContext, TestServer};
+use sea_orm::IntoActiveModel;
 
 pub const PASSWORD: &str = "correct-horse-battery";
 
@@ -21,4 +22,14 @@ pub async fn sign_in(request: &mut TestServer, ctx: &AppContext, email: &str) ->
         .await
         .assert_status_ok();
     users::Model::find_by_email(&ctx.db, email).await.unwrap()
+}
+
+pub async fn verify_email(ctx: &AppContext, email: &str) {
+    users::Model::find_by_email(&ctx.db, email)
+        .await
+        .unwrap()
+        .into_active_model()
+        .verified(&ctx.db)
+        .await
+        .unwrap();
 }

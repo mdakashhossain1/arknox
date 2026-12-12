@@ -117,6 +117,7 @@ auth:
     ttl: 86400
 
 settings:
+  panel_url: <%= get_env(name="PANEL_URL", default="http://localhost:5173") %>
   auth_rate_limit:
     per_seconds: 2
     burst: 20

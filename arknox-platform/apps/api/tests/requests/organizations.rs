@@ -1,19 +1,20 @@
 use arknox_api::{
     app::App,
-    models::_entities::{api_keys, audit_logs},
+    models::_entities::{api_keys, audit_logs, memberships, organizations},
 };
 use loco_rs::testing::prelude::*;
-use sea_orm::EntityTrait;
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
 use serde_json::{json, Value};
 use serial_test::serial;
 
-use super::prepare_data::sign_in;
+use super::prepare_data::{sign_in, verify_email};
 
 #[tokio::test]
 #[serial]
 async fn a_new_user_owns_an_organization_and_can_use_api_keys() {
     request::<App, _, _>(|mut request, ctx| async move {
         sign_in(&mut request, &ctx, "owner@example.org").await;
+        verify_email(&ctx, "owner@example.org").await;
         let organizations: Value = request.get("/api/v1/organizations").await.json();
         assert_eq!(organizations[0]["role"], "owner");
         let keys_url = format!(
@@ -96,6 +97,120 @@ async fn another_users_organization_is_invisible() {
             api_keys::Entity::find().all(&ctx.db).await.unwrap().len(),
             0
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn only_owners_and_admins_can_rename_an_organization() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, "owner@example.org").await;
+        let listed: Value = request.get("/api/v1/organizations").await.json();
+        let url = format!(
+            "/api/v1/organizations/{}",
+            listed[0]["pid"].as_str().unwrap()
+        );
+        let renamed: Value = request
+            .patch(&url)
+            .json(&json!({ "name": "  Acme  " }))
+            .await
+            .json();
+        assert_eq!(renamed["name"], "Acme");
+        assert_eq!(renamed["role"], "owner");
+        request
+            .patch(&url)
+            .json(&json!({ "name": "a" }))
+            .expect_failure()
+            .await
+            .assert_status_bad_request();
+        let organization = organizations::Entity::find()
+            .all(&ctx.db)
+            .await
+            .unwrap()
+            .remove(0);
+
+        for (email, role) in [
+            ("admin@example.org", "admin"),
+            ("member@example.org", "member"),
+        ] {
+            request.clear_cookies();
+            let user = sign_in(&mut request, &ctx, email).await;
+            memberships::ActiveModel {
+                organization_id: Set(organization.id),
+                user_id: Set(user.id),
+                role: Set(role.to_owned()),
+                ..Default::default()
+            }
+            .insert(&ctx.db)
+            .await
+            .unwrap();
+            let response = request
+                .patch(&url)
+                .json(&json!({ "name": format!("By {role}") }))
+                .await;
+            if role == "admin" {
+                response.assert_status_ok();
+                assert_eq!(response.json::<Value>()["role"], "admin");
+            } else {
+                response.assert_status_forbidden();
+                assert_eq!(response.json::<Value>()["error"], "forbidden");
+            }
+        }
+
+        request.clear_cookies();
+        sign_in(&mut request, &ctx, "stranger@example.org").await;
+        request
+            .patch(&url)
+            .json(&json!({ "name": "Stolen" }))
+            .expect_failure()
+            .await
+            .assert_status_not_found();
+
+        let stored = organizations::Entity::find_by_id(organization.id)
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.name, "By admin");
+        let renames = audit_logs::Entity::find()
+            .all(&ctx.db)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|log| log.action == "organization.renamed")
+            .count();
+        assert_eq!(renames, 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn an_unverified_email_cannot_create_api_keys() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, "owner@example.org").await;
+        let listed: Value = request.get("/api/v1/organizations").await.json();
+        let keys_url = format!(
+            "/api/v1/organizations/{}/api-keys",
+            listed[0]["pid"].as_str().unwrap()
+        );
+        let refused = request
+            .post(&keys_url)
+            .json(&json!({ "name": "server" }))
+            .expect_failure()
+            .await;
+        refused.assert_status_forbidden();
+        assert_eq!(refused.json::<Value>()["error"], "email_not_verified");
+        let stored = api_keys::Entity::find().all(&ctx.db).await.unwrap();
+        assert_eq!(stored.len(), 0);
+
+        verify_email(&ctx, "owner@example.org").await;
+        request
+            .post(&keys_url)
+            .json(&json!({ "name": "server" }))
+            .await
+            .assert_status_ok();
     })
     .await;
 }

@@ -1,0 +1,97 @@
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Switch } from '@/components/ui/switch'
+import { FormCard } from '../../components/FormCard'
+import { SecretField } from '../../components/SecretField'
+import { TextField } from '../../components/TextField'
+import { api, type Settings } from '../../data'
+import { m } from '../../paraglide/messages'
+import { useDraft } from '../../useDraft'
+
+type Props = { settings: Settings; reload: () => void }
+
+export function SignInMethods(props: Props) {
+  return (
+    <>
+      <Google {...props} />
+      <BotCheckCard {...props} />
+    </>
+  )
+}
+
+function Google({ settings, reload }: Props) {
+  const { clientSecret, ...stored } = settings.google
+  const { draft, dirty, set, commit } = useDraft<{ on: boolean; clientId: string; clientSecret?: string }>(stored)
+
+  async function save() {
+    await api.saveGoogle(draft)
+    commit({ ...draft, clientSecret: undefined })
+    reload()
+  }
+
+  return (
+    <FormCard title={m.google_title()} description={m.google_description()} dirty={dirty} onSave={save}>
+      <Field name="google">
+        <FieldLabel>
+          <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
+          {m.google_switch()}
+        </FieldLabel>
+      </Field>
+      <TextField
+        name="clientId"
+        label={m.google_client_id()}
+        dir="ltr"
+        autoComplete="off"
+        required={draft.on}
+        value={draft.clientId}
+        onValueChange={(clientId) => set({ clientId })}
+      />
+      <SecretField
+        name="clientSecret"
+        label={m.google_client_secret()}
+        secret={clientSecret}
+        value={draft.clientSecret}
+        required={draft.on && !clientSecret.set}
+        onValueChange={(next) => set({ clientSecret: next })}
+      />
+    </FormCard>
+  )
+}
+
+function BotCheckCard({ settings, reload }: Props) {
+  const { secretKey, ...stored } = settings.botCheck
+  const { draft, dirty, set, commit } = useDraft<{ required: boolean; siteKey: string; secretKey?: string }>(stored)
+
+  async function save() {
+    await api.saveBotCheck(draft)
+    commit({ ...draft, secretKey: undefined })
+    reload()
+  }
+
+  return (
+    <FormCard title={m.bot_title()} description={m.bot_description()} dirty={dirty} onSave={save}>
+      <Field name="required">
+        <FieldLabel>
+          <Switch checked={draft.required} onCheckedChange={(required) => set({ required })} />
+          {m.bot_switch()}
+        </FieldLabel>
+      </Field>
+      <TextField
+        name="siteKey"
+        label={m.bot_site_key()}
+        dir="ltr"
+        autoComplete="off"
+        required={draft.required}
+        value={draft.siteKey}
+        onValueChange={(siteKey) => set({ siteKey })}
+      />
+      <SecretField
+        name="secretKey"
+        label={m.bot_secret_key()}
+        secret={secretKey}
+        value={draft.secretKey}
+        required={draft.required && !secretKey.set}
+        onValueChange={(next) => set({ secretKey: next })}
+      />
+    </FormCard>
+  )
+}

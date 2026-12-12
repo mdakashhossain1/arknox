@@ -1,0 +1,221 @@
+# Admin, first release: flow and wireframes
+
+Status: proposed, waiting for approval.
+
+### What makes it a different app
+- A permanent dark ink rail at the inline start. The customer panel has no sidebar.
+- A "STAFF" tag beside the mark, on every screen including sign in.
+- A cool grey stage instead of warm off-white, and denser tables.
+- Same tokens, font and coss ui components. Orange stays the main-action colour.
+- Plain option: the panel's top bar painted dark. I recommend the rail, because it is recognisable at a glance and holds the Planned items.
+
+### What the backend has today
+- **Exists:** users (pid, name, email, verified, created), organizations, memberships, API keys (prefix, last used, revoked), and 7 audit events (sign in, failed sign in, password reset and change, organization renamed, key created and revoked).
+- **New work:** staff accounts, TOTP, backup codes and sessions; a suspended state and its enforcement; audit `pid`, staff actor, target and reason; recording IP (the column exists, but `record` never writes it); admin search and paging.
+- Sign-up is not audited. New sign-ups come from `users.created_at`.
+
+### Flow
+```
+Invite email -> /invite/<token> -> set password -> 2FA setup -> backup codes -> Home
+/sign-in -> /two-factor -> Home  (or back to the address first asked for)
+Home -> /customers -> /customers/<org pid>?tab=members|keys|activity
+Rail -> /staff, /staff/<pid>, /staff/roles, /audit
+```
+
+### 1. Staff sign in (`/sign-in`), and accepting an invite
+```
+                 (A) Arknox  [STAFF]
+        +--------------------------------+
+        | Staff sign in                  |
+        | Email     [__________________] |
+        | Password  [______________] (o) |
+        | [          Continue          ] |
+        | Staff only. Activity is logged.|
+        +--------------------------------+
+                  Language v
+/invite/<token>: same card. Email (read only), Name, New password, [Continue]
+```
+- No sign up, social button or "remember me". Forgotten password: ask an Owner for a new invite.
+- **States:** the button spins while sending. A wrong email, password or disabled account gives one message. Too many tries says try later. A network error keeps the input. An expired or used invite says so and asks for a new one.
+- **Mobile:** full-width card.
+- **Components:** Card, Form, Field, Input, InputGroup, Button, Spinner, Alert, Select.
+
+### 2a. First-time two-factor setup (`/two-factor/setup`)
+```
+  Step 1 of 2: Connect your authenticator app
+  +-----------+  1. Scan this code
+  |  [ QR ]   |  2. Or type this key: JBSW Y3DP ... [Copy]
+  +-----------+  3. Enter the 6 digits  [_][_][_][_][_][_]
+                                        [ Verify ]
+  Step 2 of 2: Save your backup codes
+  Shown once. Each works one time.
+     4F7K-92QD    M3XT-8LPA    ... (10)
+  [Copy]  [Download]
+  [ ] I have saved these codes                [ Finish ]
+```
+- Cannot be skipped. 2FA is on only after a correct code, and Finish needs the checkbox.
+- **States:** skeleton while the secret loads; a wrong code clears the boxes; a load error offers Retry. Leaving before Finish restarts setup at next sign in.
+- **Mobile:** the key and Copy come first, since a phone cannot scan itself.
+- **Components:** Card, OTPField, Button, Checkbox, Alert, Skeleton, Toast. QR is drawn in the browser by a local library (for example `qrcode.react`; check its licence), never a third-party service.
+
+### 2b. Code entry (`/two-factor`)
+```
+        +--------------------------------+
+        | Enter your code                |
+        |      [_][_][_][_][_][_]        |
+        | [           Verify           ] |
+        | Use a backup code              |
+        | Lost both? Ask an Owner        |
+        | Back to sign in                |
+        +--------------------------------+
+```
+- "Use a backup code" swaps the boxes for one input. After use, show how many are left.
+- **States:** wrong or used code on the field; after 5 failures, a timed lock; an expired step returns to sign in.
+- **Components:** OTPField, Input, Button, Alert.
+
+### 3. Home (`/`)
+```
++-------------+-----------------------------------------------------------+
+| (A) STAFF   | [ Find email, organization or key prefix  Ctrl K ]   (RK) |
+|             |-----------------------------------------------------------|
+| > Home      | Needs attention                                           |
+|   Customers |  ! 3 accounts with repeated failed sign-ins (24h)  View > |
+|   Staff     |  ! 5 accounts unverified for over 3 days           View > |
+|   Audit log |  ! 1 suspended organization                        View > |
+|             |                                                           |
+| PLANNED     | Last 24 hours                                             |
+|  Billing    |  4 sign-ups . 6 keys created . 1 key revoked              |
+|  Projects   |                                                           |
+|  Support    | Recent staff actions                         Audit log >  |
+|  Settings   |  10:42  Riya  revoked key ak_9fQ2xLm  (Asha Studio)       |
+|  Store      |                                                           |
+|  Content    |                                                           |
+|  HR         |                                                           |
++-------------+-----------------------------------------------------------+
+(sample names and numbers, to show layout only)
+```
+- **Plain option:** four count cards (users, organizations, keys, events). **Recommended:** the list above, where every line opens the records behind it.
+- **Move:** View opens a filtered list. Planned items are grey text, not links. The avatar menu has profile, language, theme and sign out.
+- **States:** empty shows "Nothing needs attention"; each block has its own skeleton and Retry. A warning dialog appears 2 minutes before the session ends.
+- **Mobile:** the rail becomes a menu button opening a Sheet; the dark header and STAFF tag stay. Find becomes an icon.
+- **Components:** Sidebar, Command, Card, Badge, Menu, Empty, Skeleton, Alert, Sheet, AlertDialog.
+
+### 4a. Customers (`/customers`)
+```
+| Customers                                                              |
+| [ Search name, member email or key prefix___ ]   [ Status: All v ]     |
+| Organization   Owner              Members  Keys  Created     Status    |
+| Asha Studio    asha@example.com         1     2  3 Dec 2026  Active    |
+| Meher Works    meher@example.com        3     0  1 Dec 2026  Suspended |
+|                                                   [ < Previous  Next >]|
+```
+- A row opens the detail. An email or prefix match shows why it matched under the name. Filters stay in the address.
+- **Plain option:** search by organization name only. **Recommended:** also email and key prefix, which is what a support request usually contains.
+- **States:** none yet; no match with "Clear search"; skeleton rows; error with Retry.
+- **Mobile:** each row becomes a card (name, owner, status).
+- **Components:** Table, InputGroup, Select, Badge, Pagination, Empty, Skeleton, Alert.
+
+### 4b. Customer detail (`/customers/<org pid>`)
+```
+| Customers / Asha Studio                                                |
+| Asha Studio  [Active]                                 [ Suspend... ]   |
+| Owner asha@example.com . Created 3 Dec 2026 . 1 member . 2 active keys |
+| [ Members ]  [ API keys ]  [ Activity ]                                |
+|------------------------------------------------------------------------|
+| Members   Name    Email              Role    Verified   Last sign in   |
+|           Asha    asha@example.com   Owner   Yes        2 h ago    [:] |
+| API keys  Name    Prefix       Last used   Status                      |
+|           Live    ak_9fQ2xLm   2 h ago     Active          [Revoke...] |
+| Activity  Time    Who      Action            IP                        |
+|           10:42   Asha     Created a key     203.0.113.7               |
+```
+```
++-- Suspend Asha Studio? ---------------------+
+| Its API keys stop working at once. Members  |
+| can sign in and see a "Suspended" notice.   |
+| Reason (required) [_______________________] |
+| Type the organization name [______________] |
+|                  [Cancel]  [Suspend]        |
++---------------------------------------------+
+```
+- **Actions:** Suspend and Unsuspend (reversible), and Revoke key (permanent). Each needs a reason and is logged. Revoke uses the same dialog without the typed name.
+- **Optional:** the member [:] menu with "Resend verification" and "Send password reset". Both emails exist today.
+- **Not offered:** delete, edit, sign in as the customer, or showing a full key.
+- **Activity:** this organization's events. Members' sign-ins are a separate filter, because they belong to the person and not to the organization.
+- **Plain option:** all three sections stacked on one page. **Recommended:** tabs, so activity can page without pushing keys out of view.
+- **States:** "Not found" for an unknown pid; no keys; no activity; an already revoked key refreshes the list; a failed action keeps the typed reason.
+- **Mobile:** tabs stay, rows become cards, the dialog becomes a bottom sheet.
+- **Components:** Breadcrumb, Badge, Tabs, Table, Menu, AlertDialog, Field, Textarea, Input, Drawer, Toast, Empty.
+
+### 5a. Staff (`/staff`, `/staff/<pid>`)
+```
+| Staff                                     [ Roles ]  [ Invite staff ] |
+| Name     Email                Role      2FA     Last sign in     |    |
+| Riya     riya@example.com     Owner     On      Today            [:]  |
+| Sam      sam@example.com      Support   Setup   Invited          [:]  |
+
++-- Invite staff ------------------------------+
+| Email [_____________________________]        |
+| Role  ( ) Owner  (o) Support  ( ) Finance    |
+| Link expires in 24 hours.                    |
+| Your 6-digit code [_][_][_][_][_][_]         |
+|                   [Cancel]  [Send invite]    |
++----------------------------------------------+
+```
+- [:] menu: change role, reset 2FA, disable or enable, resend or cancel invite. Each needs a reason. The last Owner cannot be demoted or disabled. A row opens that person's details and actions.
+- **States:** only you, with "Invite your team"; already invited; email failed, with resend; skeleton and error as above.
+- **Mobile:** cards; the invite is a full-height sheet.
+- **Components:** Table, Badge, Menu, Dialog, RadioGroup, OTPField, Toast.
+
+### 5b. Roles (`/staff/roles`, read only)
+```
+|                               Owner   Support   Finance |
+| See customers                  yes      yes       yes   |
+| Revoke key, resend emails      yes      yes       -     |
+| Suspend or unsuspend           yes      -         -     |
+| Manage staff                   yes      -         -     |
+| Audit log                      all      own       own   |
+| Billing (planned)              yes      -         yes   |
+```
+- Fixed roles, no editor. Controls a role lacks are hidden, and the API answers "not found".
+- **Mobile:** one block per role. **Components:** Table.
+
+### 6. Audit log (`/audit`)
+```
+| Audit log                                                              |
+| [Who v] [Action v] [Organization____] [Date range]           [Clear]   |
+| Time (your zone)  Who            Action        Target          IP      |
+| 13 Dec, 10:42     Riya (Staff)   Revoked key   ak_9fQ2xLm   203.0.113.7|
+|   > Reason: key posted publicly                                        |
+| 13 Dec, 10:30     Asha (Customer) Signed in    -            198.51.100.4|
+|                                                   [ Load more ]        |
+```
+- Read only: no edit or delete. A row expands to show the reason; targets link by pid. Older rows have no IP or target and show "-".
+- **States:** no events; no match with Clear; skeleton; error with Retry.
+- **Mobile:** a timeline list, filters in a Sheet.
+- **Components:** Table, Select, Combobox, DatePicker, Badge, Collapsible, Button, Sheet, Empty.
+
+### All screens
+- **Right to left:** the rail and sheets move to the right and arrows mirror. Emails, key prefixes, codes, IPs and OTP boxes stay left to right.
+- **Text and dates:** Paraglide in en, hi and ar; audit actions are translated codes; dates use `Intl`.
+- **Icons:** Hugeicons stroke-rounded.
+- **Components:** only some coss ui files are in `E:\my own project\arknox\arknox-platform\apps\panel\src\components\ui`. Sidebar, Table, Tabs, OTPField and others must be added. Confirm each against the current coss ui registry. How the two apps share them is for the architect.
+
+## Open decisions
+
+| # | Decision | Recommendation |
+| :-- | :--- | :--- |
+| 1 | Look: dark rail, or the panel's top bar in dark | Dark rail with STAFF tag |
+| 2 | Home: attention list or count cards | Attention list |
+| 3 | Search: name only, or also email and key prefix | All three |
+| 4 | Roles now: Owner, Support, Finance | Ship all three. Finance is read only until Billing exists |
+| 5 | Who can suspend | Owner only |
+| 6 | What suspend does | Block API keys and new keys; sign in still works and shows a notice. This needs a small change in the customer panel |
+| 7 | Suspend level: organization or also a person | Organization only now |
+| 8 | Resend verification and password reset from admin | Include; low risk and useful for support |
+| 9 | Session length | 30 minutes idle, 8 hours maximum |
+| 10 | Who sees the full audit log | Owner only; others see their own actions, plus activity on a customer page |
+| 11 | How the first Owner is created | A server command, with no web sign-up |
+| 12 | Staff forgot password | A new invite from an Owner; no public reset page |
+| 13 | Ask for a 2FA code again before risky actions | Yes for staff changes (invite, role, reset, disable); a reason is enough for the others |
+
