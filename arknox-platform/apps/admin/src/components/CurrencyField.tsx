@@ -4,14 +4,14 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 
-type Props = { name: string; label: string; value: string; onValueChange: (value: string) => void }
+type Props = { name: string; label: string; value: string; onValueChange: (value: string) => void; codes?: string[] }
 
-export function CurrencyField({ name, label, value, onValueChange }: Props) {
+export function CurrencyField({ name, label, value, onValueChange, codes }: Props) {
   const locale = getLocale()
   const options = useMemo(() => {
     const names = new Intl.DisplayNames(locale, { type: 'currency' })
-    return Intl.supportedValuesOf('currency').map((code) => ({ code, label: `${code} · ${names.of(code)}` }))
-  }, [locale])
+    return (codes ?? Intl.supportedValuesOf('currency')).map((code) => ({ code, label: `${code} · ${names.of(code)}` }))
+  }, [locale, codes])
 
   return (
     <Field name={name} className="min-w-0">

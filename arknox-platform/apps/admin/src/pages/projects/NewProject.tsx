@@ -8,12 +8,12 @@ import { Label } from '@/components/ui/label'
 import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { CurrencyField } from '../../components/CurrencyField'
 import { DateField } from '../../components/DateField'
-import { FormDialog } from '../../components/FormDialog'
+import { Column, FormDialog } from '../../components/FormDialog'
 import { MethodName } from '../../components/MethodName'
 import { MoneyField } from '../../components/MoneyField'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
-import { api, paymentMethods, type Client, type PaymentMethod } from '../../data'
+import { api, recordableMethods, type Client, type PaymentMethod } from '../../data'
 import { formatDueDate, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
@@ -57,6 +57,7 @@ export function NewProject({ onClose }: { onClose: () => void }) {
 
   return (
     <FormDialog
+      wide
       title={m.project_new()}
       description={m.project_new_hint()}
       submitLabel={m.project_create()}
@@ -75,83 +76,87 @@ export function NewProject({ onClose }: { onClose: () => void }) {
         void navigate(`/projects/${pid}`)
       }}
     >
-      {adding ? (
-        <div className="flex flex-col gap-4 rounded-xl border p-3">
-          <TextField name="client_name" label={m.client_name()} required autoComplete="off" value={added.name} onValueChange={(value) => setAdded({ ...added, name: value })} />
-          <TextField name="client_email" label={m.client_email()} type="email" dir="ltr" required autoComplete="off" value={added.email} onValueChange={(email) => setAdded({ ...added, email })} />
-          <Button variant="link" className="self-start" onClick={() => setAdding(false)}>
-            {m.client_choose_existing()}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-2">
-          <Field name="client" className="w-full">
-            <FieldLabel>{m.column_client()}</FieldLabel>
-            <Combobox items={clients ?? []} value={client} onValueChange={setClient} itemToStringLabel={(item: Client) => item.name} required>
-              <ComboboxInput placeholder={m.client_search()} />
-              <ComboboxPopup>
-                <ComboboxEmpty>{m.no_match()}</ComboboxEmpty>
-                <ComboboxList>
-                  {(item: Client) => (
-                    <ComboboxItem key={item.pid} value={item}>
-                      {item.name}
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxPopup>
-            </Combobox>
-            <FieldError match="valueMissing">{m.field_required()}</FieldError>
-          </Field>
-          <Button variant="link" onClick={() => setAdding(true)}>
-            {m.client_add()}
-          </Button>
-        </div>
-      )}
-      <TextField name="name" label={m.project_name()} required pattern=".*\S.*" autoComplete="off" value={name} onValueChange={setName} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <MoneyField name="amount" label={m.amount_before_tax()} currency={currency} value={amount} onValueChange={setAmount} />
-        <CurrencyField name="currency" label={m.currency()} value={currency} onValueChange={setCurrency} />
-      </div>
-      <Label className="flex items-center gap-2">
-        <Checkbox checked={withAdvance} onCheckedChange={setWithAdvance} />
-        {m.project_advance_received()}
-      </Label>
-      {withAdvance && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MoneyField name="advance" label={m.instalment_advance()} currency={currency} value={advance} onValueChange={setAdvance} error={tooMuch ? m.error_over_pending() : undefined} />
-          <SelectField name="method" label={m.payment_method()} value={method} onValueChange={setMethod} items={paymentMethods.map((value) => ({ value, label: <MethodName method={value} /> }))} />
-        </div>
-      )}
-      <Label className="flex items-center gap-2">
-        <Checkbox checked={withSplit} onCheckedChange={setWithSplit} />
-        {m.project_split()}
-      </Label>
-      {withSplit && (
-        <div className="flex flex-col gap-3">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field name="count">
-              <FieldLabel>{m.instalment_count()}</FieldLabel>
-              <NumberField min={2} max={12} value={count} onValueChange={setCount} locale={getLocale()}>
-                <NumberFieldGroup>
-                  <NumberFieldInput className="text-start tabular-nums" />
-                </NumberFieldGroup>
-              </NumberField>
-            </Field>
-            <DateField label={m.instalment_first_due()} value={first} onValueChange={setFirst} />
+      <Column>
+        {adding ? (
+          <div className="flex flex-col gap-4 rounded-xl border p-3">
+            <TextField name="client_name" label={m.client_name()} required autoComplete="off" value={added.name} onValueChange={(value) => setAdded({ ...added, name: value })} />
+            <TextField name="client_email" label={m.client_email()} type="email" dir="ltr" required autoComplete="off" value={added.email} onValueChange={(email) => setAdded({ ...added, email })} />
+            <Button variant="link" className="self-start" onClick={() => setAdding(false)}>
+              {m.client_choose_existing()}
+            </Button>
           </div>
-          {parts.length > 0 && (
-            <ul className="divide-y rounded-xl border text-sm" aria-live="polite">
-              {parts.map((part) => (
-                <li key={part.title} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span>{part.title}</span>
-                  <span className="text-muted-foreground text-xs">{part.due && formatDueDate(part.due)}</span>
-                  <bdi className="font-medium tabular-nums">{formatMoney(part.amount, currency)}</bdi>
-                </li>
-              ))}
-            </ul>
-          )}
+        ) : (
+          <div className="flex flex-col items-start gap-2">
+            <Field name="client" className="w-full">
+              <FieldLabel>{m.column_client()}</FieldLabel>
+              <Combobox items={clients ?? []} value={client} onValueChange={setClient} itemToStringLabel={(item: Client) => item.name} required>
+                <ComboboxInput placeholder={m.client_search()} />
+                <ComboboxPopup>
+                  <ComboboxEmpty>{m.no_match()}</ComboboxEmpty>
+                  <ComboboxList>
+                    {(item: Client) => (
+                      <ComboboxItem key={item.pid} value={item}>
+                        {item.name}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxPopup>
+              </Combobox>
+              <FieldError match="valueMissing">{m.field_required()}</FieldError>
+            </Field>
+            <Button variant="link" onClick={() => setAdding(true)}>
+              {m.client_add()}
+            </Button>
+          </div>
+        )}
+        <TextField name="name" label={m.project_name()} required pattern=".*\S.*" autoComplete="off" value={name} onValueChange={setName} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <MoneyField name="amount" label={m.amount_before_tax()} currency={currency} value={amount} onValueChange={setAmount} />
+          <CurrencyField name="currency" label={m.currency()} value={currency} onValueChange={setCurrency} />
         </div>
-      )}
+      </Column>
+      <Column>
+        <Label className="flex items-center gap-2">
+          <Checkbox checked={withAdvance} onCheckedChange={setWithAdvance} />
+          {m.project_advance_received()}
+        </Label>
+        {withAdvance && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <MoneyField name="advance" label={m.instalment_advance()} currency={currency} value={advance} onValueChange={setAdvance} error={tooMuch ? m.error_over_pending() : undefined} />
+            <SelectField name="method" label={m.payment_method()} value={method} onValueChange={setMethod} items={recordableMethods.map((value) => ({ value, label: <MethodName method={value} /> }))} />
+          </div>
+        )}
+        <Label className="flex items-center gap-2">
+          <Checkbox checked={withSplit} onCheckedChange={setWithSplit} />
+          {m.project_split()}
+        </Label>
+        {withSplit && (
+          <div className="flex flex-col gap-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field name="count">
+                <FieldLabel>{m.instalment_count()}</FieldLabel>
+                <NumberField min={2} max={12} value={count} onValueChange={setCount} locale={getLocale()}>
+                  <NumberFieldGroup>
+                    <NumberFieldInput className="text-start tabular-nums" />
+                  </NumberFieldGroup>
+                </NumberField>
+              </Field>
+              <DateField label={m.instalment_first_due()} value={first} onValueChange={setFirst} />
+            </div>
+            {parts.length > 0 && (
+              <ul className="divide-y rounded-xl border text-sm" aria-live="polite">
+                {parts.map((part) => (
+                  <li key={part.title} className="flex items-center justify-between gap-3 px-3 py-1">
+                    <span>{part.title}</span>
+                    <span className="text-muted-foreground text-xs">{part.due && formatDueDate(part.due)}</span>
+                    <bdi className="font-medium tabular-nums">{formatMoney(part.amount, currency)}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Column>
     </FormDialog>
   )
 }

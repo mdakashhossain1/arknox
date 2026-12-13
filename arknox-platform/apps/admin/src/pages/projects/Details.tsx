@@ -1,8 +1,7 @@
 import { Link } from 'react-router'
 import { Card } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
 import { FormCard } from '../../components/FormCard'
+import { RichTextEditor } from '../../components/RichTextEditor'
 import { TextField } from '../../components/TextField'
 import { api, type Project } from '../../data'
 import { formatDate, formatRate } from '../../format'
@@ -51,10 +50,11 @@ export function Details({ project, reload }: { project: Project; reload: () => v
         }}
       >
         <TextField name="name" label={m.project_name()} required pattern=".*\S.*" value={draft.name} onValueChange={(name) => set({ name })} />
-        <Field name="description">
-          <FieldLabel>{m.project_description()}</FieldLabel>
-          <Textarea dir="auto" value={draft.description} onChange={(event) => set({ description: event.target.value })} />
-        </Field>
+        <RichTextEditor
+          label={m.project_description()}
+          value={draft.description}
+          onValueChange={(description) => set({ description })}
+        />
       </FormCard>
     </div>
   )

@@ -1,3 +1,4 @@
+import type { SiteConnection } from './data/hosting'
 import type { AuditAction, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
 import { gateways, type GatewayId } from './gateways'
 import type { PermissionId } from './permissions'
@@ -27,6 +28,13 @@ export const paymentMethodLabel: Record<PaymentMethod, () => string> = {
   cash: m.method_cash,
   cheque: m.method_cheque,
   other: m.method_other,
+  balance: m.method_balance,
+}
+
+export const connectionLabel: Record<SiteConnection, () => string> = {
+  healthy: m.connection_healthy,
+  unhealthy: m.connection_unhealthy,
+  unreachable: m.connection_unreachable,
 }
 
 export const actionLabel: Record<AuditAction, () => string> = {
@@ -40,6 +48,11 @@ export const actionLabel: Record<AuditAction, () => string> = {
   reminder_sent: m.action_reminder_sent,
   transfer_approved: m.action_transfer_approved,
   transfer_rejected: m.action_transfer_rejected,
+  site_added: m.action_site_added,
+  site_updated: m.action_site_updated,
+  mark_paid_retried: m.action_mark_paid_retried,
+  balance_refunded: m.action_balance_refunded,
+  balance_adjusted: m.action_balance_adjusted,
   sign_in: m.action_sign_in,
   sign_in_failed: m.action_sign_in_failed,
   password_reset: m.action_password_reset,
@@ -73,10 +86,18 @@ export const permissionLabel: Record<PermissionId, () => string> = {
   manage_settings: m.permission_manage_settings,
   audit: m.permission_audit,
   billing: m.permission_billing,
+  adjust_balance: m.permission_adjust_balance,
 }
 
 export const errorText: Record<ErrorCode, () => string> = {
   already_paid: m.error_already_paid,
+  not_payable: m.error_not_payable,
+  rate_unavailable: m.error_rate_unavailable,
+  token_required: m.hosting_token_again,
+  transfer_pending: m.error_transfer_pending,
+  reference_required: m.error_reference_required,
+  insufficient_balance: m.error_insufficient_balance,
+  owner_only: m.error_owner_only,
   below_paid: m.error_below_paid,
   below_scheduled: m.error_below_scheduled,
   over_pending: m.error_over_pending,

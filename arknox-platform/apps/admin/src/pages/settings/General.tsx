@@ -3,16 +3,16 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardPanel } from '@/components/ui/card'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { MenuItem } from '@/components/ui/menu'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { FormCard } from '../../components/FormCard'
 import { Icon } from '../../components/Icon'
 import { RowMenu } from '../../components/RowMenu'
 import { EmptyState } from '../../components/states'
 import { Section } from '../../components/Section'
+import { RichTextEditor } from '../../components/RichTextEditor'
 import { TextField } from '../../components/TextField'
 import { api, type Settings, type SocialLink } from '../../data'
 import { m } from '../../paraglide/messages'
@@ -63,7 +63,7 @@ export function General({ settings, reload }: Props) {
 
   return (
     <>
-      <FormCard title={m.maintenance_title()} description={m.maintenance_description()} dirty={dirty} onSave={submit}>
+      <FormCard title={m.maintenance_title()} description={m.maintenance_description()} dirty={dirty && !!draft.message} onSave={submit}>
         <Field name="maintenance">
           <FieldLabel>
             <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
@@ -79,11 +79,13 @@ export function General({ settings, reload }: Props) {
           value={draft.title}
           onValueChange={(title) => set({ title })}
         />
-        <Field name="message">
-          <FieldLabel>{m.maintenance_message()}</FieldLabel>
-          <Textarea dir="auto" required maxLength={500} value={draft.message} onChange={(event) => set({ message: event.target.value })} />
-          <FieldError match="valueMissing">{m.field_required()}</FieldError>
-        </Field>
+        <RichTextEditor
+          label={m.maintenance_message()}
+          required
+          maxLength={500}
+          value={draft.message}
+          onValueChange={(message) => set({ message })}
+        />
       </FormCard>
 
       <Section

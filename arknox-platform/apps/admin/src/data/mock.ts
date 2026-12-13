@@ -5,6 +5,7 @@ import {
   type ApiKey,
   type AuditAction,
   type AuditEvent,
+  type Client,
   type Member,
   type OrganizationDetail,
   type OrganizationSummary,
@@ -13,6 +14,8 @@ import {
   type Secret,
   type Settings,
 } from './types'
+import { balanceApi, balanceBook } from './mockBalance'
+import { hostingApi } from './mockHosting'
 import { projectsApi } from './mockProjects'
 
 const scenario = () => new URLSearchParams(location.search).get('mock')
@@ -191,7 +194,7 @@ const signUps = Array.from({ length: 90 }, (_, i) => {
 })
 
 const settings: Settings = {
-  maintenance: { on: false, title: 'We will be back shortly', message: 'Arknox is being updated. Please try again in a few minutes.' },
+  maintenance: { on: false, title: 'We will be back shortly', message: '<p>Arknox is being updated. Please try again in a few minutes.</p>' },
   links: [
     { pid: uuid(), platform: 'linkedin', url: 'https://www.linkedin.com/company/arknox-example', active: true },
     { pid: uuid(), platform: 'x', url: 'https://x.com/arknox_example', active: true },
@@ -281,13 +284,55 @@ function needCode(code: string) {
   if (!/^\d{6}$/.test(code)) throw new ApiError('invalid_code')
 }
 
+function approvedAmount(claimed: number, received?: number, code = '') {
+  if (received === undefined || !Number.isInteger(received) || received <= 0) throw new ApiError('invalid_amount')
+  if (received > claimed) {
+    if (me.role !== 'owner') throw new ApiError('owner_only')
+    needCode(code)
+  }
+  return received
+}
+
+const clients: Client[] = organizations
+  .filter((organization) => organization.status === 'active')
+  .map((organization) => ({ pid: organization.pid, name: organization.name, email: organization.owner.email, customer: true }))
+
+const book = balanceBook(uuid)
+
 export const mockApi: AdminApi = {
-  ...projectsApi({
+  ...hostingApi({
+    book,
+    approvedAmount,
     reply,
     uuid,
     now,
     scenario,
-    organizations,
+    clients,
+    taxRate: () => settings.taxRate,
+    actor: () => me.name,
+    log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
+  }),
+  ...balanceApi({
+    book,
+    approvedAmount,
+    reply,
+    checkCode: needCode,
+    uuid,
+    now,
+    scenario,
+    clients,
+    actor: () => me.name,
+    log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
+  }),
+  ...projectsApi({
+    book,
+    approvedAmount,
+    reply,
+    checkCode: needCode,
+    uuid,
+    now,
+    scenario,
+    clients,
     taxRate: () => settings.taxRate,
     actor: () => me.name,
     log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
@@ -579,3 +624,5 @@ export const mockApi: AdminApi = {
       return { items: rows.slice(start, end), next: end < rows.length ? String(end) : undefined }
     }, true),
 }
+
+clients.forEach((client) => book.settle(client.pid))

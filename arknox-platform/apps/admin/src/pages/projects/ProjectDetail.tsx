@@ -21,6 +21,7 @@ import { getLocale } from '../../paraglide/runtime'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
+import { useTabInView } from '../../useTabInView'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
 import { AmountChanges } from './AmountChanges'
@@ -92,13 +93,14 @@ function Folder({ project, reload, crumbs }: { project: Project; reload: () => v
   const [params, setParams] = useSearchParams()
   const [next, setNext] = useState<ProjectStatus>()
   const tab = tabs.find((value) => value === params.get('tab')) ?? 'payments'
+  const tabBar = useTabInView(tab)
   const books = ledger(project)
   const money = (amount: number) => formatMoney(amount, project.currency)
   const count = { payments: undefined, changes: project.changes.length, messages: project.messages.length, details: undefined }
 
   const stats = [
     { label: m.money_total(), value: books.total, note: m.tax_extra({ rate: formatRate(project.taxRate) }) },
-    { label: m.money_paid(), value: books.paid, note: books.advance > 0 ? m.money_unapplied({ amount: money(books.advance) }) : undefined },
+    { label: m.money_paid(), value: books.paid },
     { label: m.money_pending(), value: books.pending, note: books.unscheduled > 0 ? m.money_unscheduled({ amount: money(books.unscheduled) }) : undefined },
     { label: m.instalment_overdue(), value: books.overdue, alert: books.overdue > 0 },
   ]
@@ -183,7 +185,7 @@ function Folder({ project, reload, crumbs }: { project: Project; reload: () => v
         }
         className="gap-4"
       >
-        <div className="overflow-x-auto overflow-y-hidden border-b">
+        <div ref={tabBar} className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="underline">
             {tabs.map((value) => (
               <TabsTab key={value} value={value}>

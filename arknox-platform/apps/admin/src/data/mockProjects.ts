@@ -1,10 +1,14 @@
+import type { BalanceBook } from './mockBalance'
+import { hasRate, liveRate } from './rates'
+import { charge } from './hosting'
+import type { Money } from './balance'
 import { ledger, minorUnits, taxOf, today } from './projectMath'
 import {
   ApiError,
   type AuditAction,
   type BankTransfer,
   type Client,
-  type OrganizationDetail,
+  type Instalment,
   type Payment,
   type PaymentInput,
   type PaymentMethod,
@@ -17,14 +21,17 @@ import {
 } from './types'
 
 type Context = {
+  book: BalanceBook
+  approvedAmount(claimed: number, received?: number, code?: string): number
   reply<T>(value: () => T, read?: boolean): Promise<T>
   uuid(): string
   now: number
   scenario(): string | null
-  organizations: OrganizationDetail[]
+  clients: Client[]
+  checkCode(code: string): void
   taxRate(): number
   actor(): string
-  log(entry: { action: AuditAction; target: string; organization?: { pid: string; name: string }; reason?: string }): void
+  log(entry: { action: AuditAction; target: string; organization?: { pid: string; name: string }; reason?: string; amount?: Money; claimed?: Money }): void
 }
 
 type Seed = {
@@ -163,14 +170,10 @@ const finished = [
 })
 
 export function projectsApi(context: Context): ProjectApi {
-  const { reply, uuid, now, scenario, organizations } = context
+  const { reply, uuid, now, scenario, clients } = context
   const day = 86_400_000
   const stamp = (daysAgo: number) => new Date(now - daysAgo * day).toISOString()
   const dateIn = (days: number) => new Date(now + days * day).toISOString().slice(0, 10)
-
-  const clients: Client[] = organizations
-    .filter((organization) => organization.status === 'active')
-    .map((organization) => ({ pid: organization.pid, name: organization.name, email: organization.owner.email, customer: true }))
 
   let receipt = 1040
 
@@ -183,14 +186,14 @@ export function projectsApi(context: Context): ProjectApi {
   const rateOf = (project: Project, gross: number, charged: { amount: number; currency: string }) =>
     gross / minorUnits(project.currency) / (charged.amount / minorUnits(charged.currency))
 
-  function receive(project: Project, input: Omit<PaymentInput, 'instalmentPid'>, by: string) {
+  function receive(project: Project, input: Omit<PaymentInput, 'instalmentPid'>, by: string, tax = taxOf(input.amount, project.taxRate)) {
     const payment: Payment = {
       pid: uuid(),
       number: `PAY-${++receipt}`,
       date: input.date,
       amount: input.amount,
-      tax: taxOf(input.amount, context.taxRate()),
-      taxRate: context.taxRate(),
+      tax,
+      taxRate: project.taxRate,
       method: input.method,
       reference: input.reference || undefined,
       by,
@@ -233,9 +236,22 @@ export function projectsApi(context: Context): ProjectApi {
       project.applications.push({ paymentPid: payment.pid, instalmentPid: instalment.pid, amount: paid * unit })
       notify(project, 'payment_received', `${date}T10:30:00.000Z`)
     }
-    if (seed.advance) receive(project, { amount: seed.advance * unit, date: dateIn(-3), method: 'card' }, context.actor())
+    if (seed.advance) {
+      const extra = seed.advance * unit
+      context.book.post(project.client.pid, { at: stamp(3), kind: 'extra', currency, amount: extra + taxOf(extra, project.taxRate), subject: project.name })
+    }
     return project
   })
+
+  const funded = projects.find((project) => project.client === clients[3] && project.payments.length > 0) ?? projects.find((project) => project.client === clients[2] && project.payments.length > 0)!
+  const spent = funded.payments.at(-1)!
+  const gross = spent.amount + spent.tax
+  const unit = minorUnits(funded.currency)
+  Object.assign(spent, { method: 'balance', reference: undefined, by: '', charged: undefined })
+  const owner = funded.client.pid
+  context.book.post(owner, { at: `${spent.date}T08:00:00.000Z`, kind: 'deposit', currency: funded.currency, amount: gross + 250 * unit, subject: 'WIRE 50318' })
+  context.book.post(owner, { at: `${spent.date}T09:00:00.000Z`, kind: 'project', currency: funded.currency, amount: -gross, subject: funded.name })
+  context.book.post(owner, { at: stamp(2), kind: 'refund', currency: funded.currency, amount: -50 * unit, reason: 'Returned at the client\u2019s request.', by: context.actor() })
 
   const abroad = projects[1]!.payments[1]!
   const charged = { amount: Math.round((abroad.amount + abroad.tax) / 83.4), currency: 'USD' }
@@ -243,7 +259,13 @@ export function projectsApi(context: Context): ProjectApi {
 
   const bankTransfer: BankTransfer = {
     on: true,
-    instructions: 'Account name: Arknox (sample)\nAccount number: 0000 1234 5678\nBank code: SAMPLE000123\nQuote the project name as the reference.',
+    holder: 'Arknox (sample)',
+    bankName: 'Sample Bank',
+    accountNumber: '0000 1234 5678',
+    ifsc: 'SAMP0000123',
+    upiId: '',
+    swift: '',
+    instructions: '<p>Quote the project name as the reference.</p>',
   }
 
   const projectRef = (project: Project) => ({
@@ -263,7 +285,7 @@ export function projectsApi(context: Context): ProjectApi {
       instalmentPid: line.pid,
       instalment: line.title,
       amount,
-      tax: taxOf(amount, context.taxRate()),
+      tax: taxOf(amount, project.taxRate),
       reference,
       submittedAt: stamp(daysAgo),
       status: 'pending',
@@ -297,9 +319,9 @@ export function projectsApi(context: Context): ProjectApi {
     if (!Number.isInteger(amount) || amount <= 0) throw new ApiError('invalid_amount')
   }
 
-  function log(project: Project, action: AuditAction, reason?: string) {
+  function log(project: Project, action: AuditAction, details?: { reason?: string; amount?: Money; claimed?: Money }) {
     const organization = project.client.customer ? { pid: project.client.pid, name: project.client.name } : undefined
-    context.log({ action, target: project.name, organization, reason })
+    context.log({ action, target: project.name, organization, ...details })
   }
 
   const summarize = (project: Project): ProjectSummary => {
@@ -308,19 +330,81 @@ export function projectsApi(context: Context): ProjectApi {
     return { pid, name, currency, status, client: project.client.name, total, paid, pending, overdue, nextDue: next?.due }
   }
 
-  function pay(project: Project, { instalmentPid, ...input }: PaymentInput) {
-    positive(input.amount)
+  const withTax = (project: Project, amount: number) => amount + taxOf(amount, project.taxRate)
+
+  function preTax(project: Project, received: number) {
+    const amount = Math.floor((received * 10_000) / (10_000 + project.taxRate))
+    return withTax(project, amount + 1) <= received ? amount + 1 : amount
+  }
+
+  function apply(project: Project, line: Instalment | undefined, owed: number, received: number, { title = '', ...input }: Omit<PaymentInput, 'instalmentPid'>, by: string) {
+    const covered = Math.min(received, withTax(project, owed))
+    const amount = covered === withTax(project, owed) ? owed : preTax(project, covered)
+    if (amount <= 0) return { extra: received, payment: undefined }
+    const instalment = line ?? { pid: uuid(), title, amount, due: input.date }
+    if (!line) project.instalments.push(instalment)
+    const payment = receive(project, { ...input, amount }, by, covered - amount)
+    if (payment.charged) payment.charged.rate = rateOf(project, received, payment.charged)
+    project.applications.push({ paymentPid: payment.pid, instalmentPid: instalment.pid, amount })
+    return { extra: received - covered, payment }
+  }
+
+  function pay(project: Project, { instalmentPid, ...input }: PaymentInput, received = withTax(project, input.amount)) {
+    positive(received)
     if (input.charged) positive(input.charged.amount)
     if (input.date > today()) throw new ApiError('invalid_amount')
-    if (input.amount > ledger(project).pending) throw new ApiError('over_pending')
-    const line = instalmentPid ? openLine(project, instalmentPid) : undefined
-    const payment = receive(project, input, context.actor())
-    if (line) {
-      project.applications.push({ paymentPid: payment.pid, instalmentPid: line.pid, amount: Math.min(input.amount, line.remaining) })
+    const books = ledger(project)
+    const line = instalmentPid ? books.lines.find((item) => item.pid === instalmentPid) : undefined
+    if (instalmentPid && !line) throw new ApiError('not_found')
+    const { extra, payment } = apply(project, line, line ? Math.max(0, line.remaining) : books.unscheduled, received, input, context.actor())
+    if (payment) notify(project, 'payment_received')
+    log(project, 'payment_recorded', { amount: { currency: project.currency, amount: received } })
+    const back = input.charged
+      ? { currency: input.charged.currency, amount: Math.floor((input.charged.amount * extra) / received) }
+      : { currency: project.currency, amount: extra }
+    if (back.amount > 0) {
+      if (payment) payment.extra = back
+      context.book.post(project.client.pid, { kind: 'extra', ...back, subject: project.name, by: context.actor() })
+      context.book.settle(project.client.pid)
     }
-    notify(project, 'payment_received')
-    log(project, 'payment_recorded')
   }
+
+  const reserved = (instalmentPid: string) =>
+    transfers.filter((transfer) => transfer.instalmentPid === instalmentPid && transfer.status === 'pending').reduce((total, transfer) => total + transfer.amount, 0)
+
+  function payFromBalance(project: Project, pid: string) {
+    const client = project.client.pid
+    for (const { currency, amount } of context.book.held(client)) {
+      const line = ledger(project).lines.find((item) => item.pid === pid)!
+      const owed = line.remaining - reserved(pid)
+      if (amount <= 0 || owed <= 0) continue
+      let used = Math.min(amount, withTax(project, owed))
+      let received = used
+      let charged: PaymentInput['charged']
+      if (currency !== project.currency) {
+        if (project.currency !== 'USD' || !hasRate(currency)) continue
+        const rate = liveRate(currency)
+        const { total } = charge(owed, currency, rate, project.taxRate)
+        used = Math.min(amount, total)
+        received = used === total ? withTax(project, owed) : Math.min(withTax(project, owed) - 1, Math.floor((used / minorUnits(currency) / rate) * minorUnits('USD') + 1e-6))
+        charged = { amount: used, currency }
+      }
+      if (!apply(project, line, owed, received, { amount: owed, date: today(), method: 'balance', charged }, '').payment) continue
+      context.book.post(client, { kind: 'project', currency, amount: -used, subject: project.name })
+      notify(project, 'payment_received')
+    }
+  }
+
+  context.book.addBills((client) =>
+    projects
+      .filter((project) => project.client.pid === client && project.status !== 'on_hold')
+      .flatMap((project) =>
+        ledger(project)
+          .lines.filter((line) => line.due && line.due <= today())
+          .filter((line) => line.remaining > reserved(line.pid))
+          .map((line) => ({ on: line.due!, kind: 'projects' as const, pay: () => payFromBalance(project, line.pid) })),
+      ),
+  )
 
   return {
     billing: () =>
@@ -350,27 +434,30 @@ export function projectsApi(context: Context): ProjectApi {
         }
       }, true),
 
-    decideTransfer: (pid, decision, reason) =>
+    decideTransfer: (pid, decision, reason, received, code) =>
       reply(() => {
         const transfer = transfers.find((item) => item.pid === pid)
         if (!transfer) throw new ApiError('not_found')
         if (transfer.status !== 'pending') throw new ApiError('not_pending')
         const project = find(transfer.projectPid)
-        if (decision === 'approved') {
-          pay(project, {
-            amount: transfer.amount,
-            date: transfer.submittedAt.slice(0, 10),
-            method: 'bank_transfer',
-            reference: transfer.reference,
-            instalmentPid: transfer.instalmentPid,
-          })
+        const claimed = transfer.amount + transfer.tax
+        const amount = decision === 'approved' ? context.approvedAmount(claimed, received, code) : undefined
+        if (amount) {
+          const { instalmentPid, reference, submittedAt } = transfer
+          pay(project, { amount: transfer.amount, date: submittedAt.slice(0, 10), method: 'bank_transfer', reference, instalmentPid }, amount)
         }
-        Object.assign(transfer, { status: decision, reason, decidedBy: context.actor(), decidedAt: new Date().toISOString() })
-        log(project, decision === 'approved' ? 'transfer_approved' : 'transfer_rejected', reason)
+        Object.assign(transfer, { status: decision, received: amount, reason, decidedBy: context.actor(), decidedAt: new Date().toISOString() })
+        log(project, decision === 'approved' ? 'transfer_approved' : 'transfer_rejected', {
+          reason,
+          amount: amount ? { currency: project.currency, amount } : undefined,
+          claimed: { currency: project.currency, amount: claimed },
+        })
+        context.book.settle(project.client.pid)
       }),
 
-    saveBankTransfer: (input) =>
+    saveBankTransfer: (input, code) =>
       reply(() => {
+        context.checkCode(code)
         Object.assign(bankTransfer, input)
         context.log({ action: 'settings_updated', target: 'bank transfer' })
       }),
@@ -446,6 +533,7 @@ export function projectsApi(context: Context): ProjectApi {
         }
         projects.unshift(project)
         log(project, 'project_created')
+        context.book.settle(project.client.pid)
         return project.pid
       }),
 
@@ -454,6 +542,7 @@ export function projectsApi(context: Context): ProjectApi {
         const project = find(pid)
         project.status = status
         log(project, 'project_status_changed')
+        context.book.settle(project.client.pid)
       }),
 
     saveProjectDetails: (pid, input) =>
@@ -472,7 +561,7 @@ export function projectsApi(context: Context): ProjectApi {
         if (total + delta < scheduled) throw new ApiError('below_scheduled')
         project.changes.push({ pid: uuid(), at: new Date().toISOString(), by: context.actor(), delta, reason })
         notify(project, 'amount_changed')
-        log(project, 'amount_changed', reason)
+        log(project, 'amount_changed', { reason })
       }),
 
     saveInstalment: (pid, { pid: instalmentPid, ...input }) =>
@@ -490,6 +579,7 @@ export function projectsApi(context: Context): ProjectApi {
           project.instalments.push({ pid: uuid(), ...input })
         }
         log(project, 'instalments_changed')
+        context.book.settle(project.client.pid)
       }),
 
     splitInstalment: (pid, instalmentPid, part) =>
@@ -502,33 +592,20 @@ export function projectsApi(context: Context): ProjectApi {
         project.instalments.find((item) => item.pid === instalmentPid)!.amount = left
         project.instalments.push({ pid: uuid(), ...part })
         log(project, 'instalments_changed')
+        context.book.settle(project.client.pid)
       }),
 
     removeInstalment: (pid, instalmentPid) =>
       reply(() => {
         const project = find(pid)
         if (openLine(project, instalmentPid).paid > 0) throw new ApiError('below_paid')
+        if (reserved(instalmentPid) > 0) throw new ApiError('transfer_pending')
         project.instalments = project.instalments.filter((item) => item.pid !== instalmentPid)
         log(project, 'instalments_changed')
+        context.book.settle(project.client.pid)
       }),
 
     recordPayment: (pid, input) => reply(() => pay(find(pid), input)),
-
-    applyAdvance: (pid, instalmentPid) =>
-      reply(() => {
-        const project = find(pid)
-        let remaining = openLine(project, instalmentPid).remaining
-        for (const payment of project.payments) {
-          const used = project.applications
-            .filter((item) => item.paymentPid === payment.pid)
-            .reduce((total, item) => total + item.amount, 0)
-          const amount = Math.min(payment.amount - used, remaining)
-          if (amount <= 0) continue
-          project.applications.push({ paymentPid: payment.pid, instalmentPid, amount })
-          remaining -= amount
-        }
-        log(project, 'instalments_changed')
-      }),
 
     remindInstalment: (pid, instalmentPid) =>
       reply(() => {

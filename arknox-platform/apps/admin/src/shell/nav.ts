@@ -1,6 +1,7 @@
 import {
   Audit01Icon,
   Briefcase01Icon,
+  CloudServerIcon,
   Folder01Icon,
   Home01Icon,
   Invoice01Icon,
@@ -22,6 +23,7 @@ export const pages = (role: StaffRole) => [
     ? [
         { to: '/projects', label: m.nav_projects, icon: Folder01Icon },
         { to: '/billing', label: m.nav_billing, icon: Invoice01Icon },
+        { to: '/hosting', label: m.nav_hosting, icon: CloudServerIcon },
       ]
     : []),
   ...(can(role, 'manage_staff') ? [{ to: '/staff', label: m.nav_staff, icon: UserShield01Icon }] : []),

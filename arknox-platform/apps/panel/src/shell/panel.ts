@@ -28,6 +28,9 @@ export function usePanel() {
 
 export const canManage = (organization: Organization) => organization.role !== 'member'
 
+export const managedPid = (organization: Organization | undefined) =>
+  organization && canManage(organization) ? organization.pid : undefined
+
 export const roleLabel = {
   owner: () => m.role_owner(),
   admin: () => m.role_admin(),

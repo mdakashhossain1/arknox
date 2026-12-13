@@ -1,6 +1,6 @@
 # Projects and billing
 
-Status: proposed 2026-12-13, waiting for approval. Code findings on the old system are in
+Status: approved 2026-12-13. Code findings on the old system are in
 `billing-legacy-audit.md`.
 
 ## Problems the user had
@@ -98,6 +98,16 @@ A new gateway (PayPal or another) must not need changes to screens or billing ru
   support and its settings fields. Screens are drawn from the registry.
 - The database stores the gateway key as text, and billing code never branches on it.
 
+## Who sees money, and where transfers go
+
+Decided 2026-12-13.
+
+- In a client organization only the owner and admins see projects and amounts. The API must
+  enforce this, not only the panel.
+- Staff fill in the bank account (holder, bank, number, IFSC, UPI, SWIFT, instructions) in the
+  admin settings. The client's bank transfer step shows the filled fields. Only an Owner can
+  change them, and every change is logged.
+
 ## Paying any amount
 
 Approved 2026-12-13. A client may pay any part of a project's balance, chosen with a slider or
@@ -110,3 +120,12 @@ recorded once, and money waiting for approval is taken off what can be paid.
 - A chartered accountant should confirm GST on services to customers outside India, which is
   normally zero rated as an export.
 - The KYC provider; an Aadhaar number is never stored.
+
+## Backend security requirements (from review, 2026-12-13)
+
+- The server accepts a part payment only if it is above zero and within the unpaid balance less
+  money awaiting approval, checked under a row lock.
+- Bank transfer approval records the amount actually received, is idempotent and flags a reused
+  reference. Changing bank details needs an authenticator code and is logged and emailed.
+- Lowering a total by refund or credit needs its own permission and audit entry.
+- The payment, webhook and rich text rules in `hosting.md` apply here too.

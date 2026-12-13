@@ -7,11 +7,9 @@ import {
   PencilEdit02Icon,
   Scissor01Icon,
   SquareLock02Icon,
-  WalletAdd01Icon,
 } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { toastManager } from '@/components/ui/toast'
@@ -60,12 +58,6 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
           <Icon icon={Money01Icon} />
           {m.payment_record()}
         </MenuItem>
-        {books.advance > 0 && (
-          <MenuItem onClick={() => void run(() => api.applyAdvance(project.pid, line.pid), m.saved())}>
-            <Icon icon={WalletAdd01Icon} />
-            {m.instalment_apply_advance()}
-          </MenuItem>
-        )}
         <MenuItem onClick={() => void run(() => api.remindInstalment(project.pid, line.pid), m.reminder_sent())}>
           <Icon icon={Notification01Icon} />
           {m.instalment_remind()}
@@ -158,12 +150,6 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
             </Button>
           </div>
         </div>
-        {books.advance > 0 && (
-          <Alert variant="info">
-            <Icon icon={WalletAdd01Icon} />
-            <AlertDescription>{m.advance_notice({ amount: formatMoney(books.advance, project.currency) })}</AlertDescription>
-          </Alert>
-        )}
         <DataTable
           label={m.payments_schedule()}
           columns={schedule}

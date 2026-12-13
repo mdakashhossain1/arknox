@@ -13,6 +13,9 @@ import { SignIn } from './auth/SignIn'
 import { VerifyEmail } from './auth/VerifyEmail'
 import { Account } from './pages/Account'
 import { Home } from './pages/Home'
+import { Balance } from './pages/Balance'
+import { Hosting } from './pages/Hosting'
+import { HostingSite } from './pages/HostingSite'
 import { Keys } from './pages/Keys'
 import { OrganizationSettings } from './pages/OrganizationSettings'
 import { Project } from './pages/Project'
@@ -20,7 +23,7 @@ import { Projects } from './pages/Projects'
 import { m } from './paraglide/messages'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { NotFound } from './shell/Page'
-import { usePanel } from './shell/panel'
+import { canManage, usePanel } from './shell/panel'
 
 type Session = { user: User | null; left?: boolean } | { failure: unknown } | undefined
 
@@ -107,8 +110,13 @@ function Screens() {
         <Route path="/o/:org" element={<InOrganization />}>
           <Route index element={<Home />} />
           <Route path="keys" element={<Keys />} />
-          <Route path="projects" element={<Projects />} />
-          <Route path="projects/:project" element={<Project />} />
+          <Route element={<ManagersOnly />}>
+            <Route path="projects" element={<Projects />} />
+            <Route path="projects/:project" element={<Project />} />
+            <Route path="hosting" element={<Hosting />} />
+            <Route path="hosting/:site" element={<HostingSite />} />
+            <Route path="balance" element={<Balance />} />
+          </Route>
           <Route path="settings" element={<OrganizationSettings />} />
         </Route>
         <Route path="/account" element={<Account />} />
@@ -141,6 +149,11 @@ function FirstHome() {
       <Button onClick={openNewOrganization}>{m.organization_new()}</Button>
     </div>
   )
+}
+
+function ManagersOnly() {
+  const { current } = usePanel()
+  return current && canManage(current) ? <Outlet /> : <NotFound />
 }
 
 function InOrganization() {

@@ -7,9 +7,9 @@ export const SampleMarker = () => (
   </Badge>
 )
 
-export const SampleNotice = () => (
+export const SampleNotice = ({ text = m.sample_data_text() }: { text?: string }) => (
   <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
     <SampleMarker />
-    {m.sample_data_text()}
+    {text}
   </p>
 )

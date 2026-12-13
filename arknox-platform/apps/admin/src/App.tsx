@@ -11,10 +11,13 @@ import { Shell } from './shell/Shell'
 
 const Account = lazy(() => import('./pages/Account').then((module) => ({ default: module.Account })))
 const Audit = lazy(() => import('./pages/Audit').then((module) => ({ default: module.Audit })))
+const ClientBalancePage = lazy(() => import('./pages/billing/ClientBalancePage').then((module) => ({ default: module.ClientBalancePage })))
 const Billing = lazy(() => import('./pages/billing/Billing').then((module) => ({ default: module.Billing })))
 const CustomerDetail = lazy(() => import('./pages/CustomerDetail').then((module) => ({ default: module.CustomerDetail })))
 const Customers = lazy(() => import('./pages/Customers').then((module) => ({ default: module.Customers })))
 const Home = lazy(() => import('./pages/Home').then((module) => ({ default: module.Home })))
+const Hosting = lazy(() => import('./pages/hosting/Hosting').then((module) => ({ default: module.Hosting })))
+const SiteDetail = lazy(() => import('./pages/hosting/SiteDetail').then((module) => ({ default: module.SiteDetail })))
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail').then((module) => ({ default: module.ProjectDetail })))
 const Projects = lazy(() => import('./pages/projects/Projects').then((module) => ({ default: module.Projects })))
 const Roles = lazy(() => import('./pages/Roles').then((module) => ({ default: module.Roles })))
@@ -69,6 +72,9 @@ export default function App() {
               <Route path="projects" element={<Projects />} />
               <Route path="projects/:pid" element={<ProjectDetail />} />
               <Route path="billing" element={<Billing />} />
+              <Route path="billing/balances/:pid" element={<ClientBalancePage />} />
+              <Route path="hosting" element={<Hosting />} />
+              <Route path="hosting/:pid" element={<SiteDetail />} />
               <Route path="staff" element={<Staff />} />
               <Route path="staff/roles" element={<Roles />} />
               <Route path="staff/:pid" element={<Staff />} />

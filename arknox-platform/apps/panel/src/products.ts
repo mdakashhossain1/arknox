@@ -1,11 +1,13 @@
 import {
   BrowserIcon,
   Calendar03Icon,
+  CloudServerIcon,
   Key01Icon,
   KanbanIcon,
   Mail01Icon,
   Pdf01Icon,
   SmartPhone01Icon,
+  Wallet01Icon,
   WhatsappIcon,
   WorkflowSquare03Icon,
 } from '@hugeicons/core-free-icons'
@@ -22,6 +24,8 @@ export type ProductId =
   | 'website'
   | 'booking'
   | 'projects'
+  | 'hosting'
+  | 'balance'
 
 export type Product = { id: ProductId; icon: IconSvgElement; label: () => string }
 
@@ -51,6 +55,8 @@ export const productGroups: { id: string; label: () => string; products: Product
     products: [
       { id: 'booking', icon: Calendar03Icon, label: m.menu_booking },
       { id: 'projects', icon: KanbanIcon, label: m.menu_projects },
+      { id: 'hosting', icon: CloudServerIcon, label: m.menu_hosting },
+      { id: 'balance', icon: Wallet01Icon, label: m.menu_balance },
     ],
   },
 ]

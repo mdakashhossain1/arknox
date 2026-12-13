@@ -21,6 +21,7 @@ export type Instalment = {
   amount: number
   dueOn: string
   paid?: Payment
+  fromBalance?: { amount: number; charged: number }
 }
 
 export type AmountChange = { pid: string; at: string; delta: number; reason: string; by: string }
@@ -53,7 +54,12 @@ export type ProjectNotification = {
   | { kind: 'paymentDue'; amount: number; dueOn: string }
 )
 
+export type BankAccount = { on: boolean } & Partial<
+  Record<'holder' | 'bankName' | 'accountNumber' | 'ifsc' | 'upiId' | 'swift' | 'instructions', string>
+>
+
 export interface ProjectsSource {
+  bankAccount: (orgPid: string) => Promise<BankAccount>
   projects: (orgPid: string) => Promise<Project[]>
   notifications: (orgPid: string) => Promise<ProjectNotification[]>
   markRead: (orgPid: string, pids: string[]) => Promise<void>

@@ -23,6 +23,7 @@ export function MoneyField({ name, label, currency, value, onValueChange, hint, 
       <NumberField
         required
         min={0}
+        step="any"
         locale={getLocale()}
         format={{ style: 'currency', currency }}
         value={value === null ? null : value / unit}

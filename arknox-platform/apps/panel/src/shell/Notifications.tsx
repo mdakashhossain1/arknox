@@ -11,7 +11,7 @@ import { projectsSource } from '../projects/sample'
 import { SampleMarker } from '../projects/SampleMarker'
 import type { ProjectNotification } from '../projects/types'
 import { useSource } from '../projects/useSource'
-import { usePanel } from './panel'
+import { canManage, managedPid, usePanel } from './panel'
 
 function sentence(item: ProjectNotification) {
   const project = item.projectName
@@ -29,7 +29,10 @@ function sentence(item: ProjectNotification) {
 export function Notifications() {
   const { current, notify } = usePanel()
   const navigate = useNavigate()
-  const { data, failed, reload } = useSource(current?.pid, projectsSource.notifications)
+  const source = useSource(managedPid(current), projectsSource.notifications)
+  const manages = !!current && canManage(current)
+  const data = manages ? source.data : []
+  const { failed, reload } = source
   const unread = data?.filter((item) => !item.read) ?? []
 
   if (!current) return null
@@ -56,7 +59,7 @@ export function Notifications() {
       <MenuPopup align="end" className="w-[min(23rem,calc(100vw-1.5rem))]">
         <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
           <span className="font-bold">{m.notifications()}</span>
-          <SampleMarker />
+          {manages && <SampleMarker />}
         </div>
         <MenuSeparator />
         {!data && !failed && (

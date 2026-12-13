@@ -6,6 +6,7 @@ import { toastManager } from '@/components/ui/toast'
 import { AuthError } from '../auth/AuthLayout'
 import { useSubmit } from '../auth/useSubmit'
 import { m } from '../paraglide/messages'
+import { useReturnFocus } from '../useReturnFocus'
 
 type Props = {
   title: string
@@ -14,22 +15,28 @@ type Props = {
   done: string
   blocked?: boolean
   destructive?: boolean
+  wide?: boolean
   onSubmit: () => Promise<void>
   onClose: () => void
   children?: ReactNode
 }
 
+export function Column({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-4">{children}</div>
+}
+
 export function FormDialog({ onClose, ...props }: Props) {
+  useReturnFocus()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogPopup className="max-w-md">
+      <DialogPopup className={props.wide ? 'max-w-3xl' : 'max-w-md'}>
         <Body {...props} onClose={onClose} />
       </DialogPopup>
     </Dialog>
   )
 }
 
-function Body({ title, description, submitLabel, done, blocked, destructive, onSubmit, onClose, children }: Props) {
+function Body({ title, description, submitLabel, done, blocked, destructive, wide, onSubmit, onClose, children }: Props) {
   const { busy, error, submit } = useSubmit(async () => {
     await onSubmit()
     toastManager.add({ type: 'success', title: done })
@@ -42,8 +49,12 @@ function Body({ title, description, submitLabel, done, blocked, destructive, onS
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}
       </DialogHeader>
-      <DialogPanel className="flex flex-col gap-5">
-        <AuthError error={error} />
+      <DialogPanel className={wide ? 'grid items-start gap-5 md:grid-cols-2' : 'flex flex-col gap-5'}>
+        {error && (
+          <div className="col-span-full">
+            <AuthError error={error} />
+          </div>
+        )}
         {children}
       </DialogPanel>
       <DialogFooter>

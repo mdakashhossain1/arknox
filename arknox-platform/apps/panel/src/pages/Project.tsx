@@ -6,15 +6,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useForecast } from '../balance/useForecast'
 import { formatDay, formatMoney, formatNumber, formatPercent } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/sample'
 import { SampleNotice } from '../projects/SampleMarker'
-import { isOverdue, totals } from '../projects/totals'
+import { isOverdue, taxOn, totals } from '../projects/totals'
 import type { Instalment, Project as ProjectData, ProjectStatus } from '../projects/types'
 import { useSource } from '../projects/useSource'
 import { LoadFailure, NotFound, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
+import { BalanceWill } from './BalanceWill'
 import { PayDialog, type PayTarget } from './PayDialog'
 import { MethodName } from './MethodName'
 
@@ -135,10 +137,11 @@ function Summary({ project, onPay }: { project: ProjectData; onPay: () => void }
 }
 
 function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment: Instalment) => void }) {
+  const { wallet, bills } = useForecast()
   const { ordered, unscheduled, dues } = totals(project)
   const money = (amount: number) => formatMoney(amount, project.currency)
   const openOf = (item: Instalment) => dues.find((due) => due.pid === item.pid)?.open ?? 0
-  const advance = project.transfers
+  const extra = project.transfers
     .flatMap((transfer) => transfer.parts)
     .reduce((sum, part) => (part.instalmentPid ? sum : sum + part.amount), 0)
 
@@ -163,7 +166,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
 
   function note(item: Instalment) {
     if (!item.paid) {
-      const waiting = item.amount - openOf(item)
+      const waiting = item.amount - (item.fromBalance?.amount ?? 0) - openOf(item)
       return waiting > 0 && openOf(item) > 0 ? m.payment_waiting_part({ amount: money(waiting) }) : undefined
     }
     const { charged, exchangeRate } = item.paid
@@ -188,6 +191,19 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
             title={item.title}
             detail={describe(item)}
             note={note(item)}
+            forecast={
+              <>
+                {!item.paid && !!item.fromBalance && (
+                  <span className="block text-sm text-success-foreground">
+                    {m.balance_paid_from({ amount: money(item.fromBalance.amount) })}
+                  </span>
+                )}
+                {!item.paid && project.status === 'onHold' && (
+                  <span className="block text-sm text-muted-foreground">{m.balance_on_hold()}</span>
+                )}
+                <BalanceWill bill={bills?.find((bill) => bill.key === item.pid)} currency={wallet.data?.currency} />
+              </>
+            }
             amount={money(item.amount)}
           >
             {openOf(item) > 0 && (
@@ -203,7 +219,11 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
             tone="text-muted-foreground"
             title={m.payment_unscheduled()}
             detail={m.payment_unscheduled_text()}
-            note={advance > 0 ? m.payment_waiting_part({ amount: money(advance) }) : undefined}
+            note={
+              extra > 0
+                ? m.payment_waiting_balance({ amount: money(extra + taxOn(extra, project.taxBasisPoints)) })
+                : undefined
+            }
             amount={money(unscheduled)}
           />
         )}
@@ -229,11 +249,12 @@ type RowProps = {
   title: string
   detail: ReactNode
   note?: ReactNode
+  forecast?: ReactNode
   amount: string
   children?: ReactNode
 }
 
-function Row({ icon, tone, title, detail, note, amount, children }: RowProps) {
+function Row({ icon, tone, title, detail, note, forecast, amount, children }: RowProps) {
   return (
     <li className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 border-b py-3.5 last:border-b-0 sm:grid-cols-[auto_1fr_auto_6.5rem] sm:gap-x-4">
       <HugeiconsIcon icon={icon} className={`size-5.5 self-start sm:self-center ${tone}`} aria-hidden="true" />
@@ -241,6 +262,7 @@ function Row({ icon, tone, title, detail, note, amount, children }: RowProps) {
         <bdi className="font-semibold wrap-anywhere">{title}</bdi>
         <span className={`text-sm ${tone}`}>{detail}</span>
         {note && <span className="text-sm text-muted-foreground wrap-anywhere">{note}</span>}
+        {forecast}
       </span>
       <bdi className="justify-self-end font-bold tabular-nums">{amount}</bdi>
       {children && <span className="col-start-3 justify-self-end sm:col-start-4">{children}</span>}

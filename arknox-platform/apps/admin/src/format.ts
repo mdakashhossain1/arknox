@@ -9,10 +9,13 @@ export const formatDate = (value: string) => new Intl.DateTimeFormat(getLocale()
 export const formatDay = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value))
 
+export const formatMonth = (year: number, month: number) =>
+  new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, 1))
+
 export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()).format(value)
 
-export const formatMoney = (amount: number, currency: string) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency }).format(amount / minorUnits(currency))
+export const formatMoney = (amount: number, currency: string, options?: Intl.NumberFormatOptions) =>
+  new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }).format(amount / minorUnits(currency))
 
 export const formatDueDate = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))

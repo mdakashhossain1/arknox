@@ -1,23 +1,34 @@
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Link } from 'react-router'
-import { formatNumber } from '../format'
+import { available } from '../balance/forecast'
+import { balanceSource } from '../balance/sample'
+import { formatMoney, formatNumber } from '../format'
 import { m } from '../paraglide/messages'
+import { hostingSource } from '../hosting/sample'
 import { projectsSource } from '../projects/sample'
 import { useSource } from '../projects/useSource'
-import { productGroups, type Product } from '../products'
+import { productGroups, type Product, type ProductId } from '../products'
 import { canManage, usePanel } from '../shell/panel'
 
 const columns: Record<number, string> = {
+  1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-3',
   4: 'grid-cols-2 md:grid-cols-4',
 }
 
 export function ProductMap() {
+  const { current } = usePanel()
+  const hidden: ProductId[] = current && !canManage(current) ? ['projects', 'hosting', 'balance'] : []
+  const groups = productGroups.map((group) => ({
+    ...group,
+    products: group.products.filter((product) => !hidden.includes(product.id)),
+  }))
+
   return (
     <div className="flex flex-col gap-7 sm:gap-10">
-      {productGroups.map((group) => (
+      {groups.map((group) => (
         <section key={group.id} aria-labelledby={`group-${group.id}`}>
           <h2 id={`group-${group.id}`} className="mb-3 font-semibold text-muted-foreground sm:mb-5">
             {group.label()}
@@ -59,6 +70,8 @@ function Contents({ product, state, live }: { product: Product; state: string; l
 function Place({ product }: { product: Product }) {
   if (product.id === 'keys') return <KeysPlace product={product} />
   if (product.id === 'projects') return <ProjectsPlace product={product} />
+  if (product.id === 'hosting') return <HostingPlace product={product} />
+  if (product.id === 'balance') return <BalancePlace product={product} />
   return <Planned product={product} />
 }
 
@@ -101,6 +114,28 @@ function ProjectsPlace({ product }: { product: Product }) {
   }
 
   return <OpenPlace to={`/o/${current.pid}/projects`} product={product} state={state} />
+}
+
+function HostingPlace({ product }: { product: Product }) {
+  const { current } = usePanel()
+  const { data, failed } = useSource(current?.pid, hostingSource.sites)
+  if (!current) return <Planned product={product} />
+
+  let state = failed ? m.load_failed() : m.loading()
+  if (data) state = m.hosting_sites_sample({ count: formatNumber(data.length) })
+
+  return <OpenPlace to={`/o/${current.pid}/hosting`} product={product} state={state} />
+}
+
+function BalancePlace({ product }: { product: Product }) {
+  const { current } = usePanel()
+  const { data, failed } = useSource(current?.pid, balanceSource.wallet)
+  if (!current) return <Planned product={product} />
+
+  let state = failed ? m.load_failed() : m.loading()
+  if (data) state = m.balance_available_sample({ amount: formatMoney(available(data, data.currency), data.currency) })
+
+  return <OpenPlace to={`/o/${current.pid}/balance`} product={product} state={state} />
 }
 
 function OpenPlace({ to, product, state }: { to: string; product: Product; state: string }) {

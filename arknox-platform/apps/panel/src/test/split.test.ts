@@ -16,7 +16,7 @@ test('the oldest instalment is filled first and the last one partly', () => {
   ])
 })
 
-test('what is left after every instalment is an advance', () => {
+test('what is left after every instalment goes to the balance', () => {
   expect(shares(3_501)).toEqual([
     ['old', 2_500, true],
     ['late', 1_000, true],

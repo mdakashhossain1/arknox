@@ -7,6 +7,7 @@ import {
   Search01Icon,
   UnavailableIcon,
   UserGroupIcon,
+  Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
@@ -25,6 +26,7 @@ import { DataTable } from '../components/DataTable'
 import { EventTable } from '../components/EventTable'
 import { Icon } from '../components/Icon'
 import { usePageTitle } from '../usePageTitle'
+import { useTabInView } from '../useTabInView'
 import { PersonAvatar } from '../components/PersonAvatar'
 import { RowMenu } from '../components/RowMenu'
 import { EmptyState, LoadFailure } from '../components/states'
@@ -36,9 +38,10 @@ import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
 import { errorCode, useLoad } from '../useLoad'
+import { ClientBalancePanel } from './ClientBalance'
 import { suspendAction, unsuspendAction } from './organizationActions'
 
-const tabs = ['members', 'keys', 'activity'] as const
+const tabs = ['members', 'keys', 'activity', 'balance'] as const
 
 export function CustomerDetail() {
   const { pid = '' } = useParams()
@@ -46,8 +49,10 @@ export function CustomerDetail() {
   const { data, error, reload } = useLoad(() => api.organization(pid), pid)
   const [action, setAction] = useState<Action>()
   const [params, setParams] = useSearchParams()
-  const tab = tabs.find((value) => value === params.get('tab')) ?? 'members'
+  const billing = can(staff.role, 'billing')
+  const tab = tabs.find((value) => value === params.get('tab') && (value !== 'balance' || billing)) ?? 'members'
   usePageTitle(data?.name ?? m.nav_customers())
+  const tabBar = useTabInView(tab)
 
   const crumbs = (
     <Breadcrumb>
@@ -160,7 +165,7 @@ export function CustomerDetail() {
         }
         className="gap-4"
       >
-        <div className="border-b">
+        <div ref={tabBar} className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="underline">
             <TabsTab value="members">
               <Icon icon={UserGroupIcon} />
@@ -180,6 +185,12 @@ export function CustomerDetail() {
               <Icon icon={Activity01Icon} />
               {m.tab_activity()}
             </TabsTab>
+            {billing && (
+              <TabsTab value="balance">
+                <Icon icon={Wallet01Icon} />
+                {m.balance_title()}
+              </TabsTab>
+            )}
           </TabsList>
         </div>
         <TabsPanel value="members">
@@ -191,6 +202,11 @@ export function CustomerDetail() {
         <TabsPanel value="activity">
           <Activity pid={data.pid} />
         </TabsPanel>
+        {billing && (
+          <TabsPanel value="balance">
+            <ClientBalancePanel pid={data.pid} />
+          </TabsPanel>
+        )}
       </Tabs>
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={reload} />
     </>

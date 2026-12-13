@@ -1,22 +1,45 @@
-import { CheckmarkCircle02Icon, Image01Icon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, Image01Icon, InformationCircleIcon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardPanel } from '@/components/ui/card'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
+import { CodeInput } from '../../components/CodeInput'
 import { FormDialog } from '../../components/FormDialog'
+import { MoneyField } from '../../components/MoneyField'
 import { Icon } from '../../components/Icon'
 import { MethodName } from '../../components/MethodName'
 import { EmptyState } from '../../components/states'
-import { api, type Transfer } from '../../data'
 import { formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
+import { useStaff } from '../../session'
 
-type Decision = { transfer: Transfer; decision: 'approved' | 'rejected' }
+export type TransferItem = {
+  pid: string
+  total: number
+  currency: string
+  title: string
+  href: string
+  detail: string
+  client: string
+  reference: string
+  submittedAt: string
+  status: 'pending' | 'approved' | 'rejected'
+  reason?: string
+  decidedBy?: string
+  decidedAt?: string
+  received?: number
+  duplicate?: boolean
+  approveHint?: (amount: string) => string
+  decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) => Promise<void>
+}
 
-export function Transfers({ transfers, reload }: { transfers: Transfer[]; reload: () => void }) {
+type Decision = { transfer: TransferItem; decision: 'approved' | 'rejected' }
+
+export function Transfers({ transfers, reload }: { transfers: TransferItem[]; reload: () => void }) {
   const [decision, setDecision] = useState<Decision>()
   const pending = transfers.filter((item) => item.status === 'pending')
   const decided = transfers.filter((item) => item.status !== 'pending')
@@ -85,15 +108,23 @@ export function Transfers({ transfers, reload }: { transfers: Transfer[]; reload
   )
 }
 
-function Summary({ transfer }: { transfer: Transfer }) {
+function Summary({ transfer }: { transfer: TransferItem }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <bdi className="self-start font-semibold text-xl tabular-nums">{formatMoney(transfer.amount + transfer.tax, transfer.currency)}</bdi>
+      <bdi className="self-start font-semibold text-xl tabular-nums">{formatMoney(transfer.total, transfer.currency)}</bdi>
+      {transfer.received !== undefined && (
+        <span className="font-medium text-sm tabular-nums">{m.transfer_received_value({ amount: formatMoney(transfer.received, transfer.currency) })}</span>
+      )}
+      {transfer.duplicate && (
+        <Badge variant="error" className="self-start">
+          {m.transfer_reference_used()}
+        </Badge>
+      )}
       <span className="text-sm">
-        <Link to={`/projects/${transfer.projectPid}`} className="font-medium hover:underline">
-          {transfer.project}
+        <Link to={transfer.href} className="font-medium hover:underline">
+          <bdi>{transfer.title}</bdi>
         </Link>
-        <span className="text-muted-foreground"> · {transfer.instalment}</span>
+        <span className="text-muted-foreground"> · {transfer.detail}</span>
       </span>
       <span className="text-muted-foreground text-sm">{transfer.client}</span>
       <span className="text-sm">
@@ -107,32 +138,55 @@ function Summary({ transfer }: { transfer: Transfer }) {
 }
 
 function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: () => void; onDone: () => void }) {
+  const { role } = useStaff()
   const [reason, setReason] = useState('')
+  const [entered, setEntered] = useState<number | null>(null)
+  const [code, setCode] = useState('')
   const rejecting = decision === 'rejected'
-  const amount = formatMoney(transfer.amount + transfer.tax, transfer.currency)
+  const above = !rejecting && !!entered && entered > transfer.total
+  const forbidden = above && role !== 'owner'
+  const money = (value: number) => formatMoney(value, transfer.currency)
+  const hint = () => {
+    if (!entered) return m.transfer_received_hint()
+    return transfer.approveHint?.(money(entered)) ?? m.transfer_approve_hint({ amount: money(entered), project: transfer.title })
+  }
 
   return (
     <FormDialog
       title={rejecting ? m.transfer_reject() : m.transfer_approve()}
-      description={
-        rejecting
-          ? m.transfer_reject_hint({ client: transfer.client })
-          : m.transfer_approve_hint({ amount, project: transfer.project })
-      }
+      description={rejecting ? m.transfer_reject_hint({ client: transfer.client }) : hint()}
       submitLabel={rejecting ? m.transfer_reject() : m.transfer_approve()}
       done={rejecting ? m.transfer_rejected() : m.transfer_approved()}
       destructive={rejecting}
-      blocked={rejecting && !reason.trim()}
+      blocked={rejecting ? !reason.trim() : !entered || forbidden || (above && code.length < 6)}
       onClose={onClose}
       onSubmit={async () => {
-        await api.decideTransfer(transfer.pid, decision, reason.trim() || undefined)
+        await transfer.decide(decision, reason.trim() || undefined, rejecting ? undefined : entered!, above ? code : undefined)
         onDone()
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm">
-        <MethodName method="bank_transfer" />
-        <bdi className="font-semibold tabular-nums">{amount}</bdi>
+        <span className="text-muted-foreground">{m.amount_claimed()}</span>
+        <bdi className="font-semibold tabular-nums">{money(transfer.total)}</bdi>
       </div>
+      {!rejecting && transfer.duplicate && (
+        <Alert variant="error">
+          <Icon icon={InformationCircleIcon} />
+          <AlertTitle>{m.transfer_reference_used()}</AlertTitle>
+          <AlertDescription>{m.transfer_reference_used_hint()}</AlertDescription>
+        </Alert>
+      )}
+      {!rejecting && (
+        <MoneyField
+          name="received"
+          label={m.hosting_amount_received()}
+          currency={transfer.currency}
+          value={entered}
+          onValueChange={setEntered}
+          error={forbidden ? m.error_owner_only() : undefined}
+        />
+      )}
+      {above && !forbidden && <CodeInput label={m.your_code()} value={code} onChange={setCode} />}
       {rejecting && (
         <Field name="reason">
           <FieldLabel>{m.reason()}</FieldLabel>

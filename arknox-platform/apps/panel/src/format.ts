@@ -26,5 +26,10 @@ export const formatDay = (value: string) =>
     new Date(value),
   )
 
+export const formatMonth = ({ year, month }: { year: number; month: number }) =>
+  new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    Date.UTC(year, month - 1),
+  )
+
 export const formatPercent = (ratio: number) =>
-  new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(ratio)
+  new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 2 }).format(ratio)

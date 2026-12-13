@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowDown01Icon, KanbanIcon, Settings01Icon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowDown01Icon, CloudServerIcon, KanbanIcon, Settings01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useNavigate } from 'react-router'
 import {
@@ -13,7 +13,7 @@ import {
   MenuTrigger,
 } from '@/components/ui/menu'
 import { m } from '../paraglide/messages'
-import { roleLabel, usePanel } from './panel'
+import { canManage, roleLabel, usePanel } from './panel'
 
 export function OrganizationSwitcher() {
   const { organizations, current, openNewOrganization } = usePanel()
@@ -46,10 +46,22 @@ export function OrganizationSwitcher() {
           </MenuRadioGroup>
         </MenuGroup>
         <MenuSeparator />
-        {current && (
+        {current && canManage(current) && (
           <MenuItem onClick={() => navigate(`/o/${current.pid}/projects`)}>
             <HugeiconsIcon icon={KanbanIcon} aria-hidden="true" />
             {m.menu_projects()}
+          </MenuItem>
+        )}
+        {current && canManage(current) && (
+          <MenuItem onClick={() => navigate(`/o/${current.pid}/hosting`)}>
+            <HugeiconsIcon icon={CloudServerIcon} aria-hidden="true" />
+            {m.menu_hosting()}
+          </MenuItem>
+        )}
+        {current && canManage(current) && (
+          <MenuItem onClick={() => navigate(`/o/${current.pid}/balance`)}>
+            <HugeiconsIcon icon={Wallet01Icon} aria-hidden="true" />
+            {m.menu_balance()}
           </MenuItem>
         )}
         {current && (

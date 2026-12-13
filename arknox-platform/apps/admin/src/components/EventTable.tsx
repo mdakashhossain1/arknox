@@ -6,7 +6,7 @@ import { CardFrame } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { AuditEvent } from '../data'
-import { formatDateTime } from '../format'
+import { formatDateTime, formatMoney } from '../format'
 import { actionLabel } from '../labels'
 import { m } from '../paraglide/messages'
 import { ActorKind } from './eventText'
@@ -33,6 +33,8 @@ function Target({ event, showOrganization }: { event: AuditEvent; showOrganizati
           {organization.name}
         </Link>
       )}
+      {event.amount && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_amount({ amount: formatMoney(event.amount.amount, event.amount.currency) })}</span>}
+      {event.claimed && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_claimed({ amount: formatMoney(event.claimed.amount, event.claimed.currency) })}</span>}
       {event.target && (
         <bdi dir="ltr" className="truncate font-mono text-muted-foreground text-xs rtl:text-end">
           {event.target}

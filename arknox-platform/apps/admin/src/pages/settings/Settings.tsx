@@ -8,6 +8,7 @@ import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
+import { useTabInView } from '../../useTabInView'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
 import { Email } from './Email'
@@ -37,12 +38,13 @@ function Sections({ section }: { section: string }) {
   const navigate = useNavigate()
   const { data, error, reload } = useLoad(api.settings, 'settings')
   usePageTitle(m.settings_title())
+  const tabBar = useTabInView(section)
 
   return (
     <div className="flex w-full flex-col gap-6">
       <PageHeader title={m.settings_title()} description={m.settings_description()} />
       <Tabs value={section} onValueChange={(next) => void navigate(next === 'general' ? '/settings' : `/settings/${next}`)}>
-        <div className="border-b">
+        <div ref={tabBar} className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="underline">
             {sections.map(({ id, label }) => (
               <TabsTab key={id} value={id}>

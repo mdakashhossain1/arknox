@@ -1,7 +1,9 @@
 import { Badge } from '@/components/ui/badge'
 import type { InstalmentState } from '../data/projectMath'
 import type { OrganizationStatus, ProjectMessage, ProjectStatus, Staff } from '../data'
-import { projectStatusLabel } from '../labels'
+import type { Billing, HostingInvoiceStatus, SiteConnection } from '../data/hosting'
+import { formatNumber } from '../format'
+import { connectionLabel, projectStatusLabel } from '../labels'
 import { m } from '../paraglide/messages'
 
 const dot = <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
@@ -46,6 +48,42 @@ export function DeliveryBadge({ status }: { status: ProjectMessage['status'] }) 
     <Badge variant={status === 'delivered' ? 'success' : 'error'}>
       {dot}
       {status === 'delivered' ? m.delivery_delivered() : m.delivery_failed()}
+    </Badge>
+  )
+}
+
+export function ConnectionBadge({ state }: { state: SiteConnection }) {
+  const variant = { healthy: 'success', unhealthy: 'warning', unreachable: 'error' } as const
+  return (
+    <Badge variant={variant[state]}>
+      {dot}
+      {connectionLabel[state]()}
+    </Badge>
+  )
+}
+
+export function HostingInvoiceBadge({ status }: { status: HostingInvoiceStatus }) {
+  const variant = { accumulating: 'info', pending: 'warning', unpaid: 'warning', paid: 'success' } as const
+  const label = { accumulating: m.invoice_accumulating, pending: m.invoice_unpaid, unpaid: m.invoice_unpaid, paid: m.invoice_paid }
+  return (
+    <Badge variant={variant[status]}>
+      {dot}
+      {label[status]()}
+    </Badge>
+  )
+}
+
+export function BillingBadge({ billing }: { billing: Billing }) {
+  if (billing.state === 'clear') return <Badge variant="secondary">{m.billing_state_clear()}</Badge>
+  return billing.state === 'stopped' ? (
+    <Badge variant="error">
+      {dot}
+      {m.billing_state_stopped()}
+    </Badge>
+  ) : (
+    <Badge variant="warning">
+      {dot}
+      {billing.daysLeft ? m.billing_state_grace({ count: formatNumber(billing.daysLeft) }) : m.billing_state_last_day()}
     </Badge>
   )
 }

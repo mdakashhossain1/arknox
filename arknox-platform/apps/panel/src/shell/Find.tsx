@@ -1,6 +1,7 @@
 import {
   Add01Icon,
   Building06Icon,
+  CloudServerIcon,
   Home01Icon,
   KanbanIcon,
   Key01Icon,
@@ -9,6 +10,7 @@ import {
   Settings01Icon,
   Sun03Icon,
   UserCircleIcon,
+  Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { Fragment } from 'react'
@@ -28,10 +30,11 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { m } from '../paraglide/messages'
+import { hostingSource } from '../hosting/sample'
 import { projectsSource } from '../projects/sample'
 import { useSource } from '../projects/useSource'
 import { setTheme, themeLabel, themes } from '../theme'
-import { canManage, usePanel } from './panel'
+import { canManage, managedPid, usePanel } from './panel'
 
 type Entry = { value: string; label: string; icon: IconSvgElement; run: () => void }
 type Group = { value: string; items: Entry[] }
@@ -49,15 +52,20 @@ export function Find({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
 function Results({ onDone }: { onDone: () => void }) {
   const { current, organizations, keys, openNewOrganization, signOut } = usePanel()
   const navigate = useNavigate()
-  const projects = useSource(current?.pid, projectsSource.projects)
+  const projects = useSource(managedPid(current), projectsSource.projects)
+  const sites = useSource(managedPid(current), hostingSource.sites)
   const manages = !!current && canManage(current)
   const home = current ? `/o/${current.pid}` : '/'
   const go = (to: string, state?: object) => () => void navigate(to, { state })
 
   const pages: Entry[] = [{ value: 'home', label: m.menu_home(), icon: Home01Icon, run: go(home) }]
   if (manages) pages.push({ value: 'keys', label: m.menu_api_keys(), icon: Key01Icon, run: go(`${home}/keys`) })
-  if (current) {
+  if (manages) {
     pages.push({ value: 'projects', label: m.menu_projects(), icon: KanbanIcon, run: go(`${home}/projects`) })
+    pages.push({ value: 'hosting', label: m.menu_hosting(), icon: CloudServerIcon, run: go(`${home}/hosting`) })
+    pages.push({ value: 'balance', label: m.menu_balance(), icon: Wallet01Icon, run: go(`${home}/balance`) })
+  }
+  if (current) {
     pages.push({ value: 'settings', label: m.organization_settings(), icon: Settings01Icon, run: go(`${home}/settings`) })
   }
   pages.push({ value: 'account', label: m.account(), icon: UserCircleIcon, run: go('/account') })
@@ -96,6 +104,15 @@ function Results({ onDone }: { onDone: () => void }) {
         label: project.name,
         icon: KanbanIcon,
         run: go(`${home}/projects/${project.pid}`),
+      })),
+    },
+    {
+      value: m.find_hosting_sample(),
+      items: (sites.data ?? []).map((site) => ({
+        value: site.pid,
+        label: site.address,
+        icon: CloudServerIcon,
+        run: go(`${home}/hosting/${site.pid}`),
       })),
     },
     {

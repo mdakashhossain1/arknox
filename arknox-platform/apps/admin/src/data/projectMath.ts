@@ -32,7 +32,6 @@ export function ledger(project: Project) {
     pending: total - paid,
     scheduled,
     unscheduled: Math.max(0, total - scheduled),
-    advance: paid - sum(project.applications),
     overdue: sum(lines.filter((line) => line.state === 'overdue').map((line) => ({ amount: line.remaining }))),
     lines,
     next: open.find((line) => line.due),

@@ -1,5 +1,8 @@
 import { gateways, type GatewayId } from '../gateways'
 
+import type { BalanceApi, Money } from './balance'
+import type { HostingApi } from './hosting'
+
 export type { GatewayId }
 
 export const staffRoles = ['owner', 'support', 'finance'] as const
@@ -50,6 +53,11 @@ export const auditActions = [
   'reminder_sent',
   'transfer_approved',
   'transfer_rejected',
+  'site_added',
+  'site_updated',
+  'mark_paid_retried',
+  'balance_refunded',
+  'balance_adjusted',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -62,6 +70,8 @@ export type AuditEvent = {
   target?: string
   ip?: string
   reason?: string
+  amount?: Money
+  claimed?: Money
 }
 
 export type OrganizationStatus = 'active' | 'suspended'
@@ -156,6 +166,13 @@ export type ErrorCode =
   | 'over_unscheduled'
   | 'invalid_amount'
   | 'not_pending'
+  | 'not_payable'
+  | 'rate_unavailable'
+  | 'token_required'
+  | 'transfer_pending'
+  | 'reference_required'
+  | 'insufficient_balance'
+  | 'owner_only'
   | 'keys_missing'
   | 'not_found'
   | 'network'
@@ -203,8 +220,9 @@ export type Account = { backupCodesLeft: number; passwordChangedAt: string; auth
 
 export const projectStatuses = ['ongoing', 'on_hold', 'completed'] as const
 export type ProjectStatus = (typeof projectStatuses)[number]
-export const paymentMethods = [...gateways.map((gateway) => gateway.id), 'bank_transfer', 'upi', 'card', 'cash', 'cheque', 'other'] as const
+export const paymentMethods = [...gateways.map((gateway) => gateway.id), 'bank_transfer', 'upi', 'card', 'cash', 'cheque', 'other', 'balance'] as const
 export type PaymentMethod = (typeof paymentMethods)[number]
+export const recordableMethods = paymentMethods.filter((method) => method !== 'balance')
 
 export type Client = { pid: string; name: string; email: string; customer: boolean }
 export type Instalment = { pid: string; title: string; amount: number; due?: string }
@@ -219,6 +237,7 @@ export type Payment = {
   reference?: string
   by: string
   charged?: { amount: number; currency: string; rate: number }
+  extra?: Money
 }
 export type Application = { paymentPid: string; instalmentPid: string; amount: number }
 export type AmountChange = { pid: string; at: string; by: string; delta: number; reason: string }
@@ -271,6 +290,7 @@ export type PaymentInput = {
   method: PaymentMethod
   reference?: string
   instalmentPid?: string
+  title?: string
   charged?: { amount: number; currency: string }
 }
 export type InstalmentInput = { pid?: string; title: string; amount: number; due?: string }
@@ -294,12 +314,15 @@ export type Transfer = ProjectRef & {
   reference: string
   submittedAt: string
   status: 'pending' | 'approved' | 'rejected'
+  received?: number
   decidedBy?: string
   decidedAt?: string
   reason?: string
 }
 export type HistoryItem = ProjectRef & { payment: Payment }
-export type BankTransfer = { on: boolean; instructions: string }
+export const bankAccountFields = ['holder', 'bankName', 'accountNumber', 'ifsc', 'upiId', 'swift'] as const
+export type BankAccountField = (typeof bankAccountFields)[number]
+export type BankTransfer = { on: boolean; instructions: string } & Record<BankAccountField, string>
 export type BillingOverview = { due: DueItem[]; transfers: Transfer[]; history: HistoryItem[]; bankTransfer: BankTransfer }
 
 export const gatewayRegions = ['domestic', 'international'] as const
@@ -315,8 +338,8 @@ export type GatewayInput = Pick<Gateway, 'on' | 'mode' | 'international'> & { se
 
 export interface ProjectApi {
   billing(): Promise<BillingOverview>
-  decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string): Promise<void>
-  saveBankTransfer(input: BankTransfer): Promise<void>
+  decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
+  saveBankTransfer(input: BankTransfer, code: string): Promise<void>
   projects(query: ProjectQuery): Promise<ProjectPage>
   project(pid: string): Promise<Project>
   clients(): Promise<Client[]>
@@ -328,12 +351,11 @@ export interface ProjectApi {
   splitInstalment(pid: string, instalmentPid: string, part: { title: string; amount: number; due?: string }): Promise<void>
   removeInstalment(pid: string, instalmentPid: string): Promise<void>
   recordPayment(pid: string, input: PaymentInput): Promise<void>
-  applyAdvance(pid: string, instalmentPid: string): Promise<void>
   remindInstalment(pid: string, instalmentPid: string): Promise<void>
   resendMessage(pid: string, messagePid: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi {
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi {
   saveTaxRate(rate: number): Promise<void>
   saveGateway(id: GatewayId, input: GatewayInput): Promise<void>
   saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
