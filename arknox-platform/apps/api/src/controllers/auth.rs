@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::ops::RangeInclusive;
 
 use axum::http::StatusCode;
 use loco_rs::{
@@ -6,13 +6,14 @@ use loco_rs::{
         session::{CurrentUser, Session},
         session_store,
     },
-    hash,
     prelude::*,
 };
 use serde::{Deserialize, Serialize};
 
 use super::coded_error;
 use crate::{
+    identity::{clean_name, normalize_email, verify_password_or_waste},
+    initializers::rate_limit::ClientAddress,
     mailers::auth::AuthMailer,
     models::{
         audit_logs,
@@ -21,7 +22,7 @@ use crate::{
     views::auth::CurrentResponse,
 };
 
-const PASSWORD_LENGTH: std::ops::RangeInclusive<usize> = 10..=128;
+const PASSWORD_LENGTH: RangeInclusive<usize> = 10..=128;
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct EmailParams {
@@ -45,10 +46,6 @@ pub struct PasswordParams {
     pub password: String,
 }
 
-fn normalize_email(email: &str) -> String {
-    email.trim().to_lowercase()
-}
-
 fn check_password(password: &str) -> Result<()> {
     if PASSWORD_LENGTH.contains(&password.chars().count()) {
         Ok(())
@@ -58,20 +55,10 @@ fn check_password(password: &str) -> Result<()> {
 }
 
 fn check_name(name: &str) -> Result<String> {
-    let name = name.trim();
-    if (2..=100).contains(&name.chars().count()) && !name.contains(['<', '>']) {
-        Ok(name.to_owned())
-    } else {
-        bad_request("name must be 2 to 100 characters without < or >")
-    }
-}
-
-/// Verifies against a throwaway hash so an unknown email costs as much time as a known one.
-fn waste_time_like_a_real_check(password: &str) {
-    static DUMMY: OnceLock<String> = OnceLock::new();
-    let dummy =
-        DUMMY.get_or_init(|| hash::hash_password("not-a-real-password").unwrap_or_default());
-    let _ = hash::verify_password(password, dummy);
+    clean_name(name).map_or_else(
+        || bad_request("name must be 2 to 100 characters without < or >"),
+        Ok,
+    )
 }
 
 #[debug_handler]
@@ -166,10 +153,19 @@ async fn forgot(
 }
 
 #[debug_handler]
-async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -> Result<Response> {
+async fn reset(
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Json(params): Json<ResetParams>,
+) -> Result<Response> {
     check_password(&params.password)?;
-    let Some(user) =
-        users::Model::reset_password_with_token(&ctx.db, &params.token, &params.password).await?
+    let Some(user) = users::Model::reset_password_with_token(
+        &ctx.db,
+        &params.token,
+        &params.password,
+        ip.as_deref(),
+    )
+    .await?
     else {
         return Err(coded_error(
             StatusCode::BAD_REQUEST,
@@ -184,19 +180,27 @@ async fn reset(State(ctx): State<AppContext>, Json(params): Json<ResetParams>) -
 #[debug_handler]
 async fn login(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     session: Session,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
     let email = normalize_email(&params.email);
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
-        waste_time_like_a_real_check(&params.password);
+        let _ = verify_password_or_waste(&params.password, None);
         return unauthorized("invalid credentials");
     };
     if !user.verify_password(&params.password) {
-        audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login_failed").await?;
+        audit_logs::Model::record(
+            &ctx.db,
+            None,
+            Some(user.id),
+            "auth.login_failed",
+            ip.as_deref(),
+        )
+        .await?;
         return unauthorized("invalid credentials");
     }
-    audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login").await?;
+    audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip.as_deref()).await?;
     let session = session.renew().set_user_id(user.pid.to_string());
     Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
 }
@@ -236,11 +240,12 @@ async fn update_current(
 async fn change_password(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     session: Session,
     Json(params): Json<PasswordParams>,
 ) -> Result<Response> {
     match user
-        .check_current_password(&ctx.db, &params.current_password)
+        .check_current_password(&ctx.db, &params.current_password, ip.as_deref())
         .await?
     {
         PasswordCheck::Correct => {}
@@ -266,7 +271,14 @@ async fn change_password(
         .reset_password(&ctx.db, &params.password)
         .await?;
     session_store::sign_out_everywhere(&ctx, &pid).await?;
-    audit_logs::Model::record(&ctx.db, None, Some(user_id), "auth.password_changed").await?;
+    audit_logs::Model::record(
+        &ctx.db,
+        None,
+        Some(user_id),
+        "auth.password_changed",
+        ip.as_deref(),
+    )
+    .await?;
     // The line above also dropped this session, so it gets a fresh one.
     let session = session.renew().set_user_id(pid);
     Ok((session, format::json(())?).into_response())

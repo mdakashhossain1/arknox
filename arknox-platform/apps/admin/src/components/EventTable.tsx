@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { AuditEvent } from '../data'
 import { formatDateTime, formatMoney } from '../format'
-import { actionLabel } from '../labels'
+import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { ActorKind } from './eventText'
 import { Icon } from './Icon'
@@ -19,20 +19,24 @@ type Props = {
   showOrganization?: boolean
   footer?: ReactNode
   label: string
+  linkOrganization?: boolean
 }
 
 const none = <span className="text-muted-foreground">-</span>
 
-function Target({ event, showOrganization }: { event: AuditEvent; showOrganization?: boolean }) {
+function Target({ event, showOrganization, linkOrganization }: { event: AuditEvent; showOrganization?: boolean; linkOrganization: boolean }) {
   const organization = showOrganization && event.organization
   if (!organization && !event.target) return none
   return (
     <span className="flex min-w-0 flex-col">
-      {organization && (
-        <Link to={`/customers/${organization.pid}`} className="truncate font-medium hover:underline">
-          {organization.name}
-        </Link>
-      )}
+      {organization &&
+        (linkOrganization ? (
+          <Link to={`/customers/${organization.pid}`} className="truncate font-medium hover:underline">
+            {organization.name}
+          </Link>
+        ) : (
+          <span className="truncate font-medium">{organization.name}</span>
+        ))}
       {event.amount && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_amount({ amount: formatMoney(event.amount.amount, event.amount.currency) })}</span>}
       {event.claimed && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_claimed({ amount: formatMoney(event.claimed.amount, event.claimed.currency) })}</span>}
       {event.target && (
@@ -44,7 +48,7 @@ function Target({ event, showOrganization }: { event: AuditEvent; showOrganizati
   )
 }
 
-export function EventTable({ events, failure, empty, showOrganization, footer, label }: Props) {
+export function EventTable({ events, failure, empty, showOrganization, footer, label, linkOrganization = true }: Props) {
   const [open, setOpen] = useState<string[]>([])
   const toggle = (pid: string) => setOpen((list) => (list.includes(pid) ? list.filter((item) => item !== pid) : [...list, pid]))
 
@@ -114,13 +118,13 @@ export function EventTable({ events, failure, empty, showOrganization, footer, l
                       </TableCell>
                       <TableCell>
                         <span className="flex items-center gap-2">
-                          <span className="font-semibold">{event.actor.name}</span>
-                          <ActorKind kind={event.actor.kind} />
+                          <span className="font-semibold">{actorName(event.actor) || none}</span>
+                          <ActorKind actor={event.actor} />
                         </span>
                       </TableCell>
                       <TableCell>{actionLabel[event.action]()}</TableCell>
                       <TableCell className="max-w-56">
-                        <Target event={event} showOrganization={showOrganization} />
+                        <Target event={event} showOrganization={showOrganization} linkOrganization={linkOrganization} />
                       </TableCell>
                       <TableCell>{ip(event)}</TableCell>
                     </TableRow>
@@ -152,10 +156,10 @@ export function EventTable({ events, failure, empty, showOrganization, footer, l
                   {expander(event)}
                 </div>
                 <span className="flex flex-wrap items-center gap-2">
-                  {event.actor.name}
-                  <ActorKind kind={event.actor.kind} />
+                  {actorName(event.actor) || none}
+                  <ActorKind actor={event.actor} />
                 </span>
-                {(event.target || (showOrganization && event.organization)) && <Target event={event} showOrganization={showOrganization} />}
+                {(event.target || (showOrganization && event.organization)) && <Target event={event} showOrganization={showOrganization} linkOrganization={linkOrganization} />}
                 <span className="flex flex-wrap gap-x-3 text-muted-foreground text-xs">
                   <time dateTime={event.at}>{formatDateTime(event.at)}</time>
                   {event.ip && <bdi dir="ltr">{event.ip}</bdi>}

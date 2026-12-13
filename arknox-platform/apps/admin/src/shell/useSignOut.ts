@@ -1,12 +1,20 @@
 import { useNavigate } from 'react-router'
+import { toastManager } from '@/components/ui/toast'
 import { api } from '../data'
+import { errorText } from '../labels'
 import { useSession } from '../session'
+import { errorCode } from '../useLoad'
 
 export function useSignOut() {
   const { setSession } = useSession()
   const navigate = useNavigate()
   return async () => {
-    await api.signOut()
+    try {
+      await api.signOut()
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+      return
+    }
     await navigate('/sign-in')
     setSession({ step: 'anonymous' })
   }

@@ -14,6 +14,16 @@ pub struct Model {
     pub user_id: Option<i64>,
     pub action: String,
     pub ip: Option<String>,
+    #[sea_orm(unique)]
+    pub pid: Uuid,
+    pub staff_id: Option<i64>,
+    pub actor_pid: Option<Uuid>,
+    pub actor_name: Option<String>,
+    pub target: Option<String>,
+    pub reason: Option<String>,
+    pub amount: Option<i64>,
+    pub claimed: Option<i64>,
+    pub currency: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

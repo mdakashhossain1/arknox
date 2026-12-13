@@ -7,9 +7,11 @@ use arknox_api::{
     },
 };
 use axum::http::StatusCode;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{Duration, Utc};
 use loco_rs::{
     app::{AppContext, Hooks},
+    auth::cookies::CookieOptions,
     boot::StartMode,
     config::Config,
     environment::Environment,
@@ -18,8 +20,8 @@ use loco_rs::{
     TestServer,
 };
 use sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrait, IntoActiveModel,
-    QuerySelect, TransactionTrait,
+    ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, EntityTrait,
+    IntoActiveModel, QuerySelect, TransactionTrait,
 };
 use serde_json::{json, Value};
 use serial_test::serial;
@@ -353,11 +355,13 @@ async fn wrong_current_passwords_lock_password_changes_for_that_user() {
         locked.assert_status(StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(locked.json::<Value>()["error"], "too_many_attempts");
 
+        append_only(&ctx.db, "DISABLE").await;
         for log in audit_logs::Entity::find().all(&ctx.db).await.unwrap() {
             let mut log = log.into_active_model();
             log.created_at = Set((Utc::now() - Duration::minutes(16)).into());
             log.update(&ctx.db).await.unwrap();
         }
+        append_only(&ctx.db, "ENABLE").await;
         change(PASSWORD).await.assert_status_ok();
         let user = users::Model::find_by_pid(&ctx.db, &user.pid.to_string())
             .await
@@ -380,18 +384,27 @@ async fn a_password_check_is_refused_while_another_is_running() {
             .unwrap();
 
         let refused = user
-            .check_current_password(&ctx.db, PASSWORD)
+            .check_current_password(&ctx.db, PASSWORD, None)
             .await
             .unwrap();
         assert_eq!(refused, PasswordCheck::TooManyAttempts);
         other.rollback().await.unwrap();
         let allowed = user
-            .check_current_password(&ctx.db, PASSWORD)
+            .check_current_password(&ctx.db, PASSWORD, None)
             .await
             .unwrap();
         assert_eq!(allowed, PasswordCheck::Correct);
     })
     .await;
+}
+
+/// Lets a test age audit rows, which the database otherwise refuses to change.
+async fn append_only(db: &DatabaseConnection, state: &str) {
+    db.execute_unprepared(&format!(
+        "ALTER TABLE audit_logs {state} TRIGGER audit_logs_append_only"
+    ))
+    .await
+    .unwrap();
 }
 
 async fn audit_actions(db: &DatabaseConnection) -> Vec<String> {
@@ -409,7 +422,17 @@ fn production_config(folder: &str, variables: &[(&str, &str)]) -> loco_rs::Resul
     let production = std::fs::read_to_string("config/production.yaml").unwrap();
     let test = std::fs::read_to_string("config/test.yaml").unwrap();
     let mut settings = production[production.find("\nsettings:").unwrap()..].to_owned();
-    for (name, value) in variables {
+    let key = STANDARD.encode([3; 32]);
+    let staff = [
+        ("ADMIN_URL", "https://admin.example.org"),
+        (
+            "ADMIN_PROXY_SECRET",
+            "a-proxy-secret-of-at-least-32-characters",
+        ),
+        ("STAFF_SECRET_KEY_ID", "1"),
+        ("STAFF_SECRET_KEY", key.as_str()),
+    ];
+    for (name, value) in variables.iter().chain(&staff) {
         let start = settings
             .find(&format!("<%= get_env(name=\"{name}\""))
             .unwrap();
@@ -750,6 +773,59 @@ async fn registering_a_taken_email_still_hashes_the_password() {
             .await
             .is_err());
         assert!(started.elapsed() >= hashing / 2);
+    })
+    .await;
+}
+
+#[test]
+fn the_production_session_cookie_is_https_only() {
+    let block = |file: &str| {
+        let yaml = std::fs::read_to_string(file).unwrap().replace("\r\n", "\n");
+        let start = yaml.find("\nauth:").unwrap();
+        let end = yaml.find("\nsettings:").unwrap();
+        (
+            yaml[..start].to_owned(),
+            yaml[start..end].to_owned(),
+            yaml[end..].to_owned(),
+        )
+    };
+    let (head, _, tail) = block("config/test.yaml");
+    let auth = block("config/production.yaml").1.replace(
+        "<%= get_env(name=\"SESSION_SECRET\") %>",
+        "cookie-test-secret",
+    );
+    let folder = std::env::temp_dir().join("arknox-production-cookie");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("production.yaml"),
+        format!("{head}{auth}{tail}"),
+    )
+    .unwrap();
+    let config = Config::from_folder(&Environment::Production, &folder).unwrap();
+    assert!(CookieOptions::from_config(&config).secure);
+}
+
+#[tokio::test]
+#[serial]
+async fn customer_audit_rows_record_the_client_address() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        for password in ["wrong-password-here", PASSWORD] {
+            request
+                .post("/api/v1/auth/login")
+                .add_header("x-test-client-ip", "203.0.113.7")
+                .json(&json!({ "email": EMAIL, "password": password }))
+                .await;
+        }
+        let rows = audit_logs::Entity::find().all(&ctx.db).await.unwrap();
+        let logins: Vec<_> = rows
+            .iter()
+            .filter(|row| row.action.starts_with("auth.login"))
+            .collect();
+        assert_eq!(logins.len(), 2);
+        assert!(logins
+            .iter()
+            .all(|row| row.ip.as_deref() == Some("203.0.113.7")));
     })
     .await;
 }

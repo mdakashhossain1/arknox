@@ -22,7 +22,7 @@ import { PersonAvatar } from '../components/PersonAvatar'
 import { EmptyState, LoadFailure } from '../components/states'
 import { api, type AuditEvent, type Overview } from '../data'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
-import { actionLabel } from '../labels'
+import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
@@ -149,10 +149,10 @@ function Recent({ events }: { events: AuditEvent[] }) {
         <ul className="divide-y">
           {events.map((event) => (
             <li key={event.pid} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <PersonAvatar name={event.actor.name} />
+              <PersonAvatar name={actorName(event.actor)} />
               <div className="flex min-w-0 flex-1 flex-col text-sm">
                 <p className="truncate">
-                  <span className="font-semibold">{event.actor.name}</span>
+                  <span className="font-semibold">{actorName(event.actor)}</span>
                   <span className="text-muted-foreground"> · {actionLabel[event.action]()}</span>
                 </p>
                 <p className="truncate text-muted-foreground text-xs">

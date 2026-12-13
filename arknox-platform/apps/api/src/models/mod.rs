@@ -7,4 +7,7 @@ pub mod api_keys;
 pub mod audit_logs;
 pub mod memberships;
 pub mod organizations;
+pub mod staff;
+pub mod staff_backup_codes;
+pub mod staff_sessions;
 pub mod users;

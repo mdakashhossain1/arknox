@@ -39,6 +39,7 @@ export function TwoFactorSetup() {
   if (session.step === 'ready') return <Navigate to="/" replace />
 
   const step = codes ? 2 : 1
+  const finish = async () => setSession(await api.finishTwoFactor())
 
   return (
     <AuthLayout
@@ -57,12 +58,12 @@ export function TwoFactorSetup() {
         </span>
       }
     >
-      {codes ? <BackupCodes codes={codes} onFinish={async () => setSession(await api.finishTwoFactor())} /> : <Connect onDone={setCodes} />}
+      {codes ? <BackupCodes codes={codes} onFinish={finish} /> : <Connect onDone={setCodes} onConnected={finish} />}
     </AuthLayout>
   )
 }
 
-export function Connect({ onDone }: { onDone: (codes: string[]) => void }) {
+export function Connect({ onDone, onConnected }: { onDone: (codes: string[]) => void; onConnected?: () => Promise<void> }) {
   const secret = useLoad(api.twoFactorSecret, 'secret')
   const [code, setCode] = useState('')
   const { busy, error, submit } = useSubmit(async () => {
@@ -74,6 +75,8 @@ export function Connect({ onDone }: { onDone: (codes: string[]) => void }) {
     }
   })
 
+  // Reloaded after the code was accepted: the server has no new secret to give.
+  if (secret.error === 'not_found' && onConnected) return <Connected onFinish={onConnected} />
   if (secret.error) return <LoadFailure error={secret.error} onRetry={secret.reload} className="p-0 md:p-0" />
   if (!secret.data) {
     return (
@@ -117,6 +120,19 @@ export function Connect({ onDone }: { onDone: (codes: string[]) => void }) {
         </Form>
       </div>
     </div>
+  )
+}
+
+function Connected({ onFinish }: { onFinish: () => Promise<void> }) {
+  const { busy, error, submit } = useSubmit(onFinish)
+  return (
+    <Form className="flex flex-col gap-4" onSubmit={submit}>
+      <AuthError error={error} />
+      <p className="text-sm">{m.setup_already()}</p>
+      <Button type="submit" size="lg" loading={busy}>
+        {m.finish()}
+      </Button>
+    </Form>
   )
 }
 

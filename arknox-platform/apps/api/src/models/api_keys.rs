@@ -2,8 +2,9 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use loco_rs::prelude::*;
 use rand::RngCore;
 use sea_orm::{sea_query::Expr, ActiveValue::Set, QueryOrder};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
+
+use crate::identity::token_hash;
 
 pub use super::_entities::api_keys::{self, ActiveModel, Column, Entity, Model};
 
@@ -11,11 +12,6 @@ const KEY_PREFIX: &str = "ak_";
 const SHOWN_PREFIX_LENGTH: usize = 10;
 
 impl ActiveModelBehavior for ActiveModel {}
-
-/// A plain SHA-256 is enough here: the input is 256 random bits, not a password.
-fn digest(key: &str) -> String {
-    URL_SAFE_NO_PAD.encode(Sha256::digest(key.as_bytes()))
-}
 
 impl Model {
     /// Returns the stored row and the full key, which cannot be recovered later.
@@ -36,7 +32,7 @@ impl Model {
             organization_id: Set(organization_id),
             name: Set(name.to_owned()),
             prefix: Set(key.chars().take(SHOWN_PREFIX_LENGTH).collect()),
-            key_hash: Set(digest(&key)),
+            key_hash: Set(token_hash(&key)),
             ..Default::default()
         }
         .insert(db)
@@ -49,7 +45,7 @@ impl Model {
     /// `EntityNotFound` for an unknown or revoked key.
     pub async fn authenticate(db: &DatabaseConnection, key: &str) -> ModelResult<Self> {
         let row = Entity::find()
-            .filter(Column::KeyHash.eq(digest(key)))
+            .filter(Column::KeyHash.eq(token_hash(key)))
             .filter(Column::RevokedAt.is_null())
             .one(db)
             .await?

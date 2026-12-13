@@ -1,15 +1,27 @@
 //! Per-client rate limit for the password and mail endpoints.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::result::Result as StdResult;
+use std::{
+    future::{ready, Future},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+};
 
-use axum::{extract::ConnectInfo, http::Request};
+use axum::{
+    body::Body,
+    extract::{ConnectInfo, FromRequestParts},
+    http::{
+        header::RETRY_AFTER, request::Parts, Extensions, HeaderMap, HeaderValue, Request,
+        StatusCode,
+    },
+    response::{IntoResponse, Response},
+};
 use loco_rs::prelude::*;
 use serde::Deserialize;
 use tower_governor::{
     governor::GovernorConfigBuilder, key_extractor::KeyExtractor, GovernorError, GovernorLayer,
 };
 
-use crate::settings::Settings;
+use crate::{controllers::coded_error, settings::Settings};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct RateLimit {
@@ -33,6 +45,8 @@ impl RateLimit {
     }
 }
 
+type Refusal = fn(GovernorError) -> Response<Body>;
+
 #[derive(Debug, Clone)]
 struct ClientIp {
     header: Option<String>,
@@ -41,23 +55,61 @@ struct ClientIp {
 impl KeyExtractor for ClientIp {
     type Key = IpAddr;
 
-    fn extract<T>(&self, request: &Request<T>) -> std::result::Result<IpAddr, GovernorError> {
-        let forwarded = self
-            .header
-            .as_ref()
-            .and_then(|name| request.headers().get(name))
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.parse().ok());
-        let peer = request
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|info| info.0.ip());
+    fn extract<T>(&self, request: &Request<T>) -> StdResult<IpAddr, GovernorError> {
         Ok(bucket(
-            forwarded
-                .or(peer)
-                .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
+            client_address(
+                self.header.as_deref(),
+                request.headers(),
+                request.extensions(),
+            )
+            .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
         ))
     }
+}
+
+/// The address the trusted proxy names in `header`, or else the peer's.
+#[must_use]
+pub fn client_address(
+    header: Option<&str>,
+    headers: &HeaderMap,
+    extensions: &Extensions,
+) -> Option<IpAddr> {
+    let forwarded = header
+        .and_then(|name| headers.get(name))
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok());
+    forwarded.or_else(|| {
+        extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|info| info.0.ip())
+    })
+}
+
+/// The client's address as the audit log records it.
+pub struct ClientAddress(pub Option<String>);
+
+impl FromRequestParts<AppContext> for ClientAddress {
+    type Rejection = Error;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        ctx: &AppContext,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        ready(recorded_address(ctx, parts).map(Self))
+    }
+}
+
+/// # Errors
+///
+/// When the settings are malformed.
+pub fn recorded_address(ctx: &AppContext, parts: &Parts) -> Result<Option<String>> {
+    let settings = Settings::load(&ctx.config)?;
+    let header = settings
+        .auth_rate_limit
+        .as_ref()
+        .and_then(RateLimit::client_ip_header);
+    Ok(client_address(header, &parts.headers, &parts.extensions)
+        .map(|address| address.to_canonical().to_string()))
 }
 
 /// One IPv6 subscriber usually holds a whole /64, so that is counted as one client.
@@ -75,6 +127,36 @@ const fn bucket(address: IpAddr) -> IpAddr {
 /// At startup, when the setting is present but malformed: running unprotected would be worse.
 #[must_use]
 pub fn apply(ctx: &AppContext, routes: Routes) -> Routes {
+    limit(ctx, routes, None)
+}
+
+/// Like [`apply`], with its own counters, answering a refusal as `too_many_attempts`.
+///
+/// # Panics
+///
+/// As [`apply`].
+#[must_use]
+pub fn apply_coded(ctx: &AppContext, routes: Routes) -> Routes {
+    limit(ctx, routes, Some(refusal))
+}
+
+fn refusal(error: GovernorError) -> Response<Body> {
+    let mut response = coded_error(
+        StatusCode::TOO_MANY_REQUESTS,
+        "too_many_attempts",
+        "too_many_attempts",
+    )
+    .into_response();
+    if let GovernorError::TooManyRequests { wait_time, headers } = error {
+        response.headers_mut().extend(headers.unwrap_or_default());
+        response
+            .headers_mut()
+            .insert(RETRY_AFTER, HeaderValue::from(wait_time));
+    }
+    response
+}
+
+fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Routes {
     let Some(limit) = Settings::load(&ctx.config)
         .expect("settings are malformed")
         .auth_rate_limit
@@ -89,7 +171,11 @@ pub fn apply(ctx: &AppContext, routes: Routes) -> Routes {
         })
         .finish()
         .expect("auth_rate_limit needs a positive per_seconds and burst");
-    routes.layer(GovernorLayer::new(config))
+    let layer = GovernorLayer::new(config);
+    match on_refusal {
+        Some(handler) => routes.layer(layer.error_handler(handler)),
+        None => routes.layer(layer),
+    }
 }
 
 #[cfg(test)]

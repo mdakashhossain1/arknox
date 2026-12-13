@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils'
 import { Mark, StaffBadge } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { usePageTitle } from '../usePageTitle'
-import { SampleBadge } from '../components/SampleBadge'
 import type { ErrorCode } from '../data'
 import { errorText } from '../labels'
 import { languages } from '../languages'
@@ -59,7 +58,6 @@ export function AuthLayout({ title, description, wide, children }: Props) {
             ))}
           </SelectPopup>
         </Select>
-        <SampleBadge />
       </div>
     </main>
   )

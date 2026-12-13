@@ -27,6 +27,38 @@ registration still works and the mail job fails in the queue.
 
 Restart the panel's `npm run dev` after `npm run build`; both write `src/paraglide`.
 
+## Staff sign-in
+
+The staff API is under `/api/v1/admin`. Setting up an authenticator needs a 32-byte key,
+which stays in your environment and never in a file of this repository. Without it staff
+can pass the password step only.
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:STAFF_SECRET_KEY = [Convert]::ToBase64String($bytes)   # keep it; reuse it next time
+$env:STAFF_SECRET_KEY_ID = "1"
+
+cd apps\api
+cargo run -- task staff_owner email:you@example.com   # prints the one-time link
+```
+
+The same task resets an Owner who is locked out (`force:true` when another Owner still
+works). Keep two Owners.
+
+| Setting | Meaning |
+| :--- | :--- |
+| `ADMIN_URL` | URL of the staff app, used in invite and reset links (development: `http://localhost:5174`) |
+| `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` | 32 random bytes in base64 that encrypt authenticator secrets, and a short name for that key |
+| `STAFF_SECRET_KEY_OLD`, `STAFF_SECRET_KEY_OLD_ID` | the previous key while rotating |
+| `ADMIN_PROXY_SECRET` | the proxy in front of the staff app sends it as `x-admin-proxy-secret`; without it admin routes answer 404. Optional in development |
+
+To rotate the key, move the current pair to `_OLD` and set a new pair with a new id. Each
+authenticator secret is encrypted again the next time its owner uses it; drop the old pair
+only after every secret and set of backup codes has been replaced. If the key is lost,
+every staff member has to set up again, starting with the task above. Keep it in the host's
+secret store with one offline copy, apart from database backups.
+
 ## Website
 
 ```powershell
@@ -78,3 +110,6 @@ Each service keeps to itself so it can later be deployed on its own:
 `PANEL_URL` (https URL of the panel, used in email links), `MAILER_HOST`, `MAILER_USER`,
 `MAILER_PASSWORD`, and either `CLIENT_IP_HEADER` (behind a trusted proxy) or
 `CLIENT_IP_DIRECT=true` (no proxy).
+
+For staff sign-in also `ADMIN_URL` (https), `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` and
+`ADMIN_PROXY_SECRET` (32+ random characters). The API refuses to start without them.

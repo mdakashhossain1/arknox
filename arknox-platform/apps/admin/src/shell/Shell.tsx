@@ -25,6 +25,7 @@ export function Shell() {
   const [finding, setFinding] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
+  const sample = !/^\/(staff|audit|account)(\/|$)/.test(pathname)
   const mobile = useMediaQuery('max-md')
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export function Shell() {
               <Button variant="ghost" size="icon" className="md:hidden" aria-label={m.find()} onClick={() => setFinding(true)}>
                 <Icon icon={Search01Icon} />
               </Button>
-              <SampleBadge />
+              {sample && <SampleBadge />}
               <UserMenu />
             </div>
           </div>

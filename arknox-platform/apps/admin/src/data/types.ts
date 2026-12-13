@@ -43,6 +43,11 @@ export const auditActions = [
   'profile_updated',
   'authenticator_changed',
   'backup_codes_replaced',
+  'invite_accepted',
+  'two_factor_enrolled',
+  'backup_code_used',
+  'account_locked',
+  'code_failed',
   'project_created',
   'project_updated',
   'project_status_changed',
@@ -148,34 +153,41 @@ export type AuditPage = { items: AuditEvent[]; next?: string }
 
 export type Session = { step: 'anonymous' | 'code' | 'setup' } | { step: 'ready'; staff: Staff; expiresAt: number }
 
-export type ErrorCode =
-  | 'invalid_credentials'
-  | 'too_many_attempts'
-  | 'invalid_code'
-  | 'invite_expired'
-  | 'already_invited'
-  | 'email_failed'
-  | 'already_revoked'
-  | 'wrong_password'
-  | 'same_password'
-  | 'send_failed'
-  | 'already_paid'
-  | 'below_paid'
-  | 'below_scheduled'
-  | 'over_pending'
-  | 'over_unscheduled'
-  | 'invalid_amount'
-  | 'not_pending'
-  | 'not_payable'
-  | 'rate_unavailable'
-  | 'token_required'
-  | 'transfer_pending'
-  | 'reference_required'
-  | 'insufficient_balance'
-  | 'owner_only'
-  | 'keys_missing'
-  | 'not_found'
-  | 'network'
+export const errorCodes = [
+  'invalid_credentials',
+  'too_many_attempts',
+  'invalid_code',
+  'invite_expired',
+  'already_invited',
+  'email_failed',
+  'weak_password',
+  'invalid_name',
+  'invalid_request',
+  'last_owner',
+  'not_yourself',
+  'already_revoked',
+  'wrong_password',
+  'same_password',
+  'send_failed',
+  'already_paid',
+  'below_paid',
+  'below_scheduled',
+  'over_pending',
+  'over_unscheduled',
+  'invalid_amount',
+  'not_pending',
+  'not_payable',
+  'rate_unavailable',
+  'token_required',
+  'transfer_pending',
+  'reference_required',
+  'insufficient_balance',
+  'owner_only',
+  'keys_missing',
+  'not_found',
+  'network',
+] as const
+export type ErrorCode = (typeof errorCodes)[number]
 
 export class ApiError extends Error {
   code: ErrorCode
@@ -357,16 +369,16 @@ export interface ProjectApi {
 
 export interface AdminApi extends ProjectApi, HostingApi, BalanceApi {
   saveTaxRate(rate: number): Promise<void>
-  saveGateway(id: GatewayId, input: GatewayInput): Promise<void>
+  saveGateway(id: GatewayId, input: GatewayInput, code: string): Promise<void>
   saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
   settings(): Promise<Settings>
   saveMaintenance(input: Maintenance): Promise<void>
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
   removeSocialLink(pid: string): Promise<void>
-  saveMail(input: MailInput): Promise<void>
+  saveMail(input: MailInput, code: string): Promise<void>
   sendTestEmail(to: string): Promise<void>
-  saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }): Promise<void>
-  saveBotCheck(input: { required: boolean; siteKey: string; secretKey?: string }): Promise<void>
+  saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
+  saveBotCheck(input: { required: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>
   account(): Promise<Account>
   updateProfile(name: string): Promise<Session>
   changePassword(current: string, next: string): Promise<void>
@@ -406,3 +418,26 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi {
 
   audit(query: AuditQuery): Promise<AuditPage>
 }
+
+export type StaffApi = Pick<
+  AdminApi,
+  | 'session'
+  | 'signIn'
+  | 'verifyCode'
+  | 'twoFactorSecret'
+  | 'confirmTwoFactor'
+  | 'finishTwoFactor'
+  | 'extendSession'
+  | 'signOut'
+  | 'invite'
+  | 'acceptInvite'
+  | 'account'
+  | 'updateProfile'
+  | 'changePassword'
+  | 'checkOwnCode'
+  | 'replaceBackupCodes'
+  | 'staff'
+  | 'inviteStaff'
+  | 'changeStaff'
+  | 'audit'
+>

@@ -27,6 +27,7 @@ export function PasswordField({ label, name = 'password', hint, isNew, autoCompl
           type={visible ? 'text' : 'password'}
           required
           minLength={isNew ? 12 : undefined}
+          maxLength={isNew ? 128 : undefined}
           autoComplete={autoComplete ?? (isNew ? 'new-password' : 'current-password')}
           value={value}
           onChange={(event) => onValueChange?.(event.target.value)}

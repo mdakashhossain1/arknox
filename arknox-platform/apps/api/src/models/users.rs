@@ -169,6 +169,7 @@ impl Model {
         db: &DatabaseConnection,
         token: &str,
         password: &str,
+        ip: Option<&str>,
     ) -> ModelResult<Option<Self>> {
         let txn = db.begin().await?;
         let user = match Self::find_by_reset_token(&txn, token).await {
@@ -191,12 +192,13 @@ impl Model {
                         Some(organization_id),
                         Some(user.id),
                         "api_key.revoked",
+                        ip,
                     )
                     .await?;
                 }
             }
         }
-        audit_logs::Model::record(&txn, None, Some(user.id), "auth.password_reset").await?;
+        audit_logs::Model::record(&txn, None, Some(user.id), "auth.password_reset", ip).await?;
         txn.commit().await?;
         Ok(Some(user))
     }
@@ -240,6 +242,7 @@ impl Model {
         &self,
         db: &DatabaseConnection,
         password: &str,
+        ip: Option<&str>,
     ) -> ModelResult<PasswordCheck> {
         let txn = db.begin().await?;
         let Some(user) = users::Entity::find_by_id(self.id)
@@ -257,7 +260,8 @@ impl Model {
         } else if user.verify_password(password) {
             PasswordCheck::Correct
         } else {
-            audit_logs::Model::record(&txn, None, Some(user.id), PASSWORD_CHANGE_FAILED).await?;
+            audit_logs::Model::record(&txn, None, Some(user.id), PASSWORD_CHANGE_FAILED, ip)
+                .await?;
             PasswordCheck::Wrong
         };
         txn.commit().await?;

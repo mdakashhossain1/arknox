@@ -107,6 +107,14 @@ auth:
 
 settings:
   panel_url: http://panel.example.org
+  admin_url: http://admin.example.org
+  admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET", default="") %>"
+  staff_keys:
+    id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
+    key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
+    old_id: "<%= get_env(name="STAFF_SECRET_KEY_OLD_ID", default="") %>"
+    old_key: "<%= get_env(name="STAFF_SECRET_KEY_OLD", default="") %>"
   auth_rate_limit:
     per_seconds: 60
     burst: 10
+    client_ip_header: x-test-client-ip

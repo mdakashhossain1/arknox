@@ -69,7 +69,14 @@ function ActionForm({ action, onClose, onDone }: { action: Action; onClose: () =
       onClose()
     } catch (error) {
       const failed = errorCode(error)
-      if (failed === 'already_revoked') onDone()
+      // The change is saved; only the mail failed, so repeating it would not help.
+      if (failed === 'email_failed') {
+        toastManager.add({ type: 'error', title: errorText.email_failed() })
+        onDone()
+        onClose()
+        return
+      }
+      if (failed === 'already_revoked' || failed === 'last_owner' || failed === 'not_found') onDone()
       setFailure(failed)
       setBusy(false)
     }

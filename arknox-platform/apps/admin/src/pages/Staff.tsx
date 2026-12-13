@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { CardFrame } from '@/components/ui/card'
 import { Drawer, DrawerDescription, DrawerHeader, DrawerPanel, DrawerPopup, DrawerTitle } from '@/components/ui/drawer'
 import { MenuItem, MenuSeparator } from '@/components/ui/menu'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ActionDialog, type Action } from '../components/ActionDialog'
 import { DataTable } from '../components/DataTable'
 import { Icon } from '../components/Icon'
@@ -29,7 +30,7 @@ import { EmptyState, LoadFailure } from '../components/states'
 import { StaffStatusBadge } from '../components/status'
 import { api, staffRoles, type Staff as Person } from '../data'
 import { formatDate, formatDateTime, formatRelative } from '../format'
-import { actionLabel, roleLabel } from '../labels'
+import { actionLabel, errorText, roleLabel } from '../labels'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
@@ -79,8 +80,12 @@ function choicesFor(person: Person, lastOwner: boolean, self: boolean): Choice[]
 
   return [
     ...roles,
-    choice(m.reset_two_factor(), SmartPhone01Icon, { kind: 'reset_two_factor' }, m.reset_two_factor_description()),
-    choice(m.disable(), UnavailableIcon, { kind: 'disable' }, m.disable_description(), { destructive: true, disabled: lastOwner || self }),
+    ...(self
+      ? []
+      : [
+          choice(m.reset_sign_in(), SmartPhone01Icon, { kind: 'reset_two_factor' }, m.reset_sign_in_description()),
+          choice(m.disable(), UnavailableIcon, { kind: 'disable' }, m.disable_description(), { destructive: true, disabled: lastOwner }),
+        ]),
   ]
 }
 
@@ -288,9 +293,15 @@ function Details({ person, choices, onAction }: { person: Person; choices: Choic
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="font-semibold text-sm">{m.recent_activity()}</h3>
-          {activity.data && !activity.data.items.length && <p className="text-muted-foreground text-sm">{m.audit_empty()}</p>}
+          {activity.loading && <Skeleton className="h-16" />}
+          {activity.error && (
+            <p role="alert" className="text-muted-foreground text-sm">
+              {errorText[activity.error]()}
+            </p>
+          )}
+          {!activity.loading && activity.data && !activity.data.items.length && <p className="text-muted-foreground text-sm">{m.audit_empty()}</p>}
           <ul className="divide-y text-sm">
-            {activity.data?.items.slice(0, 5).map((event) => (
+            {!activity.loading && activity.data?.items.slice(0, 5).map((event) => (
               <li key={event.pid} className="flex items-baseline justify-between gap-3 py-2">
                 <span>{actionLabel[event.action]()}</span>
                 <time className="shrink-0 text-muted-foreground text-xs" dateTime={event.at}>

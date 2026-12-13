@@ -118,6 +118,13 @@ auth:
 
 settings:
   panel_url: <%= get_env(name="PANEL_URL", default="http://localhost:5173") %>
+  admin_url: <%= get_env(name="ADMIN_URL", default="http://localhost:5174") %>
+  admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET", default="") %>"
+  staff_keys:
+    id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
+    key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
+    old_id: "<%= get_env(name="STAFF_SECRET_KEY_OLD_ID", default="") %>"
+    old_key: "<%= get_env(name="STAFF_SECRET_KEY_OLD", default="") %>"
   auth_rate_limit:
     per_seconds: 2
     burst: 20

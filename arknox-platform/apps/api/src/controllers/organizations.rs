@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use super::coded_error;
 use crate::{
+    initializers::rate_limit::ClientAddress,
     models::{
         api_keys, audit_logs,
         organizations::{self, Role},
@@ -74,6 +75,7 @@ async fn create(
 async fn update(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
@@ -84,6 +86,7 @@ async fn update(
         Some(organization.id),
         Some(user.id),
         "organization.renamed",
+        ip.as_deref(),
     )
     .await?;
     format::json(OrganizationResponse::new(&organization, role))
@@ -104,6 +107,7 @@ async fn list_keys(
 async fn create_key(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
@@ -121,6 +125,7 @@ async fn create_key(
         Some(organization.id),
         Some(user.id),
         "api_key.created",
+        ip.as_deref(),
     )
     .await?;
     format::json(IssuedKeyResponse {
@@ -133,6 +138,7 @@ async fn create_key(
 async fn revoke_key(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     Path((pid, key_pid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response> {
     let (organization, _) = manageable(&ctx, pid, &user).await?;
@@ -142,6 +148,7 @@ async fn revoke_key(
         Some(organization.id),
         Some(user.id),
         "api_key.revoked",
+        ip.as_deref(),
     )
     .await?;
     format::json(())

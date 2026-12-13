@@ -125,9 +125,17 @@ auth:
     store: database
     cookie_name: arknox_session
     ttl: 86400
+    secure: true
 
 settings:
   panel_url: <%= get_env(name="PANEL_URL") %>
+  admin_url: <%= get_env(name="ADMIN_URL") %>
+  admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET") %>"
+  staff_keys:
+    id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
+    key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
+    old_id: "<%= get_env(name="STAFF_SECRET_KEY_OLD_ID", default="") %>"
+    old_key: "<%= get_env(name="STAFF_SECRET_KEY_OLD", default="") %>"
   auth_rate_limit:
     per_seconds: 6
     burst: 10

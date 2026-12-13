@@ -17,6 +17,7 @@ import { formatList } from '../../format'
 import { gateways, type GatewayDefinition } from '../../gateways'
 import { errorText, paymentMethodLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
+import { useCodeSave } from '../../useCodeSave'
 import { useDraft } from '../../useDraft'
 import { errorCode } from '../../useLoad'
 
@@ -146,60 +147,67 @@ function GatewayCard({ definition, gateway, reload }: { definition: GatewayDefin
     set({ secrets })
   }
 
+  const [ask, dialog] = useCodeSave()
+
   return (
-    <FormCard
-      title={<MethodName method={gateway.id} />}
-      description={gateway.on ? (gateway.mode === 'live' ? m.gateway_is_live() : m.gateway_is_test()) : m.gateway_is_off()}
-      dirty={dirty}
-      onSave={async () => {
-        await api.saveGateway(gateway.id, draft)
-        reload()
-      }}
-    >
-      <p className="text-muted-foreground text-sm">
-        {definition.currencies === 'any'
-          ? m.gateway_currencies_any()
-          : m.gateway_currencies({ list: formatList(definition.currencies) })}
-      </p>
-      <div className="grid gap-x-10 gap-y-4 @xl:grid-cols-2">
-        <Label className="flex items-center justify-between gap-4">
-          {m.gateway_enabled()}
-          <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
-        </Label>
-        {definition.international && (
+    <>
+      <FormCard
+        title={<MethodName method={gateway.id} />}
+        description={gateway.on ? (gateway.mode === 'live' ? m.gateway_is_live() : m.gateway_is_test()) : m.gateway_is_off()}
+        dirty={dirty}
+        onSave={() =>
+          ask(async (code) => {
+            await api.saveGateway(gateway.id, draft, code)
+            reload()
+          })
+        }
+      >
+        <p className="text-muted-foreground text-sm">
+          {definition.currencies === 'any'
+            ? m.gateway_currencies_any()
+            : m.gateway_currencies({ list: formatList(definition.currencies) })}
+        </p>
+        <div className="grid gap-x-10 gap-y-4 @xl:grid-cols-2">
           <Label className="flex items-center justify-between gap-4">
-            {m.gateway_accept_international()}
-            <Switch checked={draft.international} onCheckedChange={(international) => set({ international })} />
+            {m.gateway_enabled()}
+            <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
           </Label>
-        )}
-      </div>
-      <SelectField
-        name="mode"
-        label={m.gateway_mode()}
-        className="sm:max-w-56"
-        value={draft.mode}
-        onValueChange={(mode) => set({ mode })}
-        items={[
-          { value: 'test', label: m.gateway_test() },
-          { value: 'live', label: m.gateway_live() },
-        ]}
-      />
-      <div className="grid items-start gap-5 @2xl:grid-cols-2">
-        {definition.fields.map((field) => {
-          const secret = gateway.secrets[field.key] ?? { set: false }
-          return (
-            <SecretField
-              key={field.key}
-              name={field.key}
-              label={field.label()}
-              secret={secret}
-              value={draft.secrets[field.key]}
-              required={draft.on && !secret.set}
-              onValueChange={(value) => setSecret(field.key, value)}
-            />
-          )
-        })}
-      </div>
-    </FormCard>
+          {definition.international && (
+            <Label className="flex items-center justify-between gap-4">
+              {m.gateway_accept_international()}
+              <Switch checked={draft.international} onCheckedChange={(international) => set({ international })} />
+            </Label>
+          )}
+        </div>
+        <SelectField
+          name="mode"
+          label={m.gateway_mode()}
+          className="sm:max-w-56"
+          value={draft.mode}
+          onValueChange={(mode) => set({ mode })}
+          items={[
+            { value: 'test', label: m.gateway_test() },
+            { value: 'live', label: m.gateway_live() },
+          ]}
+        />
+        <div className="grid items-start gap-5 @2xl:grid-cols-2">
+          {definition.fields.map((field) => {
+            const secret = gateway.secrets[field.key] ?? { set: false }
+            return (
+              <SecretField
+                key={field.key}
+                name={field.key}
+                label={field.label()}
+                secret={secret}
+                value={draft.secrets[field.key]}
+                required={draft.on && !secret.set}
+                onValueChange={(value) => setSecret(field.key, value)}
+              />
+            )
+          })}
+        </div>
+      </FormCard>
+      {dialog}
+    </>
   )
 }

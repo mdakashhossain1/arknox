@@ -129,6 +129,7 @@ export function Audit() {
         <EventTable
           label={m.nav_audit()}
           showOrganization
+          linkOrganization={false}
           events={events}
           failure={first.error && <LoadFailure error={first.error} onRetry={first.reload} />}
           empty={

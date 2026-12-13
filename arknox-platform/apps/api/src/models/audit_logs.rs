@@ -1,8 +1,123 @@
 use chrono::{DateTime, Utc};
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, PaginatorTrait};
+use sea_orm::{ActiveValue::Set, Order, PaginatorTrait, QueryOrder, QuerySelect};
+use uuid::Uuid;
 
 pub use super::_entities::audit_logs::{self, ActiveModel, Column, Entity, Model};
+use super::{_entities::users, staff};
+
+/// An action in the staff app. The name and public id of the actor are copied, so
+/// the row still reads right after that person is removed.
+#[derive(Default)]
+pub struct StaffEvent<'a> {
+    /// `None` is a task run on the server: the nil public id with an empty name.
+    pub actor: Option<&'a staff::Model>,
+    pub action: &'a str,
+    pub target: Option<String>,
+    pub reason: Option<String>,
+    pub ip: Option<String>,
+    /// Minor units of `currency`.
+    pub amount: Option<i64>,
+    pub claimed: Option<i64>,
+    pub currency: Option<String>,
+}
+
+const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
+    ("auth.login", "sign_in"),
+    ("auth.login_failed", "sign_in_failed"),
+    ("auth.password_reset", "password_reset"),
+    ("auth.password_changed", "password_changed"),
+    ("organization.renamed", "organization_renamed"),
+    ("api_key.created", "key_created"),
+    ("api_key.revoked", "key_revoked"),
+];
+
+/// Staff events are stored under the staff app's own names.
+const STAFF_ACTIONS: &[&str] = &[
+    "sign_in",
+    "sign_in_failed",
+    "password_reset",
+    "password_changed",
+    "organization_renamed",
+    "key_created",
+    "key_revoked",
+    "organization_suspended",
+    "organization_unsuspended",
+    "verification_resent",
+    "password_reset_sent",
+    "staff_invited",
+    "staff_role_changed",
+    "staff_two_factor_reset",
+    "staff_disabled",
+    "staff_enabled",
+    "invite_resent",
+    "invite_cancelled",
+    "settings_updated",
+    "test_email_sent",
+    "profile_updated",
+    "authenticator_changed",
+    "backup_codes_replaced",
+    "project_created",
+    "project_updated",
+    "project_status_changed",
+    "amount_changed",
+    "instalments_changed",
+    "payment_recorded",
+    "message_resent",
+    "reminder_sent",
+    "transfer_approved",
+    "transfer_rejected",
+    "site_added",
+    "site_updated",
+    "mark_paid_retried",
+    "balance_refunded",
+    "balance_adjusted",
+    "invite_accepted",
+    "two_factor_enrolled",
+    "backup_code_used",
+    "account_locked",
+    "code_failed",
+];
+
+#[must_use]
+pub fn contract_name(stored: &str) -> Option<&'static str> {
+    CUSTOMER_ACTIONS
+        .iter()
+        .find(|(name, _)| *name == stored)
+        .map(|(_, contract)| *contract)
+        .or_else(|| STAFF_ACTIONS.iter().copied().find(|name| *name == stored))
+}
+
+fn stored_names(contract: Option<&str>) -> Vec<&'static str> {
+    CUSTOMER_ACTIONS
+        .iter()
+        .map(|(stored, _)| *stored)
+        .chain(STAFF_ACTIONS.iter().copied())
+        .filter(|stored| contract.is_none_or(|wanted| contract_name(stored) == Some(wanted)))
+        .collect()
+}
+
+pub const PAGE_SIZE: usize = 20;
+
+#[derive(Debug, Clone, Copy)]
+pub enum ActorFilter {
+    Staff,
+    Customer,
+    Pid(Uuid),
+}
+
+/// What to leave out of the log. `own` limits it to one staff member's rows.
+#[derive(Default)]
+pub struct Search<'a> {
+    pub own: Option<i64>,
+    pub actor: Option<ActorFilter>,
+    pub action: Option<&'a str>,
+    pub organizations: Option<Vec<i64>>,
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
+    /// The last row of the previous page.
+    pub after: Option<(DateTime<Utc>, Uuid)>,
+}
 
 impl ActiveModelBehavior for ActiveModel {}
 
@@ -32,11 +147,112 @@ impl Model {
         organization_id: Option<i64>,
         user_id: Option<i64>,
         action: &str,
+        ip: Option<&str>,
     ) -> ModelResult<()> {
         ActiveModel {
             organization_id: Set(organization_id),
             user_id: Set(user_id),
             action: Set(action.to_owned()),
+            ip: Set(ip.map(str::to_owned)),
+            ..Default::default()
+        }
+        .insert(db)
+        .await?;
+        Ok(())
+    }
+
+    /// Newest first: one page, and whether older rows remain.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn search<C: ConnectionTrait>(
+        db: &C,
+        search: Search<'_>,
+    ) -> ModelResult<(Vec<Self>, bool)> {
+        let mut where_ = Condition::all()
+            .add(Column::Action.is_in(stored_names(search.action)))
+            .add(
+                Condition::any()
+                    .add(Column::ActorPid.is_not_null())
+                    .add(Column::UserId.is_not_null()),
+            );
+        if let Some(staff_id) = search.own {
+            where_ = where_.add(Column::StaffId.eq(staff_id));
+        }
+        if let Some(actor) = search.actor {
+            where_ = where_.add(match actor {
+                ActorFilter::Staff => Condition::all().add(Column::ActorPid.is_not_null()),
+                ActorFilter::Customer => Condition::all().add(Column::ActorPid.is_null()),
+                ActorFilter::Pid(pid) => {
+                    let customer = users::Entity::find()
+                        .filter(users::Column::Pid.eq(pid))
+                        .one(db)
+                        .await?;
+                    let mut either = Condition::any().add(Column::ActorPid.eq(pid));
+                    if let Some(customer) = customer {
+                        either = either.add(
+                            Condition::all()
+                                .add(Column::ActorPid.is_null())
+                                .add(Column::UserId.eq(customer.id)),
+                        );
+                    }
+                    either
+                }
+            });
+        }
+        if let Some(organizations) = search.organizations {
+            where_ = where_.add(Column::OrganizationId.is_in(organizations));
+        }
+        if let Some(from) = search.from {
+            where_ = where_.add(Column::CreatedAt.gte(from));
+        }
+        if let Some(to) = search.to {
+            where_ = where_.add(Column::CreatedAt.lte(to));
+        }
+        if let Some((at, pid)) = search.after {
+            where_ = where_.add(
+                Condition::any().add(Column::CreatedAt.lt(at)).add(
+                    Condition::all()
+                        .add(Column::CreatedAt.eq(at))
+                        .add(Column::Pid.lt(pid)),
+                ),
+            );
+        }
+        let mut rows = Entity::find()
+            .filter(where_)
+            .order_by(Column::CreatedAt, Order::Desc)
+            .order_by(Column::Pid, Order::Desc)
+            .limit(PAGE_SIZE as u64 + 1)
+            .all(db)
+            .await?;
+        let more = rows.len() > PAGE_SIZE;
+        rows.truncate(PAGE_SIZE);
+        Ok((rows, more))
+    }
+
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn record_staff<C: ConnectionTrait>(
+        db: &C,
+        event: StaffEvent<'_>,
+    ) -> ModelResult<()> {
+        ActiveModel {
+            staff_id: Set(event.actor.map(|actor| actor.id)),
+            actor_pid: Set(Some(event.actor.map_or(Uuid::nil(), |actor| actor.pid))),
+            actor_name: Set(Some(
+                event
+                    .actor
+                    .map_or_else(String::new, |actor| actor.name.clone()),
+            )),
+            action: Set(event.action.to_owned()),
+            target: Set(event.target),
+            reason: Set(event.reason),
+            ip: Set(event.ip),
+            amount: Set(event.amount),
+            claimed: Set(event.claimed),
+            currency: Set(event.currency),
             ..Default::default()
         }
         .insert(db)

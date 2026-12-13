@@ -16,6 +16,7 @@ import { TextField } from '../../components/TextField'
 import { api, type MailInput, type Settings } from '../../data'
 import { m } from '../../paraglide/messages'
 import { useStaff } from '../../session'
+import { useCodeSave } from '../../useCodeSave'
 import { useDraft } from '../../useDraft'
 
 const encryptions = [
@@ -29,11 +30,13 @@ export function Email({ settings, reload }: Props) {
   const { password, ...stored } = settings.mail
   const { draft, dirty, set, commit } = useDraft<MailInput>(stored)
 
-  async function save() {
-    await api.saveMail(draft)
-    commit({ ...draft, password: undefined })
-    reload()
-  }
+  const [ask, dialog] = useCodeSave()
+  const save = () =>
+    ask(async (code) => {
+      await api.saveMail(draft, code)
+      commit({ ...draft, password: undefined })
+      reload()
+    })
 
   return (
     <>
@@ -105,6 +108,7 @@ export function Email({ settings, reload }: Props) {
         </div>
       </FormCard>
       <TestEmail unsaved={dirty} />
+      {dialog}
     </>
   )
 }

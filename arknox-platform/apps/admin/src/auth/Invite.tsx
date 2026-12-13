@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
@@ -16,13 +16,18 @@ import { PasswordField } from './PasswordField'
 import { useSubmit } from './useSubmit'
 
 export function Invite() {
-  const { token = '' } = useParams()
+  const token = useLocation().hash.slice(1)
   const { session, setSession } = useSession()
   const invite = useLoad(() => api.invite(token), token)
   const [name, setName] = useState('')
-  const { busy, error, submit } = useSubmit(async () => setSession(await api.acceptInvite(token, name, '')))
+  const [password, setPassword] = useState('')
+  const [accepted, setAccepted] = useState(false)
+  const { busy, error, submit } = useSubmit(async () => {
+    setSession(await api.acceptInvite(token, name, password))
+    setAccepted(true)
+  })
 
-  if (session.step === 'setup') return <Navigate to="/two-factor/setup" replace />
+  if (session.step === 'setup' && (accepted || invite.error === 'invite_expired')) return <Navigate to="/two-factor/setup" replace />
 
   return (
     <AuthLayout title={m.invite_title()} description={invite.data && m.invite_description()}>
@@ -51,10 +56,10 @@ export function Invite() {
             </Field>
             <Field name="name">
               <FieldLabel>{m.name()}</FieldLabel>
-              <Input required autoComplete="name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+              <Input required autoComplete="name" autoFocus maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
               <FieldError match="valueMissing">{m.field_required()}</FieldError>
             </Field>
-            <PasswordField label={m.new_password()} hint={m.password_hint()} isNew />
+            <PasswordField label={m.new_password()} hint={m.password_hint()} isNew value={password} onValueChange={setPassword} />
             <Button type="submit" size="lg" className="w-full" loading={busy}>
               {m.continue_label()}
             </Button>

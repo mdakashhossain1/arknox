@@ -1,0 +1,171 @@
+//! The staff API contract; it mirrors `apps/admin/src/data/types.ts`.
+
+use chrono::{DateTime, FixedOffset, SecondsFormat};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::models::{
+    staff,
+    staff_sessions::{self, Step},
+};
+
+#[must_use]
+pub fn timestamp(at: DateTime<FixedOffset>) -> String {
+    at.to_utc().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffResponse {
+    pub pid: String,
+    pub name: String,
+    pub email: String,
+    pub role: String,
+    pub status: String,
+    pub two_factor: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_sign_in_at: Option<String>,
+    pub invited_at: String,
+}
+
+impl StaffResponse {
+    #[must_use]
+    pub fn new(person: &staff::Model) -> Self {
+        Self {
+            pid: person.pid.to_string(),
+            name: person.name.clone(),
+            email: person.email.clone(),
+            role: person.role.clone(),
+            status: person.status().as_str().to_owned(),
+            two_factor: person.two_factor(),
+            last_sign_in_at: person.last_sign_in_at.map(timestamp),
+            invited_at: timestamp(person.invited_at),
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionResponse {
+    pub step: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub staff: Option<StaffResponse>,
+    /// Epoch milliseconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub expires_at: Option<i64>,
+}
+
+impl SessionResponse {
+    #[must_use]
+    pub fn anonymous() -> Self {
+        Self {
+            step: "anonymous".to_owned(),
+            staff: None,
+            expires_at: None,
+        }
+    }
+
+    #[must_use]
+    pub fn new(person: &staff::Model, session: &staff_sessions::Model) -> Self {
+        let ready = session.step() == Some(Step::Ready);
+        Self {
+            step: session.step.clone(),
+            staff: ready.then(|| StaffResponse::new(person)),
+            expires_at: ready.then(|| session.expires_at().timestamp_millis()),
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct InviteResponse {
+    pub email: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyResponse {
+    pub session: SessionResponse,
+    /// Present when a backup code was used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub backup_codes_left: Option<u64>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct AuthenticatorResponse {
+    pub secret: String,
+    pub uri: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupCodesResponse {
+    pub backup_codes: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct MoneyResponse {
+    pub currency: String,
+    /// Minor units of `currency`.
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct ActorResponse {
+    pub pid: String,
+    pub name: String,
+    pub kind: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct NamedResponse {
+    pub pid: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct AuditEventResponse {
+    pub pid: String,
+    pub at: String,
+    pub actor: ActorResponse,
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub organization: Option<NamedResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub target: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ip: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub amount: Option<MoneyResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub claimed: Option<MoneyResponse>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct AuditPageResponse {
+    pub items: Vec<AuditEventResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountResponse {
+    #[ts(type = "number")]
+    pub backup_codes_left: u64,
+    pub password_changed_at: String,
+    pub authenticator_since: String,
+}

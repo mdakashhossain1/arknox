@@ -4,4 +4,7 @@ pub use super::api_keys::Entity as ApiKeys;
 pub use super::audit_logs::Entity as AuditLogs;
 pub use super::memberships::Entity as Memberships;
 pub use super::organizations::Entity as Organizations;
+pub use super::staff::Entity as Staff;
+pub use super::staff_backup_codes::Entity as StaffBackupCodes;
+pub use super::staff_sessions::Entity as StaffSessions;
 pub use super::users::Entity as Users;

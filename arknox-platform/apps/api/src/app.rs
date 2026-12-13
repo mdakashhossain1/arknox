@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
-    bgworker::Queue,
+    bgworker::{BackgroundWorker, Queue},
     boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::AppRoutes,
@@ -15,7 +15,12 @@ use std::path::Path;
 
 #[allow(unused_imports)]
 use crate::{
-    controllers, initializers::rate_limit, models::_entities::users, settings::Settings, tasks,
+    controllers,
+    initializers::rate_limit,
+    models::_entities::{staff, users},
+    settings::Settings,
+    tasks,
+    workers::staff_mail::{CodeLockWorker, StaffLinkWorker},
 };
 
 pub struct App;
@@ -58,19 +63,24 @@ impl Hooks for App {
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
             .add_route(controllers::organizations::routes())
             .add_route(controllers::api_key_auth::routes())
+            .add_routes(controllers::admin::routes(ctx))
     }
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
+    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
+        queue.register(StaffLinkWorker::build(ctx)).await?;
+        queue.register(CodeLockWorker::build(ctx)).await?;
         Ok(())
     }
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
+        tasks.register(tasks::staff_owner::StaffOwner);
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, users::Entity).await?;
+        truncate_table(&ctx.db, staff::Entity).await?;
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {

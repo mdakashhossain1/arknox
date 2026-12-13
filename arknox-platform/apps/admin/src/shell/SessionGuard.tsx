@@ -8,9 +8,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { toastManager } from '@/components/ui/toast'
 import { api } from '../data'
+import { errorText } from '../labels'
 import { m } from '../paraglide/messages'
 import { useSession } from '../session'
+import { errorCode } from '../useLoad'
 import { useSignOut } from './useSignOut'
 
 const warnBefore = 2 * 60_000
@@ -21,21 +24,23 @@ export function SessionGuard() {
   const expiresAt = session.step === 'ready' ? session.expiresAt : 0
   const [warning, setWarning] = useState(false)
   const lastExtended = useRef(0)
-  const leave = useRef(signOut)
-  useEffect(() => {
-    leave.current = signOut
-  })
 
   useEffect(() => {
+    // The server decides: another tab may have extended the session, and clocks differ.
     const timer = setInterval(() => {
-      const left = expiresAt - Date.now()
-      if (left <= 0) void leave.current()
-      else if (left <= warnBefore) setWarning(true)
+      if (expiresAt - Date.now() > warnBefore) return
+      api.session().then(
+        (next) => {
+          setSession(next)
+          if (next.step === 'ready') setWarning(next.expiresAt - Date.now() <= warnBefore)
+        },
+        () => {},
+      )
     }, 10_000)
     const active = () => {
       if (warning || Date.now() - lastExtended.current < 60_000) return
       lastExtended.current = Date.now()
-      void api.extendSession().then(setSession)
+      api.extendSession().then(setSession, () => {})
     }
     window.addEventListener('pointerdown', active)
     window.addEventListener('keydown', active)
@@ -47,8 +52,12 @@ export function SessionGuard() {
   }, [expiresAt, warning, setSession])
 
   async function stay() {
-    setSession(await api.extendSession())
-    setWarning(false)
+    try {
+      setSession(await api.extendSession())
+      setWarning(false)
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+    }
   }
 
   return (

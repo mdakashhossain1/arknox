@@ -1,54 +1,150 @@
+use serde_json::from_value;
+use std::fmt;
+
 use loco_rs::{config::Config, environment::Environment, Error, Result};
 use serde::Deserialize;
 
-use crate::initializers::rate_limit::RateLimit;
+use crate::{initializers::rate_limit::RateLimit, secrets::Keyring};
+
+const PROXY_SECRET_LENGTH: usize = 32;
 
 /// The `settings` block of `config/<environment>.yaml`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
     /// Where the links in mail point to.
     pub panel_url: String,
+    /// Where the staff links in mail point to.
+    pub admin_url: String,
+    /// Header value the admin proxy adds; admin routes without it answer 404.
+    pub admin_proxy_secret: Option<Hidden>,
+    #[serde(default)]
+    pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+}
+
+#[derive(Clone, Default, Deserialize)]
+pub struct StaffKeys {
+    pub id: Option<String>,
+    pub key: Option<String>,
+    pub old_id: Option<String>,
+    pub old_key: Option<String>,
+}
+
+impl fmt::Debug for StaffKeys {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("StaffKeys(redacted)")
+    }
+}
+
+#[derive(Clone, Deserialize)]
+pub struct Hidden(String);
+
+impl fmt::Debug for Hidden {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("redacted")
+    }
+}
+
+fn set(value: Option<&String>) -> Option<&str> {
+    value.map(String::as_str).filter(|value| !value.is_empty())
+}
+
+impl StaffKeys {
+    /// # Errors
+    ///
+    /// When only half of a key is given or a key is malformed.
+    pub fn ring(&self) -> Result<Option<Keyring>> {
+        let invalid = || {
+            Error::Message(
+                "STAFF_SECRET_KEY must be 32 bytes in base64 with its STAFF_SECRET_KEY_ID; \
+                 the _OLD pair is optional and needs a different id"
+                    .to_owned(),
+            )
+        };
+        let pair = |id: Option<&String>, key: Option<&String>| match (set(id), set(key)) {
+            (None, None) => Ok(None),
+            (Some(id), Some(key)) => Ok(Some((id.to_owned(), key.to_owned()))),
+            _ => Err(invalid()),
+        };
+        let old = pair(self.old_id.as_ref(), self.old_key.as_ref())?;
+        let Some((id, key)) = pair(self.id.as_ref(), self.key.as_ref())? else {
+            return if old.is_some() {
+                Err(invalid())
+            } else {
+                Ok(None)
+            };
+        };
+        Keyring::new(
+            &id,
+            &key,
+            old.as_ref().map(|(id, key)| (id.as_str(), key.as_str())),
+        )
+        .map(Some)
+        .map_err(|_| invalid())
+    }
+}
+
+fn trimmed_url(url: &mut String, name: &str) -> Result<()> {
+    let length = url.trim_end_matches('/').len();
+    url.truncate(length);
+    let host = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"));
+    if host.is_none_or(str::is_empty) {
+        return Err(Error::Message(format!(
+            "settings.{name} must be an http or https URL"
+        )));
+    }
+    Ok(())
 }
 
 impl Settings {
     /// # Errors
     ///
-    /// When the block is missing or malformed, or `panel_url` is not an http(s) URL.
+    /// When the block is missing or malformed, a URL is not http(s), or a staff key is broken.
     pub fn load(config: &Config) -> Result<Self> {
         let value = config.settings.clone().unwrap_or_default();
-        let mut settings: Self = serde_json::from_value(value)
-            .map_err(|err| Error::Message(format!("settings: {err}")))?;
-        let length = settings.panel_url.trim_end_matches('/').len();
-        settings.panel_url.truncate(length);
-        let host = settings
-            .panel_url
-            .strip_prefix("https://")
-            .or_else(|| settings.panel_url.strip_prefix("http://"));
-        if host.is_none_or(str::is_empty) {
-            return Err(Error::Message(
-                "settings.panel_url (PANEL_URL) must be an http or https URL".to_owned(),
-            ));
-        }
+        let mut settings: Self =
+            from_value(value).map_err(|err| Error::Message(format!("settings: {err}")))?;
+        trimmed_url(&mut settings.panel_url, "panel_url (PANEL_URL)")?;
+        trimmed_url(&mut settings.admin_url, "admin_url (ADMIN_URL)")?;
         Ok(settings)
+    }
+
+    #[must_use]
+    pub fn admin_proxy_secret(&self) -> Option<&str> {
+        set(self.admin_proxy_secret.as_ref().map(|secret| &secret.0))
     }
 
     /// # Errors
     ///
-    /// In production, when it is not said how clients are told apart: behind a proxy
-    /// every client would otherwise share the proxy's rate-limit bucket.
+    /// In production, when a staff setting is missing or weak, or when it is not said
+    /// how clients are told apart: behind a proxy every client would otherwise share
+    /// the proxy's rate-limit bucket. Everywhere, when a staff key is malformed.
     pub fn check(&self, environment: &Environment) -> Result<()> {
+        let ring = self.staff_keys.ring()?;
+        if !matches!(environment, Environment::Production) {
+            return Ok(());
+        }
         let declared = self
             .auth_rate_limit
             .as_ref()
             .is_some_and(|limit| limit.direct_clients || limit.client_ip_header().is_some());
-        if matches!(environment, Environment::Production) && !declared {
-            return Err(Error::Message(
-                "set CLIENT_IP_HEADER to the header your proxy sets, or CLIENT_IP_DIRECT=true \
-                 when clients reach the app directly"
-                    .to_owned(),
-            ));
-        }
-        Ok(())
+        let problem = if !declared {
+            "set CLIENT_IP_HEADER to the header your proxy sets, or CLIENT_IP_DIRECT=true \
+             when clients reach the app directly"
+        } else if ring.is_none() {
+            "set STAFF_SECRET_KEY and STAFF_SECRET_KEY_ID"
+        } else if self
+            .admin_proxy_secret()
+            .is_none_or(|secret| secret.len() < PROXY_SECRET_LENGTH)
+        {
+            "set ADMIN_PROXY_SECRET to at least 32 random characters"
+        } else if !self.admin_url.starts_with("https://") {
+            "set ADMIN_URL to the https URL of the admin app"
+        } else {
+            return Ok(());
+        };
+        Err(Error::Message(problem.to_owned()))
     }
 }

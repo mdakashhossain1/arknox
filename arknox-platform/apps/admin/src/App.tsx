@@ -1,13 +1,15 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { Spinner } from '@/components/ui/spinner'
+import { LoadFailure } from './components/states'
 import { Invite } from './auth/Invite'
 import { SignIn } from './auth/SignIn'
 import { TwoFactor } from './auth/TwoFactor'
-import { api, type Session } from './data'
+import { api, onSessionLost, type ErrorCode, type Session } from './data'
 import { NotFound } from './pages/NotFound'
 import { SessionContext, useSession } from './session'
 import { Shell } from './shell/Shell'
+import { errorCode } from './useLoad'
 
 const Account = lazy(() => import('./pages/Account').then((module) => ({ default: module.Account })))
 const Audit = lazy(() => import('./pages/Audit').then((module) => ({ default: module.Audit })))
@@ -37,14 +39,31 @@ function Protected() {
 export default function App() {
   const [session, setSession] = useState<Session>()
 
-  useEffect(() => {
-    void api.session().then(setSession)
+  const [failure, setFailure] = useState<ErrorCode>()
+
+  const load = useCallback(() => {
+    api.session().then(setSession, (error) => setFailure(errorCode(error)))
   }, [])
+
+  useEffect(() => {
+    load()
+    return onSessionLost(load)
+  }, [load])
 
   if (!session) {
     return (
       <div className="grid min-h-svh place-items-center">
-        <Spinner className="size-6" />
+        {failure ? (
+          <LoadFailure
+            error={failure}
+            onRetry={() => {
+              setFailure(undefined)
+              load()
+            }}
+          />
+        ) : (
+          <Spinner className="size-6" />
+        )}
       </div>
     )
   }
@@ -54,7 +73,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/sign-in" element={<SignIn />} />
-          <Route path="/invite/:token" element={<Invite />} />
+          <Route path="/invite" element={<Invite />} />
           <Route path="/two-factor" element={<TwoFactor />} />
           <Route
             path="/two-factor/setup"

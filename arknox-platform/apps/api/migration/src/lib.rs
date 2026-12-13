@@ -3,6 +3,7 @@
 pub use sea_orm_migration::prelude::*;
 mod m20220101_000001_users;
 mod m20261212_000001_platform_core;
+mod m20261213_000001_staff_auth;
 
 pub struct Migrator;
 
@@ -12,6 +13,7 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20220101_000001_users::Migration),
             Box::new(m20261212_000001_platform_core::Migration),
+            Box::new(m20261213_000001_staff_auth::Migration),
             // inject-above (do not remove this comment)
         ]
     }

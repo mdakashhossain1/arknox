@@ -1,5 +1,5 @@
 import type { SiteConnection } from './data/hosting'
-import type { AuditAction, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
+import type { AuditAction, AuditEvent, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
 import { gateways, type GatewayId } from './gateways'
 import type { PermissionId } from './permissions'
 import { m } from './paraglide/messages'
@@ -76,6 +76,11 @@ export const actionLabel: Record<AuditAction, () => string> = {
   profile_updated: m.action_profile_updated,
   authenticator_changed: m.action_authenticator_changed,
   backup_codes_replaced: m.action_backup_codes_replaced,
+  invite_accepted: m.action_invite_accepted,
+  two_factor_enrolled: m.action_two_factor_enrolled,
+  backup_code_used: m.action_backup_code_used,
+  account_locked: m.action_account_locked,
+  code_failed: m.action_code_failed,
 }
 
 export const permissionLabel: Record<PermissionId, () => string> = {
@@ -88,6 +93,9 @@ export const permissionLabel: Record<PermissionId, () => string> = {
   billing: m.permission_billing,
   adjust_balance: m.permission_adjust_balance,
 }
+
+// Server tasks arrive as staff with no name.
+export const actorName = ({ name, kind }: AuditEvent['actor']) => name || (kind === 'staff' ? m.actor_server() : '')
 
 export const errorText: Record<ErrorCode, () => string> = {
   already_paid: m.error_already_paid,
@@ -111,6 +119,11 @@ export const errorText: Record<ErrorCode, () => string> = {
   invite_expired: m.error_invite_expired,
   already_invited: m.error_already_invited,
   email_failed: m.error_email_failed,
+  weak_password: m.error_weak_password,
+  invalid_name: m.error_invalid_name,
+  invalid_request: m.error_invalid_request,
+  last_owner: m.error_last_owner,
+  not_yourself: m.error_not_yourself,
   already_revoked: m.error_already_revoked,
   wrong_password: m.error_wrong_password,
   same_password: m.error_same_password,

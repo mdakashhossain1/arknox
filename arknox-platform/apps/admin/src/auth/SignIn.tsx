@@ -15,7 +15,8 @@ export function SignIn() {
   const { session, setSession } = useSession()
   const { state } = useLocation()
   const [email, setEmail] = useState('')
-  const { busy, error, submit } = useSubmit(async () => setSession(await api.signIn(email, '')))
+  const [password, setPassword] = useState('')
+  const { busy, error, submit } = useSubmit(async () => setSession(await api.signIn(email, password)))
 
   if (session.step === 'code') return <Navigate to="/two-factor" state={state} replace />
   if (session.step === 'setup') return <Navigate to="/two-factor/setup" replace />
@@ -31,7 +32,7 @@ export function SignIn() {
           <FieldError match="valueMissing">{m.field_required()}</FieldError>
           <FieldError match="typeMismatch">{m.email_invalid()}</FieldError>
         </Field>
-        <PasswordField label={m.password()} hint={m.forgot_hint()} />
+        <PasswordField label={m.password()} hint={m.forgot_hint()} value={password} onValueChange={setPassword} />
         <Button type="submit" size="lg" className="w-full" loading={busy}>
           {m.continue_label()}
         </Button>

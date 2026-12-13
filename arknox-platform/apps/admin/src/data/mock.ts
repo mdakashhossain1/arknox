@@ -9,8 +9,8 @@ import {
   type Member,
   type OrganizationDetail,
   type OrganizationSummary,
-  type Session,
   type Staff,
+  type StaffApi,
   type Secret,
   type Settings,
 } from './types'
@@ -224,33 +224,9 @@ const settings: Settings = {
   gatewayOrder: { domestic: gateways.map((item) => item.id), international: gateways.map((item) => item.id) },
 }
 
-const account = { passwordChangedAt: ago(73 * day), authenticatorSince: ago(120 * day) }
-
 const replaced = (current: Secret, value?: string): Secret => (value ? { set: true, updatedAt: new Date().toISOString() } : current)
 
 const changed = (section: string) => record({ actor: staffActor(me), action: 'settings_updated', target: section, ip: '203.0.113.7' })
-
-function newCodes() {
-  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.split('')
-  const block = () => Array.from({ length: 4 }, () => pick(letters)).join('')
-  return Array.from({ length: 10 }, () => `${block()}-${block()}`)
-}
-
-const sessionKey = 'arknox.admin.mock-session'
-const idleLimit = 30 * minute
-let codeFailures = 0
-let backupCodesLeft = 10
-
-function readSession(): Session {
-  const step = sessionStorage.getItem(sessionKey)
-  if (step === 'ready') return { step, staff: me, expiresAt: Date.now() + idleLimit }
-  return { step: step === 'code' || step === 'setup' ? step : 'anonymous' }
-}
-
-function writeSession(step: Session['step']) {
-  sessionStorage.setItem(sessionKey, step)
-  return readSession()
-}
 
 async function reply<T>(value: () => T, read = false): Promise<T> {
   const mode = scenario()
@@ -299,7 +275,7 @@ const clients: Client[] = organizations
 
 const book = balanceBook(uuid)
 
-export const mockApi: AdminApi = {
+export const mockApi: Omit<AdminApi, keyof StaffApi> = {
   ...hostingApi({
     book,
     approvedAmount,
@@ -337,8 +313,9 @@ export const mockApi: AdminApi = {
     actor: () => me.name,
     log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
   }),
-  saveGateway: (id, { secrets, ...input }) =>
+  saveGateway: (id, { secrets, ...input }, code) =>
     reply(() => {
+      needCode(code)
       const gateway = settings.gateways.find((item) => item.id === id)!
       const fields = gateways.find((item) => item.id === id)!.fields
       const next = {
@@ -362,36 +339,6 @@ export const mockApi: AdminApi = {
       changed('tax')
     }),
 
-  session: async () => readSession(),
-
-  signIn: () =>
-    reply(() => {
-      if (scenario() === 'invalid') throw new ApiError('invalid_credentials')
-      if (scenario() === 'locked') throw new ApiError('too_many_attempts')
-      return writeSession('code')
-    }),
-  invite: (token) =>
-    reply(() => {
-      if (token === 'expired') throw new ApiError('invite_expired')
-      return { email: 'kenji@arknox.example' }
-    }),
-  acceptInvite: () => reply(() => writeSession('setup')),
-  twoFactorSecret: () =>
-    reply(() => ({
-      secret: 'JBSWY3DPEHPK3PXP',
-      uri: 'otpauth://totp/Arknox%20Admin:kenji%40arknox.example?secret=JBSWY3DPEHPK3PXP&issuer=Arknox%20Admin',
-    })),
-  confirmTwoFactor: (code) =>
-    reply(() => {
-      needCode(code)
-      if (readSession().step === 'ready') {
-        account.authenticatorSince = new Date().toISOString()
-        backupCodesLeft = 10
-        record({ actor: staffActor(me), action: 'authenticator_changed', ip: '203.0.113.7' })
-      }
-      return { backupCodes: newCodes() }
-    }),
-
   settings: () => reply(() => (scenario() === 'empty' ? { ...settings, links: [] } : settings), true),
   saveMaintenance: (input) =>
     reply(() => {
@@ -410,8 +357,9 @@ export const mockApi: AdminApi = {
       settings.links = settings.links.filter((item) => item.pid !== pid)
       changed('social links')
     }),
-  saveMail: ({ password, ...input }) =>
+  saveMail: ({ password, ...input }, code) =>
     reply(() => {
+      needCode(code)
       settings.mail = { ...input, password: replaced(settings.mail.password, password) }
       changed('email')
     }),
@@ -420,55 +368,18 @@ export const mockApi: AdminApi = {
       if (to.startsWith('bounce')) throw new ApiError('send_failed')
       record({ actor: staffActor(me), action: 'test_email_sent', target: to, ip: '203.0.113.7' })
     }),
-  saveGoogle: ({ clientSecret, ...input }) =>
+  saveGoogle: ({ clientSecret, ...input }, code) =>
     reply(() => {
+      needCode(code)
       settings.google = { ...input, clientSecret: replaced(settings.google.clientSecret, clientSecret) }
       changed('Google sign-in')
     }),
-  saveBotCheck: ({ secretKey, ...input }) =>
+  saveBotCheck: ({ secretKey, ...input }, code) =>
     reply(() => {
+      needCode(code)
       settings.botCheck = { ...input, secretKey: replaced(settings.botCheck.secretKey, secretKey) }
       changed('bot check')
     }),
-
-  account: () => reply(() => ({ ...account, backupCodesLeft })),
-  updateProfile: (name) =>
-    reply(() => {
-      me.name = name
-      record({ actor: staffActor(me), action: 'profile_updated', ip: '203.0.113.7' })
-      return readSession()
-    }),
-  changePassword: (current, next) =>
-    reply(() => {
-      if (scenario() === 'invalid') throw new ApiError('wrong_password')
-      if (current === next) throw new ApiError('same_password')
-      account.passwordChangedAt = new Date().toISOString()
-      record({ actor: staffActor(me), action: 'password_changed', ip: '203.0.113.7' })
-    }),
-  checkOwnCode: (code) => reply(() => needCode(code)),
-  replaceBackupCodes: (code) =>
-    reply(() => {
-      needCode(code)
-      backupCodesLeft = 10
-      record({ actor: staffActor(me), action: 'backup_codes_replaced', ip: '203.0.113.7' })
-      return { backupCodes: newCodes() }
-    }),
-  finishTwoFactor: () => reply(() => writeSession('ready')),
-  verifyCode: (code) =>
-    reply(() => {
-      const backup = /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(code) && !/^\d{6}$/.test(code)
-      if (codeFailures >= 5) throw new ApiError('too_many_attempts')
-      if (!backup && !/^\d{6}$/.test(code)) {
-        codeFailures++
-        throw new ApiError('invalid_code')
-      }
-      codeFailures = 0
-      return { session: writeSession('ready'), backupCodesLeft: backup ? --backupCodesLeft : undefined }
-    }),
-  extendSession: async () => readSession(),
-  signOut: async () => {
-    sessionStorage.removeItem(sessionKey)
-  },
 
   overview: () =>
     reply(() => {
@@ -573,56 +484,6 @@ export const mockApi: AdminApi = {
       record({ actor: staffActor(me), action: 'password_reset_sent', organization: ref(organization), target: person.email, ip: '203.0.113.7' })
     }),
 
-  staff: () => reply(() => (scenario() === 'empty' ? [me] : team), true),
-  inviteStaff: (email, role, code) =>
-    reply(() => {
-      needCode(code)
-      if (team.some((person) => person.email.toLowerCase() === email.toLowerCase())) throw new ApiError('already_invited')
-      team.push({ pid: uuid(), name: '', email, role, status: 'invited', twoFactor: false, invitedAt: new Date().toISOString() })
-      record({ actor: staffActor(me), action: 'staff_invited', target: email, ip: '203.0.113.7' })
-      if (email.startsWith('bounce')) throw new ApiError('email_failed')
-    }),
-  changeStaff: (pid, change, reason, code) =>
-    reply(() => {
-      needCode(code)
-      const index = team.findIndex((person) => person.pid === pid)
-      const person = team[index]
-      if (!person) throw new ApiError('not_found')
-      const actions = {
-        role: 'staff_role_changed',
-        reset_two_factor: 'staff_two_factor_reset',
-        disable: 'staff_disabled',
-        enable: 'staff_enabled',
-        resend_invite: 'invite_resent',
-        cancel_invite: 'invite_cancelled',
-      } as const
-      if (change.kind === 'role') person.role = change.role
-      if (change.kind === 'reset_two_factor') person.twoFactor = false
-      if (change.kind === 'disable') person.status = 'disabled'
-      if (change.kind === 'enable') person.status = 'active'
-      if (change.kind === 'resend_invite') person.invitedAt = new Date().toISOString()
-      if (change.kind === 'cancel_invite') team.splice(index, 1)
-      record({ actor: staffActor(me), action: actions[change.kind], target: person.email, reason, ip: '203.0.113.7' })
-    }),
-
-  audit: (query) =>
-    reply(() => {
-      const search = query.organization?.trim().toLowerCase()
-      const rows = (scenario() === 'empty' ? [] : events).filter(
-        (event) =>
-          (!query.actor ||
-            (query.actor === 'staff' || query.actor === 'customer'
-              ? event.actor.kind === query.actor
-              : event.actor.pid === query.actor)) &&
-          (!query.action || event.action === query.action) &&
-          (!search || !!event.organization?.name.toLowerCase().includes(search)) &&
-          (!query.from || event.at >= query.from) &&
-          (!query.to || event.at <= query.to),
-      )
-      const start = Number(query.cursor ?? 0)
-      const end = start + 20
-      return { items: rows.slice(start, end), next: end < rows.length ? String(end) : undefined }
-    }, true),
 }
 
 clients.forEach((client) => book.settle(client.pid))
