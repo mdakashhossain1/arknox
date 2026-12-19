@@ -160,6 +160,7 @@ test('a server task in the audit log is named Server, without the staff badge', 
   const event = { pid: 'e1', at: owner.invitedAt, actor: { pid: '00000000-0000-0000-0000-000000000000', name: '', kind: 'staff' }, action: 'staff_two_factor_reset' }
   serve({ '/auth/session': () => ({ body: ready() }), '/staff': { body: [owner] }, '/audit': { body: { items: [event] } } })
   open('/audit')
-  expect((await screen.findAllByText(m.actor_server())).length).toBeGreaterThan(0)
+  // The audit page loads lazily; give its first render the same room as the other lazy pages.
+  expect((await screen.findAllByText(m.actor_server(), {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   expect(within(screen.getByRole('table')).queryByText(m.actor_staff())).toBeNull()
 })
