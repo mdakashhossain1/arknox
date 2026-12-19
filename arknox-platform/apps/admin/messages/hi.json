@@ -997,7 +997,7 @@
   "quote_pdf_unavailable": "इस कोटेशन का अभी PDF नहीं है। पहले इसे जारी करें।",
   "quote_basics": "मुख्य जानकारी",
   "quote_language": "दस्तावेज़ की भाषा",
-  "quote_language_hint": "नमूना PDF जाँचने के बाद हिंदी और अरबी आएँगी।",
+  "quote_language_hint": "PDF के शीर्षक और labels इस भाषा में होंगे; आपका लिखा text वैसा ही रहेगा।",
   "quote_items": "आइटम",
   "quote_add_item": "आइटम जोड़ें",
   "quote_item": "आइटम",

@@ -997,7 +997,7 @@
   "quote_pdf_unavailable": "This quotation has no PDF yet. Issue it first.",
   "quote_basics": "Basics",
   "quote_language": "Document language",
-  "quote_language_hint": "Hindi and Arabic come after a sample PDF is checked.",
+  "quote_language_hint": "The PDF's headings and labels are in this language; what you type stays as written.",
   "quote_items": "Items",
   "quote_add_item": "Add item",
   "quote_item": "Item",
