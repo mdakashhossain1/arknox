@@ -112,6 +112,13 @@ async fn create_key(
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
     let (organization, _) = manageable(&ctx, pid, &user).await?;
+    if organization.is_suspended() {
+        return Err(coded_error(
+            StatusCode::FORBIDDEN,
+            "organization_suspended",
+            "this organization is suspended",
+        ));
+    }
     if user.email_verified_at.is_none() {
         return Err(coded_error(
             StatusCode::FORBIDDEN,

@@ -45,6 +45,45 @@ impl Role {
 impl ActiveModelBehavior for ActiveModel {}
 
 impl Model {
+    #[must_use]
+    pub const fn is_suspended(&self) -> bool {
+        self.suspended_at.is_some()
+    }
+
+    /// Suspends or unsuspends; `None` when it already was in that state.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn set_suspension<C: ConnectionTrait>(
+        self,
+        db: &C,
+        by: Option<(i64, &str)>,
+    ) -> ModelResult<Option<Self>> {
+        if self.is_suspended() == by.is_some() {
+            return Ok(None);
+        }
+        let mut active: ActiveModel = self.into();
+        active.suspended_at = Set(by.map(|_| chrono::Utc::now().into()));
+        active.suspension_reason = Set(by.map(|(_, reason)| reason.to_owned()));
+        active.suspended_by = Set(by.map(|(staff_id, _)| staff_id));
+        Ok(Some(active.update(db).await?))
+    }
+
+    /// The row, locked until the transaction ends.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn lock_by_pid<C: ConnectionTrait>(db: &C, pid: Uuid) -> ModelResult<Option<Self>> {
+        use sea_orm::QuerySelect;
+        Ok(Entity::find()
+            .filter(Column::Pid.eq(pid))
+            .lock_exclusive()
+            .one(db)
+            .await?)
+    }
+
     /// # Errors
     ///
     /// When a row cannot be written.

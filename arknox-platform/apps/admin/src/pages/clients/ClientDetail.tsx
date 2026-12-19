@@ -45,8 +45,8 @@ export function ClientDetail() {
   const { pid = '' } = useParams()
   const staff = useStaff()
   const client = useLoad(() => api.salesClient(pid), pid)
-  // Members, keys and activity come from the customer screens, which are not built yet;
-  // until then a client with an account opens without those tabs.
+  // Members, keys and activity exist only for a client with an account; if they cannot
+  // load, the page still opens with its other tabs.
   const account = useLoad(
     () =>
       api
@@ -235,7 +235,7 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
         {organization && (
           <>
             <TabsPanel value="members">
-              <Members organization={organization} />
+              <Members organization={organization} onAction={setAction} />
             </TabsPanel>
             <TabsPanel value="keys">
               <Keys organization={organization} onRevoke={setAction} />
