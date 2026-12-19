@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use loco_rs::prelude::*;
-use sea_orm::Statement;
+use sea_orm::{sea_query::Expr, Statement};
 
 pub use super::_entities::exchange_rates::{ActiveModel, Column, Entity, Model};
 use crate::money::Rate;
@@ -11,6 +11,9 @@ impl ActiveModelBehavior for ActiveModel {}
 
 /// A rate older than this pays nothing (decision 8 of `billing-backend.md`).
 pub const MAX_AGE_HOURS: i64 = 36;
+
+/// How much older than a new rate the day rate must be; the provider publishes daily.
+pub const DAY_HOURS: i64 = 23;
 
 /// A provider's time may run a little ahead of ours.
 const CLOCK_SKEW_MINUTES: i64 = 10;
@@ -26,7 +29,8 @@ pub struct FreshRate {
 
 impl Model {
     /// Rates published within the maximum age, by currency. A missing currency has no
-    /// usable rate, and nothing is guessed for it.
+    /// usable rate, and nothing is guessed for it. A currency with a pending hold is left
+    /// out until staff decide (decision 12 of `billing-backend.md`).
     ///
     /// # Errors
     ///
@@ -38,6 +42,10 @@ impl Model {
         let rows = Entity::find()
             .filter(Column::RatedAt.gt(oldest))
             .filter(Column::RatedAt.lte(newest))
+            .filter(Expr::cust(
+                "NOT EXISTS (SELECT 1 FROM exchange_rate_holds h \
+                 WHERE h.currency = exchange_rates.currency AND h.status = 'pending')",
+            ))
             .all(db)
             .await?;
         Ok(rows
@@ -57,7 +65,8 @@ impl Model {
     }
 
     /// Keeps the newest published rate of a currency; an older one changes nothing.
-    /// Answers whether the row was written.
+    /// Answers whether the row was written. The replaced rate becomes the day rate when
+    /// it is at least [`DAY_HOURS`] older than the new one.
     ///
     /// # Errors
     ///
@@ -78,7 +87,11 @@ impl Model {
                      per_usd_micros = EXCLUDED.per_usd_micros, \
                      source = EXCLUDED.source, \
                      rated_at = EXCLUDED.rated_at, \
-                     fetched_at = now() \
+                     fetched_at = now(), \
+                     day_micros = CASE WHEN exchange_rates.rated_at <= EXCLUDED.rated_at - interval '23 hours' \
+                         THEN exchange_rates.per_usd_micros ELSE exchange_rates.day_micros END, \
+                     day_rated_at = CASE WHEN exchange_rates.rated_at <= EXCLUDED.rated_at - interval '23 hours' \
+                         THEN exchange_rates.rated_at ELSE exchange_rates.day_rated_at END \
                  WHERE exchange_rates.rated_at < EXCLUDED.rated_at",
                 [
                     currency.into(),

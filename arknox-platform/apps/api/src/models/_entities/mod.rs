@@ -12,6 +12,7 @@ pub mod billing_settings;
 pub mod certificates;
 pub mod client_profiles;
 pub mod company_profile;
+pub mod exchange_rate_holds;
 pub mod exchange_rates;
 pub mod files;
 pub mod instalments;

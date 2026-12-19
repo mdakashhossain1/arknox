@@ -1,7 +1,8 @@
 # Billing backend, first slice: technical design
 
 Status: steps 1 to 8 and 10 of the build order are built in `apps/api`, and step 9 connects the
-panel and admin screens to them. The
+panel and admin screens to them. The hold on exchange rates that jump (decision 12) is built
+in the API; its staff screen waits for the wireframe in that section. The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
 `balance.md`, `hosting.md` and `jobs.md`. Screen data contracts are `apps/panel/src/{projects,balance}/types.ts`
@@ -285,6 +286,7 @@ Written in the same transaction, with `organization_id`, IP, `amount`, `currency
 | Tax rate saved | `settings_updated`, target `tax` |
 | Auto-pay switch, by a client | `auto_pay_changed` (new), target such as `projects:on` |
 | Auto-pay deduction | `balance_deducted` (new) |
+| Exchange rate held, confirmed, rejected (decision 12) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
 
 The two new names go into `audit_logs.rs`, the admin `auditActions` and en, hi and ar messages.
 
@@ -357,6 +359,7 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | `not_found` | 404 | |
 | `already_paid`, `below_paid`, `below_scheduled`, `over_unscheduled`, `insufficient_balance` | 409 | |
 | `client_exists`, `reference_used`, `idempotency_mismatch` | 409 | yes |
+| `already_decided` (a held exchange rate, decision 12) | 409 | yes |
 | `too_many_attempts` | 429 | |
 
 `rate_unavailable` is not returned in this slice: a missing rate only skips a converted bill.
@@ -629,10 +632,132 @@ does.
   shows it under the payments whenever one shows `paid.exchangeRate` (message
   `payment_rate_credit`, in en, hi and ar). Only converted auto-pay sets that rate today; a
   gateway that converts would need its own source shown. `Wallet.localPerUsd` stays omitted.
-- Open question for the user: a rate is accepted anywhere from 1 millionth to a billion
-  units per USD, so a wrong answer from the provider would be used as given. Should a new
-  rate that moves more than a set share (say 20%) from the stored one be refused until staff
-  confirm it? A refused rate goes stale and converted bills stop, which fails safe.
+- The open question on rates that move too far was decided on 2026-12-19 (decision 12);
+  see "As built: a rate that jumps is held" below.
+
+## As built: a rate that jumps is held
+
+Built on 2026-12-19 for decision 12. Rates are still fetched as step 10 says; this changes
+what a refresh keeps and when converted auto-pay may use a currency.
+
+- **What counts as a jump.** A new rate is compared with the stored rate of its currency and
+  with its day rate: the newest stored rate that was at least 23 hours older than the rate
+  that replaced it (`exchange_rates.day_micros`). It is held when, against either, the larger
+  of the two is more than 1.2 times the smaller (100 to 120 is not held, 100 to 120.000001
+  is; 100 to 83.33 is held), so the limit is the same whichever way the rate is quoted, and
+  several answers in one day cannot add up past it.
+- **A currency's first rate** is stored as it comes when no client has ever had money in
+  that currency; otherwise it is held too, so an Owner confirms it. In production every
+  currency that clients already hold needs one confirmation after this ships.
+- **What a hold does.** The held rate is not stored. While a currency has a pending hold, no
+  balance in that currency pays a converted bill (`exchange_rates::Model::fresh` leaves it
+  out, in one query), and no new rate is stored for it, so the stored rate staff see is the
+  one a rejection returns to. Same-currency auto-pay and conversions from other currencies
+  go on. Nothing is shown to the client: the bill only stays owed.
+- **Later answers.** The same answer fetched again changes nothing. A newer rate that would
+  be held again replaces the pending hold (the old one becomes `superseded`), so staff
+  always decide on the latest one. A newer rate within the limit waits with the hold and is
+  not stored.
+- **Confirm** (Owner, with the authenticator code): the held rate becomes the stored rate,
+  and the currency converts again on the next auto-pay run or balance change.
+- **Reject** (Owner, with the authenticator code and a reason of 3 to 500 characters): the
+  stored rate stays and the currency converts again while that rate is within its 36 hours.
+  Both answers let client money convert again, so both need an Owner and a code; Finance
+  can see the list.
+- **Table** `exchange_rate_holds` (migration `m20261219_000020_exchange_rate_holds`, which
+  also adds `day_micros` and `day_rated_at` to `exchange_rates`): `pid`, `currency`, the held
+  rate and the rate it was compared with (none for a first rate; millionths per USD),
+  `source`, the provider's time, `status` (`pending`, `confirmed`, `rejected`,
+  `superseded`), who decided and when, and the reason of a rejection. At most one pending
+  hold per currency. Refreshes and staff decisions lock `exchange_rates` against each other;
+  reading rates is not blocked. A conversion that read the rates a moment before a hold was
+  written may still use the previous stored rate once.
+- **Audit**: `exchange_rate_held` (a task run on the server, so no staff name),
+  `exchange_rate_confirmed`, `exchange_rate_rejected` (with the reason). The target is
+  `INR 95.000000>120.000000 (+26.32%)`, the change measured from the rate it was compared
+  with, or `INR first 95.000000`; a replaced hold adds `; replaces 120.000000`. A confirmation that leaves a newer stored rate in
+  place adds `; a newer rate stays`. The admin app names the three actions in en,
+  hi and ar.
+- **Endpoints**, staff only, under `/api/v1/admin`:
+
+  | Method and path | Needs | Request | Response | Errors |
+  | :--- | :--- | :--- | :--- | :--- |
+  | GET `/exchange-rates/holds` | Billing | | `RateHold[]` | |
+  | POST `/exchange-rates/holds/{pid}/confirm` | AdjustBalance | `{code}` | | `invalid_code`, `too_many_attempts`, `already_decided` |
+  | POST `/exchange-rates/holds/{pid}/reject` | AdjustBalance | `{reason, code}` | | `invalid_request`, `invalid_code`, `too_many_attempts`, `already_decided` |
+
+  `RateHold` is `pid`, `currency`, `rateMicros`, `previousRateMicros` (whole numbers of
+  millionths of a unit per US dollar), `changeBp` (signed basis points from that rate),
+  `storedRateMicros` and `storedRatedAt` (the rate in use now, which a rejection keeps),
+  `source`, `ratedAt`, `heldAt`, `status`, and `decidedAt` and `reason` when set. The
+  previous rate, change and stored rate are missing when there is none.
+  Pending holds come first, then the 50 most recently decided. Other roles get 404.
+- **Not built:** the staff screen. It is a new part of Billing, so it waits for the
+  wireframe below to be approved. Until then a hold shows only in the audit log and the
+  server log, and through the API. A staff email when a rate is held would help; it is not
+  built and needs a decision.
+
+### Wireframe: held exchange rates (proposed, waiting for the user)
+
+Suggested place: Billing, Approvals tab, above the bank transfers, because confirming a
+rate is an approval like the others. The tab label shows a count while anything waits.
+
+```
+Billing
+[ Due ]  [ Approvals (1) ]  [ Balances ]  [ History ]
+-----------------------------------------------------------------------------
+Exchange rates waiting for you
+Converted auto-pay from these currencies is paused until you decide.
+
++---------------------------------------------------------------------------+
+| INR  (Indian rupee)                                       Waiting          |
+| Stored rate   95.000000 per US dollar   (published 18 Dec, 05:30)          |
+| New rate     120.000000 per US dollar   (published 19 Dec, 05:30)          |
+| Change       +26.32%                    Source: ExchangeRate-API           |
+| Held at      19 Dec, 06:00                                                 |
+|                                                                           |
+|                                 ( Reject... )   ( Confirm new rate... )   |
++---------------------------------------------------------------------------+
+
+Recently decided                                              [ Show all ]
+  EUR   0.900000 > 1.150000   +27.78%   Rejected   17 Dec   "Provider error"
+  GBP   0.780000 > 0.990000   +26.92%   Replaced   16 Dec
+-----------------------------------------------------------------------------
+Bank transfers waiting for you
+  ...existing list...
+```
+
+```
+Confirm new rate                                        (dialog)
+-------------------------------------------------------------
+Converted auto-pay will use 120.000000 INR per US dollar.
+A USD 100.00 bill would cost INR 12,000.00 (it was 9,500.00).
+
+Authenticator code   [ ______ ]
+
+                                   ( Cancel )  ( Confirm )
+```
+
+```
+Reject new rate                                          (dialog)
+-------------------------------------------------------------
+The stored rate 95.000000 stays in use while it is fresh.
+
+Reason               [ _______________________________ ]
+Authenticator code   [ ______ ]
+
+                                   ( Cancel )  ( Reject )
+```
+
+- Only an Owner sees Confirm and Reject; Finance sees the list only; Support does not see
+  the section.
+- A first rate shows "First rate for this currency" in place of the stored rate and change.
+- Numbers and dates use `Intl` in the staff member's language; the layout uses logical
+  sides, so it mirrors in Arabic.
+- The example bill line in the confirm dialog is a suggestion: it shows what the new rate
+  means in money before the code is asked for.
+- Open for the user: this place or a separate "Exchange rates" tab; whether Billing home
+  shows a notice too; whether staff get an email when a rate is held.
 
 ## Build order
 
@@ -681,3 +806,7 @@ reviews of that build, the same day.
     paid or staff release it. It stays overdue, and the client can pay it or staff record it.
 11. **May a payment be reversed after its extra was refunded?** No. It stays refused with
     `insufficient_balance`.
+12. **What if a new exchange rate moves more than about 20% in a day?** Approved by the user
+    on 2026-12-19: converted auto-pay from that currency is held until staff confirm the
+    rate. Same-currency auto-pay keeps running. How it is built is under "As built: a rate
+    that jumps is held".

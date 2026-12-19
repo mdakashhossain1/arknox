@@ -12,6 +12,8 @@ pub struct Model {
     pub source: String,
     pub rated_at: DateTimeWithTimeZone,
     pub fetched_at: DateTimeWithTimeZone,
+    pub day_micros: Option<i64>,
+    pub day_rated_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

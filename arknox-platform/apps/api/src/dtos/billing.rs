@@ -486,3 +486,48 @@ pub struct TaxInput {
 pub struct ReadInput {
     pub pids: Vec<String>,
 }
+
+/// A published exchange rate held for staff.
+///
+/// Rates are units of `currency` per US dollar in millionths. `previousRateMicros` is the rate it was measured against and
+/// `changeBp` the move from it in basis points; both are missing for a currency's first
+/// rate. `storedRateMicros` is what conversion would use after a rejection.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RateHoldResponse {
+    pub pid: String,
+    pub currency: String,
+    #[ts(type = "number")]
+    pub rate_micros: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | undefined")]
+    pub previous_rate_micros: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | undefined")]
+    pub change_bp: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number | undefined")]
+    pub stored_rate_micros: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stored_rated_at: Option<String>,
+    pub source: String,
+    pub rated_at: String,
+    pub held_at: String,
+    /// `pending`, `confirmed`, `rejected` or `superseded`.
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct RateConfirmInput {
+    pub code: String,
+}
+
+#[derive(Deserialize)]
+pub struct RateRejectInput {
+    pub reason: String,
+    pub code: String,
+}

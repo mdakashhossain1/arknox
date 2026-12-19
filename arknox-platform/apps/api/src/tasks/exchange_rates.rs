@@ -20,8 +20,12 @@ impl Task for ExchangeRates {
                 "settings.exchange_rate_url (EXCHANGE_RATE_URL) is empty".to_owned(),
             ));
         };
-        let changed = exchange_rates::refresh(&ctx.db, &url).await?;
-        tracing::info!(changed, "exchange rates refreshed");
+        let kept = exchange_rates::refresh(&ctx.db, &url).await?;
+        tracing::info!(
+            stored = kept.stored,
+            held = kept.held,
+            "exchange rates refreshed"
+        );
         Ok(())
     }
 }

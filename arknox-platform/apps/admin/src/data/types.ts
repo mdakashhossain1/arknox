@@ -72,6 +72,9 @@ export const auditActions = [
   'auto_pay_changed',
   'balance_deducted',
   'payment_reversed',
+  'exchange_rate_held',
+  'exchange_rate_confirmed',
+  'exchange_rate_rejected',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
