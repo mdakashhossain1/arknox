@@ -1,5 +1,5 @@
 import { Alert02Icon, Download01Icon, FileViewIcon, RefreshIcon, Share01Icon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@/components/ui/dialog'
@@ -28,15 +28,22 @@ export function PreviewDialog({ pid, title, facts, link, onSend, onClose }: Prop
   const [reference, setReference] = useState<string>()
   const built = useLoad(
     () =>
-      api.buildPreview(pid).then(
-        () => true,
-        (error) => {
-          setReference(error instanceof ApiError ? error.detail : undefined)
-          throw error
-        },
-      ),
+      api.buildPreview(pid).catch((error: unknown) => {
+        setReference(error instanceof ApiError ? error.detail : undefined)
+        throw error
+      }),
     pid,
   )
+  const url = built.data || undefined
+  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
+  const save = () => {
+    if (!url) return downloadUnavailable()
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `${title}.pdf`
+    link.click()
+  }
+  const open = () => (url ? void window.open(url, '_blank', 'noopener') : downloadUnavailable())
 
   const share = () => (link && navigator.share ? void navigator.share({ title, url: link }).catch(() => {}) : link ? void copyText(link, m.quote_link_copied()) : downloadUnavailable())
 
@@ -64,6 +71,8 @@ export function PreviewDialog({ pid, title, facts, link, onSend, onClose }: Prop
                 </Button>
               </AlertAction>
             </Alert>
+          ) : url ? (
+            <iframe src={url} title={title} className="min-h-[70svh] w-full rounded-xl border bg-muted/40" />
           ) : (
             <div className="grid min-h-[55svh] place-content-center justify-items-center gap-4 rounded-xl border border-dashed bg-muted/40 p-6 text-center">
               <Icon icon={FileViewIcon} className="size-10 text-muted-foreground" />
@@ -84,7 +93,7 @@ export function PreviewDialog({ pid, title, facts, link, onSend, onClose }: Prop
           <DialogClose render={<Button variant="ghost" />}>{m.close()}</DialogClose>
           {phone ? (
             <>
-              <Button variant="outline" disabled={built.loading} onClick={downloadUnavailable}>
+              <Button variant="outline" disabled={built.loading} onClick={open}>
                 <Icon icon={FileViewIcon} />
                 {m.quote_open_pdf()}
               </Button>
@@ -94,7 +103,7 @@ export function PreviewDialog({ pid, title, facts, link, onSend, onClose }: Prop
               </Button>
             </>
           ) : (
-            <Button variant="outline" disabled={built.loading} onClick={downloadUnavailable}>
+            <Button variant="outline" disabled={built.loading} onClick={save}>
               <Icon icon={Download01Icon} />
               {m.download()}
             </Button>

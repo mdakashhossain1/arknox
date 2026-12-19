@@ -994,7 +994,7 @@
   "quote_issue_description": "سيحصل على رقم ولن يمكن تغيير هذه النسخة بعدها. لن يُرسل أي بريد.",
   "quote_duplicate": "إنشاء نسخة مطابقة",
   "quote_duplicated": "تم إنشاء مسودة مطابقة.",
-  "quote_pdf_unavailable": "لا يوجد ملف PDF بعد. سينشئه الخادم عند توصيله.",
+  "quote_pdf_unavailable": "لا يوجد ملف PDF لعرض السعر هذا بعد. أصدره أولًا.",
   "quote_basics": "الأساسيات",
   "quote_language": "لغة المستند",
   "quote_language_hint": "تُضاف الهندية والعربية بعد التحقق من نموذج PDF.",
@@ -1264,5 +1264,10 @@
   "rate_holds_decided": "قرارات حديثة بشأن أسعار الصرف",
   "rate_hold_change_from": "{change} مقارنة بـ {rate}، السعر قبل نحو يوم",
   "rate_holds_show_all": "عرض الكل",
-  "rate_credit": "الأسعار من Exchange Rate API"
+  "rate_credit": "الأسعار من Exchange Rate API",
+  "error_incomplete": "ينقص عرض السعر تفاصيل يحتاجها قبل إصداره، مثل عنوان العميل أو بريده الإلكتروني، أو بيانات شركتك.",
+  "error_unsupported_characters": "بعض الأحرف لا يمكن طباعتها في ملف PDF. احذف الرموز أو الوجوه التعبيرية وحاول مرة أخرى.",
+  "error_not_available": "هذا غير متاح بعد.",
+  "quote_issued_done": "صدر عرض السعر",
+  "quote_link_unavailable": "روابط العرض غير متاحة بعد."
 }

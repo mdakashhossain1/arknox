@@ -24,7 +24,7 @@ use crate::{
     dtos::sales::{
         OpenedResponse, QuotationActivityResponse, QuotationCounts, QuotationPage,
         QuotationResponse, QuotationSummaryResponse, QuoteTotalsResponse, QuoteVersionResponse,
-        TaxLineResponse,
+        SalesDefaultsResponse, SellerResponse, TaxLineResponse,
     },
     files::{self, Kind},
     models::{
@@ -589,6 +589,30 @@ async fn next_number(txn: &DatabaseTransaction) -> Result<i32> {
     })?
     .map(|row| row.last)
     .ok_or_else(|| Error::Message("quotation_counter is empty".to_owned()))
+}
+
+/// What the builder starts from: billing's tax rate, where the company is, its default terms
+/// and its name.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn defaults<C: ConnectionTrait>(db: &C) -> Result<SalesDefaultsResponse> {
+    let rate = billing_settings::Model::get(db).await?.tax_rate_bp;
+    let company = company::profile(db).await?;
+    Ok(SalesDefaultsResponse {
+        tax_rate: rate,
+        seller: SellerResponse {
+            country: company.country.clone(),
+            state: company.region.clone(),
+        },
+        terms: company.default_terms.clone(),
+        company_name: if company.trade_name.is_empty() {
+            company.legal_name
+        } else {
+            company.trade_name
+        },
+    })
 }
 
 /// The draft as a PDF with the draft stamp; without a draft, the stored PDF of the current

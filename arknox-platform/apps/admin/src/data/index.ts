@@ -6,7 +6,7 @@ import { salesApi } from './salesApi'
 import { staffApi } from './staffApi'
 import type { AdminApi } from './types'
 
-// Staff, the home page, projects, billing, balances, mail settings, clients with their projects and accounts, leads and company are real;
+// Staff, the home page, projects, billing, balances, mail settings, clients with their projects and accounts, leads, quotations and company are real;
 // the rest is still sample data.
 export const api: AdminApi = { ...mockApi, ...billingApi, ...staffApi, ...mailApi, ...salesApi, ...accountsApi }
 export { onSessionLost } from './staffApi'

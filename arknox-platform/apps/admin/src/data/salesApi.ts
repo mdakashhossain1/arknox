@@ -1,15 +1,39 @@
-import type { ClientSummary, Company, Registration, SalesApi, SalesClient, Uploading } from './sales'
+import type { ClientSummary, Company, Quotation, Registration, SalesApi, SalesClient, Uploading } from './sales'
 import { ApiError, errorCodes, type BankTransfer, type Page, type ProjectApi } from './types'
 
-// Clients, leads, company settings and the bank account come from the API. Quotations stay on
-// sample data until the quotation backend exists, so they cannot use real clients or leads yet.
+// Clients, leads, quotations, company settings and the bank account come from the API. Sending,
+// view links and acceptance are later steps; until then they answer `not_available`.
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
+type Failure = { error?: string; errors?: { reference?: string; missing?: string[]; characters?: string[] } }
+
+/** The API's names for a few codes the screens know by another name. */
+const renamed: Record<string, string> = { pdf_failed: 'build_failed', pdf_busy: 'build_failed', over_total: 'over_schedule' }
+
 function failure(status: number, data: unknown): ApiError {
-  const code = errorCodes.find((known) => known === (data as { error?: string } | undefined)?.error)
-  if (code) return new ApiError(code)
+  const body = data as Failure | undefined
+  const name = body?.error && (renamed[body.error] ?? body.error)
+  const code = errorCodes.find((known) => known === name)
+  const detail = body?.errors?.reference ?? body?.errors?.missing?.join(', ') ?? body?.errors?.characters?.join(' ')
+  if (code) return new ApiError(code, detail)
   return new ApiError(status === 413 ? 'file_too_large' : 'network')
+}
+
+/** A PDF as an object URL, for showing it in the page. */
+async function pdf(path: string): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1/admin${path}`, { method: 'POST' })
+  } catch {
+    throw new ApiError('network')
+  }
+  if (!response.ok) throw failure(response.status, await response.json().catch(() => undefined))
+  return URL.createObjectURL(await response.blob())
+}
+
+const notYet = async (): Promise<never> => {
+  throw new ApiError('not_available')
 }
 
 async function request<T>(method: Method, path: string, body?: object): Promise<T> {
@@ -89,10 +113,25 @@ type SalesPart = Pick<
   | 'saveSignature'
   | 'saveDefaultTerms'
   | 'saveBankOnDocuments'
+  | 'salesDefaults'
+  | 'quotations'
+  | 'quotation'
+  | 'saveQuotation'
+  | 'duplicateQuotation'
+  | 'newVersion'
+  | 'issueQuotation'
+  | 'withdrawQuotation'
+  | 'buildPreview'
+  | 'sendQuotation'
+  | 'resendQuotation'
+  | 'revokeViewLink'
+  | 'createViewLink'
+  | 'recordAcceptance'
 > &
   Pick<ProjectApi, 'saveBankTransfer'>
 
 const lead = (pid: string) => `/leads/${encodeURIComponent(pid)}`
+const quotation = (pid: string, rest = '') => `/quotations/${encodeURIComponent(pid)}${rest}`
 
 export const salesApi: SalesPart = {
   leads: (input) =>
@@ -150,6 +189,35 @@ export const salesApi: SalesPart = {
     }
     return (await request<{ pid: string }>('POST', '/clients', input)).pid
   },
+
+  salesDefaults: () => request('GET', '/quotations/defaults'),
+  quotations: (input) =>
+    request(
+      'GET',
+      `/quotations?${query({
+        // A client's page lists all of that client's quotations.
+        view: input.clientPid ? undefined : input.view,
+        client: input.clientPid,
+        q: input.search.trim(),
+        page: input.page,
+        pageSize: input.pageSize,
+      })}`,
+    ),
+  quotation: (pid) => request('GET', quotation(pid)),
+  saveQuotation: ({ pid, revision, leadPid, document }) =>
+    pid
+      ? request<Quotation>('PUT', quotation(pid, '/draft'), { revision, document })
+      : request<Quotation>('POST', '/quotations', { leadPid, document }),
+  duplicateQuotation: async (pid) => (await request<{ pid: string }>('POST', quotation(pid, '/duplicate'), {})).pid,
+  newVersion: (pid) => done(request('POST', quotation(pid, '/versions'), {})),
+  issueQuotation: (pid) => request('POST', quotation(pid, '/issue'), {}),
+  withdrawQuotation: (pid) => done(request('POST', quotation(pid, '/withdraw'), {})),
+  buildPreview: (pid) => pdf(quotation(pid, '/preview')),
+  sendQuotation: notYet,
+  resendQuotation: notYet,
+  revokeViewLink: notYet,
+  createViewLink: notYet,
+  recordAcceptance: notYet,
 
   company: () => request<Company>('GET', '/settings/company'),
   saveCompanyDetails: (details, code) => done(request('PUT', '/settings/company', { details, code })),

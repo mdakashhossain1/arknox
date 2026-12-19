@@ -126,9 +126,9 @@ export type QuoteDocument = {
 }
 
 export type TaxLine = { kind: 'cgst' | 'sgst' | 'igst'; rate: number; amount: number }
-export type QuoteTotals = { subtotal: number; discount: number; taxable: number; taxes: TaxLine[]; tax: number; total: number }
+export type QuoteTotals = { subtotal: number; discount: number; taxable: number; taxes: TaxLine[]; tax: number; total: number; sampleTax?: boolean }
 
-export type QuoteVersion = { version: number; issuedAt: string; document: QuoteDocument; totals: QuoteTotals }
+export type QuoteVersion = { version: number; issuedAt: string; document: QuoteDocument; totals: QuoteTotals; pdfUrl?: string }
 
 export const quotationStatuses = ['draft', 'sent', 'viewed', 'accepted', 'expired', 'withdrawn'] as const
 export type QuotationStatus = (typeof quotationStatuses)[number]
@@ -294,7 +294,8 @@ export interface SalesApi {
   revokeViewLink(pid: string): Promise<void>
   createViewLink(pid: string): Promise<Quotation>
   withdrawQuotation(pid: string): Promise<void>
-  buildPreview(pid: string, version?: number): Promise<void>
+  /** The PDF as an object URL to show; empty when there is no PDF to show (sample data). */
+  buildPreview(pid: string): Promise<string>
   recordAcceptance(pid: string, input: AcceptanceInput): Promise<string>
 
   company(): Promise<Company>

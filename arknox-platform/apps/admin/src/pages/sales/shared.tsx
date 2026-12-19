@@ -59,6 +59,15 @@ export function copyText(text: string, done: string = m.copied()) {
 
 export const downloadUnavailable = () => void toastManager.add({ type: 'info', title: m.quote_pdf_unavailable() })
 
+/** Downloads an issued version's PDF; without one, says there is none yet. */
+export function downloadPdf(url?: string) {
+  if (!url) return downloadUnavailable()
+  const link = document.createElement('a')
+  link.href = url
+  link.rel = 'noopener'
+  link.click()
+}
+
 export function useQuotationActions(reload: () => void) {
   const navigate = useNavigate()
   const [action, setAction] = useState<Action>()
@@ -79,10 +88,11 @@ export function useQuotationActions(reload: () => void) {
       description: m.quote_issue_description(),
       submitLabel: m.quote_issue_copy(),
       reason: false,
-      done: m.quote_link_copied(),
+      done: m.quote_issued_done(),
       run: async () => {
         const quote = await api.issueQuotation(pid)
-        await navigator.clipboard.writeText(quote.link!.url)
+        if (quote.link) await copyText(quote.link.url, m.quote_link_copied())
+        else toastManager.add({ type: 'info', title: m.quote_link_unavailable() })
         reload()
       },
     })

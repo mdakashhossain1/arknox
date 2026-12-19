@@ -61,6 +61,11 @@ async fn list(
 }
 
 #[debug_handler(state = AppContext)]
+async fn defaults(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+    format::json(quotations::defaults(&ctx.db).await?)
+}
+
+#[debug_handler(state = AppContext)]
 async fn show(
     _current: CurrentStaff,
     State(ctx): State<AppContext>,
@@ -228,6 +233,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
             "/",
             long((SAVE_LIMIT, "invalid_request"), get(list).post(create)),
         )
+        .add("/defaults", billing(get(defaults)))
         .add("/{pid}", billing(get(show).delete(remove)))
         .add(
             "/{pid}/draft",

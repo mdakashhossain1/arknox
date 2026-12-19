@@ -666,3 +666,20 @@ above, or settles what it left open:
   takes `q`, `client` and `pageSize`; `stale` carries no "changed by"; the builder sends
   `tax: "auto"`; an issued version previews through its `pdfUrl`.
 - Tests use `tests/fixtures/fake-tectonic`, which copies the LaTeX source into the "PDF".
+
+## Quotation screens, step 8 (2026-12-19)
+
+The admin quotation list, quotation page, builder, lead page and PDF preview read and write
+the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves them.
+
+- `GET /quotations/defaults` gives the builder billing's tax rate, the company's country and
+  state, its default terms and its name.
+- The preview shows the PDF in the dialog; download and open use it. An issued version
+  downloads from its `pdfUrl`.
+- The tax menu offers only "Automatic" until the CA answers.
+- Sending, resending, view links and recording an acceptance answer `not_available` until
+  steps 9 to 11; "Issue and copy link" issues and says links are not available yet.
+- The API's `pdf_failed` and `pdf_busy` show as `build_failed` (with the reference), and
+  `over_total` as `over_schedule`; `incomplete` has its own message.
+- Hindi and Arabic stay off the builder's language menu until the user decides; their labels
+  have not had a native speaker's check.

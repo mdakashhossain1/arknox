@@ -579,3 +579,21 @@ pub struct QuotationSave {
     pub revision: Option<i32>,
     pub document: QuoteDocument,
 }
+
+#[derive(Debug, Serialize, TS)]
+pub struct SellerResponse {
+    pub country: String,
+    pub state: String,
+}
+
+/// What the quotation builder starts from.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SalesDefaultsResponse {
+    /// Basis points.
+    pub tax_rate: i32,
+    pub seller: SellerResponse,
+    /// Rich text.
+    pub terms: String,
+    pub company_name: String,
+}
