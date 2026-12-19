@@ -543,6 +543,8 @@ Approved on 2026-12-19:
   shows the logo uploaded in Settings > Company, or else the ArKnox invoice logo of the legacy
   app (`assets/images/invoice-logo.png` on the `arknox-legacy` branch). Quotation work from
   step 7 on may start.
+- Hindi and Arabic are offered as document languages in the builder (user, 2026-12-19), with
+  the labels as written; no native speaker has checked them yet.
 
 
 ## Built so far (2026-12-19)
@@ -681,5 +683,5 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
   steps 9 to 11; "Issue and copy link" issues and says links are not available yet.
 - The API's `pdf_failed` and `pdf_busy` show as `build_failed` (with the reference), and
   `over_total` as `over_schedule`; `incomplete` has its own message.
-- Hindi and Arabic stay off the builder's language menu until the user decides; their labels
-  have not had a native speaker's check.
+- The builder's language menu offers English, Hindi and Arabic (decided 2026-12-19); the Hindi
+  and Arabic labels have not had a native speaker's check.

@@ -997,7 +997,7 @@
   "quote_pdf_unavailable": "لا يوجد ملف PDF لعرض السعر هذا بعد. أصدره أولًا.",
   "quote_basics": "الأساسيات",
   "quote_language": "لغة المستند",
-  "quote_language_hint": "تُضاف الهندية والعربية بعد التحقق من نموذج PDF.",
+  "quote_language_hint": "تظهر عناوين PDF وتسمياته بهذه اللغة، ويبقى ما تكتبه كما هو.",
   "quote_items": "البنود",
   "quote_add_item": "إضافة بند",
   "quote_item": "البند",

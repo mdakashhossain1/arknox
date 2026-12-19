@@ -35,6 +35,7 @@ import {
 } from '../../data'
 import { minorUnits, today } from '../../data/projectMath'
 import { addDays, quoteTotals, stageAmounts, taxKind } from '../../data/salesMath'
+import { documentLanguages } from '../../languages'
 import { formatCountry, formatDueDate, formatList, formatMoney, formatRate, formatState } from '../../format'
 import { blockLabel, errorText, taxLineLabel, taxModeLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
@@ -351,7 +352,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                     label={m.quote_language()}
                     value={document.language}
                     onValueChange={(language) => set({ language })}
-                    items={[{ value: 'en', label: new Intl.DisplayNames('en', { type: 'language' }).of('en') }]}
+                    items={documentLanguages}
                   />
                   <p className="text-muted-foreground text-xs">{m.quote_language_hint()}</p>
                 </div>
