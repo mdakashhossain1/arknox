@@ -16,6 +16,7 @@ import { NotFound } from '../NotFound'
 import { Balances } from './Balances'
 import { Due } from './Due'
 import { History } from './History'
+import { RateHolds } from './RateHolds'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
 
@@ -38,6 +39,7 @@ function Page() {
   const billing = useLoad(api.billing, 'billing')
   const hosting = useLoad(api.hostingTransfers, 'hosting-transfers')
   const deposits = useLoad(api.balanceDeposits, 'balance-deposits')
+  const holds = useLoad(api.rateHolds, 'rate-holds')
   const { data } = billing
   const error = billing.error ?? hosting.error ?? deposits.error
   const transfers = data && hosting.data && deposits.data && transferItems(data.transfers, hosting.data, deposits.data)
@@ -45,10 +47,13 @@ function Page() {
     billing.reload()
     hosting.reload()
     deposits.reload()
+    holds.reload()
   }
   const count = {
     due: data?.due.filter((item) => item.overdue).length,
-    approvals: transfers?.filter((item) => item.status === 'pending').length,
+    approvals:
+      transfers &&
+      transfers.filter((item) => item.status === 'pending').length + (holds.data?.filter((hold) => hold.status === 'pending').length ?? 0),
     balances: undefined,
     history: undefined,
   }
@@ -80,7 +85,16 @@ function Page() {
             ) : value === 'due' ? (
               <Due items={data.due} />
             ) : value === 'approvals' ? (
-              <Transfers transfers={transfers} reload={reload} />
+              <div className="flex flex-col gap-8">
+                {holds.error ? (
+                  <LoadFailure error={holds.error} onRetry={holds.reload} />
+                ) : holds.data ? (
+                  <RateHolds holds={holds.data} reload={holds.reload} />
+                ) : (
+                  <Skeleton className="h-40 rounded-2xl" />
+                )}
+                <Transfers transfers={transfers} reload={reload} />
+              </div>
             ) : value === 'balances' ? (
               <Balances />
             ) : (

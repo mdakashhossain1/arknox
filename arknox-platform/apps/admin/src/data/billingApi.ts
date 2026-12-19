@@ -1,7 +1,17 @@
 import type { BalanceApi, BalanceSummary, ClientBalance } from './balance'
 import type { SalesApi } from './sales'
 import { request } from './staffApi'
-import { ApiError, type BillingOverview, type Client, type Project, type ProjectApi, type ProjectPage, type ProjectSummary } from './types'
+import {
+  ApiError,
+  type BillingOverview,
+  type Client,
+  type Project,
+  type ProjectApi,
+  type ProjectPage,
+  type ProjectSummary,
+  type RateHold,
+  type RateHoldApi,
+} from './types'
 
 // Projects, billing, balances and a client's projects on the real API (billing-backend.md). Remind, resend, bank
 // transfer approval and deposits have no endpoint yet; their screens hide them.
@@ -12,7 +22,7 @@ const instalment = (pid: string, instalmentPid: string) => `${project(pid)}/inst
 const done = async (call: Promise<unknown>) => void (await call)
 const notYet = () => Promise.reject(new ApiError('not_found'))
 
-export const billingApi: ProjectApi & BalanceApi & Pick<SalesApi, 'clientProjects'> = {
+export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 'clientProjects'> = {
   billing: async () => {
     const overview = await request<BillingOverview>('GET', '/billing')
     // Bank transfer approvals are not built yet, so none is ever listed.
@@ -57,4 +67,8 @@ export const billingApi: ProjectApi & BalanceApi & Pick<SalesApi, 'clientProject
   balanceDeposits: async () => [],
   decideDeposit: notYet,
   changeBalance: (clientPid, change, key) => done(request('POST', `/balances/${enc(clientPid)}/changes`, change, key)),
+
+  rateHolds: () => request<RateHold[]>('GET', '/exchange-rates/holds'),
+  confirmRateHold: (pid, code) => done(request('POST', `/exchange-rates/holds/${enc(pid)}/confirm`, { code })),
+  rejectRateHold: (pid, reason, code) => done(request('POST', `/exchange-rates/holds/${enc(pid)}/reject`, { reason, code })),
 }
