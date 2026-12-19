@@ -208,6 +208,20 @@ There is no offline or bank-transfer flow and no receipt for hosting.
   Each payment stores the USD amount, the rate with its source and time, the tax and the
   amount charged.
 
+## Decided by the user (2026-12-19)
+
+Approved, but work on Hosting stays paused until the user attaches the `arknox-monitor`
+repository to the project.
+
+- A client can have many hosted sites (answers question 8).
+- The company's own site is not in the hosting list (question 10).
+- No cost probe or estimator for now (question 11).
+- Payments made outside the gateways are imported where a record exists (question 9).
+- Payment starts with bank transfer (question 7).
+- Migration cutoff: the first day of the month after launch.
+- Tax is not settled: GST and tax outside India wait for the user's CA (question 6). The tax
+  steps above stay a proposal until then.
+
 ## What the monitor does (read from the package, commit 8aae210)
 
 - `GET invoices` lists past months only; `GET invoice` for the current month returns
@@ -240,7 +254,8 @@ There is no offline or bank-transfer flow and no receipt for hosting.
   negative or non-finite values, hold amounts far from the site's history for staff review, and
   store the amount when a payment starts.
 - Only our payment records count as money received. A remote `paid` month without a record is
-  a mismatch for staff, except months before the migration cutoff (date not set yet).
+  a mismatch for staff, except months before the migration cutoff (the first day of the month
+  after launch, decided 2026-12-19).
 - Monitor calls: HTTPS on an allowed port, no redirects, private and metadata addresses blocked
   after DNS resolution, connection made to the checked address, timeouts and a size limit.
 - A stored token is never sent to a different origin. It is encrypted, never returned or logged.

@@ -45,11 +45,19 @@ A draft grouping of what exists today. The user decides what is kept, merged or 
 - UI: Tailwind with shadcn/ui; the panel uses coss ui components (2026-12-12).
 - Wireframes are text drawings; the look is judged on the real screen (2026-12-12).
 - Languages: English, Hindi and Arabic ship first (2026-12-12), with Paraglide JS.
+- First module to finish: Sales quotations, from lead to quotation to project to payment
+  (2026-12-19). Work on it starts once the user approves the quotation PDF sample.
+- Payments: India first. An international gateway is a later, separate decision (2026-12-19).
+- Hindi and Arabic text gets a check by a native reader before launch (2026-12-19).
+- Migration cutoff from the old system: the first day of the month after launch (2026-12-19).
+- Tax rules are not settled (2026-12-19): GST and tax outside India wait for the user's CA.
+  Treat every tax rule in the specs as a proposal until the user confirms it.
+- Merging into `main` is the user's call, after their own browser check (2026-12-19).
 
 ## Open
 
 - Emails and API error responses are English only; the API should return error codes.
-- Hindi and Arabic text needs a check by a native reader before launch.
-- Payments and tax outside India: Razorpay, Cashfree and GST rules do not cover it.
-- The panel screens need an approved text wireframe before the rebuild.
-- Which module comes first.
+- Tax: GST and tax outside India, pending the user's CA.
+- International payment gateway (India first; see Decisions).
+- The panel screens need an approved text wireframe before the rebuild. New screens' text
+  wireframes are shown to the user and approved one by one.
