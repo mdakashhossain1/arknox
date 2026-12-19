@@ -3,7 +3,7 @@
 //! Template markup is `&'static str`, so a value can never be pasted into it; every value
 //! goes through [`Document::text`], which escapes it and picks the font for each script.
 
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt::Write as _};
 
 /// Characters no font in the document covers. `XeTeX` would drop them silently.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +217,38 @@ impl Document {
     /// Template markup, written as it is.
     pub fn markup(&mut self, markup: &'static str) -> &mut Self {
         self.out.push_str(markup);
+        self
+    }
+
+    /// A link target, for `\\href{...}`. Everything outside a short safe set is
+    /// percent-encoded, so it can neither end the argument nor run a command; `%` and `#`
+    /// keep their meaning.
+    pub fn url(&mut self, url: &str) -> &mut Self {
+        for byte in url.bytes() {
+            match byte {
+                b'%' => self.out.push_str("\\%"),
+                b'#' => self.out.push_str("\\#"),
+                b'&' => self.out.push_str("\\&"),
+                b'A'..=b'Z'
+                | b'a'..=b'z'
+                | b'0'..=b'9'
+                | b'-'
+                | b'.'
+                | b'_'
+                | b':'
+                | b'/'
+                | b'?'
+                | b'='
+                | b'@'
+                | b'+'
+                | b','
+                | b';' => self.out.push(char::from(byte)),
+                // `\\%`, so the byte survives inside another command's argument too.
+                _ => {
+                    let _ = write!(self.out, "\\%{byte:02X}");
+                }
+            }
+        }
         self
     }
 

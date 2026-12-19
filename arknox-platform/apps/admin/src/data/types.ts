@@ -69,6 +69,8 @@ export const auditActions = [
   'lead_created',
   'lead_updated',
   'lead_file_changed',
+  'quotation_issued',
+  'quotation_withdrawn',
   'auto_pay_changed',
   'balance_deducted',
   'balance_deposited',

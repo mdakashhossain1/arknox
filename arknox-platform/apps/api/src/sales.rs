@@ -1,4 +1,7 @@
-//! The sales service: leads now, quotations next. It calls billing and the platform core
-//! only through functions and never reads billing tables.
+//! The sales service: leads and quotations. It calls billing and the platform core only
+//! through functions and never reads billing tables.
 
+pub mod content;
 pub mod leads;
+pub mod quotations;
+pub mod render;

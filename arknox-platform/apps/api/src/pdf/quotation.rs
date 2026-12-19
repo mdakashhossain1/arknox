@@ -1,6 +1,6 @@
 //! The quotation document in the house style of the packages file.
 //!
-//! Title box, ruled grid tables with a repeated header, a terms box and centred page
+//! Logo and title box, ruled grid tables with a repeated header, terms and centred page
 //! numbers. Totals are worked out by the caller; this only lays them out.
 
 use chrono::NaiveDate;
@@ -8,11 +8,11 @@ use chrono::NaiveDate;
 use super::{
     labels::{Labels, Language},
     latex::Document,
-    PREAMBLE,
+    rich, PREAMBLE,
 };
 use crate::money;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Party {
     pub name: String,
     /// Address and contact lines, as entered.
@@ -20,27 +20,84 @@ pub struct Party {
     pub tax_id: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unit {
+    Fixed,
+    Hour,
+    Day,
+    Month,
+}
+
 #[derive(Debug, Clone)]
 pub struct Line {
-    pub description: String,
-    /// Thousandths: 1500 is 1.5.
-    pub quantity_milli: i64,
+    pub name: String,
+    /// Plain text under the name.
+    pub details: String,
+    /// The service code, printed when set.
+    pub sac: String,
+    /// Hundredths: 150 is 1.5.
+    pub quantity: i64,
+    pub unit: Unit,
     pub unit_price: i64,
     pub amount: i64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaxKind {
+    Cgst,
+    Sgst,
+    Igst,
+}
+
+impl TaxKind {
+    /// Tax names are codes and stay the same in every language.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Cgst => "CGST",
+            Self::Sgst => "SGST",
+            Self::Igst => "IGST",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Tax {
-    /// As printed, for example `CGST`.
-    pub name: String,
+    pub kind: TaxKind,
     pub rate_bp: i32,
     pub amount: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Due {
+    Acceptance,
+    Milestone,
+    On(NaiveDate),
 }
 
 #[derive(Debug, Clone)]
 pub struct Stage {
     pub name: String,
+    pub due: Due,
+    /// Before tax.
     pub amount: i64,
+    /// As billing will charge it with the stage.
+    pub tax: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct Section {
+    pub heading: String,
+    /// Rich text from the editor.
+    pub body: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Signature {
+    pub name: String,
+    pub role: String,
+    /// The image's name in the compile folder.
+    pub image: Option<&'static str>,
 }
 
 #[derive(Debug, Clone)]
@@ -53,6 +110,8 @@ pub struct Quotation {
     pub valid_until: NaiveDate,
     pub subject: String,
     pub currency: String,
+    /// The logo's name in the compile folder.
+    pub logo: Option<&'static str>,
     pub company: Party,
     pub client: Party,
     pub lines: Vec<Line>,
@@ -63,47 +122,47 @@ pub struct Quotation {
     pub sample_tax: bool,
     pub total: i64,
     pub stages: Vec<Stage>,
-    pub terms: Vec<String>,
+    pub sections: Vec<Section>,
+    /// Rich text.
+    pub terms: String,
     pub bank: Vec<String>,
     pub registrations: Vec<String>,
+    pub signature: Option<Signature>,
     /// Extra pages repeating the totals with these languages' labels.
     pub preview: Vec<Language>,
 }
 
-fn quantity(milli: i64) -> String {
-    let sign = if milli < 0 { "-" } else { "" };
-    let absolute = milli.unsigned_abs();
-    let fraction = absolute % 1000;
-    if fraction == 0 {
-        format!("{sign}{}", absolute / 1000)
-    } else {
-        let fraction = format!("{fraction:03}");
-        format!(
-            "{sign}{}.{}",
-            absolute / 1000,
-            fraction.trim_end_matches('0')
-        )
-    }
-}
-
-fn rate(rate_bp: i32) -> String {
-    let sign = if rate_bp < 0 { "-" } else { "" };
-    let absolute = rate_bp.unsigned_abs();
+fn quantity(hundredths: i64) -> String {
+    let sign = if hundredths < 0 { "-" } else { "" };
+    let absolute = hundredths.unsigned_abs();
     let fraction = absolute % 100;
     if fraction == 0 {
-        format!("{sign}{}%", absolute / 100)
+        format!("{sign}{}", absolute / 100)
     } else {
         let fraction = format!("{fraction:02}");
         format!(
-            "{sign}{}.{}%",
+            "{sign}{}.{}",
             absolute / 100,
             fraction.trim_end_matches('0')
         )
     }
 }
 
+fn rate(rate_bp: i32) -> String {
+    format!("{}%", quantity(i64::from(rate_bp)))
+}
+
 fn date(value: NaiveDate) -> String {
     value.format("%Y-%m-%d").to_string()
+}
+
+const fn unit_label(labels: &Labels, unit: Unit) -> &String {
+    match unit {
+        Unit::Fixed => &labels.unit_fixed,
+        Unit::Hour => &labels.unit_hour,
+        Unit::Day => &labels.unit_day,
+        Unit::Month => &labels.unit_month,
+    }
 }
 
 impl Quotation {
@@ -121,6 +180,15 @@ impl Quotation {
             || format!("{} {grouped}", self.currency),
             |symbol| format!("{symbol}{grouped}"),
         )
+    }
+
+    fn tax_name(&self, labels: &Labels, tax: &Tax) -> String {
+        let name = format!("{} {}", tax.kind.code(), rate(tax.rate_bp));
+        if self.sample_tax {
+            format!("{name} ({})", labels.sample)
+        } else {
+            name
+        }
     }
 
     /// The whole LaTeX source.
@@ -143,6 +211,7 @@ impl Quotation {
         self.items(&mut doc, labels);
         self.totals(&mut doc, labels);
         self.schedule(&mut doc, labels);
+        self.sections(&mut doc);
         self.terms(&mut doc, labels);
         self.footer(&mut doc, labels);
         if self.language.rtl() {
@@ -156,9 +225,21 @@ impl Quotation {
     }
 
     fn header(&self, doc: &mut Document, labels: &Labels) {
-        doc.markup("\\begin{minipage}[t]{0.56\\textwidth}\\vspace{0pt}{\\LARGE\\bfseries\\color{ArknoxBrand}")
-            .text(&self.company.name)
-            .markup("}\\par\\vspace{2pt}{\\small\\color{ArknoxMuted}");
+        doc.markup("\\begin{minipage}[t]{0.56\\textwidth}\\vspace{0pt}");
+        match self.logo {
+            Some("logo.jpg") => {
+                doc.markup("\\includegraphics[height=20mm,width=\\linewidth,keepaspectratio]{logo.jpg}\\par\\vspace{3pt}");
+            }
+            Some(_) => {
+                doc.markup("\\includegraphics[height=20mm,width=\\linewidth,keepaspectratio]{logo.png}\\par\\vspace{3pt}");
+            }
+            None => {
+                doc.markup("{\\LARGE\\bfseries\\color{ArknoxBrand}")
+                    .text(&self.company.name)
+                    .markup("}\\par\\vspace{2pt}");
+            }
+        }
+        doc.markup("{\\small\\color{ArknoxMuted}");
         let registrations = self
             .registrations
             .iter()
@@ -196,10 +277,10 @@ impl Quotation {
 
     fn party(doc: &mut Document, labels: &Labels, party: &Party) {
         doc.markup("\\textbf{").text(&party.name).markup("}");
-        for line in &party.lines {
+        for line in party.lines.iter().filter(|line| !line.trim().is_empty()) {
             doc.markup("\\leavevmode\\newline{}").text(line);
         }
-        if let Some(tax_id) = &party.tax_id {
+        if let Some(tax_id) = party.tax_id.as_ref().filter(|id| !id.is_empty()) {
             doc.markup("\\leavevmode\\newline{}")
                 .text(&labels.tax_id)
                 .markup(": ")
@@ -216,16 +297,19 @@ impl Quotation {
         Self::party(doc, labels, &self.company);
         doc.markup(" & ");
         Self::party(doc, labels, &self.client);
-        doc.markup("\\\\\\hline\n\\end{longtable}\\vspace{-6pt}\n\\textbf{")
-            .text(&labels.subject)
-            .markup(":} ")
-            .text(&self.subject)
-            .markup("\\par\n");
+        doc.markup("\\\\\\hline\n\\end{longtable}\\vspace{-6pt}\n");
+        if !self.subject.is_empty() {
+            doc.markup("\\textbf{")
+                .text(&labels.subject)
+                .markup(":} ")
+                .text(&self.subject)
+                .markup("\\par\n");
+        }
     }
 
     fn items(&self, doc: &mut Document, labels: &Labels) {
         doc.markup(
-            "\\begin{longtable}{|r|L{0.46\\textwidth}|r|r|r|}\\hline\n\\rowcolor{ArknoxShade}",
+            "\\begin{longtable}{|r|L{0.40\\textwidth}|r|L{0.08\\textwidth}|r|r|}\\hline\n\\rowcolor{ArknoxShade}",
         );
         Self::item_header(doc, labels);
         doc.markup("\\endfirsthead\n\\hline\\rowcolor{ArknoxShade}");
@@ -233,10 +317,25 @@ impl Quotation {
         doc.markup("\\endhead\n");
         for (index, line) in self.lines.iter().enumerate() {
             doc.text(&(index + 1).to_string())
+                .markup(" & \\textbf{")
+                .text(&line.name)
+                .markup("}");
+            if !line.details.trim().is_empty() {
+                doc.markup("\\leavevmode\\newline{}{\\small ")
+                    .text(&line.details)
+                    .markup("}");
+            }
+            if !line.sac.is_empty() {
+                doc.markup("\\leavevmode\\newline{}{\\small\\color{ArknoxMuted}")
+                    .text(&labels.sac)
+                    .markup(" ")
+                    .text(&line.sac)
+                    .markup("}");
+            }
+            doc.markup(" & ")
+                .text(&quantity(line.quantity))
                 .markup(" & ")
-                .text(&line.description)
-                .markup(" & ")
-                .text(&quantity(line.quantity_milli))
+                .text(unit_label(labels, line.unit))
                 .markup(" & ")
                 .text(&money::grouped(line.unit_price, &self.currency))
                 .markup(" & ")
@@ -253,6 +352,8 @@ impl Quotation {
             .text(&labels.description)
             .markup("} & \\textbf{")
             .text(&labels.quantity)
+            .markup("} & \\textbf{")
+            .text(&labels.unit)
             .markup("} & \\textbf{")
             .text(&labels.unit_price)
             .markup("} & \\textbf{")
@@ -273,11 +374,7 @@ impl Quotation {
                 .markup("\\\\\\hline\n");
         }
         for tax in &self.taxes {
-            let mut name = format!("{} {}", tax.name, rate(tax.rate_bp));
-            if self.sample_tax {
-                name = format!("{name} ({})", labels.sample);
-            }
-            doc.text(&name)
+            doc.text(&self.tax_name(labels, tax))
                 .markup(" & ")
                 .text(&self.money(tax.amount))
                 .markup("\\\\\\hline\n");
@@ -304,40 +401,73 @@ impl Quotation {
         if self.stages.is_empty() {
             return;
         }
+        let tax = if self.sample_tax {
+            format!("{} ({})", labels.tax, labels.sample)
+        } else {
+            labels.tax.clone()
+        };
         doc.markup("\\ArknoxHeading{")
             .text(&labels.payment_schedule)
-            .markup("}\\begin{tabular}{|r|L{0.55\\textwidth}|r|}\\hline\n\\rowcolor{ArknoxShade}\\textbf{")
+            .markup("}\\begin{longtable}{|r|L{0.36\\textwidth}|L{0.17\\textwidth}|r|r|}\\hline\n\\rowcolor{ArknoxShade}\\textbf{")
             .text(&labels.item)
             .markup("} & \\textbf{")
             .text(&labels.stage)
             .markup("} & \\textbf{")
+            .text(&labels.due)
+            .markup("} & \\textbf{")
             .text(&labels.amount)
+            .markup("} & \\textbf{")
+            .text(&tax)
             .markup("}\\\\\\hline\n");
         for (index, stage) in self.stages.iter().enumerate() {
+            let due = match stage.due {
+                Due::Acceptance => labels.due_acceptance.clone(),
+                Due::Milestone => labels.due_milestone.clone(),
+                Due::On(day) => date(day),
+            };
             doc.text(&(index + 1).to_string())
                 .markup(" & ")
                 .text(&stage.name)
                 .markup(" & ")
+                .text(&due)
+                .markup(" & ")
                 .text(&self.money(stage.amount))
+                .markup(" & ")
+                .text(&self.money(stage.tax))
                 .markup("\\\\\\hline\n");
         }
-        doc.markup("\\end{tabular}\\par\n");
+        doc.markup("\\end{longtable}\n");
+        let stage_tax: i64 = self.stages.iter().map(|stage| stage.tax).sum();
+        let tax: i64 = self.taxes.iter().map(|tax| tax.amount).sum();
+        let scheduled: i64 = self.stages.iter().map(|stage| stage.amount).sum();
+        if scheduled == self.subtotal - self.discount && stage_tax != tax {
+            doc.markup("{\\small\\color{ArknoxMuted}")
+                .text(&labels.stage_tax_note)
+                .markup("}\\par\n");
+        }
+    }
+
+    fn sections(&self, doc: &mut Document) {
+        for section in &self.sections {
+            doc.markup("\\ArknoxHeading{")
+                .text(&section.heading)
+                .markup("}");
+            rich::write(doc, &section.body);
+        }
     }
 
     /// Not boxed: a box cannot break across pages, and long terms must not be cut off.
     fn terms(&self, doc: &mut Document, labels: &Labels) {
-        if self.terms.is_empty() {
+        if self.terms.trim().is_empty() {
             return;
         }
         doc.markup(
             "\\vspace{6pt}{\\color{ArknoxRule}\\hrule}\\vspace{4pt}{\\bfseries\\color{ArknoxBrand}",
         )
         .text(&labels.terms)
-        .markup("}\\begin{enumerate}[label=\\arabic*.,topsep=4pt,itemsep=2pt]\n");
-        for term in &self.terms {
-            doc.markup("\\item ").text(term).markup("\n");
-        }
-        doc.markup("\\end{enumerate}\\vspace{4pt}{\\color{ArknoxRule}\\hrule}\\par\n");
+        .markup("}\\par\n");
+        rich::write(doc, &self.terms);
+        doc.markup("\\vspace{4pt}{\\color{ArknoxRule}\\hrule}\\par\n");
     }
 
     fn footer(&self, doc: &mut Document, labels: &Labels) {
@@ -352,9 +482,32 @@ impl Quotation {
             .text(&labels.for_company)
             .markup(" \\textbf{")
             .text(&self.company.name)
-            .markup("}\\par\\vspace{28pt}\\rule{0.8\\linewidth}{0.4pt}\\par ")
-            .text(&labels.signatory)
-            .markup("\\end{minipage}\\par\n");
+            .markup("}\\par");
+        match self
+            .signature
+            .as_ref()
+            .and_then(|signature| signature.image)
+        {
+            Some("signature.jpg") => {
+                doc.markup("\\vspace{4pt}\\includegraphics[height=14mm,width=\\linewidth,keepaspectratio]{signature.jpg}\\par");
+            }
+            Some(_) => {
+                doc.markup("\\vspace{4pt}\\includegraphics[height=14mm,width=\\linewidth,keepaspectratio]{signature.png}\\par");
+            }
+            None => {
+                doc.markup("\\vspace{28pt}");
+            }
+        }
+        doc.markup("\\rule{0.8\\linewidth}{0.4pt}\\par ");
+        if let Some(signature) = &self.signature {
+            if !signature.name.is_empty() {
+                doc.text(&signature.name).markup("\\par ");
+            }
+            if !signature.role.is_empty() {
+                doc.text(&signature.role).markup("\\par ");
+            }
+        }
+        doc.text(&labels.signatory).markup("\\end{minipage}\\par\n");
     }
 
     fn preview_page(&self, doc: &mut Document, language: Language) {
@@ -379,7 +532,7 @@ impl Quotation {
         .text(&labels.amount)
         .markup("}\\\\\\hline\n");
         for line in &self.lines {
-            doc.text(&line.description)
+            doc.text(&line.name)
                 .markup(" & ")
                 .text(&self.money(line.amount))
                 .markup("\\\\\\hline\n");
@@ -404,13 +557,13 @@ mod tests {
 
     #[test]
     fn quantities_and_rates_read_naturally() {
-        assert_eq!(quantity(1000), "1");
-        assert_eq!(quantity(1500), "1.5");
-        assert_eq!(quantity(1250), "1.25");
+        assert_eq!(quantity(100), "1");
+        assert_eq!(quantity(150), "1.5");
+        assert_eq!(quantity(125), "1.25");
+        assert_eq!(quantity(-50), "-0.5");
         assert_eq!(rate(900), "9%");
         assert_eq!(rate(1850), "18.5%");
         assert_eq!(rate(1825), "18.25%");
-        assert_eq!(quantity(-500), "-0.5");
         assert_eq!(rate(-150), "-1.5%");
         assert_eq!(rate(5), "0.05%");
     }

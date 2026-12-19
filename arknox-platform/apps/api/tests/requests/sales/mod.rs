@@ -2,6 +2,7 @@ mod access;
 mod clients;
 mod company;
 mod leads;
+mod quotations;
 
 use axum_test::multipart::{MultipartForm, Part};
 

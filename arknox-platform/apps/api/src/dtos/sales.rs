@@ -307,9 +307,7 @@ pub struct LeadResponse {
     pub client: Option<LeadClientResponse>,
     pub requirements: String,
     pub files: Vec<LeadFileResponse>,
-    /// Filled once quotations are built.
-    #[ts(type = "never[]")]
-    pub quotations: Vec<()>,
+    pub quotations: Vec<QuotationSummaryResponse>,
     pub updated_at: String,
 }
 
@@ -349,4 +347,235 @@ pub struct LeadPage {
     #[ts(type = "number")]
     pub total_unfiltered: u64,
     pub counts: LeadCounts,
+}
+
+/// A quotation line as the builder sends it. Quantity has at most two decimals.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteLine {
+    pub pid: String,
+    pub name: String,
+    #[serde(default)]
+    pub sac: String,
+    pub quantity: f64,
+    /// `fixed`, `hour`, `day` or `month`.
+    pub unit: String,
+    /// Minor units of the quotation's currency.
+    #[ts(type = "number")]
+    pub rate: i64,
+    #[serde(default)]
+    pub details: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteStage {
+    pub pid: String,
+    pub title: String,
+    /// `percent` or `amount`.
+    pub basis: String,
+    /// Of the amount before tax, at most two decimals.
+    #[serde(default)]
+    pub percent: f64,
+    #[serde(default)]
+    #[ts(type = "number")]
+    pub amount: i64,
+    /// `acceptance`, `milestone` or `date`.
+    pub due: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteSection {
+    pub pid: String,
+    pub heading: String,
+    /// Rich text.
+    pub body: String,
+}
+
+/// The blocks that may be left off the PDF.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[allow(clippy::struct_excessive_bools)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteShow {
+    pub company: bool,
+    pub certificates: bool,
+    pub bank: bool,
+    pub signature: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteDocument {
+    pub client_pid: String,
+    pub title: String,
+    pub currency: String,
+    /// `YYYY-MM-DD`.
+    pub valid_until: String,
+    /// `en`, `hi` or `ar`.
+    pub language: String,
+    pub lines: Vec<QuoteLine>,
+    #[ts(type = "number")]
+    pub discount: i64,
+    /// Only `auto` until the tax rules are settled.
+    pub tax: String,
+    pub stages: Vec<QuoteStage>,
+    pub sections: Vec<QuoteSection>,
+    /// Rich text.
+    pub terms: String,
+    pub show: QuoteShow,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+pub struct TaxLineResponse {
+    /// `cgst`, `sgst` or `igst`.
+    pub kind: String,
+    /// Basis points.
+    pub rate: i32,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteTotalsResponse {
+    #[ts(type = "number")]
+    pub subtotal: i64,
+    #[ts(type = "number")]
+    pub discount: i64,
+    #[ts(type = "number")]
+    pub taxable: i64,
+    pub taxes: Vec<TaxLineResponse>,
+    #[ts(type = "number")]
+    pub tax: i64,
+    #[ts(type = "number")]
+    pub total: i64,
+    /// The tax rules are not settled yet, so tax figures are a sample.
+    pub sample_tax: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteVersionResponse {
+    pub version: i32,
+    pub issued_at: String,
+    pub document: QuoteDocument,
+    pub totals: QuoteTotalsResponse,
+    /// Where staff download this version's PDF.
+    pub pdf_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationActivityResponse {
+    pub pid: String,
+    pub at: String,
+    /// `numbered` (issued), `withdrawn`; mail, link and acceptance kinds come later.
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub version: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub by: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, TS)]
+pub struct OpenedResponse {
+    #[ts(type = "number")]
+    pub count: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub at: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationResponse {
+    pub pid: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub number: Option<String>,
+    /// `draft`, `sent`, `viewed`, `accepted`, `expired` or `withdrawn`.
+    pub status: String,
+    /// The draft's revision, to send back with the next save; 0 when there is no draft.
+    pub revision: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lead_pid: Option<String>,
+    pub client: ClientResponse,
+    pub versions: Vec<QuoteVersionResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub draft: Option<QuoteDocument>,
+    /// Of the draft when there is one, else of the latest version.
+    pub totals: QuoteTotalsResponse,
+    pub opened: OpenedResponse,
+    pub activity: Vec<QuotationActivityResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationSummaryResponse {
+    pub pid: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub number: Option<String>,
+    pub version: i32,
+    pub client: String,
+    pub client_pid: String,
+    pub title: String,
+    #[ts(type = "number")]
+    pub total: i64,
+    pub currency: String,
+    pub status: String,
+    pub valid_until: String,
+}
+
+#[derive(Debug, Default, Serialize, TS)]
+pub struct QuotationCounts {
+    #[ts(type = "number")]
+    pub draft: i64,
+    #[ts(type = "number")]
+    pub sent: i64,
+    #[ts(type = "number")]
+    pub accepted: i64,
+    #[ts(type = "number")]
+    pub closed: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationPage {
+    pub items: Vec<QuotationSummaryResponse>,
+    #[ts(type = "number")]
+    pub total: u64,
+    #[ts(type = "number")]
+    pub total_unfiltered: u64,
+    pub counts: QuotationCounts,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationQuery {
+    pub view: Option<String>,
+    pub q: Option<String>,
+    pub client: Option<String>,
+    pub page: Option<u32>,
+    pub page_size: Option<u32>,
+}
+
+/// A new quotation, or a change to the draft of one.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationSave {
+    #[serde(default)]
+    pub lead_pid: Option<String>,
+    /// Required for a change: the revision the change was made on.
+    #[serde(default)]
+    pub revision: Option<i32>,
+    pub document: QuoteDocument,
 }

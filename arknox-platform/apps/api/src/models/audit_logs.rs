@@ -92,6 +92,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "exchange_rate_held",
     "exchange_rate_confirmed",
     "exchange_rate_rejected",
+    "quotation_issued",
+    "quotation_withdrawn",
 ];
 
 #[must_use]
