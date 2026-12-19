@@ -174,7 +174,9 @@ async fn staff_draft_save_and_issue_a_quotation() {
         assert!(source.contains("logo.png"));
         assert!(!source.contains("ArknoxStamp{Draft}"));
         // Without a draft, the preview is the stored PDF.
-        let stored = owner.post(&server, &path(&pid, "/preview"), json!({})).await;
+        let stored = owner
+            .post(&server, &path(&pid, "/preview"), json!({}))
+            .await;
         assert_eq!(stored.status, 200);
 
         // Issued: nothing to save until a new version is made.
