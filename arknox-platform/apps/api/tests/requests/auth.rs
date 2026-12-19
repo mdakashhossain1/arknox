@@ -26,7 +26,7 @@ use sea_orm::{
 };
 use serde_json::{json, Value};
 use serial_test::serial;
-use std::time::Instant;
+use std::time::{Duration as StdDuration, Instant};
 
 use super::prepare_data::{register, sign_in, verify_email, PASSWORD};
 
@@ -489,6 +489,11 @@ async fn a_direct_deployment_does_not_trust_a_client_address_header() {
         .await
         .unwrap();
     let request = TestServer::new(boot.router.unwrap()).unwrap();
+    // The limit adds a request every 6 seconds. A real login hashes a password, which in a
+    // debug build on a busy machine is slow enough for twelve of them to outlast that and
+    // reopen the limit. A body the handler refuses at once still spends a token, because the
+    // limit sits in front of the handler, so the twelve requests stay far inside 6 seconds.
+    let started = Instant::now();
     let mut statuses = Vec::new();
     for attempt in 0..12 {
         let address = format!("203.0.113.{attempt}");
@@ -498,12 +503,14 @@ async fn a_direct_deployment_does_not_trust_a_client_address_header() {
             .add_header("x-client-ip-not-configured", address.as_str())
             .add_header("cf-connecting-ip", address.as_str())
             .add_header("x-forwarded-for", address.as_str())
-            .json(&json!({ "email": EMAIL, "password": "wrong-password-here" }))
+            .json(&json!({ "email": EMAIL }))
             .await;
         statuses.push(response.status_code().as_u16());
     }
-    assert_eq!(statuses[..10], [401; 10]);
-    assert_eq!(statuses[10..], [429; 2]);
+    let elapsed = started.elapsed();
+    assert!(elapsed < StdDuration::from_secs(6), "took {elapsed:?}");
+    assert_eq!(statuses[..10], [422; 10], "{statuses:?}");
+    assert_eq!(statuses[10..], [429; 2], "{statuses:?}");
 }
 
 /// Sent mail with the quoted-printable line wrapping undone.
