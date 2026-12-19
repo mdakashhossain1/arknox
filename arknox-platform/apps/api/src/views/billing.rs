@@ -6,6 +6,7 @@ use sea_orm::{FromQueryResult, QueryOrder, Statement, Value};
 use uuid::Uuid;
 
 use crate::{
+    billing::deposits,
     controllers::contains_pattern,
     dtos::{
         billing::{
@@ -24,6 +25,7 @@ use crate::{
         balance_entries, billing_profiles, billing_settings, instalments, organizations,
         payment_allocations, project_payments, projects,
     },
+    settings::Razorpay,
 };
 
 async fn directory<C: ConnectionTrait>(
@@ -204,7 +206,13 @@ pub async fn balance_summaries<C: ConnectionTrait>(db: &C) -> Result<Vec<Balance
 /// # Errors
 ///
 /// On a database error.
-pub async fn wallet<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<WalletResponse> {
+/// `razorpay` is Razorpay's settings while it is on; the wallet then offers it for adding
+/// money in its currencies.
+pub async fn wallet<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+    razorpay: Option<&Razorpay>,
+) -> Result<WalletResponse> {
     let history = balance_entries::Model::history(db, organization_id).await?;
     let paid: Vec<i64> = history
         .iter()
@@ -220,7 +228,12 @@ pub async fn wallet<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<
     Ok(WalletResponse {
         balances: balances(&history),
         auto_pay: auto_pay(db, organization_id).await?,
-        gateways: Vec::new(),
+        gateways: razorpay
+            .map(|_| vec![deposits::RAZORPAY.to_owned()])
+            .unwrap_or_default(),
+        gateway_currencies: razorpay
+            .map(|settings| settings.currencies().collect())
+            .unwrap_or_default(),
         international: false,
         deposits: Vec::new(),
         billing_day: billing_settings::Model::today(db).await?.to_string(),

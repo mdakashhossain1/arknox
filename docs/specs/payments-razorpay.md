@@ -21,8 +21,7 @@ the client's project auto-pay is on.
    balance once as a ledger `deposit`, then auto-pay runs.
 
 Everything is behind configuration that is off by default; while it is off every Razorpay
-route answers 404. The panel is not told about the gateway yet (`Wallet.gateways` stays `[]`),
-because the checkout step in the panel waits for the wireframe below.
+route answers 404 and the panel offers no Razorpay.
 
 ## Endpoints
 
@@ -104,7 +103,6 @@ Indian default (CLAUDE.md, "Global from the start").
 
 ## Not built, each a later decision
 
-- The panel checkout step (wireframe below, waiting for approval).
 - Refunds and chargebacks from Razorpay: they would be reversed by new ledger entries
   (`balance.md`); for now staff use a balance refund or adjustment.
 - Daily reconciliation against Razorpay settlements.
@@ -113,7 +111,7 @@ Indian default (CLAUDE.md, "Global from the start").
 - International payments and a second gateway.
 - Paying one bill without auto-pay; a receipt voucher for advances if the CA asks for one.
 
-## Wireframe: Razorpay in "Add money" (waiting for the user's approval)
+## Wireframe: Razorpay in "Add money" (approved 2026-12-19)
 
 The existing "Add money" dialog already lists Razorpay as a method and says it is coming.
 This is the step after the client picks it.
@@ -141,10 +139,31 @@ After "Pay":
   Closed   : back to the dialog, "The payment was not completed."    [ Try again ]
 ```
 
-Suggestions for the user to decide:
+Approved by the user on 2026-12-19 with all four suggestions, test mode only:
 
 1. Razorpay first and marked "Suggested", bank transfer second.
 2. Wait up to 60 seconds for the webhook, then the "shortly" message.
 3. Do not prefill the client's name or email in Razorpay's window; Razorpay asks for them.
 4. Show the Razorpay button only when the API offers it (`Wallet.gateways`), so turning it off
    on the server hides it.
+
+## As built: the panel checkout (2026-12-19)
+
+- `Wallet.gateways` is `["razorpay"]` while Razorpay is on, and `Wallet.gatewayCurrencies` lists
+  the currencies it takes (`RAZORPAY_CURRENCIES`); both are `[]` while it is off. The panel
+  offers Razorpay, and shows "Add money" for it, only in those currencies.
+- The existing "Add money" dialog lists Razorpay first with "Suggested", then bank transfer when
+  it is on. "Pay ... with Razorpay" opens the order (one `Idempotency-Key` per amount in an
+  opened form, so "Try again" reopens the same order), loads Razorpay's script from
+  `https://checkout.razorpay.com/v1/checkout.js` and opens its window with only the key, order,
+  amount, currency and the panel's name. Nothing about the client is prefilled.
+- Razorpay's success callback only starts the wait: the panel asks
+  `GET .../gateway-orders/{pid}` every 3 seconds for up to 60 seconds, then shows "paid" (and
+  reloads the balance) or the "shortly" message. Closing the window shows "The payment was not
+  completed." with "Try again". A failure to open the order or load the script says Razorpay
+  could not be reached.
+- If the panel ever gets a Content-Security-Policy, it must allow `checkout.razorpay.com`
+  (script and frame) and `api.razorpay.com`.
+- Projects and hosting still show gateways as coming soon; paying one bill directly is not
+  built.
+- Messages `pay_with_gateway`, `pay_gateway_*` in en, hi and ar.
