@@ -390,3 +390,13 @@ test.each([en, hi, ar])('revoke and cancel are different words', (messages) => {
   expect(messages.keys_revoke).not.toBe(messages.cancel)
   expect(messages.keys_revoke_action).not.toContain(messages.cancel)
 })
+
+test('a suspended workspace says so and cannot make new keys', async () => {
+  serve({ 'GET /organizations': () => [200, [{ ...studio, suspended: true }, other]] }, [siteKey])
+  open('/o/o1/keys')
+  expect(await screen.findByText(m.suspended_notice())).toBeTruthy()
+  await screen.findByText('Website')
+  const create = screen.getByRole('button', { name: m.keys_create() })
+  expect((create as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(m.suspended_create_hint())).toBeTruthy()
+})

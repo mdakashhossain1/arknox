@@ -1,4 +1,4 @@
-import { Cancel01Icon, InformationCircleIcon } from '@hugeicons/core-free-icons'
+import { Alert02Icon, Cancel01Icon, InformationCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router'
@@ -121,6 +121,12 @@ export function AppShell({ user, setUser, signOut }: Props) {
         <PanelContext value={panel}>
           <TopBar />
           <main id="content" tabIndex={-1} className="flex flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-6 sm:pt-12 lg:px-10">
+            {current?.suspended && (
+              <Alert variant="warning" role="status" className="mx-auto mb-6 w-full max-w-400 bg-window">
+                <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
+                <AlertDescription className="text-foreground">{m.suspended_notice()}</AlertDescription>
+              </Alert>
+            )}
             {notice && (
               <Alert className="mx-auto mb-6 w-full max-w-400 bg-window">
                 <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />

@@ -105,3 +105,40 @@ test('a client with no projects says so', async () => {
   open(`/clients/${clientPid}?tab=projects`)
   expect(await screen.findByText(m.client_no_projects(), {}, { timeout: 5000 })).toBeTruthy()
 })
+
+const account = {
+  pid: clientPid,
+  name: 'Meera Traders',
+  owner: { name: 'Meera Das', email: 'meera@example.com' },
+  members: 1,
+  activeKeys: 1,
+  createdAt: '2026-11-01T00:00:00.000Z',
+  status: 'active',
+  people: [{ pid: 'u-1', name: 'Meera Das', email: 'meera@example.com', role: 'owner', verified: false }],
+  keys: [{ pid: 'k-1', name: 'Live', prefix: 'ak_9fQ2xLm', createdAt: '2026-11-02T00:00:00.000Z' }],
+}
+
+test("support resends a member's verification from the client page, with a reason", async () => {
+  const sent: unknown[] = []
+  const paths = serve('support', {
+    [`GET /clients/${clientPid}`]: { ...client, account: true, status: 'active' },
+    [`GET /clients/${clientPid}/account`]: account,
+    [`POST /clients/${clientPid}/members/u-1/verification`]: {},
+  })
+  const fetchStub = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)))
+    return fetchStub(url, init)
+  })
+  const user = open(`/clients/${clientPid}?tab=members`)
+  const panel = within(await screen.findByRole('tabpanel', {}, { timeout: 5000 }))
+  await user.click((await panel.findAllByRole('button', { name: /Meera Das/ }))[0]!)
+  await user.click(await screen.findByRole('menuitem', { name: m.resend_verification() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText(m.reason_label()), 'Ticket 42')
+  await user.click(dialog.getByRole('button', { name: m.resend_verification() }))
+  await vi.waitFor(() => expect(paths).toContain(`POST /clients/${clientPid}/members/u-1/verification`))
+  expect(sent).toEqual([{ reason: 'Ticket 42' }])
+  // Support cannot suspend.
+  expect(screen.queryByRole('button', { name: m.suspend_menu() })).toBeNull()
+})

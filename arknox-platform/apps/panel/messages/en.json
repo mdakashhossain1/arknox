@@ -500,5 +500,8 @@
   "quote_agree": "I accept this quotation and its terms",
   "quote_agree_required": "Tick the box to accept.",
   "quote_accept": "Accept",
-  "digit_of": "Digit {digit} of 6"
+  "digit_of": "Digit {digit} of 6",
+  "suspended_notice": "This workspace is suspended. API keys are paused and new keys cannot be made. Contact support to restore access.",
+  "suspended_create_hint": "New keys cannot be made while this workspace is suspended.",
+  "error_suspended": "This workspace is suspended, so new keys cannot be made."
 }

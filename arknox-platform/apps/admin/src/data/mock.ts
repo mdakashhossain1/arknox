@@ -1,6 +1,7 @@
 import { gateways } from '../gateways'
 import type { MailApi } from './mail'
 import {
+  type AccountApi,
   ApiError,
   type AdminApi,
   type ApiKey,
@@ -224,12 +225,6 @@ async function reply<T>(value: () => T, read = false): Promise<T> {
   return read ? structuredClone(result) : result
 }
 
-const find = (pid: string) => {
-  const organization = organizations.find((item) => item.pid === pid)
-  if (!organization) throw new ApiError('not_found')
-  return organization
-}
-
 const summary = ({ people, keys, suspension: _suspension, ...rest }: OrganizationDetail): OrganizationSummary => ({
   ...rest,
   members: people.length,
@@ -241,14 +236,6 @@ function organizationMatch(organization: OrganizationDetail, search: string): Or
   if (email) return { kind: 'email', value: email }
   const key = organization.keys.find((item) => item.prefix.toLowerCase().includes(search))
   return key && { kind: 'prefix', value: key.prefix }
-}
-
-function findMember(pid: string) {
-  for (const organization of organizations) {
-    const person = organization.people.find((item) => item.pid === pid)
-    if (person) return { organization, person }
-  }
-  throw new ApiError('not_found')
 }
 
 function needCode(code: string) {
@@ -326,7 +313,7 @@ const sales = salesApi({
   mail: () => settings.mail,
 })
 
-export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi> = {
+export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi> = {
   ...sales,
   ...hosting,
   ...balances,
@@ -409,57 +396,6 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi> = {
       const start = (query.page - 1) * query.pageSize
       return { items: rows.slice(start, start + query.pageSize), total: rows.length, totalUnfiltered: all.length }
     }, true),
-
-  organization: (pid) =>
-    reply(() => {
-      const organization = find(pid)
-      return { ...organization, ...summary(organization) }
-    }, true),
-
-  organizationActivity: (pid, scope) =>
-    reply(() => {
-      const people = new Set(find(pid).people.map((person) => person.pid))
-      return events
-        .filter((event) =>
-          scope === 'sign_ins'
-            ? people.has(event.actor.pid) && event.action.startsWith('sign_in')
-            : event.organization?.pid === pid,
-        )
-        .slice(0, 20)
-    }, true),
-
-  suspend: (pid, reason) =>
-    reply(() => {
-      const organization = find(pid)
-      organization.status = 'suspended'
-      organization.suspension = { reason, by: me.name, at: new Date().toISOString() }
-      record({ actor: staffActor(me), action: 'organization_suspended', organization: ref(organization), reason, ip: '203.0.113.7' })
-    }),
-  unsuspend: (pid, reason) =>
-    reply(() => {
-      const organization = find(pid)
-      organization.status = 'active'
-      organization.suspension = undefined
-      record({ actor: staffActor(me), action: 'organization_unsuspended', organization: ref(organization), reason, ip: '203.0.113.7' })
-    }),
-  revokeKey: (organizationPid, keyPid, reason) =>
-    reply(() => {
-      const organization = find(organizationPid)
-      const key = organization.keys.find((item) => item.pid === keyPid)
-      if (!key || key.revokedAt) throw new ApiError('already_revoked')
-      key.revokedAt = new Date().toISOString()
-      record({ actor: staffActor(me), action: 'key_revoked', organization: ref(organization), target: key.prefix, reason, ip: '203.0.113.7' })
-    }),
-  resendVerification: (pid) =>
-    reply(() => {
-      const { organization, person } = findMember(pid)
-      record({ actor: staffActor(me), action: 'verification_resent', organization: ref(organization), target: person.email, ip: '203.0.113.7' })
-    }),
-  sendPasswordReset: (pid) =>
-    reply(() => {
-      const { organization, person } = findMember(pid)
-      record({ actor: staffActor(me), action: 'password_reset_sent', organization: ref(organization), target: person.email, ip: '203.0.113.7' })
-    }),
 
 }
 

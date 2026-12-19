@@ -207,6 +207,7 @@ struct ClientRow {
     tax_id: String,
     address: String,
     account: bool,
+    suspended: bool,
 }
 
 #[derive(Debug, FromQueryResult)]
@@ -221,6 +222,7 @@ struct SummaryRow {
     tax_id: String,
     address: String,
     account: bool,
+    suspended: bool,
     projects: i64,
     owed: serde_json::Value,
     name_hit: bool,
@@ -243,7 +245,8 @@ const COLUMNS: &str = "o.pid, coalesce(c.legal_name, o.name) AS legal_name, \
     coalesce(c.phone, '') AS phone, coalesce(c.country, '') AS country, \
     coalesce(c.region, '') AS region, coalesce(c.tax_id, '') AS tax_id, \
     coalesce(c.address, '') AS address, \
-    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = o.id) AS account";
+    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = o.id) AS account, \
+    o.suspended_at IS NOT NULL AS suspended";
 
 const FROM: &str = "FROM organizations o LEFT JOIN client_profiles c ON c.organization_id = o.id";
 
@@ -299,7 +302,9 @@ fn response(row: ClientRow) -> ClientResponse {
         state: row.region,
         tax_id: row.tax_id,
         address: row.address,
-        status: row.account.then(|| "active".to_owned()),
+        status: row
+            .account
+            .then(|| if row.suspended { "suspended" } else { "active" }.to_owned()),
         account: row.account,
     }
 }
@@ -322,7 +327,8 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<ClientRespons
 pub struct ListQuery<'a> {
     /// `None` for all, else whether the client has an account.
     pub account: Option<bool>,
-    pub suspended: bool,
+    /// `None` for all, else whether the client is suspended.
+    pub suspended: Option<bool>,
     pub attention: Option<&'a str>,
     pub search: &'a str,
     pub by_name: bool,
@@ -344,9 +350,10 @@ pub async fn list<C: ConnectionTrait>(
         "($1::boolean IS NULL OR $1 = EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = o.id))".to_owned(),
         format!("({NAME_HIT} OR {EMAIL_HIT} IS NOT NULL OR {PREFIX_HIT} IS NOT NULL)"),
     ];
-    // Suspending an organization is not built yet, so none is suspended.
-    if query.suspended {
-        conditions.push("false".to_owned());
+    match query.suspended {
+        Some(true) => conditions.push("o.suspended_at IS NOT NULL".to_owned()),
+        Some(false) => conditions.push("o.suspended_at IS NULL".to_owned()),
+        None => {}
     }
     // The same rules count the attention lines on the staff home page.
     match query.attention {
@@ -447,6 +454,7 @@ fn summary(row: SummaryRow) -> ClientSummaryResponse {
             tax_id: row.tax_id,
             address: row.address,
             account: row.account,
+            suspended: row.suspended,
         }),
     }
 }

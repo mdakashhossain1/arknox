@@ -25,6 +25,7 @@ struct Counts {
     keys_revoked: i64,
     failed_sign_ins: i64,
     unverified: i64,
+    suspended: i64,
 }
 
 #[derive(FromQueryResult)]
@@ -44,7 +45,8 @@ fn counts_sql() -> String {
          (SELECT count(*) FROM api_keys WHERE created_at > now() - interval '24 hours') AS keys_created, \
          (SELECT count(*) FROM api_keys WHERE revoked_at > now() - interval '24 hours') AS keys_revoked, \
          (SELECT count(*) FROM organizations o WHERE EXISTS ({FAILING_MEMBER})) AS failed_sign_ins, \
-         (SELECT count(*) FROM organizations o WHERE EXISTS ({UNVERIFIED_MEMBER})) AS unverified"
+         (SELECT count(*) FROM organizations o WHERE EXISTS ({UNVERIFIED_MEMBER})) AS unverified, \
+         (SELECT count(*) FROM organizations WHERE suspended_at IS NOT NULL) AS suspended"
     )
 }
 
@@ -105,8 +107,7 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
         attention: OverviewAttention {
             failed_sign_ins: counts.failed_sign_ins,
             unverified: counts.unverified,
-            // Suspending an organization is not built yet.
-            suspended: 0,
+            suspended: counts.suspended,
         },
         recent: events(&ctx, rows).await?,
     })

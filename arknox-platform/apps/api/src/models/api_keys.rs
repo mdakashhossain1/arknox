@@ -42,11 +42,16 @@ impl Model {
 
     /// # Errors
     ///
-    /// `EntityNotFound` for an unknown or revoked key.
+    /// `EntityNotFound` for an unknown or revoked key, or one of a suspended organization.
     pub async fn authenticate(db: &DatabaseConnection, key: &str) -> ModelResult<Self> {
         let row = Entity::find()
             .filter(Column::KeyHash.eq(token_hash(key)))
             .filter(Column::RevokedAt.is_null())
+            // A suspended organization's keys stop at once, without being revoked.
+            .filter(Expr::cust(
+                "NOT EXISTS (SELECT 1 FROM organizations o \
+                 WHERE o.id = api_keys.organization_id AND o.suspended_at IS NOT NULL)",
+            ))
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)?;
@@ -88,8 +93,8 @@ impl Model {
     /// # Errors
     ///
     /// `EntityNotFound` when the key is not an active key of this organization.
-    pub async fn revoke(
-        db: &DatabaseConnection,
+    pub async fn revoke<C: ConnectionTrait>(
+        db: &C,
         organization_id: i64,
         pid: Uuid,
     ) -> ModelResult<()> {
