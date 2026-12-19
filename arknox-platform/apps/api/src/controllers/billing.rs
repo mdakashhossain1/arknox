@@ -50,7 +50,9 @@ async fn balance(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    format::json(views::wallet(&ctx.db, organization.id).await?)
+    let razorpay = Settings::load(&ctx.config)?;
+    let razorpay = razorpay.razorpay(&ctx.environment);
+    format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
 }
 
 #[debug_handler]
@@ -73,7 +75,9 @@ async fn auto_pay(
     )
     .await?;
     txn.commit().await?;
-    format::json(views::wallet(&ctx.db, organization.id).await?)
+    let razorpay = Settings::load(&ctx.config)?;
+    let razorpay = razorpay.razorpay(&ctx.environment);
+    format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
 }
 
 #[debug_handler]

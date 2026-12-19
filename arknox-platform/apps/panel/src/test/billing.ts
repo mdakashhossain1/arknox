@@ -165,6 +165,7 @@ export const wallet = (): Wallet => ({
   balances: [{ currency: 'INR', amount: 1_112_273 }],
   autoPay: { hosting: false, projects: true },
   gateways: [],
+  gatewayCurrencies: [],
   international: false,
   deposits: [],
   billingDay: '2026-12-13',

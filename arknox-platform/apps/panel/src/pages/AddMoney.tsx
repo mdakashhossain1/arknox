@@ -1,5 +1,6 @@
-import { useId, useState, type RefObject } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
 import { Input } from '@/components/ui/input'
+import { addThroughGateway } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
 import { currencyDigits, formatMoney } from '../format'
@@ -14,6 +15,8 @@ type Props = {
   suggested: number | undefined
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
+  /** A gateway payment ended, confirmed or still being confirmed; the balance may have changed. */
+  onPaid: () => void
   onClose: () => void
 }
 
@@ -25,22 +28,31 @@ export function AddMoney({ open, focusAfterSubmit, onSubmitted, onClose, ...form
   )
 }
 
-type FormProps = Pick<Props, 'wallet' | 'currency' | 'suggested' | 'onSubmitted'>
+type FormProps = Pick<Props, 'wallet' | 'currency' | 'suggested' | 'onSubmitted' | 'onPaid'>
 
-function AddMoneyForm({ wallet, currency, suggested, onSubmitted }: FormProps) {
+function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: FormProps) {
   const { current } = usePanel()
   const scale = 10 ** currencyDigits(currency)
   const [typed, setTyped] = useState(suggested ? String(Math.ceil(suggested / scale)) : '')
   const id = useId()
   const minor = Math.round(Number(typed) * scale)
   const amount = minor > 0 ? minor : undefined
+  // One request key per amount in this opened form, so trying again reopens the same order.
+  const request = useRef<{ amount: number; key: string } | undefined>(undefined)
+  // Gateways are offered only in the currencies the server takes through them.
+  const gateways = wallet.gatewayCurrencies.includes(currency) ? wallet.gateways : []
+
+  function keyFor(value: number) {
+    if (request.current?.amount !== value) request.current = { amount: value, key: crypto.randomUUID() }
+    return request.current.key
+  }
 
   return (
     <PayForm
       title={m.balance_add()}
       description={m.balance_rules()}
       amount={amount}
-      terms={{ ...wallet, currency, taxBasisPoints: 0 }}
+      terms={{ ...wallet, gateways, currency, taxBasisPoints: 0 }}
       untaxed
       choice={
         <div className="flex flex-col gap-1.5">
@@ -67,6 +79,13 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted }: FormProps) {
       }
       onTransfer={(value, reference) => balanceSource.submitDeposit(current!.pid, { amount: value, reference })}
       onSubmitted={onSubmitted}
+      onGateway={(gateway, value, confirming, signal) =>
+        addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), {
+          confirming,
+          signal,
+        })
+      }
+      onGatewayDone={onPaid}
     />
   )
 }

@@ -76,6 +76,8 @@ pub struct WalletResponse {
     pub balances: Vec<MoneyResponse>,
     pub auto_pay: AutoPay,
     pub gateways: Vec<String>,
+    /// The currencies money can be added in through `gateways`.
+    pub gateway_currencies: Vec<String>,
     pub international: bool,
     pub deposits: Vec<String>,
     pub entries: Vec<BalanceLineResponse>,

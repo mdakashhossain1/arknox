@@ -1,6 +1,6 @@
-import { InformationCircleIcon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, InformationCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useId, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,9 @@ import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { formatMoney, formatPercent } from '../format'
 import { m } from '../paraglide/messages'
-import { offeredGateways } from '../projects/gateways'
+import { ApiError } from '../api'
+import { Abandoned, type GatewayOutcome } from '../balance/razorpay'
+import { gateways, offeredGateways } from '../projects/gateways'
 import { projectsSource } from '../projects/source'
 import { taxOn } from '../projects/totals'
 import type { BankAccount, PaymentMethod } from '../projects/types'
@@ -79,10 +81,20 @@ type Props = {
   onSubmitted: () => void
   /** Where the bank details come from; hosting still passes its sample account. */
   bankAccount?: (orgPid: string) => Promise<BankAccount>
+  /**
+   * Pays `amount` through the chosen gateway in the gateway's own window. Without it a gateway
+   * is shown as coming soon and nothing can be paid through it.
+   */
+  onGateway?: (gateway: string, amount: number, confirming: () => void, signal: AbortSignal) => Promise<GatewayOutcome>
+  /** The gateway payment ended paid, or still being confirmed; the balance may have changed. */
+  onGatewayDone?: () => void
 }
+
+type Online = 'form' | 'opening' | 'confirming' | 'paid' | 'slow'
 
 export function PayForm(props: Props) {
   const { title, amount, terms, choice, currencyNote, source, fixedTax, untaxed, onTransfer, onSubmitted } = props
+  const { onGateway, onGatewayDone } = props
   const { bankAccount = projectsSource.bankAccount } = props
   const { dueAmount = 0, description = m.pay_due_amount({ amount: formatMoney(dueAmount, terms.currency) }) } = props
   const { current } = usePanel()
@@ -95,12 +107,79 @@ export function PayForm(props: Props) {
   const [reference, setReference] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [online, setOnline] = useState<Online>('form')
+  // What went wrong with a gateway payment, and for which method and amount; it shows only
+  // while those are still chosen.
+  const [problem, setProblem] = useState<{ for: string; text: string; closed: boolean }>()
+  const running = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => running.current?.abort(), [])
   const id = useId()
 
   const tax = amount === undefined ? undefined : (fixedTax ?? taxOn(amount, taxBasisPoints))
   const due = amount === undefined ? undefined : amount + tax!
   const money = (value: number | undefined) => (value === undefined ? '—' : formatMoney(value, currency))
   const byTransfer = method === 'bank_transfer'
+  const gateway = !byTransfer && onGateway ? gateways[method] : undefined
+  const picked = `${method}:${amount}`
+  const shown = problem?.for === picked ? problem : undefined
+
+  function gatewayProblem(cause: unknown, name: string) {
+    if (cause instanceof ApiError && cause.code === 'invalid_amount') return m.pay_gateway_amount({ gateway: name })
+    if (cause instanceof ApiError && (cause.code === 'too_many_attempts' || cause.status === 429)) return m.error_try_later()
+    if (cause instanceof ApiError && cause.status !== 503) return m.error_generic()
+    return m.pay_gateway_unavailable({ gateway: name })
+  }
+
+  async function payOnline() {
+    if (!gateway || !onGateway || amount === undefined) return
+    const controller = new AbortController()
+    running.current = controller
+    setOnline('opening')
+    setProblem(undefined)
+    try {
+      const outcome = await onGateway(method, amount, () => setOnline('confirming'), controller.signal)
+      if (controller.signal.aborted) return
+      if (outcome === 'closed') {
+        setProblem({ for: picked, text: m.pay_gateway_closed(), closed: true })
+        setOnline('form')
+        return
+      }
+      setOnline(outcome)
+      onGatewayDone?.()
+    } catch (cause) {
+      if (cause instanceof Abandoned || controller.signal.aborted) return
+      setProblem({ for: picked, text: gatewayProblem(cause, gateway.name), closed: false })
+      setOnline('form')
+    }
+  }
+
+  if (gateway && online !== 'form' && online !== 'opening') {
+    const waiting = online === 'confirming'
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
+        </DialogHeader>
+        <DialogPanel>
+          <p role="status" className="flex items-center gap-2 text-lg font-semibold">
+            {waiting ? (
+              <Spinner aria-hidden="true" />
+            ) : (
+              online === 'paid' && <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-6 shrink-0 text-success-foreground" aria-hidden="true" />
+            )}
+            {waiting && m.pay_gateway_waiting()}
+            {online === 'paid' && m.pay_gateway_paid({ amount: money(due) })}
+            {online === 'slow' && m.pay_gateway_slow({ gateway: gateway.name })}
+          </p>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button variant={online === 'paid' ? 'default' : 'ghost'} />}>
+            {online === 'paid' ? m.done() : m.close()}
+          </DialogClose>
+        </DialogFooter>
+      </>
+    )
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -150,7 +229,7 @@ export function PayForm(props: Props) {
           <Alert>
             <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
             <AlertDescription id={`${id}-note`} className="text-foreground">
-              {byTransfer ? m.pay_reference_sample() : m.pay_coming()}
+              {byTransfer ? m.pay_reference_sample() : gateway ? m.pay_gateway_opens({ gateway: gateway.name }) : m.pay_coming()}
             </AlertDescription>
           </Alert>
         </div>
@@ -199,10 +278,17 @@ export function PayForm(props: Props) {
                 </p>
               </div>
             </>
+          ) : gateway ? (
+            <p className="text-sm text-muted-foreground">{m.pay_gateway_note({ gateway: gateway.name })}</p>
           ) : (
             <p className="text-sm text-muted-foreground">{currencyNote ?? m.pay_local_currency()}</p>
           )}
-          {failed && (
+          {gateway && shown && (
+            <p role="alert" className={shown.closed ? 'text-sm font-semibold' : 'text-sm text-destructive-foreground'}>
+              {shown.text}
+            </p>
+          )}
+          {failed && byTransfer && (
             <p role="alert" className="text-sm text-destructive-foreground">
               {m.error_generic()}
             </p>
@@ -215,6 +301,15 @@ export function PayForm(props: Props) {
           <Button type="submit" disabled={busy || !bank.data || amount === undefined || !reference.trim()}>
             {busy && <Spinner aria-hidden="true" />}
             {m.pay_submit_approval()}
+          </Button>
+        ) : gateway ? (
+          <Button type="button" disabled={online === 'opening' || amount === undefined} onClick={payOnline}>
+            {online === 'opening' && <Spinner aria-hidden="true" />}
+            {shown?.closed
+              ? m.retry()
+              : due === undefined
+                ? m.pay()
+                : m.pay_with_gateway({ amount: formatMoney(due, currency), gateway: gateway.name })}
           </Button>
         ) : (
           <Button disabled aria-describedby={`${id}-note`}>

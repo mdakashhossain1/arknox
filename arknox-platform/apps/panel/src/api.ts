@@ -36,10 +36,12 @@ function errorMessage(path: string, status: number, code?: string) {
   return m.error_generic()
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: unknown, extra?: Record<string, string>): Promise<T> {
+  const json = body === undefined ? undefined : { 'Content-Type': 'application/json' }
+  const headers = json || extra ? { ...json, ...extra } : undefined
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json().catch(() => null)
