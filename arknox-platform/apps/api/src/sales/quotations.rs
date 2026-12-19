@@ -623,6 +623,7 @@ pub async fn defaults(ctx: &AppContext) -> Result<SalesDefaultsResponse> {
     let rate = billing_settings::Model::get(db).await?.tax_rate_bp;
     let company = company::profile(db).await?;
     let route = MailState::load(db).await?.route(Purpose::Sales);
+    let today = billing_settings::Model::today(db).await?;
     let sender = match outgoing_route(&ctx.environment, route) {
         Route::Off => None,
         Route::Through { sender, .. } => Some(SenderResponse {
@@ -650,6 +651,7 @@ pub async fn defaults(ctx: &AppContext) -> Result<SalesDefaultsResponse> {
         } else {
             company.trade_name
         },
+        today: today.format("%Y-%m-%d").to_string(),
         sender,
     })
 }

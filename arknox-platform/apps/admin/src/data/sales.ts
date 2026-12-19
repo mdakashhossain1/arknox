@@ -264,6 +264,8 @@ export type SalesDefaults = {
   seller: { country: string; state: string }
   terms: string
   companyName: string
+  /** Today in the billing time zone, as the server counts it. */
+  today: string
   sender?: { fromName: string; fromAddress: string }
 }
 

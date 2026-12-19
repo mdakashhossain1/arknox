@@ -673,6 +673,9 @@ pub struct SalesDefaultsResponse {
     /// Rich text.
     pub terms: String,
     pub company_name: String,
+    /// Today in the billing time zone (`YYYY-MM-DD`): the latest acceptance date and the
+    /// earliest link date the server takes.
+    pub today: String,
     /// Who sales mail comes from; absent when no sender is on for it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

@@ -6,21 +6,21 @@ import { FileField } from '../../components/FileField'
 import { Column, FormDialog } from '../../components/FormDialog'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
-import { acceptanceMethods, api, type AcceptanceInput, type Quotation } from '../../data'
-import { today } from '../../data/projectMath'
+import { acceptanceMethods, api, type AcceptanceInput, type Quotation, type SalesDefaults } from '../../data'
 import { stageAmounts } from '../../data/salesMath'
 import { fileRules } from '../../files'
 import { formatDueDate, formatMoney } from '../../format'
 import { acceptanceLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
 
-type Props = { quote: Quotation; onClose: () => void; onAccepted: (projectPid: string) => void }
+type Props = { quote: Quotation; defaults: SalesDefaults; onClose: () => void; onAccepted: (projectPid: string) => void }
 
-export function AcceptDialog({ quote, onClose, onAccepted }: Props) {
+export function AcceptDialog({ quote, defaults, onClose, onAccepted }: Props) {
   const version = quote.versions.at(-1)!
   const { document, totals } = version
   const [input, setInput] = useState<AcceptanceInput>({
-    date: today(),
+    // The server's day, not the browser's: a later date is refused.
+    date: defaults.today,
     how: 'purchase_order',
     reference: '',
     note: '',
@@ -47,7 +47,7 @@ export function AcceptDialog({ quote, onClose, onAccepted }: Props) {
     >
       <div className="max-md:order-2">
         <Column>
-          <DateField label={m.quote_accepted_on()} value={input.date} max={today()} onValueChange={(date) => set({ date: date ?? '' })} />
+          <DateField label={m.quote_accepted_on()} value={input.date} max={defaults.today} onValueChange={(date) => set({ date: date ?? '' })} />
           <SelectField
             name="how"
             label={m.quote_how()}

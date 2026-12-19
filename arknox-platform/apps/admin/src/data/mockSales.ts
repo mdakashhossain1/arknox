@@ -476,6 +476,7 @@ export function salesApi(context: Context): SalesApi {
           seller: { country: details.country, state: details.state },
           terms: defaultTerms,
           companyName: details.tradeName,
+          today: today(),
           sender: sender?.on ? { fromName: sender.fromName, fromAddress: sender.fromAddress } : undefined,
         }
       }, true),

@@ -1210,3 +1210,26 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn the_builder_defaults_carry_the_billing_day_and_company() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        company(&ctx).await;
+        let defaults = ok(owner.get(&server, &admin("quotations/defaults")).await);
+        assert_eq!(defaults["today"], json!(day(&ctx, 0).await));
+        assert_eq!(defaults["companyName"], json!("Arknox"));
+        assert_eq!(defaults["seller"]["country"], json!("IN"));
+        assert_eq!(
+            crate::requests::public_ids::leaks(&defaults),
+            Vec::<String>::new()
+        );
+        Browser::default()
+            .get(&server, &admin("quotations/defaults"))
+            .await
+            .refused(404, "not_found");
+    })
+    .await;
+}

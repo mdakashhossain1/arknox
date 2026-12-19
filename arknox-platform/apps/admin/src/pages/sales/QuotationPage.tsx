@@ -377,7 +377,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
         />
       )}
       {dialog === 'send' && <SendDialog quote={quote} defaults={defaults} onClose={() => setDialog(undefined)} onSent={reload} />}
-      {dialog === 'accept' && <AcceptDialog quote={quote} onClose={() => setDialog(undefined)} onAccepted={(project) => void navigate(`/projects/${project}`)} />}
+      {dialog === 'accept' && <AcceptDialog quote={quote} defaults={defaults} onClose={() => setDialog(undefined)} onAccepted={(project) => void navigate(`/projects/${project}`)} />}
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={reload} />
       {actions.dialog}
     </>

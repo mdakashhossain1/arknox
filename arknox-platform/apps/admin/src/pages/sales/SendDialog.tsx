@@ -11,7 +11,6 @@ import { Icon } from '../../components/Icon'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { TextField } from '../../components/TextField'
 import { api, type Quotation, type SalesDefaults, type SendInput } from '../../data'
-import { today } from '../../data/projectMath'
 import { formatDueDate } from '../../format'
 import { m } from '../../paraglide/messages'
 import { locales, type Locale } from '../../paraglide/runtime'
@@ -48,7 +47,7 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
     setInput((current) => ({ ...current, ...changes }))
     setKey(crypto.randomUUID())
   }
-  const past = input.validUntil < today()
+  const past = input.validUntil < defaults.today
 
   return (
     <FormDialog
