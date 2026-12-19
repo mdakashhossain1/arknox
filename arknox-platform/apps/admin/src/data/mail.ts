@@ -1,6 +1,7 @@
 import type { Secret } from './types'
 
-export const mailEncryptions = ['tls', 'ssl'] as const
+// 'none' is for a local test server such as Mailpit; the server refuses it anywhere else.
+export const mailEncryptions = ['ssl', 'tls', 'none'] as const
 export type MailEncryption = (typeof mailEncryptions)[number]
 
 export type MailConnection = {
@@ -33,6 +34,7 @@ export type MailAssignments = Partial<Record<MailPurpose, string>>
 export type MailSettings = { connections: MailConnection[]; senders: MailSender[]; purposes: MailAssignments }
 
 export interface MailApi {
+  mailSettings(): Promise<MailSettings>
   saveMailSender(input: MailSenderInput, code: string): Promise<void>
   setDefaultMailSender(pid: string, code: string): Promise<void>
   removeMailSender(pid: string, code: string): Promise<void>

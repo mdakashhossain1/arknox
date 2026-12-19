@@ -8,6 +8,7 @@ mod m20261213_000002_billing_ledger;
 mod m20261213_000003_billing_projects;
 mod m20261213_000004_reversal_notice;
 mod m20261219_000001_jobs;
+mod m20261219_000010_email;
 
 pub struct Migrator;
 
@@ -22,6 +23,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261213_000003_billing_projects::Migration),
             Box::new(m20261213_000004_reversal_notice::Migration),
             Box::new(m20261219_000001_jobs::Migration),
+            Box::new(m20261219_000010_email::Migration),
             // inject-above (do not remove this comment)
         ]
     }

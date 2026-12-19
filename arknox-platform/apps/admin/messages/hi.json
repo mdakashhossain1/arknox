@@ -1189,5 +1189,10 @@
   "state_35": "अंडमान और निकोबार द्वीपसमूह",
   "state_36": "तेलंगाना",
   "state_37": "आंध्र प्रदेश",
-  "state_38": "लद्दाख"
+  "state_38": "लद्दाख",
+  "mail_encryption_none": "कोई नहीं (सिर्फ़ local test server)",
+  "error_password_required": "पासवर्ड डालें। Server, port, username या encryption बदलने पर इसे दोबारा डालना होता है।",
+  "mail_encryption_ssl": "TLS / SSL",
+  "mail_encryption_tls": "STARTTLS",
+  "error_already_removed": "इसे इस बीच किसी ने हटा दिया। नई जानकारी देखने के लिए पेज फिर से लोड करें।"
 }

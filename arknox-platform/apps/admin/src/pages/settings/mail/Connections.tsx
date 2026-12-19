@@ -36,7 +36,7 @@ export function Connections({ mail, reload }: MailProps) {
       <bdi dir="ltr" className="break-all rtl:text-end">
         {connection.host}:{connection.port}
       </bdi>
-      <span className="text-muted-foreground text-xs">{encryptionLabel[connection.encryption]}</span>
+      <span className="text-muted-foreground text-xs">{encryptionLabel[connection.encryption]()}</span>
     </span>
   )
   const username = (connection: MailConnection) => (

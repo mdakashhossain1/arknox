@@ -22,6 +22,7 @@ use crate::{
     tasks,
     workers::{
         jobs::JobWorker,
+        mail::MailWorker,
         staff_mail::{CodeLockWorker, StaffLinkWorker},
     },
 };
@@ -78,6 +79,7 @@ impl Hooks for App {
         queue.register(StaffLinkWorker::build(ctx)).await?;
         queue.register(CodeLockWorker::build(ctx)).await?;
         queue.register(JobWorker::build(ctx)).await?;
+        queue.register(MailWorker::build(ctx)).await?;
         Ok(())
     }
 

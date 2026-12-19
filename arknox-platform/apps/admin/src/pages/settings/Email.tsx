@@ -1,7 +1,10 @@
 import { useSearchParams } from 'react-router'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
-import type { Settings } from '../../data'
+import { LoadFailure } from '../../components/states'
+import { api } from '../../data'
 import { m } from '../../paraglide/messages'
+import { useLoad } from '../../useLoad'
 import { useTabInView } from '../../useTabInView'
 import { Connections } from './mail/Connections'
 import { Purposes } from './mail/Purposes'
@@ -14,7 +17,9 @@ const tabs = [
   { id: 'purposes', label: m.mail_tab_purposes, Panel: Purposes },
 ] as const
 
-export function Email({ settings, reload }: { settings: Settings; reload: () => void }) {
+// The mail settings come from the API on their own, not with the other settings.
+export function Email() {
+  const { data: mail, error, reload } = useLoad(api.mailSettings, 'mail-settings')
   const [params, setParams] = useSearchParams()
   const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'senders'
   const tabBar = useTabInView(tab)
@@ -41,7 +46,13 @@ export function Email({ settings, reload }: { settings: Settings; reload: () => 
       </div>
       {tabs.map(({ id, Panel }) => (
         <TabsPanel key={id} value={id} className="flex flex-col gap-4">
-          <Panel mail={settings.mail} reload={reload} onOpenTab={open} />
+          {error ? (
+            <LoadFailure error={error} onRetry={reload} />
+          ) : mail ? (
+            <Panel mail={mail} reload={reload} onOpenTab={open} />
+          ) : (
+            <Skeleton className="h-72 rounded-2xl" />
+          )}
         </TabsPanel>
       ))}
     </Tabs>

@@ -1,6 +1,7 @@
 mod account;
 pub mod audit;
 mod code_locks;
+mod email;
 mod guard;
 mod hardening;
 mod invite;

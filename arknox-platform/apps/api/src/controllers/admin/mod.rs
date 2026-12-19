@@ -5,6 +5,7 @@ pub mod audit;
 pub mod auth;
 pub mod balances;
 pub mod billing;
+pub mod email;
 pub mod projects;
 pub mod staff;
 
@@ -109,6 +110,8 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             audit::routes(ctx),
             account::routes(ctx),
             billing::routes(ctx),
+            email::routes(ctx),
+            email::test_routes(ctx),
             balances::routes(ctx),
             projects::routes(ctx),
         ])

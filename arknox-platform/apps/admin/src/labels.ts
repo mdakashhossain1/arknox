@@ -247,6 +247,8 @@ export const errorText: Record<ErrorCode, () => string> = {
   connection_in_use: m.error_connection_in_use,
   sender_must_stay_on: m.error_sender_must_stay_on,
   marketing_not_separate: m.error_marketing_not_separate,
+  password_required: m.error_password_required,
+  already_removed: m.error_already_removed,
   stale: m.error_stale,
   email_in_use: m.error_email_in_use,
   build_failed: m.error_build_failed,

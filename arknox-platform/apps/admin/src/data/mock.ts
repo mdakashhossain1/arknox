@@ -1,4 +1,5 @@
 import { gateways } from '../gateways'
+import type { MailApi } from './mail'
 import {
   ApiError,
   type AdminApi,
@@ -15,7 +16,7 @@ import {
   type Settings,
 } from './types'
 import { balanceApi, balanceBook } from './mockBalance'
-import { mailApi, sampleMail } from './mockMail'
+import { sampleMail } from './mockMail'
 import { hostingApi } from './mockHosting'
 import { projectsApi } from './mockProjects'
 import { salesApi } from './mockSales'
@@ -332,7 +333,7 @@ const sales = salesApi({
   mail: () => settings.mail,
 })
 
-export const mockApi: Omit<AdminApi, keyof StaffApi> = {
+export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi> = {
   ...sales,
   ...hosting,
   ...balances,
@@ -381,14 +382,6 @@ export const mockApi: Omit<AdminApi, keyof StaffApi> = {
       settings.links = settings.links.filter((item) => item.pid !== pid)
       changed('social links')
     }),
-  ...mailApi({
-    state: settings,
-    reply,
-    checkCode: needCode,
-    uuid,
-    log: () => changed('email'),
-    logTest: () => record({ actor: staffActor(me), action: 'test_email_sent', target: me.email, ip: '203.0.113.7' }),
-  }),
   saveGoogle: ({ clientSecret, ...input }, code) =>
     reply(() => {
       needCode(code)

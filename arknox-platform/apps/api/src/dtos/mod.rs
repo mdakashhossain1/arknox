@@ -1,3 +1,4 @@
 pub mod billing;
 pub mod common;
+pub mod email;
 pub mod staff;

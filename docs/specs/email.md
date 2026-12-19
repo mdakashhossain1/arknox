@@ -80,6 +80,22 @@ What is sent from where
 For the API: changing a connection's host, port or username asks for its password again, so a
 stored password is never sent to a new host. The test recipient comes from the session.
 
+## Settled while building the API (2026-12-19)
+
+- A sales purpose sits beside the others (quotations and replies to enquiries), as on the
+  screen.
+- Encryption choices are TLS / SSL (port 465), STARTTLS (587) and None. None is only for a
+  local test server such as Mailpit, in development and tests; a password is never sent over
+  it. Outside development and tests a host must resolve to public addresses only. The
+  mailer looks the name up again when it connects, so a name that changes its answer in
+  between is not stopped; only an Owner with a fresh code can store a host.
+- Changing the encryption also asks for the password again, as host, port and username do.
+- With no sender set up yet, the server's own mailer settings still send account mail.
+- A test send is limited to ten per staff member in ten minutes, on top of the per-client
+  limit. Failed sends are shown as the connection's last send and are not audited.
+- A sender or connection removed by someone else answers `already_removed`, so the admin
+  app does not read it as an ended session.
+
 ## Later, not in this work
 
 Receiving mail (automatic replies, reading job or project enquiries) and finding clients are
