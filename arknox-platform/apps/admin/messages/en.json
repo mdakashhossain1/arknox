@@ -1189,5 +1189,10 @@
   "state_35": "Andaman and Nicobar Islands",
   "state_36": "Telangana",
   "state_37": "Andhra Pradesh",
-  "state_38": "Ladakh"
+  "state_38": "Ladakh",
+  "mail_encryption_none": "None (local test server only)",
+  "error_password_required": "Enter the password. It is needed again when the server, port, username or encryption changes.",
+  "mail_encryption_ssl": "TLS / SSL",
+  "mail_encryption_tls": "STARTTLS",
+  "error_already_removed": "Someone removed this meanwhile. Reload the page to see the latest."
 }

@@ -9,7 +9,7 @@ export function onSessionLost(listener: () => void) {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: object): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/v1/admin${path}`, {

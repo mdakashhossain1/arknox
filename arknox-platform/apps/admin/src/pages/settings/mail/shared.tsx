@@ -1,13 +1,18 @@
 import { PlusSignIcon } from '@hugeicons/core-free-icons'
 import { Button } from '@/components/ui/button'
 import { Icon } from '../../../components/Icon'
-import type { MailSettings } from '../../../data'
+import type { MailEncryption, MailSettings } from '../../../data'
+import { m } from '../../../paraglide/messages'
 
 export type MailTab = 'senders' | 'connections' | 'purposes'
 
 export type MailProps = { mail: MailSettings; reload: () => void; onOpenTab: (tab: MailTab) => void }
 
-export const encryptionLabel = { tls: 'STARTTLS', ssl: 'TLS / SSL' }
+export const encryptionLabel: Record<MailEncryption, () => string> = {
+  ssl: m.mail_encryption_ssl,
+  tls: m.mail_encryption_tls,
+  none: m.mail_encryption_none,
+}
 
 type Props = { title: string; description: string; action: string; disabled?: boolean; onAction: () => void }
 

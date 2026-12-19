@@ -128,6 +128,25 @@ pub struct Search<'a> {
 impl ActiveModelBehavior for ActiveModel {}
 
 impl Model {
+    /// How often one staff member did `action` since a moment.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn count_staff_since<C: ConnectionTrait>(
+        db: &C,
+        staff_id: i64,
+        action: &str,
+        since: DateTime<Utc>,
+    ) -> ModelResult<u64> {
+        Ok(Entity::find()
+            .filter(Column::StaffId.eq(staff_id))
+            .filter(Column::Action.eq(action))
+            .filter(Column::CreatedAt.gte(since))
+            .count(db)
+            .await?)
+    }
+
     /// # Errors
     ///
     /// On a database error.

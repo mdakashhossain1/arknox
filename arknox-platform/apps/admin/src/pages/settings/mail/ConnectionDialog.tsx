@@ -22,6 +22,14 @@ export function ConnectionDialog({ connection, onClose, onSaved }: Props) {
   const set = (changes: Partial<MailConnectionInput>) => setInput((current) => ({ ...current, ...changes }))
   const [ask, codeDialog] = useCodeSave()
   const password = connection?.password ?? { set: false }
+  // The server asks for the password again before it would go to another server or login.
+  const moved =
+    !!connection &&
+    (input.host.trim().toLowerCase() !== connection.host ||
+      input.port !== connection.port ||
+      input.username.trim() !== connection.username ||
+      input.encryption !== connection.encryption)
+  const needsPassword = !password.set || moved
 
   return (
     <FormDialog
@@ -60,7 +68,7 @@ export function ConnectionDialog({ connection, onClose, onSaved }: Props) {
             className="min-w-0"
             value={input.encryption}
             onValueChange={(encryption) => set({ encryption })}
-            items={mailEncryptions.map((value) => ({ value, label: encryptionLabel[value] }))}
+            items={mailEncryptions.map((value) => ({ value, label: encryptionLabel[value]() }))}
           />
         </div>
       </Column>
@@ -77,9 +85,9 @@ export function ConnectionDialog({ connection, onClose, onSaved }: Props) {
         <SecretField
           name="password"
           label={m.mail_password()}
-          secret={password}
+          secret={moved ? { set: false } : password}
           value={input.password}
-          required={!password.set}
+          required={needsPassword}
           onValueChange={(next) => set({ password: next })}
         />
       </Column>

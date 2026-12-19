@@ -20,7 +20,10 @@ use crate::{
     models::_entities::{staff, users},
     settings::Settings,
     tasks,
-    workers::staff_mail::{CodeLockWorker, StaffLinkWorker},
+    workers::{
+        mail::MailWorker,
+        staff_mail::{CodeLockWorker, StaffLinkWorker},
+    },
 };
 
 pub struct App;
@@ -73,6 +76,7 @@ impl Hooks for App {
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(StaffLinkWorker::build(ctx)).await?;
         queue.register(CodeLockWorker::build(ctx)).await?;
+        queue.register(MailWorker::build(ctx)).await?;
         Ok(())
     }
 

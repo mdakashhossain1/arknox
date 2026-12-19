@@ -175,6 +175,8 @@ export const errorCodes = [
   'connection_in_use',
   'sender_must_stay_on',
   'marketing_not_separate',
+  'password_required',
+  'already_removed',
   'already_paid',
   'below_paid',
   'below_scheduled',

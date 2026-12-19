@@ -4,14 +4,13 @@ use chrono::{DateTime, Utc};
 use loco_rs::prelude::*;
 use serde_json::{json, Value};
 
-use crate::settings::Settings;
+use crate::{email::Purpose, settings::Settings};
 
 static link: Dir<'_> = include_dir!("src/mailers/staff/link");
 static code_locked: Dir<'_> = include_dir!("src/mailers/staff/code_locked");
 
 #[allow(clippy::module_name_repetitions)]
 pub struct StaffMailer {}
-impl Mailer for StaffMailer {}
 impl StaffMailer {
     /// Sends at once; call it from a worker.
     ///
@@ -39,11 +38,8 @@ impl StaffMailer {
     }
 
     async fn send(ctx: &AppContext, template: &Dir<'_>, email: &str, locals: Value) -> Result<()> {
-        let args = mailer::Args {
-            to: email.to_owned(),
-            locals,
-            ..Default::default()
-        };
-        Self::mail_template_now(ctx, template, args).await
+        crate::email::send(ctx, Purpose::Account, template, email, locals)
+            .await
+            .map(drop)
     }
 }
