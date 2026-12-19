@@ -399,6 +399,7 @@ pub async fn withdraw(
             .exec(txn)
             .await?;
     }
+    super::link::end_codes(txn, quotation.id).await?;
     let mut row = quotation.clone().into_active_model();
     row.withdrawn_at = Set(Some(Utc::now().into()));
     let quotation = row.update(txn).await?;
@@ -549,6 +550,8 @@ pub async fn issue(
     row.issued_at = Set(Some(Utc::now().into()));
     row.update(txn).await?;
 
+    // A code mailed for the older version cannot accept this one.
+    super::link::end_codes(txn, quotation.id).await?;
     let lead_id = quotation.lead_id;
     let mut row = quotation.into_active_model();
     row.number = Set(Some(number));
@@ -708,7 +711,7 @@ pub async fn version_file<C: ConnectionTrait>(
         .ok_or_else(not_found)
 }
 
-fn totals_response(version: &quotation_versions::Model) -> QuoteTotalsResponse {
+pub(super) fn totals_response(version: &quotation_versions::Model) -> QuoteTotalsResponse {
     let kind = TaxKind::parse(&version.tax_kind);
     let rate = version.tax_rate_bp;
     let taxes = match kind {
@@ -752,7 +755,11 @@ fn status(
         "withdrawn"
     } else if let Some(current) = current {
         let expired =
-            current.valid_until < today || quotation.link_expires_on.is_some_and(|day| day < today);
+            // The link's last day rules while there is a link: staff may set it past the
+            // valid-until date in the send popup.
+            quotation
+                .link_expires_on
+                .map_or(current.valid_until < today, |day| day < today);
         if expired {
             "expired"
         } else if quotation.viewed_at.is_some() {
@@ -988,7 +995,7 @@ const ROWS: &str = "WITH rows AS (\
     CASE WHEN q.accepted_at IS NOT NULL THEN 'accepted' \
          WHEN q.withdrawn_at IS NOT NULL THEN 'withdrawn' \
          WHEN q.current_version IS NULL THEN 'draft' \
-         WHEN cv.valid_until < $1 OR q.link_expires_on < $1 THEN 'expired' \
+         WHEN COALESCE(q.link_expires_on, cv.valid_until) < $1 THEN 'expired' \
          WHEN q.viewed_at IS NOT NULL THEN 'viewed' ELSE 'sent' END AS status \
     FROM quotations q \
     JOIN organizations o ON o.id = q.organization_id \

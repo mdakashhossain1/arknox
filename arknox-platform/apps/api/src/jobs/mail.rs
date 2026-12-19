@@ -123,3 +123,14 @@ pub(super) async fn staff_code_locked(ctx: &AppContext, args: &Value) -> Result<
 pub(super) async fn quotation(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::sales::mail::deliver(ctx, named(args, "activity")?).await
 }
+
+pub(super) async fn quotation_code(ctx: &AppContext, args: &Value) -> Result<()> {
+    without_detail(crate::sales::link::deliver_code(ctx, named(args, "code")?).await)
+}
+
+pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result<()> {
+    let to_company = args.get("to").and_then(Value::as_str) == Some("company");
+    without_detail(
+        crate::sales::link::deliver_confirmation(ctx, named(args, "quotation")?, to_company).await,
+    )
+}

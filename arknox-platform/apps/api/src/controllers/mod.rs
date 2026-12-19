@@ -4,6 +4,7 @@ pub mod auth;
 pub mod billing;
 pub mod internal;
 pub mod organizations;
+pub mod quotation_link;
 pub mod webhooks;
 
 use axum::http::StatusCode;

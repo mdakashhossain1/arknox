@@ -304,6 +304,8 @@ pub async fn send(
         .current_version
         .ok_or_else(|| conflict("locked"))?;
     let quotation = ensure_link(ctx, txn, quotation, input.link_expires_on, &by.name).await?;
+    // A code mailed before went to the old address or covered an older version.
+    super::link::end_codes(txn, quotation.id).await?;
     let mut row = quotation.clone().into_active_model();
     row.sent_to = Set(Some(to.clone()));
     let quotation = row.update(txn).await?;
@@ -424,6 +426,7 @@ pub async fn revoke_link(
     if quotation.token_hash.is_none() {
         return Err(conflict("locked"));
     }
+    super::link::end_codes(txn, quotation.id).await?;
     let mut row = quotation.into_active_model();
     row.token_hash = Set(None);
     row.token_sealed = Set(None);

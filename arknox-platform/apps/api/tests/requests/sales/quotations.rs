@@ -829,3 +829,314 @@ async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
     })
     .await;
 }
+
+const LINK: &str = "/api/v1/sales/quotation-link";
+
+/// A quotation mailed to the client, with its view link token.
+async fn mailed(
+    server: &loco_rs::TestServer,
+    ctx: &loco_rs::app::AppContext,
+    owner: &mut Browser,
+    state: &str,
+) -> (String, String) {
+    let (pid, _) = issued(server, ctx, owner, state).await;
+    let until = day(ctx, 30).await;
+    let sent = ok(owner
+        .post_once(
+            server,
+            &path(&pid, "/send"),
+            uuid::Uuid::new_v4(),
+            sending(&format!("meher{state}@example.org"), &until),
+        )
+        .await);
+    let url = sent["link"]["url"].as_str().unwrap();
+    (pid, url.split_once('#').unwrap().1.to_owned())
+}
+
+/// The code in the newest code mail.
+async fn mailed_code() -> String {
+    let mail = last_mail().await;
+    let (_, rest) = mail.split_once(" is ").expect("a code mail");
+    rest.chars().take(6).collect()
+}
+
+async fn ask_code(
+    server: &loco_rs::TestServer,
+    token: &str,
+) -> crate::requests::admin::support::Answer {
+    Browser::default()
+        .post(server, &format!("{LINK}/code"), json!({ "token": token }))
+        .await
+}
+
+fn accepting(token: &str, version: i32, code: &str) -> Value {
+    json!({
+        "token": token,
+        "version": version,
+        "code": code,
+        "name": "Meher Das",
+        "designation": "Principal",
+        "agreed": true,
+    })
+}
+
+#[tokio::test]
+#[serial]
+async fn the_client_views_and_accepts_with_an_emailed_code() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, token) = mailed(&server, &ctx, &mut owner, "16").await;
+        let mut visitor = Browser::default();
+
+        // Test 17: the page shows what the client needs and nothing else.
+        let page = ok(visitor
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(page["state"], json!("open"));
+        assert_eq!(page["number"], json!("Q-0001"));
+        assert_eq!(page["client"], json!("Meher Works"));
+        assert_eq!(page["lines"][0]["amount"], json!(50_000));
+        assert_eq!(page["stages"][0]["amount"], json!(500_000));
+        assert_eq!(page["totals"]["total"], json!(1_475_000));
+        assert_eq!(
+            crate::requests::public_ids::leaks(&page),
+            Vec::<String>::new()
+        );
+        let text = page.to_string();
+        assert!(!text.contains("meher16@"), "no client email: {text}");
+        assert!(!text.contains("pid"), "no public ids either: {text}");
+        assert!(!text.contains("Owner"), "no staff name: {text}");
+        assert_eq!(
+            number(&ctx, "SELECT view_count::bigint FROM quotations").await,
+            1
+        );
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotation_activity WHERE kind = 'opened'"
+            )
+            .await,
+            1
+        );
+        let (status, headers, bytes) = {
+            let response = server
+                .post(&format!("{LINK}/pdf"))
+                .add_header("x-test-client-ip", "10.9.9.1")
+                .json(&json!({ "token": token }))
+                .await;
+            (
+                response.status_code().as_u16(),
+                response.headers().clone(),
+                response.as_bytes().to_vec(),
+            )
+        };
+        assert_eq!(status, 200);
+        assert!(bytes.starts_with(b"%PDF"));
+        assert_eq!(headers["referrer-policy"], "no-referrer");
+
+        visitor
+            .post(
+                &server,
+                &format!("{LINK}/view"),
+                json!({ "token": "not-a-token" }),
+            )
+            .await
+            .refused(404, "link_unavailable");
+        // No code asked for yet.
+        visitor
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, "123456"),
+            )
+            .await
+            .refused(400, "invalid_code");
+
+        let asked = ok(ask_code(&server, &token).await);
+        assert_eq!(asked["email"], json!("m***@example.org"));
+        let code = mailed_code().await;
+        assert_eq!(code.len(), 6);
+        ask_code(&server, &token)
+            .await
+            .refused(429, "too_many_attempts");
+
+        visitor
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 2, &code),
+            )
+            .await
+            .refused(409, "version_changed");
+        let wrong = if code == "000000" { "000001" } else { "000000" };
+        visitor
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, wrong),
+            )
+            .await
+            .refused(400, "invalid_code");
+        for name in ["<b>", "Meher \u{202e}saD"] {
+            let mut unnamed = accepting(&token, 1, &code);
+            unnamed["name"] = json!(name);
+            visitor
+                .post(&server, &format!("{LINK}/accept"), unnamed)
+                .await
+                .refused(400, "invalid_name");
+        }
+
+        let before = arknox_api::email::test_outbox().await.len();
+        ok(visitor
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &code),
+            )
+            .await);
+        assert_eq!(count(&ctx, "projects").await, 1);
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert_eq!(shown["status"], json!("accepted"));
+        assert_eq!(shown["acceptance"]["how"], json!("link"));
+        assert_eq!(shown["acceptance"]["by"], json!("Meher Das"));
+        assert_eq!(shown["acceptance"]["designation"], json!("Principal"));
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE action = 'quotation_accepted' \
+                 AND staff_id IS NULL AND reason = 'Meher Das'"
+            )
+            .await,
+            1
+        );
+        // The confirmation goes to the client and to the company.
+        let outbox = arknox_api::email::test_outbox().await;
+        assert_eq!(outbox.len(), before + 2);
+        assert!(outbox[before].contains("To: meher16@example.org"));
+        assert!(outbox[before + 1].contains("To: hello@arknox.example.org"));
+
+        let page = ok(visitor
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(page["state"], json!("accepted"));
+        assert_eq!(page["accepted"]["name"], json!("Meher Das"));
+        visitor
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &code),
+            )
+            .await
+            .refused(409, "already_accepted");
+        ask_code(&server, &token)
+            .await
+            .refused(409, "already_accepted");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn codes_allow_five_tries_and_links_end() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, token) = mailed(&server, &ctx, &mut owner, "19").await;
+        ok(ask_code(&server, &token).await);
+        let first = mailed_code().await;
+        // Sending again ends the code mailed before.
+        let until = day(&ctx, 30).await;
+        ok(owner
+            .post_once(
+                &server,
+                &path(&pid, "/send"),
+                uuid::Uuid::new_v4(),
+                sending("meher19@example.org", &until),
+            )
+            .await);
+        Browser::default()
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &first),
+            )
+            .await
+            .refused(400, "invalid_code");
+        sql(
+            &ctx,
+            "UPDATE quotation_codes SET created_at = created_at - interval '2 minutes'",
+        )
+        .await;
+        ok(ask_code(&server, &token).await);
+        let code = mailed_code().await;
+        let wrong = if code == "000000" { "000001" } else { "000000" };
+
+        // Test 10: twenty parallel guesses use at most the five tries.
+        let calls = (0..20).map(|_| {
+            let server = &server;
+            let body = accepting(&token, 1, wrong);
+            async move {
+                Browser::default()
+                    .post(server, &format!("{LINK}/accept"), body)
+                    .await
+            }
+        });
+        let answers = futures_util::future::join_all(calls).await;
+        assert!(answers
+            .iter()
+            .all(|answer| answer.status == 400 || answer.status == 429));
+        assert_eq!(
+            number(&ctx, "SELECT max(attempts)::bigint FROM quotation_codes").await,
+            5
+        );
+        Browser::default()
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &code),
+            )
+            .await
+            .refused(429, "too_many_attempts");
+        assert_eq!(count(&ctx, "projects").await, 0);
+
+        // An expired link shows the page without accepting.
+        sql(
+            &ctx,
+            "UPDATE quotations SET link_expires_on = current_date - 2",
+        )
+        .await;
+        let page = ok(Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(page["state"], json!("expired"));
+        ask_code(&server, &token).await.refused(409, "expired");
+        Browser::default()
+            .post(&server, &format!("{LINK}/pdf"), json!({ "token": token }))
+            .await
+            .refused(409, "expired");
+
+        // Revoked and withdrawn links answer the same.
+        ok(owner.delete(&server, &path(&pid, "/link")).await);
+        Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await
+            .refused(404, "link_unavailable");
+        let linked = ok(owner.post(&server, &path(&pid, "/link"), json!({})).await);
+        let token = linked["link"]["url"]
+            .as_str()
+            .unwrap()
+            .split_once('#')
+            .unwrap()
+            .1
+            .to_owned();
+        ok(owner
+            .post(&server, &path(&pid, "/withdraw"), json!({}))
+            .await);
+        Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await
+            .refused(404, "link_unavailable");
+    })
+    .await;
+}

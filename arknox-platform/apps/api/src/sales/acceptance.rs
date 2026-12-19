@@ -150,6 +150,55 @@ async fn issued_on(txn: &DatabaseTransaction, quotation: &quotations::Model) -> 
     Ok(day.day)
 }
 
+/// What a client gives on the quotation page, after their code was checked.
+pub struct ClientAcceptance<'a> {
+    pub on: NaiveDate,
+    pub name: &'a str,
+    pub designation: Option<&'a str>,
+    pub ip: Option<&'a str>,
+}
+
+/// Records the client's own acceptance by the view link.
+///
+/// The caller has checked the link,
+/// the version and the code, and holds the quotation row lock. The project takes the
+/// quotation's title, or its number when the title is too short for a project name.
+///
+/// # Errors
+///
+/// `already_accepted`, `locked`, and billing's errors, in which case nothing is written.
+pub async fn by_client(
+    txn: &DatabaseTransaction,
+    quotation: quotations::Model,
+    title: &str,
+    input: ClientAcceptance<'_>,
+) -> Result<Uuid> {
+    open(&quotation)?;
+    let fallback = quotation.number.map(display_number).unwrap_or_default();
+    let project_name = if title.trim().chars().count() >= 2 {
+        title.trim().to_owned()
+    } else {
+        fallback
+    };
+    let actor = Actor {
+        staff: None,
+        ip: input.ip,
+    };
+    let accepted = Accepted {
+        via: "link",
+        on: input.on,
+        name: input.name,
+        designation: input.designation,
+        method: None,
+        reference: None,
+        note: None,
+        ip: input.ip,
+        proof_file_id: None,
+        project_name: &project_name,
+    };
+    accept(txn, actor, quotation, accepted).await
+}
+
 /// A quotation can be accepted once, when it has an issued version and is not withdrawn.
 fn open(quotation: &quotations::Model) -> Result<()> {
     if quotation.accepted_at.is_some() {

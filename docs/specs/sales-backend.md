@@ -1,8 +1,9 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 1 (sample approved) to 10 of the build order are built (2026-12-19, see "Built
+Status: steps 1 (sample approved) to 11 of the build order are built (2026-12-19, see "Built
 so far", "Renderer sample", "Quotations, step 7", "Quotation screens, step 8", "Staff
-acceptance, step 9" and "Sending by mail, step 10"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
+acceptance, step 9", "Sending by mail, step 10" and "Client view and acceptance, step 11");
+step 12 (send popup polish, `/q` page) is next. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -716,7 +717,8 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
 - The quotation response carries `acceptance` (`at` as `YYYY-MM-DD`, `version`, `by`, `how`,
   `reference`, `proof`, `proofUrl`, `note`) and `project` (`pid`, `name`). The admin
   acceptance dialog posts the form; the quotation page links the proof file.
-- Confirmation mails come with the client's acceptance in step 11.
+- A staff acceptance mails nothing; the confirmation is for the client's own acceptance (step
+  11).
 - Tests 7 to 9 and 11 are in `tests/requests/sales/quotations.rs`.
 
 ## Sending by mail, step 10 (2026-12-19)
@@ -758,3 +760,44 @@ keeps mail in memory (`email::test_outbox`); no test or task sent real mail.
   known over SMTP.
 - Migration `m20261219_000050_quotation_mail` adds `request_key`, `mail` and `version` to
   `quotation_activity` and the `link_revoked` kind.
+
+## Client view and acceptance, step 11 (2026-12-19)
+
+Public routes under `/api/v1/sales/quotation-link`, all `POST` with the token in the body,
+wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `no-store` and
+`X-Robots-Tag: noindex`. The `/q` page itself is step 12.
+
+- `/view` answers the page: `state` (`open`, `expired`, `accepted`), number, version, title,
+  language, currency, valid-until and link expiry, the company as printed (name, lines, tax id,
+  email), the client's name, lines with amounts, stages with amounts, sections, terms, totals,
+  and `accepted` (`on`, `name`; empty name when staff recorded it). No ids, client email, staff
+  names or lead data. Each view counts (`viewed_at`, `last_viewed_at`, `view_count`) and adds
+  one `opened` activity row an hour at most.
+- `/pdf` serves the stored PDF of the current version and never compiles; `expired` for an open
+  quotation past its link's last day.
+- `/code` answers the masked address (`h***@domain`). The code goes to the address last mailed
+  (`sent_to`), else the client's; never to copies. A new code ends the old ones; at most one a
+  minute and five a day (`too_many_attempts`). The row is written in the request; the job
+  `mail.quotation_code` makes the 6 digits, keeps only `key_id:keyed hash`, sets 10 minutes and
+  mails it, so no code waits in the queue.
+- `/accept` takes `token`, `version`, `code`, `name` (2 to 100), `designation` (up to 100) and
+  `agreed`. The newest live code's try is counted in its own statement before the code is
+  compared (5 tries, then `too_many_attempts`); then, under the quotation row lock, the code is
+  used once and `sales::acceptance::by_client` creates the project with no staff actor (audit
+  reason names the signer, IP recorded). The project takes the quotation's title, or its number
+  when the title is shorter than two characters. Errors: `link_unavailable` (unknown, revoked
+  or withdrawn, all alike), `expired`, `already_accepted`, `version_changed`, `invalid_code`,
+  `invalid_name`, `invalid_request` without the agreement.
+- After a client's acceptance two `mail.quotation_accepted` jobs mail the confirmation, in the
+  document language, one to the client's address and one to the company email, so a retry
+  repeats only its own mail.
+- Unused codes end when the link is revoked, the quotation is sent again (a new address or
+  version), a new version is issued or it is withdrawn. The code job checks the quotation again
+  and makes nothing for one that closed; if the mail fails it unmakes the code so the retry
+  mails a new one.
+- Signer name and designation refuse control characters and direction overrides.
+- Expiry: while a quotation has a link, the link's last day decides (staff may set it past the
+  valid-until date in the send popup); without a link, the version's valid-until date. The
+  admin status and list use the same rule. An expired page still shows the quotation, without
+  Accept, and its PDF is refused.
+- Tests 10 and 17 are in `tests/requests/sales/quotations.rs`.

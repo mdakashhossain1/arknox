@@ -39,5 +39,9 @@
   "accountNumber": "Account number",
   "stageTaxNote": "Each stage's tax is rounded on its own, so together they can differ from the total tax by a small amount.",
   "mailView": "View the quotation",
-  "mailAttached": "The quotation is attached as a PDF."
+  "mailAttached": "The quotation is attached as a PDF.",
+  "mailCodeSubject": "Your code to accept the quotation",
+  "mailCode": "Your code to accept quotation {number} is {code}. It works once, for 10 minutes. If you did not ask for it, ignore this email.",
+  "mailAcceptedSubject": "Quotation {number} accepted",
+  "mailAccepted": "Quotation {number} (version {version}) was accepted on {date} by {name}. We will send the next steps."
 }

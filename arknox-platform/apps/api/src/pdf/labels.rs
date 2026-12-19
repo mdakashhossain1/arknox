@@ -75,6 +75,13 @@ pub struct Labels {
     /// The button in the mail that sends a quotation.
     pub mail_view: String,
     pub mail_attached: String,
+    /// The acceptance code mail; `{number}` and `{code}` are filled in.
+    pub mail_code_subject: String,
+    pub mail_code: String,
+    /// The confirmation after a client accepts; `{number}`, `{version}`, `{date}` and
+    /// `{name}` are filled in.
+    pub mail_accepted_subject: String,
+    pub mail_accepted: String,
     pub stage: String,
     pub terms: String,
     pub bank: String,

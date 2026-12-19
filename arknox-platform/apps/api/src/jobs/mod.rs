@@ -53,10 +53,14 @@ pub enum Kind {
     MailStaffCodeLocked,
     /// A quotation sent by mail, named by its activity row.
     MailQuotation,
+    /// Makes and mails a quotation acceptance code, named by its row.
+    MailQuotationCode,
+    /// The confirmation after a client accepted a quotation.
+    MailQuotationAccepted,
 }
 
 impl Kind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -64,6 +68,8 @@ impl Kind {
         Self::MailStaffLink,
         Self::MailStaffCodeLocked,
         Self::MailQuotation,
+        Self::MailQuotationCode,
+        Self::MailQuotationAccepted,
     ];
 
     #[must_use]
@@ -76,6 +82,8 @@ impl Kind {
             Self::MailStaffLink => "mail.staff_link",
             Self::MailStaffCodeLocked => "mail.staff_code_locked",
             Self::MailQuotation => "mail.quotation",
+            Self::MailQuotationCode => "mail.quotation_code",
+            Self::MailQuotationAccepted => "mail.quotation_accepted",
         }
     }
 
@@ -94,6 +102,8 @@ impl Kind {
             Self::MailStaffLink => mail::staff_link(ctx, args).await,
             Self::MailStaffCodeLocked => mail::staff_code_locked(ctx, args).await,
             Self::MailQuotation => mail::quotation(ctx, args).await,
+            Self::MailQuotationCode => mail::quotation_code(ctx, args).await,
+            Self::MailQuotationAccepted => mail::quotation_accepted(ctx, args).await,
         }
     }
 }

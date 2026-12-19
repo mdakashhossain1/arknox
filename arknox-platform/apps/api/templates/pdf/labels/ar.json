@@ -39,5 +39,9 @@
   "accountNumber": "رقم الحساب",
   "stageTaxNote": "تُقرَّب ضريبة كل مرحلة على حدة، لذا قد يختلف مجموعها عن إجمالي الضريبة بمقدار ضئيل.",
   "mailView": "عرض عرض السعر",
-  "mailAttached": "عرض السعر مرفق بصيغة PDF."
+  "mailAttached": "عرض السعر مرفق بصيغة PDF.",
+  "mailCodeSubject": "رمزك لقبول عرض السعر",
+  "mailCode": "رمزك لقبول عرض السعر {number} هو {code}. يعمل مرة واحدة لمدة 10 دقائق. إن لم تطلبه فتجاهل هذه الرسالة.",
+  "mailAcceptedSubject": "تم قبول عرض السعر {number}",
+  "mailAccepted": "قَبِل {name} عرض السعر {number} (الإصدار {version}) في {date}. سنرسل الخطوات التالية."
 }

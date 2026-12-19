@@ -297,7 +297,10 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
       {quote.acceptance && (
         <Alert variant="success">
           <Icon icon={CheckmarkCircle02Icon} />
-          <AlertTitle>{m.quote_accepted_by({ name: quote.acceptance.by, date: formatDueDate(quote.acceptance.at.slice(0, 10)) })}</AlertTitle>
+          <AlertTitle>{m.quote_accepted_by({
+            name: quote.acceptance.designation ? `${quote.acceptance.by} (${quote.acceptance.designation})` : quote.acceptance.by,
+            date: formatDueDate(quote.acceptance.at.slice(0, 10)),
+          })}</AlertTitle>
           <AlertDescription>
             <span>
               {acceptanceLabel[quote.acceptance.how]()}

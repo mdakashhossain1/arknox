@@ -74,6 +74,10 @@ impl Hooks for App {
                 ctx,
                 controllers::billing::guarded_routes(),
             ))
+            .add_route(rate_limit::apply_coded(
+                ctx,
+                controllers::quotation_link::routes(),
+            ))
             .add_route(controllers::api_key_auth::routes())
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())

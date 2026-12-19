@@ -685,3 +685,100 @@ pub struct SenderResponse {
     pub from_name: String,
     pub from_address: String,
 }
+
+/// The client's page. Only what the page shows: no ids, staff names, lead data or full email.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicQuotationResponse {
+    /// `open`, `expired` or `accepted`.
+    pub state: String,
+    pub number: String,
+    pub version: i32,
+    pub title: String,
+    /// `en`, `hi` or `ar`.
+    pub language: String,
+    pub currency: String,
+    /// `YYYY-MM-DD`.
+    pub valid_until: String,
+    /// The last day the link opens, `YYYY-MM-DD`.
+    pub link_expires_on: String,
+    pub company: PublicPartyResponse,
+    pub client: String,
+    pub lines: Vec<PublicLineResponse>,
+    pub stages: Vec<PublicStageResponse>,
+    pub sections: Vec<PublicSectionResponse>,
+    /// Rich text; English stays the authoritative text.
+    pub terms: String,
+    pub totals: QuoteTotalsResponse,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub accepted: Option<PublicAcceptedResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicPartyResponse {
+    pub name: String,
+    pub lines: Vec<String>,
+    pub tax_id: String,
+    pub email: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicLineResponse {
+    pub name: String,
+    pub details: String,
+    pub quantity: f64,
+    pub unit: String,
+    #[ts(type = "number")]
+    pub rate: i64,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicStageResponse {
+    pub title: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    /// `acceptance`, `milestone` or `date`.
+    pub due: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub date: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct PublicSectionResponse {
+    pub heading: String,
+    /// Rich text.
+    pub body: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct PublicAcceptedResponse {
+    /// `YYYY-MM-DD`.
+    pub on: String,
+    pub name: String,
+}
+
+/// Every public call carries the token in the body, never in the address.
+#[derive(Debug, Deserialize, TS)]
+pub struct QuotationLinkToken {
+    pub token: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationLinkAccept {
+    pub token: String,
+    /// The version on screen.
+    pub version: i32,
+    pub code: String,
+    pub name: String,
+    #[serde(default)]
+    pub designation: String,
+    pub agreed: bool,
+}

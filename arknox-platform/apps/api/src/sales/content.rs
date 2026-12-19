@@ -106,7 +106,7 @@ fn hundredths(value: f64) -> Option<i64> {
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn decimal(hundredths: i64) -> f64 {
+pub(crate) fn decimal(hundredths: i64) -> f64 {
     hundredths as f64 / 100.0
 }
 
