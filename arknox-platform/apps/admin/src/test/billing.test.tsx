@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import App from '../App'
 import type { Project, Session, Staff } from '../data'
+import { ledger } from '../data/projectMath'
 import { m } from '../paraglide/messages'
 
 const owner: Staff = {
@@ -34,8 +35,8 @@ const project = (): Project => ({
   taxRate: 1800,
   changes: [],
   instalments: [
-    { pid: design, title: 'Design', amount: 1_000_000, due: '2026-11-20', held: false },
-    { pid: build, title: 'Build', amount: 2_000_000, due: '2027-03-01', held: true },
+    { pid: design, title: 'Design', amount: 1_000_000, due: '2026-11-20', held: false, overdue: false },
+    { pid: build, title: 'Build', amount: 2_000_000, due: '2027-03-01', held: true, overdue: false },
   ],
   payments: [
     { pid: 'p1', number: 'PAY-7', date: '2026-11-20', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'upi', reference: 'UPI1', by: 'Asha Rao', reversedBy: 'PAY-9' },
@@ -110,6 +111,16 @@ test('the project list asks the server for one page and shows no sample marker',
   const [list] = api.sent('GET', '/projects')
   expect(Object.fromEntries(new URLSearchParams(list.query))).toMatchObject({ status: 'ongoing', page: '1', descending: 'false' })
   expect(screen.queryByText(m.sample_data())).toBeNull()
+})
+
+test('an instalment is overdue when the server says so, whatever the browser date', () => {
+  const [design, build] = project().instalments
+  const late = ledger({ ...project(), instalments: [design, { ...build, due: '2999-01-01', overdue: true }] })
+  expect(late.lines.find((line) => line.pid === build.pid)?.state).toBe('overdue')
+  expect(late.overdue).toBe(2_000_000)
+  const onTime = ledger({ ...project(), instalments: [design, { ...build, due: '2020-01-01', overdue: false }] })
+  expect(onTime.lines.find((line) => line.pid === build.pid)?.state).toBe('due')
+  expect(onTime.overdue).toBe(0)
 })
 
 test('a held instalment can be released, and reminders stay hidden until email exists', async () => {

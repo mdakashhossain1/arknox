@@ -30,7 +30,8 @@ afterEach(() => {
 /** Development (due 2027-01-05) made overdue, so turning auto-pay on would pay it at once. */
 function overdueShop(dueOn = '2026-12-01') {
   const [first, ...rest] = sampleProjects()
-  const instalments = first.instalments.map((item) => (item.paid ? item : { ...item, dueOn }))
+  // The server marks it overdue when it is due before its billing day (2026-12-13 here).
+  const instalments = first.instalments.map((item) => (item.paid ? item : { ...item, dueOn, overdue: dueOn < '2026-12-13' }))
   return [{ ...first, instalments }, ...rest]
 }
 
@@ -164,6 +165,20 @@ test('switching auto-pay on with an overdue bill asks first, and only the server
   await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: m.balance_confirm_on() }))
   await vi.waitFor(() => expect(state.wallet.autoPay.projects).toBe(true))
   expect(calls.filter((call) => call.method !== 'GET').map((call) => call.path)).toEqual(['/organizations/o1/balance/auto-pay'])
+})
+
+test('what auto-pay would pay at once goes by the server billing day, not the browser date', async () => {
+  const off = { ...sampleWallet(), autoPay: { hosting: false, projects: false } }
+  // Due after the server's day: nothing is paid at once, so no question, whatever the browser date.
+  const { user } = open(path, 'owner', { wallet: off, projects: overdueShop('2026-12-15') })
+  await user.click(await screen.findByRole('switch', { name: m.menu_projects() }))
+  await vi.waitFor(() => expect(screen.getByRole('switch', { name: m.menu_projects(), checked: true })).toBeTruthy())
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  cleanup()
+  // The server's day is past the due date, even though the browser's is not.
+  const later = open(path, 'owner', { wallet: { ...off, billingDay: '2999-01-02' }, projects: overdueShop('2999-01-01') })
+  await later.user.click(await screen.findByRole('switch', { name: m.menu_projects() }))
+  expect(await screen.findByRole('alertdialog')).toBeTruthy()
 })
 
 test('the dialog asks again when the amount changed before confirming', async () => {

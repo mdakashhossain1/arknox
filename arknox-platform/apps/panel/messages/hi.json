@@ -294,6 +294,7 @@
   "payment_transfer_submitted": "{amount} और टैक्स, रेफ़रेंस {reference}",
   "payment_charged": "टैक्स सहित {charged} कटे · प्रोजेक्ट में {credited} जमा",
   "payment_rate": "1 {from} = {rate} {to}",
+  "payment_rate_credit": "दरें Exchange Rate API द्वारा",
   "pay_breakdown_amount": "रकम",
   "pay_breakdown_tax": "टैक्स ({rate})",
   "pay_breakdown_total": "देय रकम",

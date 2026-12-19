@@ -164,6 +164,13 @@ async fn projects_are_listed_sorted_and_searched_by_status() {
         assert_eq!(page["items"][0]["pending"], 900);
         assert_eq!(page["items"][0]["overdue"], 300);
         assert_eq!(page["items"][0]["nextDue"], due.as_str());
+        let today = day(&ctx, 0).await;
+        instalment(&server, &mut owner, &large, "Second", 200, Some(&today)).await;
+        let opened = ok(owner
+            .get(&server, &admin(&format!("projects/{large}")))
+            .await);
+        let late = |title: &str| line(&opened["instalments"], "title", title)["overdue"].clone();
+        assert_eq!((late("First"), late("Second")), (json!(true), json!(false)));
 
         let by_due = ok(owner
             .get(

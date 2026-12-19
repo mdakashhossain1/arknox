@@ -265,7 +265,15 @@ export const recordableMethods = paymentMethods.filter((method) => method !== 'b
 
 export type Client = { pid: string; name: string; email: string; customer: boolean }
 /** `held`: kept from auto-pay after a reversal, until it is paid or staff release it. */
-export type Instalment = { pid: string; title: string; amount: number; due?: string; held?: boolean }
+export type Instalment = {
+  pid: string
+  title: string
+  amount: number
+  due?: string
+  held?: boolean
+  /** Decided by the server: something is still owed and the due day is before its billing day. */
+  overdue: boolean
+}
 export type Payment = {
   pid: string
   number: string

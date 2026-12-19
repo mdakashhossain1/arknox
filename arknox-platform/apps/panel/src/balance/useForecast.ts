@@ -19,6 +19,8 @@ export function useForecast({ hosting = false }: { hosting?: boolean } = {}) {
   const sites = useSource(pid, hosting ? hostingSource.sites : noSites)
   const projects = useSource(pid, projectsSource.projects)
   const bills =
-    wallet.data && sites.data && projects.data ? forecast(wallet.data, sites.data, projects.data) : undefined
+    wallet.data && sites.data && projects.data
+      ? forecast(wallet.data, sites.data, projects.data, wallet.data.billingDay)
+      : undefined
   return { wallet, sites, projects, bills }
 }

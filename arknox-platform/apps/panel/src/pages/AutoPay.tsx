@@ -31,7 +31,7 @@ const amounts = (items: Money[]) => formatList(items.map(({ amount, currency }) 
 
 /** What the server will pay at once, per currency, and what stays owed. */
 function due(kind: keyof AutoPay, wallet: Wallet, sites: Site[], projects: Project[]) {
-  const overdue = overdueBills(wallet, kind, sites, projects)
+  const overdue = overdueBills(wallet, kind, sites, projects, wallet.billingDay)
   if (!overdue.length) return undefined
   const now = positive(overdue.map(({ covered, currency }) => ({ currency, amount: covered })))
   const left = positive(overdue.map(({ need, covered, currency }) => ({ currency, amount: need - covered })))
