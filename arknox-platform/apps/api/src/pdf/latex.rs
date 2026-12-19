@@ -228,6 +228,7 @@ impl Document {
             match byte {
                 b'%' => self.out.push_str("\\%"),
                 b'#' => self.out.push_str("\\#"),
+                b'&' => self.out.push_str("\\&"),
                 b'A'..=b'Z'
                 | b'a'..=b'z'
                 | b'0'..=b'9'
@@ -242,8 +243,9 @@ impl Document {
                 | b'+'
                 | b','
                 | b';' => self.out.push(char::from(byte)),
+                // `\\%`, so the byte survives inside another command's argument too.
                 _ => {
-                    let _ = write!(self.out, "%{byte:02X}");
+                    let _ = write!(self.out, "\\%{byte:02X}");
                 }
             }
         }

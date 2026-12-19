@@ -71,6 +71,7 @@ pub struct Labels {
     pub sample: String,
     pub sample_tax_note: String,
     pub payment_schedule: String,
+    pub stage_tax_note: String,
     pub stage: String,
     pub terms: String,
     pub bank: String,

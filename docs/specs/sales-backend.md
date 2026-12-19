@@ -646,10 +646,23 @@ above, or settles what it left open:
 - Lists: `GET /quotations?view=draft|sent|accepted|closed&q=&client=&page=&pageSize=`. Each
   row shows the latest issued version, else the draft. `closed` holds withdrawn and expired.
   A lead's page lists its quotations.
-- Preview compiles the draft (or the latest version) with the draft stamp; nothing is stored
-  and no number is taken. `GET /quotations/{pid}/versions/{n}/pdf` downloads an issued one.
+- Preview compiles the draft with the draft stamp; without a draft it answers the stored PDF
+  of the current version. Nothing is stored and no number is taken.
+  `GET /quotations/{pid}/versions/{n}/pdf` downloads an issued version.
+- An issue waits at most 10 seconds for another issue's compile, then answers `pdf_busy`, so
+  issues queued behind a slow compile do not hold every database connection.
+- Links in rich text keep their query (`&`) and percent-encoding; bold and italic are
+  declarations and block tags close an open underline or link, so any HTML the cleaner keeps
+  compiles. A schedule that covers the whole amount gets a note when its rounded stage taxes
+  differ from the quotation's tax.
 - Audit: `quotation_issued` and `quotation_withdrawn`. Drafts, duplicates and deletes are not
   audited, like other drafts.
 - Not built yet: the `Idempotency-Key` on create (a double click makes two drafts, which
   can be deleted).
+- For step 8 (the builder on the API): the client cannot change after create (`locked`; the
+  table's trigger forbids it), so the builder fixes the client once a draft exists. A draft
+  whose discount is at or above the subtotal, or whose stages ask for more than the amount,
+  is refused (`invalid_amount`, `over_total`), so autosave waits until those add up. The list
+  takes `q`, `client` and `pageSize`; `stale` carries no "changed by"; the builder sends
+  `tax: "auto"`; an issued version previews through its `pdfUrl`.
 - Tests use `tests/fixtures/fake-tectonic`, which copies the LaTeX source into the "PDF".

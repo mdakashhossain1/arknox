@@ -437,6 +437,14 @@ impl Quotation {
                 .markup("\\\\\\hline\n");
         }
         doc.markup("\\end{longtable}\n");
+        let stage_tax: i64 = self.stages.iter().map(|stage| stage.tax).sum();
+        let tax: i64 = self.taxes.iter().map(|tax| tax.amount).sum();
+        let scheduled: i64 = self.stages.iter().map(|stage| stage.amount).sum();
+        if scheduled == self.subtotal - self.discount && stage_tax != tax {
+            doc.markup("{\\small\\color{ArknoxMuted}")
+                .text(&labels.stage_tax_note)
+                .markup("}\\par\n");
+        }
     }
 
     fn sections(&self, doc: &mut Document) {

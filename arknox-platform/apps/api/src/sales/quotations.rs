@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::{
     content::{self, Checked, Content, TaxKind, Totals},
-    render::{self, Snapshot, Source, TAX_IS_SAMPLE},
+    render::{self, Source, TAX_IS_SAMPLE},
 };
 use crate::{
     billing::{conflict, invalid, Actor},
@@ -76,13 +76,6 @@ fn stored(checked: &Checked) -> Result<serde_json::Value> {
 
 fn content_of(version: &quotation_versions::Model) -> Result<Content> {
     serde_json::from_value(version.content.clone()).map_err(|err| Error::Message(err.to_string()))
-}
-
-fn snapshot_of(version: &quotation_versions::Model) -> Option<Snapshot> {
-    version
-        .snapshot
-        .clone()
-        .and_then(|value| serde_json::from_value(value).ok())
 }
 
 fn apply(row: &mut quotation_versions::ActiveModel, checked: &Checked, rate: i32, totals: &Totals) {
@@ -576,31 +569,41 @@ struct Last {
     last: i32,
 }
 
+/// Waits at most a few seconds for another issue's compile, so issues queued behind it do
+/// not hold every database connection; the wait answers `pdf_busy`.
 async fn next_number(txn: &DatabaseTransaction) -> Result<i32> {
+    txn.execute_unprepared("SET LOCAL lock_timeout = '10s'")
+        .await?;
     Last::find_by_statement(Statement::from_string(
         txn.get_database_backend(),
         "UPDATE quotation_counter SET last = last + 1 WHERE id = 1 RETURNING last",
     ))
     .one(txn)
-    .await?
+    .await
+    .map_err(|err| {
+        if err.to_string().contains("lock timeout") {
+            render::busy()
+        } else {
+            err.into()
+        }
+    })?
     .map(|row| row.last)
     .ok_or_else(|| Error::Message("quotation_counter is empty".to_owned()))
 }
 
-/// The draft as a PDF with the draft stamp, or the latest version when there is no draft.
-/// Nothing is stored and no number is taken.
+/// The draft as a PDF with the draft stamp; without a draft, the stored PDF of the current
+/// version. Nothing is stored and no number is taken.
 ///
 /// # Errors
 ///
 /// `not_found`, and the renderer's codes.
 pub async fn preview(ctx: &AppContext, pid: Uuid) -> Result<Vec<u8>> {
     let quotation = find(&ctx.db, pid).await?;
-    let version = match draft_of(&ctx.db, &quotation).await? {
-        Some(draft) => draft,
-        None => versions(&ctx.db, &quotation)
-            .await?
-            .pop()
-            .ok_or_else(not_found)?,
+    let Some(version) = draft_of(&ctx.db, &quotation).await? else {
+        // Without a draft the preview is the PDF the client received.
+        let latest = quotation.current_version.ok_or_else(not_found)?;
+        let file = version_file(&ctx.db, pid, latest).await?;
+        return files::bytes(ctx, &file).await;
     };
     let content = content_of(&version)?;
     let organization = organizations::Entity::find_by_id(quotation.organization_id)
@@ -611,16 +614,9 @@ pub async fn preview(ctx: &AppContext, pid: Uuid) -> Result<Vec<u8>> {
     let today = billing_settings::Model::today(&ctx.db).await?;
     let (rate, kind) = tax_for(&ctx.db, organization.pid).await?;
     let totals = content::totals(&content, rate, kind)?;
-    let snapshot = match snapshot_of(&version) {
-        Some(snapshot) if version.issued_at.is_some() => snapshot,
-        _ => {
-            let mut snapshot =
-                render::company_snapshot(&ctx.db, &content, today, language(&version.language))
-                    .await?;
-            snapshot.client = render::client_party(&client);
-            snapshot
-        }
-    };
+    let mut snapshot =
+        render::company_snapshot(&ctx.db, &content, today, language(&version.language)).await?;
+    snapshot.client = render::client_party(&client);
     let images = render::images(ctx, &ctx.db, snapshot.signer.is_some()).await?;
     let source = Source {
         number: quotation.number.map(display_number),
@@ -856,7 +852,8 @@ const ROWS: &str = "WITH rows AS (\
     LEFT JOIN quotation_versions cv ON cv.quotation_id = q.id AND cv.n = q.current_version \
     WHERE ($2::uuid IS NULL OR o.pid = $2) AND ($3::bigint IS NULL OR q.lead_id = $3) \
     AND ($4 = '%%' OR lv.title ILIKE $4 OR coalesce(c.legal_name, o.name) ILIKE $4 \
-         OR ('Q-' || lpad(q.number::text, 4, '0')) ILIKE $4)), \
+         OR ('Q-' || CASE WHEN q.number < 10000 THEN lpad(q.number::text, 4, '0') \
+             ELSE q.number::text END) ILIKE $4)), \
     viewed AS (SELECT rows.*, CASE status WHEN 'viewed' THEN 'sent' WHEN 'expired' THEN 'closed' \
         WHEN 'withdrawn' THEN 'closed' ELSE status END AS view FROM rows) ";
 

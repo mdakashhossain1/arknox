@@ -36,5 +36,6 @@
   "due": "Due",
   "dueAcceptance": "On acceptance",
   "dueMilestone": "On milestone",
-  "accountNumber": "Account number"
+  "accountNumber": "Account number",
+  "stageTaxNote": "Each stage's tax is rounded on its own, so together they can differ from the total tax by a small amount."
 }

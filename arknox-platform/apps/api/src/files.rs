@@ -24,6 +24,8 @@ use crate::{
 
 /// The largest file accepted.
 pub const MAX_SIZE: usize = 10 * 1024 * 1024;
+/// The largest PDF the server makes and keeps (`pdf::compile` refuses larger).
+pub const GENERATED_MAX_SIZE: usize = 20 * 1024 * 1024;
 /// The body limit of an upload route: the file plus its form fields.
 pub const UPLOAD_LIMIT: usize = 11 * 1024 * 1024;
 /// `XeTeX` needs pixels it can place on A4; larger images are refused.
@@ -237,7 +239,13 @@ fn plain_name(name: &str) -> String {
 /// `file_too_large` above 10 MB or 4,000 pixels a side, `file_type` for anything this
 /// purpose does not take.
 pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
-    if bytes.len() > MAX_SIZE {
+    // A PDF the server made may be as large as the renderer allows.
+    let limit = if kind == Kind::Quotation {
+        GENERATED_MAX_SIZE
+    } else {
+        MAX_SIZE
+    };
+    if bytes.len() > limit {
         return Err(too_large());
     }
     let file_type = sniff(&bytes)

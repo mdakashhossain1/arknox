@@ -50,6 +50,7 @@ impl Tag {
             Self::Paragraph | Self::Flat => "\\par\n",
             Self::Heading | Self::Subheading => "}\\par\n",
             Self::Strong | Self::Emphasis | Self::Underline | Self::Link => "}",
+            // Lists end only once an item began them; see `Writer::pop`.
             Self::Bullets => "\\end{itemize}\n",
             Self::Numbers => "\\end{enumerate}\n",
             Self::Item => "\n",
@@ -101,48 +102,102 @@ fn href(tag: &str) -> Option<String> {
     Some(decode(&tag[start..end]))
 }
 
+struct Open {
+    tag: Tag,
+    /// For a list: whether an item has begun its environment.
+    begun: bool,
+}
+
 struct Writer<'a> {
     doc: &'a mut Document,
-    open: Vec<Tag>,
+    open: Vec<Open>,
     lists: usize,
 }
 
+const fn block(tag: Tag) -> bool {
+    !matches!(
+        tag,
+        Tag::Strong | Tag::Emphasis | Tag::Underline | Tag::Link
+    )
+}
+
 impl Writer<'_> {
+    fn top(&self) -> Option<Tag> {
+        self.open.last().map(|open| open.tag)
+    }
+
+    /// Text or a break straight inside a list, before or between items, has nowhere to go.
+    fn in_bare_list(&self) -> bool {
+        matches!(self.top(), Some(Tag::Bullets | Tag::Numbers))
+    }
+
     fn start(&mut self, tag: Tag, raw: &str) {
         let tag = match tag {
             Tag::Bullets | Tag::Numbers if self.lists >= MAX_DEPTH => Tag::Flat,
-            Tag::Item if self.lists == 0 || self.lists > MAX_DEPTH => Tag::Flat,
+            Tag::Item if !matches!(self.top(), Some(Tag::Bullets | Tag::Numbers)) => Tag::Flat,
             other => other,
         };
+        if block(tag) {
+            // A paragraph cannot sit inside an argument (`\underline`, `\href`): close them.
+            while matches!(self.top(), Some(Tag::Underline | Tag::Link)) {
+                self.pop();
+            }
+        }
         match tag {
-            Tag::Paragraph | Tag::Flat => self.doc.markup("\\par "),
-            Tag::Heading => self
-                .doc
-                .markup("\\par{\\large\\bfseries\\color{ArknoxBrand}"),
-            Tag::Subheading => self.doc.markup("\\par{\\bfseries "),
-            Tag::Strong => self.doc.markup("\\textbf{"),
-            Tag::Emphasis => self.doc.markup("\\textit{"),
-            Tag::Underline => self.doc.markup("\\underline{"),
-            Tag::Bullets => self.doc.markup("\\begin{itemize}\n"),
-            Tag::Numbers => self.doc.markup("\\begin{enumerate}[label=\\arabic*.]\n"),
-            Tag::Item => self.doc.markup("\\item "),
-            Tag::Quote => self.doc.markup("\\begin{quote}\n"),
-            Tag::Link => match href(raw) {
-                Some(url) => self.doc.markup("\\href{").url(&url).markup("}{"),
-                // A link without a target is only its text.
-                None => self.doc.markup("{"),
-            },
-        };
+            Tag::Paragraph | Tag::Flat => {
+                self.doc.markup("\\par ");
+            }
+            Tag::Heading => {
+                self.doc
+                    .markup("\\par{\\large\\bfseries\\color{ArknoxBrand}");
+            }
+            Tag::Subheading => {
+                self.doc.markup("\\par{\\bfseries ");
+            }
+            Tag::Strong => {
+                self.doc.markup("{\\bfseries ");
+            }
+            Tag::Emphasis => {
+                self.doc.markup("{\\itshape ");
+            }
+            Tag::Underline => {
+                self.doc.markup("\\underline{");
+            }
+            Tag::Bullets | Tag::Numbers => {}
+            Tag::Item => {
+                if let Some(list) = self.open.last_mut() {
+                    if !list.begun {
+                        list.begun = true;
+                        self.doc.markup(if list.tag == Tag::Bullets {
+                            "\\begin{itemize}\n"
+                        } else {
+                            "\\begin{enumerate}[label=\\arabic*.]\n"
+                        });
+                    }
+                }
+                self.doc.markup("\\item ");
+            }
+            Tag::Quote => {
+                self.doc.markup("\\begin{quote}\n");
+            }
+            Tag::Link => {
+                match href(raw) {
+                    Some(url) => self.doc.markup("\\href{").url(&url).markup("}{"),
+                    // A link without a target is only its text.
+                    None => self.doc.markup("{"),
+                };
+            }
+        }
         if matches!(tag, Tag::Bullets | Tag::Numbers) {
             self.lists += 1;
         }
-        self.open.push(tag);
+        self.open.push(Open { tag, begun: false });
     }
 
     fn end(&mut self, tag: Tag) {
         let Some(at) = self.open.iter().rposition(|open| {
-            *open == tag
-                || (*open == Tag::Flat && matches!(tag, Tag::Bullets | Tag::Numbers | Tag::Item))
+            open.tag == tag
+                || (open.tag == Tag::Flat && matches!(tag, Tag::Bullets | Tag::Numbers | Tag::Item))
         }) else {
             return;
         };
@@ -152,11 +207,14 @@ impl Writer<'_> {
     }
 
     fn pop(&mut self) {
-        if let Some(tag) = self.open.pop() {
-            if matches!(tag, Tag::Bullets | Tag::Numbers) {
+        if let Some(open) = self.open.pop() {
+            if matches!(open.tag, Tag::Bullets | Tag::Numbers) {
                 self.lists -= 1;
+                if !open.begun {
+                    return;
+                }
             }
-            self.doc.markup(tag.close());
+            self.doc.markup(open.tag.close());
         }
     }
 }
@@ -174,7 +232,8 @@ pub fn write(doc: &mut Document, html: &str) {
         let next = rest.find('<').unwrap_or(rest.len());
         if next > 0 {
             let text = decode(&rest[..next]).replace(['\n', '\r'], " ");
-            if !text.trim().is_empty() || writer.open.last().is_some_and(|tag| inline(*tag)) {
+            let wanted = !text.trim().is_empty() || writer.top().is_some_and(inline);
+            if wanted && !writer.in_bare_list() {
                 writer.doc.text(&text);
             }
         }
@@ -193,7 +252,9 @@ pub fn write(doc: &mut Document, html: &str) {
             .collect::<String>()
             .to_ascii_lowercase();
         if name == "br" {
-            writer.doc.markup("\\leavevmode\\newline{}");
+            if !writer.in_bare_list() {
+                writer.doc.markup("\\leavevmode\\newline{}");
+            }
             continue;
         }
         if let Some(tag) = Tag::named(&name) {
@@ -230,7 +291,7 @@ mod tests {
     fn tags_become_fixed_forms() {
         assert_eq!(
             latex("<p>Hi <strong>there</strong> &amp; <em>you</em></p>"),
-            "\\par Hi \\textbf{there} \\& \\textit{you}\\par\n"
+            "\\par Hi {\\bfseries there} \\& {\\itshape you}\\par\n"
         );
         assert_eq!(
             latex("<ul><li>a</li><li>b</li></ul>"),
@@ -250,15 +311,32 @@ mod tests {
         );
         assert_eq!(
             latex("<a href=\"https://x.org/a b}{\\x%20#y\">l</a>"),
-            "\\href{https://x.org/a%20b%7D%7B%5Cx\\%20\\#y}{l}"
+            "\\href{https://x.org/a\\%20b\\%7D\\%7B\\%5Cx\\%20\\#y}{l}"
         );
     }
 
     #[test]
     fn unbalanced_markup_still_balances() {
-        assert_eq!(latex("<p><strong>open"), "\\par \\textbf{open}\\par\n");
+        assert_eq!(latex("<p><strong>open"), "\\par {\\bfseries open}\\par\n");
         // The parser turns a stray closing tag into an empty paragraph.
         assert_eq!(latex("text</strong></p>"), "text\\par \\par\n");
+    }
+
+    #[test]
+    fn blocks_inside_inline_tags_and_bare_lists_still_compile() {
+        assert_eq!(
+            latex("<u>a<ul><li>b</li></ul></u>"),
+            "\\underline{a}\\begin{itemize}\n\\item b\n\\end{itemize}\n"
+        );
+        assert_eq!(latex("<ul></ul>"), "");
+        assert_eq!(
+            latex("<ul>x<br><li>a</li></ul>"),
+            "\\begin{itemize}\n\\item a\n\\end{itemize}\n"
+        );
+        assert_eq!(
+            latex("<a href=\"https://x.org/?a=1&amp;b=2\">l</a>"),
+            "\\href{https://x.org/?a=1\\&b=2}{l}"
+        );
     }
 
     #[test]
@@ -267,6 +345,6 @@ mod tests {
             latex("<ul><li>1<ul><li>2<ul><li>3<ul><li>4</li></ul></li></ul></li></ul></li></ul>");
         assert_eq!(out.matches("\\begin{itemize}").count(), 3);
         assert_eq!(out.matches("\\end{itemize}").count(), 3);
-        assert!(out.contains("\\item 4"));
+        assert!(out.contains("\\par 4"));
     }
 }

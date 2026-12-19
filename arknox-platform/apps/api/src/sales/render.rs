@@ -368,6 +368,12 @@ pub async fn compile(ctx: &AppContext, source: &Source<'_>) -> Result<Vec<u8>> {
         .map_err(|err| pdf_error(&err))
 }
 
+/// `pdf_busy`: another document is being made.
+#[must_use]
+pub fn busy() -> Error {
+    pdf_error(&PdfError::Busy)
+}
+
 fn pdf_error(err: &PdfError) -> Error {
     use axum::http::StatusCode;
     let status = match *err {

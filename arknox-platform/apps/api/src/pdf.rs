@@ -335,6 +335,14 @@ mod tests {
         doc.begin_rtl()
             .text("المجموع INR 1,000.00 (नमूना)")
             .end_rtl();
+        for html in [
+            "<p><strong><a href=\"https://x.org/a b?a=1&amp;b=2#f\">link</a> after</strong></p>",
+            "<strong><p>a</p><p>b</p></strong><u><ul><li>c</li></ul></u>",
+            "<a href=\"https://x.org\"><p>d</p></a><ul></ul><ul>x<br><li>e</li></ul>",
+            "<strong><h2>f</h2></strong><ol><li>g<ul><li>h</li></ul></li></ol>",
+        ] {
+            rich::write(&mut doc, html);
+        }
         doc.markup("\\end{document}\n");
         let pdf = compile(&settings(), doc, Vec::new()).await.unwrap();
         assert!(pdf.starts_with(b"%PDF"));
