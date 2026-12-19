@@ -50,8 +50,10 @@ export function Balance() {
   const data = wallet.data
   const short = shortfall(bills, data.billingDay)
   // Adding money appears only once a gateway or bank transfer is offered.
-  const addCurrency = short?.currency ?? data.balances[0]?.currency ?? projects.data?.[0]?.currency
-  const canAdd = (data.gateways.length > 0 || bank.data?.on === true) && !!addCurrency
+  const addCurrency =
+    short?.currency ?? data.balances[0]?.currency ?? projects.data?.[0]?.currency ?? data.gatewayCurrencies[0]
+  const gatewayHere = data.gateways.length > 0 && !!addCurrency && data.gatewayCurrencies.includes(addCurrency)
+  const canAdd = (gatewayHere || bank.data?.on === true) && !!addCurrency
   const add = canAdd && (
     <Button size="lg" onClick={() => setAdding(true)}>
       <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
@@ -105,6 +107,7 @@ export function Balance() {
           setSent(true)
           wallet.reload()
         }}
+        onPaid={() => wallet.reload()}
         onClose={() => setAdding(false)}
       />
       )}

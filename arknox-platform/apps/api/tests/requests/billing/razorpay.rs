@@ -202,6 +202,9 @@ async fn razorpay_routes_answer_404_while_turned_off() {
             "INR",
         );
         assert_eq!(webhook(&server, &body, &sign(&body)).await, 404);
+        let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
+        assert_eq!(wallet["gateways"], json!([]));
+        assert_eq!(wallet["gatewayCurrencies"], json!([]));
     })
     .await;
 }
@@ -270,8 +273,9 @@ async fn a_signed_webhook_credits_the_balance_once() {
         let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
         assert_eq!(wallet["entries"][0]["kind"], "deposit");
         assert_eq!(wallet["entries"][0]["method"], "razorpay");
-        // Not offered to the screens until the checkout is built.
-        assert_eq!(wallet["gateways"], json!([]));
+        // Offered to the panel, with the currencies it takes, while it is on.
+        assert_eq!(wallet["gateways"], json!(["razorpay"]));
+        assert_eq!(wallet["gatewayCurrencies"], json!(["INR"]));
 
         // A paid order never changes again and is never deleted.
         for sql in [

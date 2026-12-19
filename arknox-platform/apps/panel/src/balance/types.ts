@@ -27,6 +27,8 @@ export type Wallet = {
   balances: Money[]
   localPerUsd?: number
   gateways: string[]
+  /** The currencies money can be added in through `gateways`. */
+  gatewayCurrencies: string[]
   international: boolean
   autoPay: AutoPay
   entries: Entry[]
@@ -35,8 +37,25 @@ export type Wallet = {
   billingDay: string
 }
 
+/** An order opened at a gateway to add money; `paid` turns true once the gateway confirms it to the server. */
+export type GatewayOrder = {
+  pid: string
+  gateway: string
+  keyId: string
+  order: string
+  amount: number
+  currency: string
+  paid: boolean
+  paidAt?: string
+}
+
+export type NewGatewayOrder = { gateway: string; amount: number; currency: string }
+
 export interface BalanceSource {
   wallet: (orgPid: string) => Promise<Wallet>
   setAutoPay: (orgPid: string, autoPay: AutoPay) => Promise<void>
   submitDeposit: (orgPid: string, deposit: { amount: number; reference: string }) => Promise<void>
+  /** `key` is the same for a repeat of one request, so it opens one order. */
+  openGatewayOrder: (orgPid: string, order: NewGatewayOrder, key: string) => Promise<GatewayOrder>
+  gatewayOrder: (orgPid: string, pid: string) => Promise<GatewayOrder>
 }
