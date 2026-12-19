@@ -1,8 +1,9 @@
 import type { BalanceApi, BalanceSummary, ClientBalance } from './balance'
+import type { SalesApi } from './sales'
 import { request } from './staffApi'
-import { ApiError, type BillingOverview, type Client, type Project, type ProjectApi, type ProjectPage } from './types'
+import { ApiError, type BillingOverview, type Client, type Project, type ProjectApi, type ProjectPage, type ProjectSummary } from './types'
 
-// Projects, billing and balances on the real API (billing-backend.md). Remind, resend, bank
+// Projects, billing, balances and a client's projects on the real API (billing-backend.md). Remind, resend, bank
 // transfer approval and deposits have no endpoint yet; their screens hide them.
 
 const enc = encodeURIComponent
@@ -11,7 +12,7 @@ const instalment = (pid: string, instalmentPid: string) => `${project(pid)}/inst
 const done = async (call: Promise<unknown>) => void (await call)
 const notYet = () => Promise.reject(new ApiError('not_found'))
 
-export const billingApi: ProjectApi & BalanceApi = {
+export const billingApi: ProjectApi & BalanceApi & Pick<SalesApi, 'clientProjects'> = {
   billing: async () => {
     const overview = await request<BillingOverview>('GET', '/billing')
     // Bank transfer approvals are not built yet, so none is ever listed.
@@ -30,6 +31,7 @@ export const billingApi: ProjectApi & BalanceApi = {
   },
   project: (pid) => request<Project>('GET', project(pid)),
   clients: () => request<Client[]>('GET', '/clients'),
+  clientProjects: (clientPid) => request<ProjectSummary[]>('GET', `/clients/${enc(clientPid)}/projects`),
   createProject: async ({ client, name, currency, amount, advance, instalments }, key) =>
     (await request<{ pid: string }>('POST', '/projects', { client, name, currency, amount, advance, instalments }, key)).pid,
   setProjectStatus: (pid, status) => done(request('POST', `${project(pid)}/status`, { status })),

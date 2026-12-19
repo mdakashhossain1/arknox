@@ -5,8 +5,9 @@ use serial_test::serial;
 
 use crate::requests::{
     admin::support::{environment, sql, Browser},
-    billing::support::{admin, audits, number, ok, owner, sign_up},
+    billing::support::{admin, audits, number, ok, owner, project, sign_up, staff},
 };
+use arknox_api::staff_access::Role;
 
 fn client(name: &str, email: &str) -> Value {
     json!({
@@ -244,6 +245,106 @@ async fn verifying_an_email_claims_the_client_staff_added_for_it() {
             .await,
             1
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_client_page_lists_only_that_clients_projects() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let mut finance = staff(&server, &ctx, "money@example.org", Role::Finance).await;
+        let mut support = staff(&server, &ctx, "help@example.org", Role::Support).await;
+        let mine = ok(owner
+            .post(
+                &server,
+                &admin("clients"),
+                client("Meher Works", "meher@example.org"),
+            )
+            .await)["pid"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let other = ok(owner
+            .post(
+                &server,
+                &admin("clients"),
+                client("Other Co", "other@example.org"),
+            )
+            .await)["pid"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let path = admin(&format!("clients/{mine}/projects"));
+        assert_eq!(ok(finance.get(&server, &path).await), json!([]));
+
+        let done = project(&server, &mut finance, &mine, "Logo", "INR", 50_000).await;
+        let held = project(&server, &mut finance, &mine, "Old site", "INR", 500_000).await;
+        let first = project(&server, &mut finance, &mine, "Booking app", "INR", 900_000).await;
+        let second = project(&server, &mut finance, &mine, "Shop", "USD", 120_000).await;
+        project(&server, &mut finance, &other, "Not theirs", "INR", 100_000).await;
+        ok(finance
+            .post(
+                &server,
+                &admin(&format!("projects/{held}/status")),
+                json!({ "status": "on_hold" }),
+            )
+            .await);
+
+        ok(finance
+            .post(
+                &server,
+                &admin(&format!("projects/{done}/status")),
+                json!({ "status": "completed" }),
+            )
+            .await);
+
+        let listed = ok(finance.get(&server, &path).await);
+        let pids: Vec<&str> = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["pid"].as_str().unwrap())
+            .collect();
+        // Running projects first, newest first, then those on hold, then completed ones.
+        assert_eq!(
+            pids,
+            [
+                second.as_str(),
+                first.as_str(),
+                held.as_str(),
+                done.as_str()
+            ]
+        );
+        let shop = &listed[0];
+        assert_eq!(shop["name"], json!("Shop"));
+        assert_eq!(shop["currency"], json!("USD"));
+        assert_eq!(shop["status"], json!("ongoing"));
+        assert_eq!(shop["paid"], json!(0));
+        assert_eq!(shop["pending"], shop["total"]);
+        assert!(shop.get("id").is_none());
+        assert_eq!(listed[2]["status"], json!("on_hold"));
+        assert_eq!(listed[3]["status"], json!("completed"));
+        assert_eq!(ok(owner.get(&server, &path).await), listed);
+
+        support.get(&server, &path).await.refused(404, "not_found");
+        Browser::default()
+            .get(&server, &path)
+            .await
+            .refused(404, "not_found");
+        finance
+            .get(
+                &server,
+                &admin("clients/00000000-0000-4000-8000-000000000000/projects"),
+            )
+            .await
+            .refused(404, "not_found");
+        finance
+            .get(&server, &admin("clients/1/projects"))
+            .await
+            .refused(404, "not_found");
     })
     .await;
 }
