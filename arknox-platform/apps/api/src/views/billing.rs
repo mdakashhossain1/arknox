@@ -676,7 +676,11 @@ pub async fn project_page<C: ConnectionTrait>(
 /// # Errors
 ///
 /// On a database error.
-pub async fn overview<C: ConnectionTrait>(db: &C) -> Result<BillingOverviewResponse> {
+/// `full_bank` is for those who may manage settings; others see only the account's ending.
+pub async fn overview<C: ConnectionTrait>(
+    db: &C,
+    full_bank: bool,
+) -> Result<BillingOverviewResponse> {
     let all = projects::Entity::find().all(db).await?;
     let records = Records::load(db, &all).await?;
     let clients = directory(db, Some(all.iter().map(|p| p.organization_id).collect())).await?;
@@ -726,11 +730,29 @@ pub async fn overview<C: ConnectionTrait>(db: &C) -> Result<BillingOverviewRespo
             })
         })
         .collect();
+    let bank = crate::company::bank_transfer(db).await?;
     Ok(BillingOverviewResponse {
         due,
         transfers: Vec::new(),
         history,
-        bank_transfer: BankTransferResponse::default(),
+        bank_transfer: BankTransferResponse {
+            on: bank.on,
+            instructions: bank.instructions,
+            holder: bank.holder,
+            bank_name: bank.bank_name,
+            account_number: if full_bank {
+                bank.account_number
+            } else {
+                let count = bank.account_number.chars().count();
+                bank.account_number
+                    .chars()
+                    .skip(count.saturating_sub(4))
+                    .collect()
+            },
+            ifsc: bank.ifsc,
+            upi_id: bank.upi_id,
+            swift: bank.swift,
+        },
     })
 }
 

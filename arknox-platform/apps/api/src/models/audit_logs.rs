@@ -83,6 +83,10 @@ const STAFF_ACTIONS: &[&str] = &[
     "backup_code_used",
     "account_locked",
     "code_failed",
+    "client_saved",
+    "lead_created",
+    "lead_updated",
+    "lead_file_changed",
 ];
 
 #[must_use]

@@ -3,6 +3,7 @@ mod billing_ledger_schema;
 mod billing_projects_schema;
 mod billing_support;
 mod money;
+mod sales_schema;
 mod secrets;
 mod staff_schema;
 mod users;

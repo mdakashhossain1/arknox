@@ -17,3 +17,5 @@ target/
 
 *.sqlite
 *.sqlite-*
+# Files uploaded in development
+/storage/

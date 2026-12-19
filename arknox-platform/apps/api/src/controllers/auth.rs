@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::coded_error;
 use crate::{
+    clients,
     identity::{clean_name, normalize_email, verify_password_or_waste},
     initializers::rate_limit::ClientAddress,
     mailers::auth::AuthMailer,
@@ -103,9 +104,12 @@ async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Res
         }
         Err(err) => return Err(err.into()),
     };
-    if user.email_verified_at.is_none() {
-        user.into_active_model().verified(&ctx.db).await?;
-    }
+    let user = if user.email_verified_at.is_none() {
+        user.into_active_model().verified(&ctx.db).await?
+    } else {
+        user
+    };
+    clients::claim(&ctx.db, &user).await?;
     format::json(())
 }
 
@@ -174,6 +178,9 @@ async fn reset(
         ));
     };
     session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
+    // A reset proves the address too, so it claims a client staff added with it.
+    let user = users::Model::find_by_pid(&ctx.db, &user.pid.to_string()).await?;
+    clients::claim(&ctx.db, &user).await?;
     format::json(())
 }
 

@@ -13,7 +13,7 @@ use arknox_api::{
     secrets::Keyring,
     staff_access::Role,
 };
-use axum_test::TestRequest;
+use axum_test::{multipart::MultipartForm, TestRequest};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::Utc;
 use cookie::Cookie;
@@ -115,6 +115,39 @@ impl Browser {
             .add_header("idempotency-key", key.to_string())
             .json(&body);
         self.send(request).await
+    }
+
+    /// A multipart form, sent with `PUT` when `put` is true and with `POST` otherwise.
+    pub async fn form(
+        &mut self,
+        server: &TestServer,
+        put: bool,
+        path: &str,
+        form: MultipartForm,
+    ) -> Answer {
+        let request = if put {
+            server.put(path)
+        } else {
+            server.post(path)
+        };
+        self.send(request.multipart(form)).await
+    }
+
+    /// The raw answer, for downloads.
+    pub async fn download(&self, server: &TestServer, path: &str) -> (u16, HeaderMap, Vec<u8>) {
+        let mut request = server
+            .get(path)
+            .add_header(PROXY_HEADER, PROXY_SECRET)
+            .add_header("x-test-client-ip", next_ip().as_str());
+        if let Some(cookie) = &self.cookie {
+            request = request.add_cookie(cookie.clone());
+        }
+        let response = request.await;
+        (
+            response.status_code().as_u16(),
+            response.headers().clone(),
+            response.as_bytes().to_vec(),
+        )
     }
 
     async fn send(&mut self, request: TestRequest) -> Answer {

@@ -65,6 +65,10 @@ export const auditActions = [
   'mark_paid_retried',
   'balance_refunded',
   'balance_adjusted',
+  'client_saved',
+  'lead_created',
+  'lead_updated',
+  'lead_file_changed',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -199,6 +203,16 @@ export const errorCodes = [
   'already_accepted',
   'proof_required',
   'over_schedule',
+  'client_exists',
+  'email_unverified',
+  'invalid_tax_id',
+  'invalid_email',
+  'invalid_currency',
+  'file_type',
+  'file_too_large',
+  'file_limit',
+  'lost_reason_required',
+  'locked',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
