@@ -1,6 +1,7 @@
 //! Routes of the staff app, all under `/api/v1/admin`.
 
 pub mod account;
+pub mod accounts;
 pub mod audit;
 pub mod auth;
 pub mod balances;
@@ -180,6 +181,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             balances::routes(ctx),
             projects::routes(ctx),
             clients::routes(ctx),
+            accounts::routes(ctx),
             company::routes(ctx),
             leads::routes(ctx),
             overview::routes(ctx),

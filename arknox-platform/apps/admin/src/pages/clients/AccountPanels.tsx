@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MenuItem } from '@/components/ui/menu'
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
-import { toastManager } from '@/components/ui/toast'
 import type { Action } from '../../components/ActionDialog'
 import { DataTable } from '../../components/DataTable'
 import { EventTable } from '../../components/EventTable'
@@ -15,34 +14,45 @@ import { RowMenu } from '../../components/RowMenu'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { api, type ApiKey, type Member, type OrganizationDetail } from '../../data'
 import { formatDate, formatRelative } from '../../format'
-import { errorText, memberRoleLabel } from '../../labels'
+import { memberRoleLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
-import { errorCode, useLoad } from '../../useLoad'
+import { useLoad } from '../../useLoad'
 
-export function Members({ organization }: { organization: OrganizationDetail }) {
+export function Members({ organization, onAction }: { organization: OrganizationDetail; onAction: (action: Action) => void }) {
   const staff = useStaff()
-
-  async function send(run: () => Promise<void>, done: string) {
-    try {
-      await run()
-      toastManager.add({ type: 'success', title: done })
-    } catch (error) {
-      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
-    }
-  }
 
   const menu = (member: Member) =>
     can(staff.role, 'support_actions') && (
       <RowMenu name={member.name}>
         {!member.verified && (
-          <MenuItem onClick={() => void send(() => api.resendVerification(member.pid), m.verification_sent({ email: member.email }))}>
+          <MenuItem
+            onClick={() =>
+              onAction({
+                title: m.resend_verification_title({ name: member.name }),
+                description: m.resend_verification_description({ email: member.email }),
+                submitLabel: m.resend_verification(),
+                done: m.verification_sent({ email: member.email }),
+                run: ({ reason }) => api.resendVerification(organization.pid, member.pid, reason),
+              })
+            }
+          >
             <Icon icon={MailSend01Icon} />
             {m.resend_verification()}
           </MenuItem>
         )}
-        <MenuItem onClick={() => void send(() => api.sendPasswordReset(member.pid), m.reset_sent({ email: member.email }))}>
+        <MenuItem
+          onClick={() =>
+            onAction({
+              title: m.send_reset_title({ name: member.name }),
+              description: m.send_reset_description({ email: member.email }),
+              submitLabel: m.send_reset(),
+              done: m.reset_sent({ email: member.email }),
+              run: ({ reason }) => api.sendPasswordReset(organization.pid, member.pid, reason),
+            })
+          }
+        >
           <Icon icon={LockPasswordIcon} />
           {m.send_reset()}
         </MenuItem>

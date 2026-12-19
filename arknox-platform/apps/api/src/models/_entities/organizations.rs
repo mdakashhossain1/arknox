@@ -14,6 +14,9 @@ pub struct Model {
     pub pid: Uuid,
     pub name: String,
     pub billing_email: Option<String>,
+    pub suspended_at: Option<DateTimeWithTimeZone>,
+    pub suspension_reason: Option<String>,
+    pub suspended_by: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -23,7 +23,7 @@ export function Keys() {
   const wantsCreate = !!(location.state as { create?: boolean } | null)?.create
   const manages = !!current && canManage(current)
 
-  if (wantsCreate && manages && user.email_verified && !creating) setCreating(true)
+  if (wantsCreate && manages && user.email_verified && !current.suspended && !creating) setCreating(true)
   useEffect(() => {
     if (wantsCreate) void navigate(location.pathname, { replace: true, state: null })
   }, [wantsCreate, location.pathname, navigate])
@@ -41,12 +41,24 @@ export function Keys() {
   }
 
   const data = keys?.data
-  const createButton = user.email_verified && (
-    <Button size="lg" data-create-key onClick={() => setCreating(true)}>
-      <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
-      {m.keys_create()}
-    </Button>
-  )
+  const createButton =
+    user.email_verified &&
+    (current.suspended ? (
+      <span title={m.suspended_create_hint()} className="inline-flex">
+        <Button size="lg" disabled aria-describedby="create-key-hint">
+          <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+          {m.keys_create()}
+        </Button>
+        <span id="create-key-hint" className="sr-only">
+          {m.suspended_create_hint()}
+        </span>
+      </span>
+    ) : (
+      <Button size="lg" data-create-key onClick={() => setCreating(true)}>
+        <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+        {m.keys_create()}
+      </Button>
+    ))
 
   return (
     <Page

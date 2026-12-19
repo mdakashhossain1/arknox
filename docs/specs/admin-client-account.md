@@ -1,8 +1,13 @@
 # Client page account tabs and suspending: wireframes
 
-Status: proposed 2026-12-19, waiting for the user's approval. Nothing here is built against
-the API yet. The admin app already draws these tabs on sample data; approval lets us build the
-API and connect them.
+Status: approved by the user on 2026-12-19 ("build it as drawn") and built the same day.
+
+Built: `GET /api/v1/admin/clients/<pid>/account` and `/activity`, `POST .../suspend`,
+`.../unsuspend`, `.../keys/<key pid>/revoke`, `.../members/<user pid>/verification` and
+`.../password-reset`, each with a 3 to 500 character reason and an audit row. Suspending sets
+`organizations.suspended_at`, `suspension_reason` and `suspended_by` together; a suspended
+organization's keys fail authentication without being revoked, and creating a key answers
+`organization_suspended`. The panel reads `suspended` from `GET /organizations`.
 
 Approved rules this follows (`admin-wireframe.md`, 2026-12-19): suspend is Owner only and at
 organization level; API keys and new keys stop, sign in still works with a notice; resend
@@ -90,9 +95,7 @@ Shown on every panel page while the organization is suspended.
 - No reason is shown to the customer; staff reasons stay internal.
 - The Create key button is off with the same message in a tooltip.
 
-## Open questions for the user
+## Built as drawn
 
-1. Should the panel notice show a support email address? Suggestion: yes, the company
-   support address from Settings.
-2. Should suspending also email the organization's Owner? Suggestion: no for now; staff
-   usually talk to the customer first.
+- The panel notice shows the text above, with no support address, since none is drawn.
+- Suspending sends the customer no email.

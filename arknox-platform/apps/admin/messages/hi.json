@@ -1225,5 +1225,9 @@
   "error_password_required": "पासवर्ड डालें। Server, port, username या encryption बदलने पर इसे दोबारा डालना होता है।",
   "mail_encryption_ssl": "TLS / SSL",
   "mail_encryption_tls": "STARTTLS",
-  "error_already_removed": "इसे इस बीच किसी ने हटा दिया। नई जानकारी देखने के लिए पेज फिर से लोड करें।"
+  "error_already_removed": "इसे इस बीच किसी ने हटा दिया। नई जानकारी देखने के लिए पेज फिर से लोड करें।",
+  "resend_verification_title": "{name} को verification फिर से भेजें?",
+  "resend_verification_description": "{email} पर पता verify करने का नया link भेजा जाएगा।",
+  "send_reset_title": "{name} को password reset भेजें?",
+  "send_reset_description": "{email} पर नया password चुनने का link भेजा जाएगा। बदलने तक मौजूदा password चलता रहेगा।"
 }

@@ -225,3 +225,72 @@ pub struct OverviewAttention {
     #[ts(type = "number")]
     pub suspended: i64,
 }
+
+#[derive(Debug, Deserialize, TS)]
+pub struct ReasonInput {
+    pub reason: String,
+}
+
+/// A client's account as staff see it on the client page.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientAccountResponse {
+    pub pid: String,
+    /// The client's legal name, as the client page shows it.
+    pub name: String,
+    pub owner: OwnerResponse,
+    #[ts(type = "number")]
+    pub members: u64,
+    #[ts(type = "number")]
+    pub active_keys: u64,
+    pub created_at: String,
+    /// `active` or `suspended`.
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suspension: Option<SuspensionResponse>,
+    pub people: Vec<MemberResponse>,
+    pub keys: Vec<ClientKeyResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct OwnerResponse {
+    pub name: String,
+    pub email: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct SuspensionResponse {
+    pub reason: String,
+    /// The staff member's name.
+    pub by: String,
+    pub at: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MemberResponse {
+    pub pid: String,
+    pub name: String,
+    pub email: String,
+    pub role: String,
+    pub verified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_sign_in_at: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientKeyResponse {
+    pub pid: String,
+    pub name: String,
+    pub prefix: String,
+    pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_used_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub revoked_at: Option<String>,
+}

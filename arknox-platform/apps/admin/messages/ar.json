@@ -1225,5 +1225,9 @@
   "error_password_required": "أدخل كلمة المرور. تلزم من جديد عند تغيير الخادم أو المنفذ أو اسم المستخدم أو التشفير.",
   "mail_encryption_ssl": "TLS / SSL",
   "mail_encryption_tls": "STARTTLS",
-  "error_already_removed": "حذفه شخص آخر في هذه الأثناء. أعد تحميل الصفحة لرؤية أحدث البيانات."
+  "error_already_removed": "حذفه شخص آخر في هذه الأثناء. أعد تحميل الصفحة لرؤية أحدث البيانات.",
+  "resend_verification_title": "إعادة إرسال التحقق إلى {name}؟",
+  "resend_verification_description": "يُرسل إلى {email} رابطًا جديدًا للتحقق من العنوان.",
+  "send_reset_title": "إرسال إعادة تعيين كلمة المرور إلى {name}؟",
+  "send_reset_description": "يُرسل إلى {email} رابطًا لاختيار كلمة مرور جديدة. تبقى كلمة المرور الحالية صالحة حتى تُغيَّر."
 }

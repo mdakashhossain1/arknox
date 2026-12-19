@@ -36,8 +36,9 @@ async fn list(
         Some(_) => return Err(invalid_request()),
     };
     let suspended = match params.status.as_deref() {
-        None | Some("active") => false,
-        Some("suspended") => true,
+        None | Some("all") => None,
+        Some("active") => Some(false),
+        Some("suspended") => Some(true),
         Some(_) => return Err(invalid_request()),
     };
     let attention = params.attention.as_deref();

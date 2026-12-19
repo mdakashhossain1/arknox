@@ -456,8 +456,8 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   suspend(pid: string, reason: string): Promise<void>
   unsuspend(pid: string, reason: string): Promise<void>
   revokeKey(organizationPid: string, keyPid: string, reason: string): Promise<void>
-  resendVerification(memberPid: string): Promise<void>
-  sendPasswordReset(memberPid: string): Promise<void>
+  resendVerification(organizationPid: string, memberPid: string, reason: string): Promise<void>
+  sendPasswordReset(organizationPid: string, memberPid: string, reason: string): Promise<void>
 
   staff(): Promise<Staff[]>
   inviteStaff(email: string, role: StaffRole, code: string): Promise<void>
@@ -495,4 +495,10 @@ export type StaffApi = Pick<
   | 'inviteStaff'
   | 'changeStaff'
   | 'audit'
+>
+
+/** A client's account: members, keys, activity and the actions on them. */
+export type AccountApi = Pick<
+  AdminApi,
+  'organization' | 'organizationActivity' | 'suspend' | 'unsuspend' | 'revokeKey' | 'resendVerification' | 'sendPasswordReset'
 >

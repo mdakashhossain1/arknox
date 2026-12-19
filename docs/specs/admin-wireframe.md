@@ -11,9 +11,9 @@ new screens still need their own text wireframe and approval, and tax rules stay
   member or billing email, and key prefix (built). Roles: Owner, Support and Finance now
   (built; Support now sees the client list and client page, without money).
 - Suspend: Owner only, at organization level; API keys and new keys stop, sign in still works
-  with a notice. Not built yet: its screens wait for approval in `admin-client-account.md`.
-- Resend verification and password reset from admin: approved; they sit on the client page's
-  Members tab, which waits for approval in `admin-client-account.md`.
+  with a notice. Built 2026-12-19 after the user approved `admin-client-account.md`.
+- Resend verification and password reset from admin: approved and built on the client page's
+  Members tab (`admin-client-account.md`), each with a reason.
 - Full audit log Owner only, others their own actions (built). The Home page's recent staff
   actions follow the same rule.
 - 2FA code again on staff changes (built). Items 9, 11 and 12 were settled in `staff-auth.md`.
@@ -26,7 +26,7 @@ new screens still need their own text wireframe and approval, and tax rules stay
 - Unverified: a member who has not verified their address three days after signing up.
 - Each attention line opens the client list filtered by the same rule, so the counts match.
 - Sign-ups: one point per UTC day for the last 90 days.
-- Suspended: always 0 until suspending is built.
+- Suspended: organizations an Owner has suspended.
 
 ### What makes it a different app
 - A permanent dark ink rail at the inline start. The customer panel has no sidebar.

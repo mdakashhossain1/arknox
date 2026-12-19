@@ -7,6 +7,8 @@ pub struct OrganizationResponse {
     pub pid: String,
     pub name: String,
     pub role: String,
+    /// Staff suspended the organization: its API keys are paused and no new key is made.
+    pub suspended: bool,
 }
 
 impl OrganizationResponse {
@@ -16,6 +18,7 @@ impl OrganizationResponse {
             pid: organization.pid.to_string(),
             name: organization.name.clone(),
             role: role.as_str().to_owned(),
+            suspended: organization.is_suspended(),
         }
     }
 }

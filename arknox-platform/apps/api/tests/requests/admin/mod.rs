@@ -1,4 +1,5 @@
 mod account;
+mod accounts;
 pub mod audit;
 mod code_locks;
 mod email;
