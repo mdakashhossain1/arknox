@@ -27,6 +27,9 @@ pub struct Settings {
     pub exchange_rate_url: Option<String>,
     #[serde(default)]
     pub jobs: JobSettings,
+    /// The PDF renderer. See `docs/specs/sales-backend.md`.
+    #[serde(default)]
+    pub pdf: crate::pdf::PdfSettings,
 }
 
 /// How background jobs are delivered. See `docs/specs/jobs.md`.
