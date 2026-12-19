@@ -1,0 +1,272 @@
+//! Rich text from the editor, as LaTeX.
+//!
+//! The HTML is cleaned again first, so only the editor's own tags are left. Each tag maps to
+//! one fixed LaTeX form, every text goes through [`Document::text`], tags that do not close
+//! are closed at the end and stray closing tags are ignored, so braces always balance.
+
+use super::latex::Document;
+use crate::rich_text;
+
+/// Lists deeper than this are flattened.
+const MAX_DEPTH: usize = 3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tag {
+    Paragraph,
+    Heading,
+    Subheading,
+    Strong,
+    Emphasis,
+    Underline,
+    Bullets,
+    Numbers,
+    Item,
+    Quote,
+    Link,
+    /// A list or item past the depth limit: printed as plain paragraphs.
+    Flat,
+}
+
+impl Tag {
+    fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "p" => Self::Paragraph,
+            "h2" => Self::Heading,
+            "h3" => Self::Subheading,
+            "strong" => Self::Strong,
+            "em" => Self::Emphasis,
+            "u" => Self::Underline,
+            "ul" => Self::Bullets,
+            "ol" => Self::Numbers,
+            "li" => Self::Item,
+            "blockquote" => Self::Quote,
+            "a" => Self::Link,
+            _ => return None,
+        })
+    }
+
+    const fn close(self) -> &'static str {
+        match self {
+            Self::Paragraph | Self::Flat => "\\par\n",
+            Self::Heading | Self::Subheading => "}\\par\n",
+            Self::Strong | Self::Emphasis | Self::Underline | Self::Link => "}",
+            Self::Bullets => "\\end{itemize}\n",
+            Self::Numbers => "\\end{enumerate}\n",
+            Self::Item => "\n",
+            Self::Quote => "\\end{quote}\n",
+        }
+    }
+}
+
+fn decode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let end = rest.find(';').filter(|end| *end <= 10);
+        let decoded = end.and_then(|end| {
+            let name = &rest[1..end];
+            let c = match name {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "nbsp" => Some('\u{A0}'),
+                _ => name
+                    .strip_prefix("#x")
+                    .or_else(|| name.strip_prefix("#X"))
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| name.strip_prefix('#').and_then(|dec| dec.parse().ok()))
+                    .and_then(char::from_u32),
+            };
+            c.map(|c| (c, end))
+        });
+        if let Some((c, end)) = decoded {
+            out.push(c);
+            rest = &rest[end + 1..];
+        } else {
+            out.push('&');
+            rest = &rest[1..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn href(tag: &str) -> Option<String> {
+    let start = tag.find("href=\"")? + 6;
+    let end = tag[start..].find('"')? + start;
+    Some(decode(&tag[start..end]))
+}
+
+struct Writer<'a> {
+    doc: &'a mut Document,
+    open: Vec<Tag>,
+    lists: usize,
+}
+
+impl Writer<'_> {
+    fn start(&mut self, tag: Tag, raw: &str) {
+        let tag = match tag {
+            Tag::Bullets | Tag::Numbers if self.lists >= MAX_DEPTH => Tag::Flat,
+            Tag::Item if self.lists == 0 || self.lists > MAX_DEPTH => Tag::Flat,
+            other => other,
+        };
+        match tag {
+            Tag::Paragraph | Tag::Flat => self.doc.markup("\\par "),
+            Tag::Heading => self
+                .doc
+                .markup("\\par{\\large\\bfseries\\color{ArknoxBrand}"),
+            Tag::Subheading => self.doc.markup("\\par{\\bfseries "),
+            Tag::Strong => self.doc.markup("\\textbf{"),
+            Tag::Emphasis => self.doc.markup("\\textit{"),
+            Tag::Underline => self.doc.markup("\\underline{"),
+            Tag::Bullets => self.doc.markup("\\begin{itemize}\n"),
+            Tag::Numbers => self.doc.markup("\\begin{enumerate}[label=\\arabic*.]\n"),
+            Tag::Item => self.doc.markup("\\item "),
+            Tag::Quote => self.doc.markup("\\begin{quote}\n"),
+            Tag::Link => match href(raw) {
+                Some(url) => self.doc.markup("\\href{").url(&url).markup("}{"),
+                // A link without a target is only its text.
+                None => self.doc.markup("{"),
+            },
+        };
+        if matches!(tag, Tag::Bullets | Tag::Numbers) {
+            self.lists += 1;
+        }
+        self.open.push(tag);
+    }
+
+    fn end(&mut self, tag: Tag) {
+        let Some(at) = self.open.iter().rposition(|open| {
+            *open == tag
+                || (*open == Tag::Flat && matches!(tag, Tag::Bullets | Tag::Numbers | Tag::Item))
+        }) else {
+            return;
+        };
+        while self.open.len() > at {
+            self.pop();
+        }
+    }
+
+    fn pop(&mut self) {
+        if let Some(tag) = self.open.pop() {
+            if matches!(tag, Tag::Bullets | Tag::Numbers) {
+                self.lists -= 1;
+            }
+            self.doc.markup(tag.close());
+        }
+    }
+}
+
+/// Writes the rich text into the document.
+pub fn write(doc: &mut Document, html: &str) {
+    let cleaned = rich_text::clean(html);
+    let mut writer = Writer {
+        doc,
+        open: Vec::new(),
+        lists: 0,
+    };
+    let mut rest = cleaned.as_str();
+    while !rest.is_empty() {
+        let next = rest.find('<').unwrap_or(rest.len());
+        if next > 0 {
+            let text = decode(&rest[..next]).replace(['\n', '\r'], " ");
+            if !text.trim().is_empty() || writer.open.last().is_some_and(|tag| inline(*tag)) {
+                writer.doc.text(&text);
+            }
+        }
+        rest = &rest[next..];
+        let Some(close) = rest.find('>') else {
+            break;
+        };
+        let raw = &rest[1..close];
+        rest = &rest[close + 1..];
+        let (closing, body) = raw
+            .strip_prefix('/')
+            .map_or((false, raw), |body| (true, body));
+        let name: String = body
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if name == "br" {
+            writer.doc.markup("\\leavevmode\\newline{}");
+            continue;
+        }
+        if let Some(tag) = Tag::named(&name) {
+            if closing {
+                writer.end(tag);
+            } else {
+                writer.start(tag, raw);
+            }
+        }
+    }
+    while !writer.open.is_empty() {
+        writer.pop();
+    }
+}
+
+const fn inline(tag: Tag) -> bool {
+    matches!(
+        tag,
+        Tag::Strong | Tag::Emphasis | Tag::Underline | Tag::Link | Tag::Paragraph | Tag::Item
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn latex(html: &str) -> String {
+        let mut doc = Document::new();
+        write(&mut doc, html);
+        doc.finish().unwrap()
+    }
+
+    #[test]
+    fn tags_become_fixed_forms() {
+        assert_eq!(
+            latex("<p>Hi <strong>there</strong> &amp; <em>you</em></p>"),
+            "\\par Hi \\textbf{there} \\& \\textit{you}\\par\n"
+        );
+        assert_eq!(
+            latex("<ul><li>a</li><li>b</li></ul>"),
+            "\\begin{itemize}\n\\item a\n\\item b\n\\end{itemize}\n"
+        );
+        assert_eq!(
+            latex("<h2>T</h2>"),
+            "\\par{\\large\\bfseries\\color{ArknoxBrand}T}\\par\n"
+        );
+    }
+
+    #[test]
+    fn text_and_links_cannot_break_out() {
+        assert_eq!(
+            latex("<p>\\input{x} &lt;/p&gt; }</p>"),
+            "\\par \\textbackslash{}input\\{x\\} </p> \\}\\par\n"
+        );
+        assert_eq!(
+            latex("<a href=\"https://x.org/a b}{\\x%20#y\">l</a>"),
+            "\\href{https://x.org/a%20b%7D%7B%5Cx\\%20\\#y}{l}"
+        );
+    }
+
+    #[test]
+    fn unbalanced_markup_still_balances() {
+        assert_eq!(latex("<p><strong>open"), "\\par \\textbf{open}\\par\n");
+        // The parser turns a stray closing tag into an empty paragraph.
+        assert_eq!(latex("text</strong></p>"), "text\\par \\par\n");
+    }
+
+    #[test]
+    fn deep_lists_are_flattened() {
+        let out =
+            latex("<ul><li>1<ul><li>2<ul><li>3<ul><li>4</li></ul></li></ul></li></ul></li></ul>");
+        assert_eq!(out.matches("\\begin{itemize}").count(), 3);
+        assert_eq!(out.matches("\\end{itemize}").count(), 3);
+        assert!(out.contains("\\item 4"));
+    }
+}

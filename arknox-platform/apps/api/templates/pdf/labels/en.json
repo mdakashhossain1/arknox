@@ -25,5 +25,15 @@
   "registrations": "Registrations",
   "signatory": "Authorised signatory",
   "for": "For",
-  "languagePreview": "Language preview"
+  "languagePreview": "Language preview",
+  "unit": "Unit",
+  "unitFixed": "Fixed",
+  "unitHour": "Hour",
+  "unitDay": "Day",
+  "unitMonth": "Month",
+  "sac": "SAC",
+  "tax": "Tax",
+  "due": "Due",
+  "dueAcceptance": "On acceptance",
+  "dueMilestone": "On milestone"
 }

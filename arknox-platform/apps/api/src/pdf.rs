@@ -9,6 +9,7 @@
 pub mod labels;
 pub mod latex;
 pub mod quotation;
+pub mod rich;
 
 use std::{
     path::{Path, PathBuf},
@@ -29,14 +30,41 @@ const QUEUE_LIMIT: Duration = Duration::from_secs(30);
 const MAX_PDF: u64 = 20 * 1024 * 1024;
 
 /// The fonts every document loads, as (name in the compile folder, file in `fonts_dir`).
-pub const FONTS: [(&str, &str); 6] = [
+pub const FONTS: [(&str, &str); 8] = [
     ("sans-regular.ttf", "NotoSans-Regular.ttf"),
     ("sans-bold.ttf", "NotoSans-Bold.ttf"),
+    ("sans-italic.ttf", "NotoSans-Italic.ttf"),
+    ("sans-bold-italic.ttf", "NotoSans-BoldItalic.ttf"),
     ("devanagari-regular.ttf", "NotoSansDevanagari-Regular.ttf"),
     ("devanagari-bold.ttf", "NotoSansDevanagari-Bold.ttf"),
     ("arabic-regular.ttf", "NotoNaskhArabic-Regular.ttf"),
     ("arabic-bold.ttf", "NotoNaskhArabic-Bold.ttf"),
 ];
+
+/// The logo printed when Settings > Company has none: the `ArKnox` invoice logo of the
+/// legacy app (`assets/images/invoice-logo.png` on the `arknox-legacy` branch).
+pub const DEFAULT_LOGO: &[u8] = include_bytes!("../templates/pdf/default-logo.png");
+
+/// A picture the document places by its fixed name, such as `logo.png`. The name is the
+/// program's, never a user's file name.
+#[derive(Debug, Clone)]
+pub struct Image {
+    pub name: &'static str,
+    pub bytes: Vec<u8>,
+}
+
+impl Image {
+    /// A PNG or JPEG stored for the company, named for what it is.
+    #[must_use]
+    pub fn new(png: &'static str, jpeg: &'static str, bytes: Vec<u8>) -> Self {
+        let name = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            jpeg
+        } else {
+            png
+        };
+        Self { name, bytes }
+    }
+}
 
 /// The shared preamble of every document.
 pub const PREAMBLE: &str = include_str!("../templates/pdf/preamble.tex");
@@ -146,6 +174,7 @@ impl Drop for Folder {
 pub async fn compile(
     settings: &PdfSettings,
     document: latex::Document,
+    images: Vec<Image>,
 ) -> Result<Vec<u8>, PdfError> {
     let source = document
         .finish()
@@ -157,7 +186,7 @@ pub async fn compile(
 
     let folder = Folder(std::env::temp_dir().join(format!("arknox-pdf-{}", Uuid::new_v4())));
     let (fonts, path) = (settings.fonts_dir.clone(), folder.0.clone());
-    tokio::task::spawn_blocking(move || prepare(&fonts, &path, &source))
+    tokio::task::spawn_blocking(move || prepare(&fonts, &path, &source, &images))
         .await
         .map_err(|err| failed(&err.to_string()))?
         .map_err(|err| failed(&err.to_string()))?;
@@ -214,7 +243,9 @@ pub async fn compile(
 /// The child gets no `PATH`, so a bare program name is found with the server's.
 fn program(tectonic: &Path) -> PathBuf {
     if tectonic.components().count() > 1 {
-        return tectonic.to_path_buf();
+        // The child runs in the compile folder, so a relative path is made absolute first.
+        return std::env::current_dir()
+            .map_or_else(|_| tectonic.to_path_buf(), |dir| dir.join(tectonic));
     }
     std::env::var_os("PATH")
         .and_then(|path| {
@@ -246,13 +277,16 @@ fn errors_only(log: &str) -> String {
         .join("\n")
 }
 
-fn prepare(fonts_dir: &Path, folder: &Path, source: &str) -> std::io::Result<()> {
+fn prepare(fonts_dir: &Path, folder: &Path, source: &str, images: &[Image]) -> std::io::Result<()> {
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(folder)?;
     for (name, file) in FONTS {
         std::fs::copy(fonts_dir.join(file), folder.join(name))?;
+    }
+    for image in images {
+        std::fs::write(folder.join(image.name), &image.bytes)?;
     }
     std::fs::write(folder.join("main.tex"), source)
 }
@@ -281,7 +315,7 @@ mod tests {
             .markup("\\begin{document}")
             .text("漢")
             .markup("\\end{document}");
-        let err = compile(&settings(), doc).await.unwrap_err();
+        let err = compile(&settings(), doc, Vec::new()).await.unwrap_err();
         assert_eq!(err.code(), "unsupported_characters");
     }
 
@@ -302,7 +336,7 @@ mod tests {
             .text("المجموع INR 1,000.00 (नमूना)")
             .end_rtl();
         doc.markup("\\end{document}\n");
-        let pdf = compile(&settings(), doc).await.unwrap();
+        let pdf = compile(&settings(), doc, Vec::new()).await.unwrap();
         assert!(pdf.starts_with(b"%PDF"));
     }
 }

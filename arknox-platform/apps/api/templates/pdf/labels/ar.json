@@ -25,5 +25,15 @@
   "registrations": "التسجيلات",
   "signatory": "المفوض بالتوقيع",
   "for": "عن",
-  "languagePreview": "معاينة اللغة"
+  "languagePreview": "معاينة اللغة",
+  "unit": "الوحدة",
+  "unitFixed": "ثابت",
+  "unitHour": "ساعة",
+  "unitDay": "يوم",
+  "unitMonth": "شهر",
+  "sac": "SAC",
+  "tax": "الضريبة",
+  "due": "الاستحقاق",
+  "dueAcceptance": "عند القبول",
+  "dueMilestone": "عند إنجاز المرحلة"
 }
