@@ -1,0 +1,10 @@
+- [Legacy code sources](legacy-code-sources.md) — origin of arknox-legacy-code and arknox-legacy-laravel
+- [Platform stack](platform-stack.md) — Rust/Loco rewrite, decisions and current state
+- [Public website](public-website.md) — Astro site state, old claims held back
+- [Team and design workflow](team-and-design-workflow.md) — wireframe first, ready-made components, role agents
+- [Rounded icons](rounded-icons.md) — must: rounded cute icons only
+- [Product vision](product-vision.md) — own platform, new flow; details in docs/product.md
+- [Global product](global-product.md) — multilingual and worldwide from the start
+- [Design quality bar](design-quality-bar.md) — company-grade look; Gemini design images first
+- [Testing keys](test-keys-source.md) — in legacy DB settings; test keys only
+- [Business goals](business-goals.md) — GeM and tenders; quotation to delivery in one place
