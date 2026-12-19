@@ -283,6 +283,7 @@ export const errorText: Record<ErrorCode, () => string> = {
   reference_used: m.error_reference_used,
   idempotency_mismatch: m.error_idempotency_mismatch,
   already_reversed: m.error_already_reversed,
+  already_decided: m.error_already_decided,
   not_found: m.error_not_found,
   network: m.error_network,
 }
