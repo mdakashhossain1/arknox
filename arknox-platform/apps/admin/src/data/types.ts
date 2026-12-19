@@ -488,6 +488,7 @@ export type StaffApi = Pick<
   | 'changePassword'
   | 'checkOwnCode'
   | 'replaceBackupCodes'
+  | 'overview'
   | 'staff'
   | 'inviteStaff'
   | 'changeStaff'

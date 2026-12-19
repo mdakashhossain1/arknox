@@ -61,7 +61,7 @@ function Stats({ overview: { totals, lastDay, signUps, attention } }: { overview
   const week = sum(-7)
   const previous = sum(-14, -7)
   const change = previous ? (week - previous) / previous : 0
-  const percent = new Intl.NumberFormat(document.documentElement.lang, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })
+  const percent = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })
 
   return (
     <Card className="overflow-hidden">

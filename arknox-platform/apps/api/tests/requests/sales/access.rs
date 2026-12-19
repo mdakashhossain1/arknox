@@ -7,11 +7,9 @@ use crate::requests::{
     billing::support::{admin, ok, owner, staff},
 };
 
-const BILLING_READS: [&str; 3] = [
-    "clients/list",
-    "leads",
-    "clients/match?email=nobody@example.org",
-];
+const BILLING_READS: [&str; 2] = ["leads", "clients/match?email=nobody@example.org"];
+/// Every role sees clients (approved 2026-12-19); Support without what they owe.
+const STAFF_READS: [&str; 1] = ["clients/list"];
 const OWNER_READS: [&str; 3] = [
     "settings/company",
     "settings/certificates",
@@ -35,6 +33,14 @@ async fn sales_routes_follow_staff_permissions() {
                 .get(&server, &admin(path))
                 .await
                 .refused(404, "not_found");
+            anonymous
+                .get(&server, &admin(path))
+                .await
+                .refused(404, "not_found");
+        }
+        for path in STAFF_READS {
+            ok(finance.get(&server, &admin(path)).await);
+            ok(support.get(&server, &admin(path)).await);
             anonymous
                 .get(&server, &admin(path))
                 .await
