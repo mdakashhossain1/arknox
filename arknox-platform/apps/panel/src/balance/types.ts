@@ -31,6 +31,8 @@ export type Wallet = {
   autoPay: AutoPay
   entries: Entry[]
   deposits: Deposit[]
+  /** Today in the company's billing time zone (YYYY-MM-DD); "due" and "overdue" go by it. */
+  billingDay: string
 }
 
 export interface BalanceSource {

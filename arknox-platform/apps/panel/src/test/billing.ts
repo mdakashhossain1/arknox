@@ -29,6 +29,7 @@ export const projects = (): Project[] => [
         dueOn: '2026-11-12',
         covered: 2_000_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-11-12', method: 'razorpay', charged: { amount: 2_360_000, currency: 'INR' } },
       },
       {
@@ -38,9 +39,10 @@ export const projects = (): Project[] => [
         dueOn: '2026-11-28',
         covered: 1_000_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-11-28', method: 'balance', charged: { amount: 1_180_000, currency: 'INR' } },
       },
-      { pid: 'c4e8a2b6-7d1f-4a93-b5c0-8e2f4a6d9b03', title: 'Development', amount: 2_000_000, dueOn: '2027-01-05', covered: 0, held: false },
+      { pid: 'c4e8a2b6-7d1f-4a93-b5c0-8e2f4a6d9b03', title: 'Development', amount: 2_000_000, dueOn: '2027-01-05', covered: 0, held: false, overdue: false },
     ],
   },
   {
@@ -60,6 +62,7 @@ export const projects = (): Project[] => [
         dueOn: '2026-10-03',
         covered: 4_500_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-10-03', method: 'bank_transfer', charged: { amount: 5_310_000, currency: 'INR' } },
       },
       {
@@ -69,6 +72,7 @@ export const projects = (): Project[] => [
         dueOn: '2026-12-05',
         covered: 4_500_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-12-05', method: 'balance', charged: { amount: 5_310_000, currency: 'INR' } },
       },
     ],
@@ -90,9 +94,10 @@ export const projects = (): Project[] => [
         dueOn: '2026-09-14',
         covered: 120_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-09-15', method: 'cashfree', charged: { amount: 130_272, currency: 'EUR' }, exchangeRate: 0.92 },
       },
-      { pid: 'e6a0c4d8-9f3b-4cb5-97e2-0a4b6c8f1d02', title: 'Final files', amount: 120_000, dueOn: '2027-02-01', covered: 0, held: false },
+      { pid: 'e6a0c4d8-9f3b-4cb5-97e2-0a4b6c8f1d02', title: 'Final files', amount: 120_000, dueOn: '2027-02-01', covered: 0, held: false, overdue: false },
     ],
   },
   {
@@ -112,6 +117,7 @@ export const projects = (): Project[] => [
         dueOn: '2026-07-01',
         covered: 2_500_000,
         held: false,
+        overdue: false,
         paid: { at: '2026-07-01', method: 'razorpay', charged: { amount: 2_950_000, currency: 'INR' } },
       },
     ],
@@ -161,6 +167,7 @@ export const wallet = (): Wallet => ({
   gateways: [],
   international: false,
   deposits: [],
+  billingDay: '2026-12-13',
   entries: [
     { pid: '2f6d1b84-5a0c-4e7b-9c13-7d4a8e2b6f05', at: '2026-12-10T09:00:00Z', kind: 'extra', amount: 102_273, after: 1_112_273, currency: 'INR', subject: 'Booking app', method: 'bank_transfer' },
     { pid: '2f6d1b84-5a0c-4e7b-9c13-7d4a8e2b6f04', at: '2026-12-05T09:00:00Z', kind: 'project', amount: -5_310_000, after: 1_010_000, currency: 'INR', subject: 'Booking app: Test release', method: 'balance' },

@@ -5,8 +5,8 @@ use serial_test::serial;
 use uuid::Uuid;
 
 use super::support::{
-    admin, audits, balance, change_balance, count, customer, fresh_code, line, number, ok, org,
-    owner,
+    admin, audits, balance, change_balance, count, customer, day, fresh_code, line, number, ok,
+    org, owner,
 };
 use crate::requests::admin::support::{environment, wrong_code};
 
@@ -166,12 +166,14 @@ async fn a_customer_sees_the_wallet_and_switches_auto_pay() {
         let mut owner = owner(&server, &ctx).await;
         let (mut browser, client) = customer(&server, "client@example.org").await;
 
+        let today = day(&ctx, 0).await;
         let empty = ok(browser.get(&server, &org(&client, "balance")).await);
         assert_eq!(
             empty,
             json!({
                 "balances": [], "autoPay": { "hosting": true, "projects": true },
                 "gateways": [], "international": false, "deposits": [], "entries": [],
+                "billingDay": today,
             })
         );
         assert_eq!(count(&ctx, "billing_profiles").await, 0);

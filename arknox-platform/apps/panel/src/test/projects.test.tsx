@@ -2,12 +2,12 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { formatMoney } from '../format'
+import { formatDay, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { gateways, offeredGateways } from '../projects/gateways'
 import { projectsSource } from '../projects/source'
 import { owedByCurrency, totals } from '../projects/totals'
-import type { Project } from '../projects/types'
+import type { Instalment, Project } from '../projects/types'
 import { brand, projects as sampleProjects, serve, shop } from './billing'
 
 function open(path: string, role = 'owner', projects?: Project[]) {
@@ -91,6 +91,30 @@ test('a charge in another currency shows what was charged and credited', async (
   open(`/o/o1/projects/${brand}`)
   const charged = m.payment_charged({ charged: formatMoney(130_272, 'EUR'), credited: formatMoney(120_000, 'USD') })
   expect(await screen.findByText((text) => text.startsWith(charged))).toBeTruthy()
+})
+
+test('a converted rate carries the provider credit, and only where a rate is shown', async () => {
+  open(`/o/o1/projects/${brand}`)
+  const credit = await screen.findByRole('link', { name: m.payment_rate_credit() })
+  expect(credit.getAttribute('href')).toBe('https://www.exchangerate-api.com')
+  expect(credit.getAttribute('rel')).toBe('noopener')
+  cleanup()
+  open(`/o/o1/projects/${shop}`)
+  expect(await screen.findByText('Development')).toBeTruthy()
+  expect(screen.queryByRole('link', { name: m.payment_rate_credit() })).toBeNull()
+})
+
+test('overdue is what the server says, whatever the browser date', async () => {
+  const withDevelopment = (change: Partial<Instalment>) => {
+    const [first, ...rest] = sampleProjects()
+    const instalments = first.instalments.map((item) => (item.title === 'Development' ? { ...item, ...change } : item))
+    return [{ ...first, instalments }, ...rest]
+  }
+  open(`/o/o1/projects/${shop}`, 'owner', withDevelopment({ dueOn: '2020-01-01', overdue: false }))
+  expect(await screen.findByText(m.payment_due_on({ date: formatDay('2020-01-01') }))).toBeTruthy()
+  cleanup()
+  open(`/o/o1/projects/${shop}`, 'owner', withDevelopment({ dueOn: '2999-01-01', overdue: true }))
+  expect(await screen.findByText(m.payment_overdue_since({ date: formatDay('2999-01-01') }))).toBeTruthy()
 })
 
 test('paying the balance shows the split before anything is charged', async () => {

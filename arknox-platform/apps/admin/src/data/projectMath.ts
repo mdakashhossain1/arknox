@@ -16,12 +16,10 @@ export function ledger(project: Project) {
   const total = project.agreedAmount + project.changes.reduce((value, change) => value + change.delta, 0)
   const paid = sum(project.payments)
   const scheduled = sum(project.instalments)
-  const date = today()
   const lines: InstalmentLine[] = project.instalments.map((instalment) => {
     const covered = sum(project.applications.filter((item) => item.instalmentPid === instalment.pid))
     const remaining = instalment.amount - covered
-    const late = !!instalment.due && instalment.due < date
-    const state = remaining <= 0 ? 'paid' : late ? 'overdue' : covered > 0 ? 'part_paid' : 'due'
+    const state = remaining <= 0 ? 'paid' : instalment.overdue ? 'overdue' : covered > 0 ? 'part_paid' : 'due'
     return { ...instalment, paid: covered, remaining, state }
   })
   lines.sort((a, b) => Number(b.state === 'paid') - Number(a.state === 'paid') || (a.due ?? '9999').localeCompare(b.due ?? '9999'))

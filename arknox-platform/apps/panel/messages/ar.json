@@ -294,6 +294,7 @@
   "payment_transfer_submitted": "{amount} زائد الضريبة، المرجع {reference}",
   "payment_charged": "خُصم {charged} شاملًا الضريبة · قُيّد {credited}",
   "payment_rate": "1 {from} = {rate} {to}",
+  "payment_rate_credit": "الأسعار من Exchange Rate API",
   "pay_breakdown_amount": "المبلغ",
   "pay_breakdown_tax": "الضريبة ({rate})",
   "pay_breakdown_total": "الإجمالي للدفع",

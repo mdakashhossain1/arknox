@@ -294,6 +294,7 @@
   "payment_transfer_submitted": "{amount} plus tax, reference {reference}",
   "payment_charged": "Charged {charged} with tax · credited {credited}",
   "payment_rate": "1 {from} = {rate} {to}",
+  "payment_rate_credit": "Rates By Exchange Rate API",
   "pay_breakdown_amount": "Amount",
   "pay_breakdown_tax": "Tax ({rate})",
   "pay_breakdown_total": "To pay",

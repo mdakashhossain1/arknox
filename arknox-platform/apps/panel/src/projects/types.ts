@@ -24,6 +24,8 @@ export type Instalment = {
   covered: number
   /** Kept from auto-pay after a payment was reversed, until it is paid or staff release it. */
   held: boolean
+  /** Decided by the server: not fully paid and due before the company's billing day. */
+  overdue: boolean
   paid?: Payment
   fromBalance?: { amount: number; charged: number }
 }

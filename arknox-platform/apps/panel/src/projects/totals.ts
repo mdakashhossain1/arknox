@@ -2,9 +2,10 @@ import type { Instalment, Project } from './types'
 
 const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + amount, 0)
 
+/** The browser's date. Only the sample hosting pages use it; real bills go by the server's billing day. */
 export const today = () => new Date().toLocaleDateString('en-CA')
 
-export const isOverdue = (instalment: Instalment) => !instalment.paid && !!instalment.dueOn && instalment.dueOn < today()
+export const isOverdue = (instalment: Instalment) => !instalment.paid && instalment.overdue
 
 /** Undated instalments sort last. */
 const byDue = (a: Instalment, b: Instalment) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999')

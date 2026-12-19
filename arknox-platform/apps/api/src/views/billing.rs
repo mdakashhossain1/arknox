@@ -217,6 +217,7 @@ pub async fn wallet<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<
         gateways: Vec::new(),
         international: false,
         deposits: Vec::new(),
+        billing_day: billing_settings::Model::today(db).await?.to_string(),
         entries: history
             .into_iter()
             .map(|entry| {
@@ -228,6 +229,11 @@ pub async fn wallet<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<
             })
             .collect(),
     })
+}
+
+/// Due before the billing day. The caller decides whether anything is still owed.
+fn is_late(instalment: &instalments::Model, today: NaiveDate) -> bool {
+    instalment.due_on.is_some_and(|day| day < today)
 }
 
 struct Records {
@@ -341,6 +347,7 @@ impl Records {
         &self,
         project: &projects::Model,
         instalment: &instalments::Model,
+        today: NaiveDate,
     ) -> PanelInstalmentResponse {
         let covered = self.covered(instalment.id);
         let mut live: Vec<(&project_payments::Model, &payment_allocations::Model)> = self
@@ -375,6 +382,7 @@ impl Records {
             due_on: instalment.due_on.map(|day| day.to_string()),
             covered,
             held: self.held(instalment),
+            overdue: !full && is_late(instalment, today),
             paid,
             from_balance,
         }
@@ -459,6 +467,7 @@ pub async fn project<C: ConnectionTrait>(
 ) -> Result<ProjectResponse> {
     let records = Records::load(db, std::slice::from_ref(&project)).await?;
     let client = client_of(db, project.organization_id).await?;
+    let today = billing_settings::Model::today(db).await?;
     let messages = notices(db, vec![project.id])
         .await?
         .into_iter()
@@ -517,6 +526,8 @@ pub async fn project<C: ConnectionTrait>(
                 amount: instalment.amount,
                 due: instalment.due_on.map(|day| day.to_string()),
                 held: records.held(instalment),
+                overdue: records.covered(instalment.id) < instalment.amount
+                    && is_late(instalment, today),
             })
             .collect(),
         payments: records
@@ -791,6 +802,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
 ) -> Result<Vec<PanelProjectResponse>> {
     let projects = projects::Model::of_organization(db, organization_id).await?;
     let records = Records::load(db, &projects).await?;
+    let today = billing_settings::Model::today(db).await?;
     Ok(projects
         .iter()
         .map(|project| PanelProjectResponse {
@@ -819,7 +831,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                 .instalments
                 .iter()
                 .filter(|instalment| instalment.project_id == project.id)
-                .map(|instalment| records.panel_instalment(project, instalment))
+                .map(|instalment| records.panel_instalment(project, instalment, today))
                 .collect(),
         })
         .collect())
