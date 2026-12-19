@@ -70,6 +70,16 @@ SET status = 'queued', attempts = 0, finished_at = NULL, updated_at = now()
 WHERE pid = $1 AND status = 'failed'
 RETURNING *";
 
+// Oldest first, so a run cut short by the limit leaves only newer rows.
+const PRUNE_DONE: &str = r"
+DELETE FROM jobs
+WHERE id IN (
+    SELECT id FROM jobs
+    WHERE status = 'done' AND finished_at < now() - make_interval(days => $1)
+    ORDER BY finished_at
+    LIMIT $2
+)";
+
 #[derive(FromQueryResult)]
 struct Pid {
     pid: Uuid,
@@ -266,5 +276,26 @@ impl Model {
             ))
             .one(db)
             .await
+    }
+
+    /// Deletes up to `limit` jobs that finished as `done` more than `days` days ago.
+    /// Queued, running and failed jobs are never touched. Returns how many went.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn prune_done<C: ConnectionTrait>(
+        db: &C,
+        days: i32,
+        limit: u64,
+    ) -> Result<u64, DbErr> {
+        let result = db
+            .execute_raw(Statement::from_sql_and_values(
+                db.get_database_backend(),
+                PRUNE_DONE,
+                [days.into(), i64::try_from(limit).unwrap_or(i64::MAX).into()],
+            ))
+            .await?;
+        Ok(result.rows_affected())
     }
 }

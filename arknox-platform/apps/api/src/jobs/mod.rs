@@ -27,21 +27,30 @@ pub const MAX_ATTEMPTS: i32 = 5;
 const SWEEP_QUIET_MINUTES: i32 = 60;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
+/// Days a `done` job is kept before the daily clean-up deletes it. Failed jobs stay
+/// until staff deal with them. A `unique_key` guards against a repeat only while its
+/// row exists, so keys must not come round again after this long (date them).
+pub const KEEP_DONE_DAYS: i32 = 90;
+/// Most rows one clean-up deletes; the rest go on the next days.
+const CLEANUP_LIMIT: u64 = 10_000;
 
 /// Every kind of job. A row names its kind by [`Kind::name`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// Pay due instalments from client balances.
     BillingAutopay,
+    /// Delete old finished jobs.
+    JobsCleanup,
 }
 
 impl Kind {
-    pub const ALL: [Self; 1] = [Self::BillingAutopay];
+    pub const ALL: [Self; 2] = [Self::BillingAutopay, Self::JobsCleanup];
 
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::BillingAutopay => "billing.autopay",
+            Self::JobsCleanup => "jobs.cleanup",
         }
     }
 
@@ -54,6 +63,7 @@ impl Kind {
     async fn perform(self, ctx: &AppContext, _args: &Value) -> Result<()> {
         match self {
             Self::BillingAutopay => crate::billing::autopay(ctx).await,
+            Self::JobsCleanup => cleanup(ctx).await.map(|_| ()),
         }
     }
 }
@@ -230,6 +240,17 @@ pub async fn sweep(ctx: &AppContext) -> Result<usize> {
     Ok(sent)
 }
 
+/// Deletes `done` jobs older than [`KEEP_DONE_DAYS`]. Returns how many went.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
+    let deleted = jobs::Model::prune_done(&ctx.db, KEEP_DONE_DAYS, CLEANUP_LIMIT).await?;
+    tracing::info!(deleted, "old finished jobs deleted");
+    Ok(deleted)
+}
+
 /// The few timed runs. Each starts smaller jobs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Schedule {
@@ -254,7 +275,10 @@ impl Schedule {
         Ok(match self {
             Self::Daily => {
                 let today = billing_settings::Model::today(&ctx.db).await?;
-                vec![NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}"))]
+                vec![
+                    NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}")),
+                    NewJob::new(Kind::JobsCleanup).unique(format!("jobs.cleanup:{today}")),
+                ]
             }
             // Invoices on the 1st join here when they are built.
             Self::Monthly | Self::Sweep => Vec::new(),

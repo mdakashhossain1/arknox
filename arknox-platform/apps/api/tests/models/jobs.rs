@@ -1,10 +1,10 @@
 use arknox_api::{
     app::App,
-    jobs::{self, Kind, NewJob, Outcome, Schedule, MAX_ATTEMPTS},
-    models::jobs::{Claim, Entity, Model},
+    jobs::{self, Kind, NewJob, Outcome, Schedule, KEEP_DONE_DAYS, MAX_ATTEMPTS},
+    models::jobs::{Claim, Column, Entity, Model},
 };
 use loco_rs::{app::AppContext, testing::prelude::*};
-use sea_orm::{EntityTrait, TransactionTrait};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, TransactionTrait};
 use serde_json::json;
 use serial_test::serial;
 use uuid::Uuid;
@@ -66,8 +66,14 @@ async fn the_daily_run_pays_once_however_often_it_is_called() {
     jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
     jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
     let rows = number(&ctx.db, "SELECT count(*) FROM jobs").await;
-    assert_eq!(rows, 1, "the second run must not add a job");
-    let pid = Entity::find().one(&ctx.db).await.unwrap().unwrap().pid;
+    assert_eq!(rows, 2, "the second run must not add a job");
+    let pid = Entity::find()
+        .filter(Column::Kind.eq(Kind::BillingAutopay.name()))
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap()
+        .pid;
     let done = job(&ctx, pid).await;
     assert_eq!(done.kind, "billing.autopay");
     assert_eq!((done.status.as_str(), done.attempts), ("done", 1));
@@ -200,4 +206,76 @@ async fn the_sweep_sends_only_jobs_whose_delivery_was_lost() {
     jobs::run_schedule(&ctx, Schedule::Sweep).await.unwrap();
     assert_eq!(job(&ctx, lost).await.status, "done");
     assert_eq!(job(&ctx, fresh).await.status, "queued");
+}
+
+#[tokio::test]
+#[serial]
+async fn the_daily_run_deletes_only_old_done_jobs() {
+    let ctx = context().await;
+    let mut pids = Vec::new();
+    for _ in 0..5 {
+        pids.push(
+            Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+                .await
+                .unwrap(),
+        );
+    }
+    let [old_done, new_done, old_failed, old_queued, old_running] = pids[..] else {
+        unreachable!()
+    };
+    let old = format!("now() - interval '{} days'", KEEP_DONE_DAYS + 1);
+    let recent = format!("now() - interval '{} days'", KEEP_DONE_DAYS - 1);
+    for (pid, status, finished) in [
+        (old_done, "done", old.as_str()),
+        (new_done, "done", recent.as_str()),
+        (old_failed, "failed", old.as_str()),
+        (old_queued, "queued", "NULL"),
+        (old_running, "running", "NULL"),
+    ] {
+        run(
+            &ctx.db,
+            &format!(
+                "UPDATE jobs SET status = '{status}', finished_at = {finished}, \
+                 created_at = {old}, sent_at = now(), started_at = now() WHERE pid = '{pid}'"
+            ),
+        )
+        .await;
+    }
+
+    jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
+
+    assert!(Model::find_by_pid(&ctx.db, old_done)
+        .await
+        .unwrap()
+        .is_none());
+    for kept in [new_done, old_failed, old_queued, old_running] {
+        assert!(
+            Model::find_by_pid(&ctx.db, kept).await.unwrap().is_some(),
+            "only done jobs past the limit go"
+        );
+    }
+    let cleanup = Entity::find()
+        .filter(Column::Kind.eq(Kind::JobsCleanup.name()))
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(cleanup.status, "done");
+    assert!(cleanup.unique_key.unwrap().starts_with("jobs.cleanup:"));
+}
+
+#[tokio::test]
+#[serial]
+async fn a_cleanup_with_nothing_old_deletes_nothing() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    run(
+        &ctx.db,
+        &format!("UPDATE jobs SET status = 'done', finished_at = now() WHERE pid = '{pid}'"),
+    )
+    .await;
+    assert_eq!(jobs::cleanup(&ctx).await.unwrap(), 0);
+    assert!(Model::find_by_pid(&ctx.db, pid).await.unwrap().is_some());
 }
