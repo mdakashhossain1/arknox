@@ -310,7 +310,13 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
               {quote.acceptance.proof && (
                 <>
                   {' · '}
-                  <bdi>{quote.acceptance.proof}</bdi>
+                  {quote.acceptance.proofUrl ? (
+                    <a href={quote.acceptance.proofUrl} download className="underline">
+                      <bdi>{quote.acceptance.proof}</bdi>
+                    </a>
+                  ) : (
+                    <bdi>{quote.acceptance.proof}</bdi>
+                  )}
                 </>
               )}
             </span>

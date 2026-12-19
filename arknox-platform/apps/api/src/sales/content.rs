@@ -16,6 +16,8 @@ use crate::{
 
 pub const UNITS: [&str; 4] = ["fixed", "hour", "day", "month"];
 pub const LANGUAGES: [&str; 3] = ["en", "hi", "ar"];
+/// The longest stage title: billing's limit for an instalment title.
+pub const STAGE_TITLE_LIMIT: usize = 120;
 const MAX_LINES: usize = 100;
 const MAX_STAGES: usize = 20;
 const MAX_SECTIONS: usize = 20;
@@ -176,13 +178,23 @@ fn stage(input: &QuoteStage) -> loco_rs::Result<Stage> {
     };
     Ok(Stage {
         pid: pid(&input.pid)?,
-        title: title(&input.title)?,
+        title: stage_title(&input.title)?,
         basis: input.basis.clone(),
         percent,
         amount,
         due: input.due.clone(),
         date,
     })
+}
+
+/// A stage becomes a billing instalment on acceptance, whose title holds 120 characters.
+fn stage_title(value: &str) -> loco_rs::Result<String> {
+    let value = title(value)?;
+    if value.chars().count() > STAGE_TITLE_LIMIT {
+        Err(invalid("invalid_name"))
+    } else {
+        Ok(value)
+    }
 }
 
 fn section(input: &QuoteSection) -> loco_rs::Result<Section> {
@@ -401,7 +413,7 @@ fn bounded(value: i128) -> loco_rs::Result<i64> {
 
 /// The stages' amounts before tax. A percentage is of the amount before tax, rounded half
 /// up; when every stage is a percentage and they make 100%, the last takes the rounding.
-fn stage_amounts(stages: &[Stage], taxable: i64) -> Vec<i64> {
+pub(crate) fn stage_amounts(stages: &[Stage], taxable: i64) -> Vec<i64> {
     let mut amounts: Vec<i64> = stages
         .iter()
         .map(|stage| {

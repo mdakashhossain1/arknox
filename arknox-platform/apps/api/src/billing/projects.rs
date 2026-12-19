@@ -54,6 +54,8 @@ pub struct NewProject<'a> {
     pub amount: i64,
     pub advance: Option<Advance<'a>>,
     pub instalments: Vec<Terms<'a>>,
+    /// The tax rate an accepted quotation was issued with; `None` takes today's setting.
+    pub tax_rate_bp: Option<i32>,
 }
 
 fn project_name(name: &str) -> Result<&str> {
@@ -115,6 +117,17 @@ impl NewProject<'_> {
         }
         Ok(())
     }
+}
+
+/// A project's name, for the sales pages that link to it.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn name_of<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<String>> {
+    Ok(Model::find_by_pid(db, pid)
+        .await?
+        .map(|project| project.name))
 }
 
 /// The project, with the money lock of its organization taken.
@@ -248,17 +261,21 @@ pub async fn create(
     let organization = client(txn, new.client).await?;
     billing_profiles::Model::lock(txn, organization.id).await?;
     let settings = billing_settings::Model::get(txn).await?;
-    let person = actor.staff.ok_or_else(not_found)?;
+    // A client accepting a quotation by its link has no staff actor: the nil public id with
+    // an empty name, as server tasks write.
+    let (by_pid, by_name) = actor.staff.map_or((Uuid::nil(), String::new()), |person| {
+        (person.pid, person.name.clone())
+    });
     let project = ActiveModel {
         organization_id: Set(organization.id),
         name: Set(project_name(new.name)?.to_owned()),
         currency: Set(new.currency.to_owned()),
         initial_amount: Set(new.amount),
-        tax_rate_bp: Set(settings.tax_rate_bp),
+        tax_rate_bp: Set(new.tax_rate_bp.unwrap_or(settings.tax_rate_bp)),
         status: Set("ongoing".to_owned()),
         request_key: Set(key),
-        by_pid: Set(person.pid),
-        by_name: Set(person.name.clone()),
+        by_pid: Set(by_pid),
+        by_name: Set(by_name),
         ..Default::default()
     }
     .insert(txn)

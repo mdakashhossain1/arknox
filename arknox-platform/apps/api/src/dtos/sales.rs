@@ -473,7 +473,7 @@ pub struct QuoteVersionResponse {
 pub struct QuotationActivityResponse {
     pub pid: String,
     pub at: String,
-    /// `numbered` (issued), `withdrawn`; mail, link and acceptance kinds come later.
+    /// `numbered` (issued), `withdrawn`, `accepted`; mail and link kinds come later.
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -515,6 +515,46 @@ pub struct QuotationResponse {
     pub totals: QuoteTotalsResponse,
     pub opened: OpenedResponse,
     pub activity: Vec<QuotationActivityResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub acceptance: Option<QuoteAcceptanceResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project: Option<QuoteProjectResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuoteAcceptanceResponse {
+    /// The day the client accepted, `YYYY-MM-DD`.
+    pub at: String,
+    pub version: i32,
+    /// The staff member who recorded it, or the client's signer.
+    pub by: String,
+    /// `link`, or how staff heard of it: `purchase_order`, `signed_copy`, `email`, `other`.
+    pub how: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub designation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference: Option<String>,
+    /// The proof file's name.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub proof: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub proof_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct QuoteProjectResponse {
+    pub pid: String,
+    pub name: String,
 }
 
 #[derive(Debug, Serialize, TS)]

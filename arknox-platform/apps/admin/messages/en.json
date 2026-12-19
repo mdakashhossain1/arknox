@@ -767,6 +767,7 @@
   "action_lead_file_changed": "Changed a lead's files",
   "action_quotation_issued": "Issued a quotation",
   "action_quotation_withdrawn": "Withdrew a quotation",
+  "action_quotation_accepted": "Recorded a quotation as accepted",
   "action_auto_pay_changed": "Changed auto-pay",
   "action_balance_deducted": "Paid from balance",
   "action_balance_deposited": "Money added to balance",

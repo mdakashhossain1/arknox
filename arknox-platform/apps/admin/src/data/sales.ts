@@ -153,8 +153,10 @@ export type Acceptance = {
   version: number
   by: string
   how: AcceptanceMethod | 'link'
+  designation?: string
   reference?: string
   proof?: string
+  proofUrl?: string
   note?: string
 }
 

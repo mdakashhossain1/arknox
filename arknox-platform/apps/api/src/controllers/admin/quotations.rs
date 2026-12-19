@@ -2,19 +2,21 @@ use std::result::Result as StdResult;
 
 use axum::{
     body::Body as ResponseBody,
-    extract::{rejection::QueryRejection, Query},
+    extract::{multipart::MultipartRejection, rejection::QueryRejection, Multipart, Query},
     http::header,
 };
+use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::TransactionTrait;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::{actor, invalid_request, path_pid, Body};
+use super::{actor, invalid_request, path_pid, read_form, Body};
 use crate::{
     dtos::sales::{CreatedResponse, QuotationQuery, QuotationSave},
-    files,
+    files::{self, Kind, UPLOAD_LIMIT},
     sales::{
+        acceptance::{self, StaffAcceptance},
         content,
         quotations::{self, ListQuery, VIEWS},
     },
@@ -211,6 +213,57 @@ async fn withdraw(
     format::json(json!({}))
 }
 
+/// Staff record an acceptance: `date`, `method`, `reference`, `note`, `projectName` and an
+/// optional proof `file`. Answers the new project's public id.
+#[debug_handler(state = AppContext)]
+async fn accept(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+    form: StdResult<Multipart, MultipartRejection>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let form = read_form(form).await?;
+    let on =
+        NaiveDate::parse_from_str(form.text("date"), "%Y-%m-%d").map_err(|_| invalid_request())?;
+    let proof = match &form.file {
+        Some((name, bytes)) => Some(files::check(Kind::Proof, name, bytes.clone())?),
+        None => None,
+    };
+    let input = StaffAcceptance {
+        on,
+        method: form.text("method"),
+        reference: form.text("reference"),
+        note: form.text("note"),
+        project_name: form.text("projectName"),
+        proof,
+    };
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    let project = acceptance::by_staff(
+        &ctx,
+        &txn,
+        actor(&current),
+        &current.staff,
+        quotation,
+        input,
+    )
+    .await?;
+    txn.commit().await?;
+    format::json(json!({ "projectPid": project.to_string() }))
+}
+
+#[debug_handler(state = AppContext)]
+async fn proof(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let file = quotations::proof_file(&ctx.db, path_pid(&pid)?).await?;
+    files::download(&ctx, &file).await
+}
+
 #[debug_handler(state = AppContext)]
 async fn version_pdf(
     _current: CurrentStaff,
@@ -245,4 +298,9 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .add("/{pid}/versions/{n}/pdf", billing(get(version_pdf)))
         .add("/{pid}/duplicate", billing(post(duplicate)))
         .add("/{pid}/withdraw", billing(post(withdraw)))
+        .add(
+            "/{pid}/acceptance",
+            long((UPLOAD_LIMIT, "file_too_large"), post(accept)),
+        )
+        .add("/{pid}/acceptance/proof", billing(get(proof)))
 }

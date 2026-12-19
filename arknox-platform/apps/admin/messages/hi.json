@@ -767,6 +767,7 @@
   "action_lead_file_changed": "लीड की फ़ाइलें बदलीं",
   "action_quotation_issued": "कोटेशन जारी किया",
   "action_quotation_withdrawn": "कोटेशन वापस लिया",
+  "action_quotation_accepted": "कोटेशन को स्वीकृत दर्ज किया",
   "action_auto_pay_changed": "ऑटो-पे बदला",
   "action_balance_deducted": "बैलेंस से चुकाया",
   "action_balance_deposited": "बैलेंस में पैसे जोड़े गए",

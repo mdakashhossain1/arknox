@@ -767,6 +767,7 @@
   "action_lead_file_changed": "غيّر ملفات عميل محتمل",
   "action_quotation_issued": "أصدر عرض سعر",
   "action_quotation_withdrawn": "سحب عرض سعر",
+  "action_quotation_accepted": "سجّل قبول عرض سعر",
   "action_auto_pay_changed": "غيّر الدفع التلقائي",
   "action_balance_deducted": "دُفع من الرصيد",
   "action_balance_deposited": "أُضيف مبلغ إلى الرصيد",

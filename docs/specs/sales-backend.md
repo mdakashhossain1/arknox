@@ -1,7 +1,8 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 1 (sample approved) to 7 of the build order are built (2026-12-19, see "Built
-so far", "Renderer sample" and "Quotations, step 7"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: steps 1 (sample approved) to 9 of the build order are built (2026-12-19, see "Built
+so far", "Renderer sample", "Quotations, step 7", "Quotation screens, step 8" and "Staff
+acceptance, step 9"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -679,9 +680,40 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
 - The preview shows the PDF in the dialog; download and open use it. An issued version
   downloads from its `pdfUrl`.
 - The tax menu offers only "Automatic" until the CA answers.
-- Sending, resending, view links and recording an acceptance answer `not_available` until
-  steps 9 to 11; "Issue and copy link" issues and says links are not available yet.
+- Sending, resending and view links answer `not_available` until steps 10 and 11; "Issue and copy link" issues and says links are not available yet.
 - The API's `pdf_failed` and `pdf_busy` show as `build_failed` (with the reference), and
   `over_total` as `over_schedule`; `incomplete` has its own message.
 - The builder's language menu offers English, Hindi and Arabic (decided 2026-12-19); the Hindi
   and Arabic labels have not had a native speaker's check.
+
+## Staff acceptance, step 9 (2026-12-19)
+
+- `POST /quotations/{pid}/acceptance` (multipart: `date`, `method`, `reference`, `note`,
+  `projectName`, optional proof `file`) answers `{projectPid}`. `GET .../acceptance/proof`
+  downloads the proof. Both need the Billing permission.
+- Methods are `purchase_order`, `signed_copy`, `email` and `other`. A reference (up to 120
+  characters) or a proof file (PDF, PNG or JPEG) is required (`proof_required`); the date lies
+  between the day the version was issued and billing's today, in billing's time zone; a note
+  is up to 1,000 characters.
+- `sales::acceptance` locks the quotation row, then calls `billing::projects::create` with a
+  key derived from the quotation `pid` (UUID v5 of `arknox:quotation:<pid>`), so it can never
+  equal an `Idempotency-Key` sent to `POST /projects`, the version's currency, taxable amount and tax rate, and one
+  instalment per stage with an amount above zero (due on the acceptance day, on the stage's
+  date, or none for a milestone). No payment is recorded.
+- `NewProject` gained `tax_rate_bp` (`None` keeps billing's setting), and `create` takes an
+  actor with no staff member, writing the nil `by_pid` and an empty name.
+- Then the acceptance columns and `project_pid` are written, an unissued version is deleted,
+  the lead becomes `won`, activity `accepted` is added and `quotation_accepted` is audited with
+  the version's total. For a staff acceptance `accepted_name` is the staff member's name.
+- Errors: `already_accepted` (also for a second click or a parallel request, which waits for
+  the row lock), `locked` for an unnumbered or withdrawn quotation, and billing's errors such
+  as `invalid_name`, in which case nothing is written. No `Idempotency-Key` is needed: the
+  key comes from the quotation.
+- Stage titles hold 120 characters (billing's instalment title limit, `invalid_name`), and an
+  issue with an empty stage title answers `incomplete` with `stages` missing, so every issued
+  quotation can be accepted.
+- The quotation response carries `acceptance` (`at` as `YYYY-MM-DD`, `version`, `by`, `how`,
+  `reference`, `proof`, `proofUrl`, `note`) and `project` (`pid`, `name`). The admin
+  acceptance dialog posts the form; the quotation page links the proof file.
+- Confirmation mails are queued in step 10.
+- Tests 7 to 9 and 11 are in `tests/requests/sales/quotations.rs`.

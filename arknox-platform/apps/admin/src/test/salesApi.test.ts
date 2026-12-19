@@ -70,3 +70,29 @@ test('PDF errors keep their reference and the API names map to the screens’ co
   await expect(salesApi.saveQuotation({ pid: 'q1', revision: 1, document: {} as never })).rejects.toEqual(new ApiError('over_schedule'))
   await expect(salesApi.sendQuotation('q1', {} as never)).rejects.toEqual(new ApiError('not_available'))
 })
+
+test('an acceptance is sent as a form with the proof file and answers the project', async () => {
+  const sent: { method?: string; url?: string; form?: FormData } = {}
+  class FakeRequest {
+    status = 200
+    response: unknown = { projectPid: 'p1' }
+    responseType = ''
+    upload = { onprogress: null }
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    open(method: string, url: string) {
+      Object.assign(sent, { method, url })
+    }
+    send(form: FormData) {
+      sent.form = form
+      this.onload?.()
+    }
+  }
+  vi.stubGlobal('XMLHttpRequest', FakeRequest)
+  const proof = new File(['%PDF-1.4'], 'po.pdf', { type: 'application/pdf' })
+  const project = await salesApi.recordAcceptance('q1', { date: '2026-12-19', how: 'purchase_order', reference: 'PO-7', proof, note: '', projectName: 'ERP' })
+  expect(project).toBe('p1')
+  expect(sent).toMatchObject({ method: 'POST', url: '/api/v1/admin/quotations/q1/acceptance' })
+  expect(sent.form!.get('method')).toBe('purchase_order')
+  expect((sent.form!.get('file') as File).name).toBe('po.pdf')
+})

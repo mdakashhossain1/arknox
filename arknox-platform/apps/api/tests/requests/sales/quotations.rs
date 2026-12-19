@@ -1,12 +1,14 @@
 use arknox_api::{app::App, staff_access::Role};
+use axum_test::multipart::MultipartForm;
 use loco_rs::testing::prelude::*;
 use sea_orm::ConnectionTrait;
 use serde_json::{json, Value};
 use serial_test::serial;
 
+use super::{with_file, PDF};
 use crate::requests::{
     admin::support::{environment, sql, Browser},
-    billing::support::{admin, audits, day, number, ok, owner, staff},
+    billing::support::{admin, audits, count, day, detail, number, ok, owner, staff},
 };
 
 async fn company(ctx: &loco_rs::app::AppContext) {
@@ -286,6 +288,28 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
             .await;
         answer.refused(409, "incomplete");
         assert_eq!(answer.body["errors"]["missing"], json!(["title", "items"]));
+        let mut unnamed = document(&client, &until);
+        unnamed["stages"][0]["title"] = json!(" ");
+        let third = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": unnamed }),
+            )
+            .await);
+        let third = third["pid"].as_str().unwrap().to_owned();
+        let answer = owner
+            .post(&server, &path(&third, "/issue"), json!({}))
+            .await;
+        answer.refused(409, "incomplete");
+        assert_eq!(answer.body["errors"]["missing"], json!(["stages"]));
+        ok(owner.delete(&server, &path(&third, "")).await);
+        let mut long = document(&client, &until);
+        long["stages"][0]["title"] = json!("a".repeat(121));
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": long }))
+            .await
+            .refused(400, "invalid_name");
 
         // Test 4: a failed issue uses no number; deleting drafts leaves no gap.
         ok(owner.delete(&server, &path(&second, "")).await);
@@ -378,6 +402,20 @@ async fn quotations_are_for_billing_staff_only() {
             .get(&server, &admin("quotations"))
             .await
             .refused(404, "not_found");
+        let unknown = "00000000-0000-4000-8000-000000000000";
+        support
+            .form(
+                &server,
+                false,
+                &path(unknown, "/acceptance"),
+                acceptance("2026-01-01", "PO-1"),
+            )
+            .await
+            .refused(404, "not_found");
+        support
+            .get(&server, &path(unknown, "/acceptance/proof"))
+            .await
+            .refused(404, "not_found");
         let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
         ok(finance.get(&server, &admin("quotations")).await);
         finance
@@ -385,9 +423,235 @@ async fn quotations_are_for_billing_staff_only() {
             .await
             .refused(400, "invalid_request");
         finance
-            .get(&server, &path("00000000-0000-4000-8000-000000000000", ""))
+            .get(&server, &path(unknown, ""))
             .await
             .refused(404, "not_found");
+        finance
+            .get(&server, &path(unknown, "/acceptance/proof"))
+            .await
+            .refused(404, "not_found");
+    })
+    .await;
+}
+
+/// A numbered quotation for a new client, linked to a new lead.
+async fn issued(
+    server: &loco_rs::TestServer,
+    ctx: &loco_rs::app::AppContext,
+    owner: &mut Browser,
+    state: &str,
+) -> (String, String) {
+    company(ctx).await;
+    let client = client(server, owner, state).await;
+    let lead = ok(owner
+        .post(
+            server,
+            &admin("leads"),
+            json!({
+                "title": "School ERP",
+                "source": "referral",
+                "contactName": "Meher Das",
+                "email": format!("meher{state}@example.org"),
+                "country": "in",
+            }),
+        )
+        .await);
+    let lead = lead["pid"].as_str().unwrap().to_owned();
+    let until = day(ctx, 30).await;
+    let created = ok(owner
+        .post(
+            server,
+            &admin("quotations"),
+            json!({ "leadPid": lead, "document": document(&client, &until) }),
+        )
+        .await);
+    let pid = created["pid"].as_str().unwrap().to_owned();
+    ok(owner.post(server, &path(&pid, "/issue"), json!({})).await);
+    (pid, lead)
+}
+
+fn acceptance(date: &str, reference: &str) -> MultipartForm {
+    MultipartForm::new()
+        .add_text("date", date.to_owned())
+        .add_text("method", "purchase_order")
+        .add_text("reference", reference.to_owned())
+        .add_text("note", "Signed by the principal")
+        .add_text("projectName", "School ERP")
+}
+
+#[tokio::test]
+#[serial]
+async fn staff_record_an_acceptance_which_creates_the_project() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, lead) = issued(&server, &ctx, &mut owner, "16").await;
+        // A rate change after issue does not reach the project.
+        sql(&ctx, "UPDATE billing_settings SET tax_rate_bp = 1200").await;
+        ok(owner
+            .post(&server, &path(&pid, "/versions"), json!({}))
+            .await);
+        let today = day(&ctx, 0).await;
+        let tomorrow = day(&ctx, 1).await;
+
+        // Test 11: a reference or a proof file is needed.
+        owner
+            .form(
+                &server,
+                false,
+                &path(&pid, "/acceptance"),
+                acceptance(&today, " "),
+            )
+            .await
+            .refused(400, "proof_required");
+        owner
+            .form(
+                &server,
+                false,
+                &path(&pid, "/acceptance"),
+                acceptance(&tomorrow, "PO-7"),
+            )
+            .await
+            .refused(400, "invalid_request");
+        // Not before the day it was issued.
+        let yesterday = day(&ctx, -1).await;
+        owner
+            .form(
+                &server,
+                false,
+                &path(&pid, "/acceptance"),
+                acceptance(&yesterday, "PO-7"),
+            )
+            .await
+            .refused(400, "invalid_request");
+        let bad = MultipartForm::new()
+            .add_text("date", today.clone())
+            .add_text("method", "phone")
+            .add_text("reference", "PO-7")
+            .add_text("projectName", "School ERP");
+        owner
+            .form(&server, false, &path(&pid, "/acceptance"), bad)
+            .await
+            .refused(400, "invalid_request");
+        // Test 9: a billing failure leaves the quotation unaccepted.
+        let unnamed = MultipartForm::new()
+            .add_text("date", today.clone())
+            .add_text("method", "email")
+            .add_text("reference", "PO-7")
+            .add_text("projectName", "<b>");
+        owner
+            .form(&server, false, &path(&pid, "/acceptance"), unnamed)
+            .await
+            .refused(400, "invalid_name");
+        assert_eq!(count(&ctx, "projects").await, 0);
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert!(shown.get("acceptance").is_none());
+
+        // Test 7: one project with the taxable amount, the version's rate and the stages.
+        let proof = with_file(acceptance(&today, ""), "po.pdf", PDF.to_vec());
+        let answer = ok(owner
+            .form(&server, false, &path(&pid, "/acceptance"), proof)
+            .await);
+        let project = answer["projectPid"].as_str().unwrap().to_owned();
+        let detail = detail(&server, &mut owner, &project).await;
+        assert_eq!(detail["agreedAmount"], json!(1_250_000));
+        assert_eq!(detail["taxRate"], json!(1800));
+        assert_eq!(detail["instalments"][0]["title"], json!("Advance"));
+        assert_eq!(detail["instalments"][0]["amount"], json!(500_000));
+        assert_eq!(detail["instalments"][0]["due"], json!(today));
+        assert_eq!(detail["instalments"][1]["amount"], json!(750_000));
+        assert!(detail["instalments"][1].get("due").is_none());
+        assert_eq!(detail["payments"], json!([]));
+
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert_eq!(shown["status"], json!("accepted"));
+        assert_eq!(shown["acceptance"]["how"], json!("purchase_order"));
+        assert_eq!(shown["acceptance"]["at"], json!(today));
+        assert_eq!(shown["acceptance"]["version"], json!(1));
+        assert_eq!(shown["acceptance"]["proof"], json!("po.pdf"));
+        assert_eq!(shown["project"]["pid"], json!(project));
+        // The unissued second version went.
+        assert!(shown.get("draft").is_none());
+        assert_eq!(shown["activity"][0]["kind"], json!("accepted"));
+        let (status, _, bytes) = owner
+            .download(&server, &path(&pid, "/acceptance/proof"))
+            .await;
+        assert_eq!(status, 200);
+        assert_eq!(bytes, PDF);
+        let lead = ok(owner.get(&server, &admin(&format!("leads/{lead}"))).await);
+        assert_eq!(lead["status"], json!("won"));
+        assert_eq!(audits(&ctx, "quotation_accepted").await, 1);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT amount FROM audit_logs WHERE action = 'quotation_accepted'"
+            )
+            .await,
+            1_475_000
+        );
+
+        // Test 8: once only.
+        owner
+            .form(
+                &server,
+                false,
+                &path(&pid, "/acceptance"),
+                acceptance(&today, "PO-8"),
+            )
+            .await
+            .refused(409, "already_accepted");
+        owner
+            .post(&server, &path(&pid, "/withdraw"), json!({}))
+            .await
+            .refused(409, "locked");
+        assert_eq!(count(&ctx, "projects").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn parallel_acceptances_make_one_project() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, _) = issued(&server, &ctx, &mut owner, "19").await;
+        let today = day(&ctx, 0).await;
+        let calls = (0..5).map(|n| {
+            let mut browser = owner.clone();
+            let server = &server;
+            let path = path(&pid, "/acceptance");
+            let form = acceptance(&today, &format!("PO-{n}"));
+            async move { browser.form(server, false, &path, form).await }
+        });
+        let answers = futures_util::future::join_all(calls).await;
+        let accepted = answers.iter().filter(|answer| answer.status == 200).count();
+        assert_eq!(accepted, 1);
+        for answer in answers.into_iter().filter(|answer| answer.status != 200) {
+            answer.refused(409, "already_accepted");
+        }
+        assert_eq!(count(&ctx, "projects").await, 1);
+
+        // An unnumbered quotation cannot be accepted.
+        let client = client(&server, &mut owner, "20").await;
+        let until = day(&ctx, 30).await;
+        let draft = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &until) }),
+            )
+            .await);
+        let draft = draft["pid"].as_str().unwrap().to_owned();
+        owner
+            .form(
+                &server,
+                false,
+                &path(&draft, "/acceptance"),
+                acceptance(&today, "PO-1"),
+            )
+            .await
+            .refused(409, "locked");
     })
     .await;
 }

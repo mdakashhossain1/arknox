@@ -1,5 +1,5 @@
-//! Quotations: drafts, versions, numbering and issuing. Acceptance, mail and the view link
-//! come in later steps (`docs/specs/sales-backend.md`, build order 9 to 11).
+//! Quotations: drafts, versions, numbering and issuing. Acceptance is in `acceptance`; mail
+//! and the view link come in later steps (`docs/specs/sales-backend.md`, build order 10, 11).
 //!
 //! Status is worked out, never stored: accepted, else withdrawn, else draft (nothing issued),
 //! else expired, else viewed or sent.
@@ -18,13 +18,14 @@ use super::{
     render::{self, Source, TAX_IS_SAMPLE},
 };
 use crate::{
-    billing::{conflict, invalid, Actor},
+    billing::{conflict, invalid, projects, Actor},
     clients, company,
     controllers::contains_pattern,
     dtos::sales::{
         OpenedResponse, QuotationActivityResponse, QuotationCounts, QuotationPage,
-        QuotationResponse, QuotationSummaryResponse, QuoteTotalsResponse, QuoteVersionResponse,
-        SalesDefaultsResponse, SellerResponse, TaxLineResponse,
+        QuotationResponse, QuotationSummaryResponse, QuoteAcceptanceResponse, QuoteProjectResponse,
+        QuoteTotalsResponse, QuoteVersionResponse, SalesDefaultsResponse, SellerResponse,
+        TaxLineResponse,
     },
     files::{self, Kind},
     models::{
@@ -74,7 +75,7 @@ fn stored(checked: &Checked) -> Result<serde_json::Value> {
     serde_json::to_value(&checked.content).map_err(|err| Error::Message(err.to_string()))
 }
 
-fn content_of(version: &quotation_versions::Model) -> Result<Content> {
+pub(super) fn content_of(version: &quotation_versions::Model) -> Result<Content> {
     serde_json::from_value(version.content.clone()).map_err(|err| Error::Message(err.to_string()))
 }
 
@@ -193,7 +194,7 @@ async fn versions<C: ConnectionTrait>(
         .await?)
 }
 
-async fn draft_of<C: ConnectionTrait>(
+pub(super) async fn draft_of<C: ConnectionTrait>(
     db: &C,
     quotation: &quotations::Model,
 ) -> Result<Option<quotation_versions::Model>> {
@@ -204,7 +205,7 @@ async fn draft_of<C: ConnectionTrait>(
         .await?)
 }
 
-const fn closed(quotation: &quotations::Model) -> bool {
+pub(super) const fn closed(quotation: &quotations::Model) -> bool {
     quotation.accepted_at.is_some() || quotation.withdrawn_at.is_some()
 }
 
@@ -343,17 +344,17 @@ pub async fn duplicate(
     Ok(copy.pid)
 }
 
-async fn activity(
+pub(super) async fn activity(
     txn: &DatabaseTransaction,
     quotation: &quotations::Model,
     kind: &str,
-    by: &staff::Model,
+    by_name: &str,
 ) -> Result<()> {
     quotation_activity::ActiveModel {
         pid: Set(Uuid::new_v4()),
         quotation_id: Set(quotation.id),
         kind: Set(kind.to_owned()),
-        by_name: Set(by.name.clone()),
+        by_name: Set(by_name.to_owned()),
         ..Default::default()
     }
     .insert(txn)
@@ -361,7 +362,7 @@ async fn activity(
     Ok(())
 }
 
-async fn audit(
+pub(super) async fn audit(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
     action: &str,
@@ -399,7 +400,7 @@ pub async fn withdraw(
     let mut row = quotation.clone().into_active_model();
     row.withdrawn_at = Set(Some(Utc::now().into()));
     let quotation = row.update(txn).await?;
-    activity(txn, &quotation, "withdrawn", by).await?;
+    activity(txn, &quotation, "withdrawn", &by.name).await?;
     audit(
         txn,
         actor,
@@ -428,6 +429,14 @@ async fn missing<C: ConnectionTrait>(
     }
     if draft.valid_until < today {
         missing.push("valid_until");
+    }
+    // Each stage becomes an instalment on acceptance, which needs a title.
+    if content
+        .stages
+        .iter()
+        .any(|stage| stage.title.trim().is_empty())
+    {
+        missing.push("stages");
     }
     if client.legal_name.trim().is_empty() {
         missing.push("client_name");
@@ -553,7 +562,7 @@ pub async fn issue(
             .exec(txn)
             .await?;
     }
-    activity(txn, &quotation, "issued", by).await?;
+    activity(txn, &quotation, "issued", &by.name).await?;
     audit(
         txn,
         actor,
@@ -805,6 +814,16 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<QuotationResp
             by: Some(row.by_name).filter(|name| !name.is_empty()),
         })
         .collect();
+    let acceptance = acceptance_response(db, &quotation).await?;
+    let project = match quotation.project_pid {
+        Some(pid) => projects::name_of(db, pid)
+            .await?
+            .map(|name| QuoteProjectResponse {
+                pid: pid.to_string(),
+                name,
+            }),
+        None => None,
+    };
     Ok(QuotationResponse {
         pid: quotation.pid.to_string(),
         number: quotation.number.map(display_number),
@@ -820,7 +839,64 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<QuotationResp
             at: quotation.viewed_at.map(|at| at.to_utc().to_rfc3339()),
         },
         activity,
+        acceptance,
+        project,
     })
+}
+
+/// Where the acceptance's proof file downloads.
+#[must_use]
+pub fn proof_url(quotation: Uuid) -> String {
+    format!("/api/v1/admin/quotations/{quotation}/acceptance/proof")
+}
+
+async fn acceptance_response<C: ConnectionTrait>(
+    db: &C,
+    quotation: &quotations::Model,
+) -> Result<Option<QuoteAcceptanceResponse>> {
+    let (Some(on), Some(version)) = (quotation.accepted_on, quotation.accepted_version) else {
+        return Ok(None);
+    };
+    let proof = match quotation.proof_file_id {
+        Some(id) => file_rows::Entity::find_by_id(id)
+            .one(db)
+            .await?
+            .map(|file| file.name),
+        None => None,
+    };
+    let how = if quotation.accepted_via.as_deref() == Some("link") {
+        "link".to_owned()
+    } else {
+        quotation
+            .accepted_method
+            .clone()
+            .unwrap_or_else(|| "other".to_owned())
+    };
+    Ok(Some(QuoteAcceptanceResponse {
+        at: on.to_string(),
+        version,
+        by: quotation.accepted_name.clone().unwrap_or_default(),
+        how,
+        designation: quotation.accepted_designation.clone(),
+        reference: quotation.accepted_reference.clone(),
+        proof_url: proof.as_ref().map(|_| proof_url(quotation.pid)),
+        proof,
+        note: quotation.accepted_note.clone(),
+    }))
+}
+
+/// The proof file staff attached to an acceptance.
+///
+/// # Errors
+///
+/// `not_found` when the quotation has none.
+pub async fn proof_file<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<file_rows::Model> {
+    let quotation = find(db, pid).await?;
+    let id = quotation.proof_file_id.ok_or_else(not_found)?;
+    file_rows::Entity::find_by_id(id)
+        .one(db)
+        .await?
+        .ok_or_else(not_found)
 }
 
 #[derive(FromQueryResult)]

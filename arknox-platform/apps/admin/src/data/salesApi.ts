@@ -1,8 +1,8 @@
 import type { ClientSummary, Company, Quotation, Registration, SalesApi, SalesClient, Uploading } from './sales'
 import { ApiError, errorCodes, type BankTransfer, type Page, type ProjectApi } from './types'
 
-// Clients, leads, quotations, company settings and the bank account come from the API. Sending,
-// view links and acceptance are later steps; until then they answer `not_available`.
+// Clients, leads, quotations, acceptance, company settings and the bank account come from the
+// API. Sending and view links are later steps; until then they answer `not_available`.
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -53,7 +53,7 @@ async function request<T>(method: Method, path: string, body?: object): Promise<
 }
 
 /** A multipart upload with progress, which `fetch` cannot report. */
-function send(method: 'POST' | 'PUT', path: string, form: FormData, onProgress: Uploading): Promise<void> {
+function send<T = void>(method: 'POST' | 'PUT', path: string, form: FormData, onProgress: Uploading): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open(method, `/api/v1/admin${path}`)
@@ -64,7 +64,7 @@ function send(method: 'POST' | 'PUT', path: string, form: FormData, onProgress: 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress(100)
-        resolve()
+        resolve(xhr.response as T)
       } else {
         reject(failure(xhr.status, xhr.response))
       }
@@ -217,7 +217,17 @@ export const salesApi: SalesPart = {
   resendQuotation: notYet,
   revokeViewLink: notYet,
   createViewLink: notYet,
-  recordAcceptance: notYet,
+  recordAcceptance: async (pid, input) => {
+    const form = new FormData()
+    form.set('date', input.date)
+    form.set('method', input.how)
+    form.set('reference', input.reference)
+    form.set('note', input.note)
+    form.set('projectName', input.projectName)
+    if (input.proof) form.set('file', input.proof)
+    const created = await send<{ projectPid: string }>('POST', quotation(pid, '/acceptance'), form, ignoreProgress)
+    return created.projectPid
+  },
 
   company: () => request<Company>('GET', '/settings/company'),
   saveCompanyDetails: (details, code) => done(request('PUT', '/settings/company', { details, code })),
