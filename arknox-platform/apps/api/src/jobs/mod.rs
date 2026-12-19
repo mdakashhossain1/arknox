@@ -1,0 +1,284 @@
+//! Background jobs through one interface. See `docs/specs/jobs.md`.
+//!
+//! Code writes a job row with [`enqueue`] in the same transaction as the change that
+//! needs it, and calls [`dispatch`] after commit. The settings pick the delivery: Loco's
+//! queue (development and tests) or Google Cloud Tasks, which calls
+//! `POST /internal/jobs/{pid}`. Either way the job runs through [`run`], which is safe to
+//! call more than once. A scheduled sweep sends rows whose delivery was lost.
+
+pub mod google;
+
+use loco_rs::prelude::*;
+use serde_json::Value;
+
+use crate::{
+    models::{
+        billing_settings,
+        jobs::{self, Claim},
+    },
+    settings::{Delivery, Settings},
+    workers::jobs::{JobArgs, JobWorker},
+};
+
+/// Attempts before a job is marked failed. Keep the Cloud Tasks queue's
+/// `max-attempts` at least this high.
+pub const MAX_ATTEMPTS: i32 = 5;
+/// A queued job not sent for this long is sent again by the sweep.
+const SWEEP_QUIET_MINUTES: i32 = 60;
+/// Most jobs one sweep sends.
+const SWEEP_LIMIT: u64 = 500;
+
+/// Every kind of job. A row names its kind by [`Kind::name`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Pay due instalments from client balances.
+    BillingAutopay,
+}
+
+impl Kind {
+    pub const ALL: [Self; 1] = [Self::BillingAutopay];
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::BillingAutopay => "billing.autopay",
+        }
+    }
+
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    /// Runs the job. Handlers must be idempotent: a job may run more than once.
+    async fn perform(self, ctx: &AppContext, _args: &Value) -> Result<()> {
+        match self {
+            Self::BillingAutopay => crate::billing::autopay(ctx).await,
+        }
+    }
+}
+
+/// A job to write. `args` holds public ids only, never tokens, amounts or
+/// personal data.
+#[derive(Debug, Clone)]
+pub struct NewJob {
+    pub kind: Kind,
+    pub args: Value,
+    /// When set, a second job with the same key is not written.
+    pub unique_key: Option<String>,
+}
+
+impl NewJob {
+    #[must_use]
+    pub fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            args: Value::Object(serde_json::Map::new()),
+            unique_key: None,
+        }
+    }
+
+    #[must_use]
+    pub fn unique(mut self, key: impl Into<String>) -> Self {
+        self.unique_key = Some(key.into());
+        self
+    }
+}
+
+/// Writes the job row, normally inside the caller's transaction, and returns its pid.
+/// Call [`dispatch`] with it after commit.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn enqueue<C: ConnectionTrait>(db: &C, job: NewJob) -> Result<Uuid> {
+    Ok(jobs::Model::insert(db, job.kind.name(), job.args, job.unique_key.as_deref()).await?)
+}
+
+/// Hands a committed job to the configured delivery. A lost hand-over is sent again by
+/// the sweep, so callers may log the error and go on (see [`dispatch_or_log`]).
+///
+/// # Errors
+///
+/// When the settings are broken or the delivery refuses.
+pub async fn dispatch(ctx: &AppContext, pid: Uuid) -> Result<()> {
+    let settings = Settings::load(&ctx.config)?;
+    match settings.jobs.delivery {
+        Delivery::Loco => {
+            JobWorker::perform_later_unique(ctx, JobArgs { job: pid }, pid.to_string()).await?;
+            jobs::Model::mark_sent(&ctx.db, pid).await?;
+        }
+        Delivery::CloudTasks => {
+            let tasks = settings
+                .jobs
+                .cloud_tasks()
+                .ok_or_else(|| Error::Message("cloud_tasks settings are incomplete".to_owned()))?;
+            let Some(send) = jobs::Model::next_send(&ctx.db, pid).await? else {
+                return Ok(());
+            };
+            google::create_task(tasks, pid, send).await?;
+            jobs::Model::mark_sent(&ctx.db, pid).await?;
+        }
+    }
+    Ok(())
+}
+
+/// [`dispatch`], logging a failure; the sweep sends the job later.
+pub async fn dispatch_or_log(ctx: &AppContext, pid: Uuid) {
+    if let Err(err) = dispatch(ctx, pid).await {
+        tracing::error!(error = %err, job = %pid, "could not send a job; the sweep will retry");
+    }
+}
+
+/// What one delivery of a job came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Done,
+    /// The last attempt failed, or the kind is unknown. Staff can retry it.
+    Failed,
+    /// Done or failed before, or unknown: nothing was run.
+    Skipped,
+    /// It failed and will be tried again.
+    Retry,
+    /// Another delivery is running it.
+    Busy,
+}
+
+impl Outcome {
+    /// Whether the delivery should be tried again later.
+    #[must_use]
+    pub const fn retry_later(self) -> bool {
+        matches!(self, Self::Retry | Self::Busy)
+    }
+}
+
+/// Runs one delivery of a job. Safe to call again: a finished job does nothing.
+///
+/// # Errors
+///
+/// On a database error while taking or recording the job.
+pub async fn run(ctx: &AppContext, pid: Uuid) -> Result<Outcome> {
+    let job = match jobs::Model::claim(&ctx.db, pid).await? {
+        Claim::Taken(job) => job,
+        Claim::Finished => return Ok(Outcome::Skipped),
+        Claim::Busy => return Ok(Outcome::Busy),
+    };
+    // A delivery that died without an answer (a crash, an instance stopped) still used
+    // an attempt; past the limit the job fails rather than run without end.
+    if job.attempts > MAX_ATTEMPTS {
+        tracing::error!(job = %pid, kind = %job.kind, "job abandoned after repeated crashes");
+        job.mark_failed(&ctx.db, "abandoned").await?;
+        return Ok(Outcome::Failed);
+    }
+    let Some(kind) = Kind::parse(&job.kind) else {
+        tracing::error!(job = %pid, kind = %job.kind, "unknown job kind");
+        job.mark_failed(&ctx.db, "unknown_kind").await?;
+        return Ok(Outcome::Failed);
+    };
+    match kind.perform(ctx, &job.args).await {
+        Ok(()) => {
+            job.mark_done(&ctx.db).await?;
+            Ok(Outcome::Done)
+        }
+        Err(err) => {
+            let error = err.to_string();
+            tracing::error!(
+                error = %error,
+                job = %pid,
+                kind = kind.name(),
+                attempt = job.attempts,
+                "job failed"
+            );
+            if job.attempts >= MAX_ATTEMPTS {
+                job.mark_failed(&ctx.db, &error).await?;
+                Ok(Outcome::Failed)
+            } else {
+                job.release(&ctx.db, &error).await?;
+                Ok(Outcome::Retry)
+            }
+        }
+    }
+}
+
+/// Puts a failed job back with fresh attempts and sends it.
+///
+/// # Errors
+///
+/// When the job is unknown or not failed, or on a database error.
+pub async fn retry(ctx: &AppContext, pid: Uuid) -> Result<()> {
+    if jobs::Model::retry(&ctx.db, pid).await?.is_none() {
+        return Err(Error::NotFound);
+    }
+    dispatch_or_log(ctx, pid).await;
+    Ok(())
+}
+
+/// Sends again the jobs whose delivery seems lost. Returns how many were sent.
+///
+/// # Errors
+///
+/// On a database error while listing them.
+pub async fn sweep(ctx: &AppContext) -> Result<usize> {
+    let waiting = jobs::Model::waiting(&ctx.db, SWEEP_QUIET_MINUTES, SWEEP_LIMIT).await?;
+    let mut sent = 0;
+    for pid in waiting {
+        match dispatch(ctx, pid).await {
+            Ok(()) => sent += 1,
+            Err(err) => tracing::error!(error = %err, job = %pid, "sweep could not send a job"),
+        }
+    }
+    Ok(sent)
+}
+
+/// The few timed runs. Each starts smaller jobs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Schedule {
+    Daily,
+    Monthly,
+    Sweep,
+}
+
+impl Schedule {
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "daily" => Some(Self::Daily),
+            "monthly" => Some(Self::Monthly),
+            "sweep" => Some(Self::Sweep),
+            _ => None,
+        }
+    }
+
+    /// The jobs this run starts. Keys make a repeated run start nothing new.
+    async fn jobs(self, ctx: &AppContext) -> Result<Vec<NewJob>> {
+        Ok(match self {
+            Self::Daily => {
+                let today = billing_settings::Model::today(&ctx.db).await?;
+                vec![NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}"))]
+            }
+            // Invoices on the 1st join here when they are built.
+            Self::Monthly | Self::Sweep => Vec::new(),
+        })
+    }
+}
+
+/// Runs a timed run: writes its jobs and sends them, or runs the sweep.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn run_schedule(ctx: &AppContext, schedule: Schedule) -> Result<()> {
+    if schedule == Schedule::Sweep {
+        let sent = sweep(ctx).await?;
+        tracing::info!(sent, "job sweep finished");
+        return Ok(());
+    }
+    let mut pids = Vec::new();
+    for job in schedule.jobs(ctx).await? {
+        pids.push(enqueue(&ctx.db, job).await?);
+    }
+    for pid in pids {
+        dispatch_or_log(ctx, pid).await;
+    }
+    Ok(())
+}

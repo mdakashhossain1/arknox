@@ -884,7 +884,14 @@ async fn the_entities_leave_numbers_to_the_database() {
 #[serial]
 async fn the_billing_migrations_can_be_undone_and_redone() {
     let db = database().await;
-    Migrator::down(&db, Some(3)).await.unwrap();
+    // Back to before the first billing migration, whatever was added after it.
+    let migrations = Migrator::migrations();
+    let first_billing = migrations
+        .iter()
+        .position(|m| m.name() == "m20261213_000002_billing_ledger")
+        .unwrap();
+    let steps = u32::try_from(migrations.len() - first_billing).unwrap();
+    Migrator::down(&db, Some(steps)).await.unwrap();
     assert_eq!(
         number(
             &db,

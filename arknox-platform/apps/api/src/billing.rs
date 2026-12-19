@@ -6,6 +6,8 @@
 pub mod payments;
 pub mod projects;
 
+use std::collections::BTreeSet;
+
 use axum::http::StatusCode;
 use chrono::Utc;
 use loco_rs::prelude::*;
@@ -370,4 +372,40 @@ pub async fn change_balance(
         settle(txn, organization_id).await?;
     }
     Ok(())
+}
+
+/// Pays due instalments from client balances, one organization per transaction so
+/// that one failure does not hold back the others. Safe to run again: only what is
+/// still due is paid.
+///
+/// # Errors
+///
+/// When the due list cannot be read, or any organization failed.
+pub async fn autopay(ctx: &AppContext) -> Result<()> {
+    let today = billing_settings::Model::today(&ctx.db).await?;
+    let organizations: BTreeSet<i64> = instalments::Model::due(&ctx.db, None, today)
+        .await?
+        .into_iter()
+        .map(|due| due.organization_id)
+        .collect();
+    let mut failed = 0;
+    for organization_id in organizations {
+        let paid = async {
+            let txn = ctx.db.begin().await?;
+            settle(&txn, organization_id).await?;
+            txn.commit().await?;
+            Ok::<_, Error>(())
+        };
+        if let Err(err) = paid.await {
+            tracing::error!(error = %err, "auto-pay failed for one organization");
+            failed += 1;
+        }
+    }
+    if failed == 0 {
+        Ok(())
+    } else {
+        Err(Error::Message(format!(
+            "auto-pay failed for {failed} organization(s)"
+        )))
+    }
 }

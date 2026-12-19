@@ -5,6 +5,7 @@ pub mod data;
 pub mod dtos;
 pub mod identity;
 pub mod initializers;
+pub mod jobs;
 pub mod mailers;
 pub mod models;
 pub mod money;

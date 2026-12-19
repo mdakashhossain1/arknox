@@ -1,0 +1,270 @@
+//! The job outbox. Delivery and handlers live in `crate::jobs`.
+
+use sea_orm::{entity::prelude::*, FromQueryResult, Statement};
+
+pub use super::_entities::jobs::{ActiveModel, Column, Entity, Model};
+
+impl ActiveModelBehavior for ActiveModel {}
+
+/// How long a running job may go silent before another delivery may take it over.
+pub const STALE_RUNNING_MINUTES: i32 = 15;
+
+/// What a delivery found when it tried to take a job.
+#[derive(Debug)]
+pub enum Claim {
+    /// The job is now running here.
+    Taken(Box<Model>),
+    /// Done or failed already, or unknown: nothing to do.
+    Finished,
+    /// Another delivery is running it.
+    Busy,
+}
+
+#[derive(FromQueryResult)]
+struct Sends {
+    sends: i32,
+}
+
+const INSERT: &str = r"
+INSERT INTO jobs (pid, kind, args, unique_key)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (unique_key) DO NOTHING
+RETURNING pid";
+
+const CLAIM: &str = r"
+UPDATE jobs
+SET status = 'running', attempts = attempts + 1, started_at = now(), updated_at = now()
+WHERE pid = $1
+  AND (status = 'queued'
+       OR (status = 'running' AND started_at < now() - make_interval(mins => $2)))
+RETURNING *";
+
+// Only the delivery that holds the claim (same attempt) may finish it. A job put back
+// in the queue counts as just sent, so the sweep leaves it to the retry under way.
+const FINISH: &str = r"
+UPDATE jobs
+SET status = $2, last_error = $3, updated_at = now(),
+    finished_at = CASE WHEN $2 IN ('done', 'failed') THEN now() END,
+    sent_at = CASE WHEN $2 = 'queued' THEN now() ELSE sent_at END
+WHERE id = $1 AND status = 'running' AND attempts = $4";
+
+const NEXT_SEND: &str = r"
+UPDATE jobs SET sends = sends + 1, updated_at = now()
+WHERE pid = $1 AND status IN ('queued', 'running')
+RETURNING sends";
+
+const SENT: &str = r"
+UPDATE jobs SET sent_at = now(), updated_at = now() WHERE pid = $1";
+
+const WAITING: &str = r"
+SELECT pid FROM jobs
+WHERE (status = 'queued'
+       AND COALESCE(sent_at, created_at) < now() - make_interval(mins => $1))
+   OR (status = 'running' AND started_at < now() - make_interval(mins => $2))
+ORDER BY created_at
+LIMIT $3";
+
+const RETRY: &str = r"
+UPDATE jobs
+SET status = 'queued', attempts = 0, finished_at = NULL, updated_at = now()
+WHERE pid = $1 AND status = 'failed'
+RETURNING *";
+
+#[derive(FromQueryResult)]
+struct Pid {
+    pid: Uuid,
+}
+
+/// Longest error text kept on a row; the full error goes to the log.
+const ERROR_LENGTH: usize = 500;
+
+fn short(error: &str) -> String {
+    error.chars().take(ERROR_LENGTH).collect()
+}
+
+impl Model {
+    /// Writes a job row, normally inside the caller's transaction. With a `unique_key`
+    /// that is already taken, nothing is written and the existing job's pid is returned.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn insert<C: ConnectionTrait>(
+        db: &C,
+        kind: &str,
+        args: Json,
+        unique_key: Option<&str>,
+    ) -> Result<Uuid, DbErr> {
+        let backend = db.get_database_backend();
+        let inserted = Pid::find_by_statement(Statement::from_sql_and_values(
+            backend,
+            INSERT,
+            [
+                Uuid::new_v4().into(),
+                kind.into(),
+                args.into(),
+                unique_key.map(str::to_owned).into(),
+            ],
+        ))
+        .one(db)
+        .await?;
+        if let Some(row) = inserted {
+            return Ok(row.pid);
+        }
+        Entity::find()
+            .filter(Column::UniqueKey.eq(unique_key))
+            .one(db)
+            .await?
+            .map(|job| job.pid)
+            .ok_or_else(|| DbErr::RecordNotFound("jobs".to_owned()))
+    }
+
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn find_by_pid<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<Self>, DbErr> {
+        Entity::find().filter(Column::Pid.eq(pid)).one(db).await
+    }
+
+    /// Takes a queued job, or a running one whose delivery went silent.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn claim<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Claim, DbErr> {
+        let taken = Entity::find()
+            .from_raw_sql(Statement::from_sql_and_values(
+                db.get_database_backend(),
+                CLAIM,
+                [pid.into(), STALE_RUNNING_MINUTES.into()],
+            ))
+            .one(db)
+            .await?;
+        if let Some(job) = taken {
+            return Ok(Claim::Taken(Box::new(job)));
+        }
+        Ok(match Self::find_by_pid(db, pid).await? {
+            Some(job) if job.status == "running" => Claim::Busy,
+            _ => Claim::Finished,
+        })
+    }
+
+    async fn set_status<C: ConnectionTrait>(
+        &self,
+        db: &C,
+        status: &str,
+        error: Option<&str>,
+    ) -> Result<(), DbErr> {
+        db.execute_raw(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            FINISH,
+            [
+                self.id.into(),
+                status.into(),
+                error.map(short).into(),
+                self.attempts.into(),
+            ],
+        ))
+        .await?;
+        Ok(())
+    }
+
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn mark_done<C: ConnectionTrait>(&self, db: &C) -> Result<(), DbErr> {
+        self.set_status(db, "done", None).await
+    }
+
+    /// The last attempt failed; staff can retry it.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn mark_failed<C: ConnectionTrait>(&self, db: &C, error: &str) -> Result<(), DbErr> {
+        self.set_status(db, "failed", Some(error)).await
+    }
+
+    /// Back to the queue for the next delivery.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn release<C: ConnectionTrait>(&self, db: &C, error: &str) -> Result<(), DbErr> {
+        self.set_status(db, "queued", Some(error)).await
+    }
+
+    /// Numbers a new delivery before it is handed over, so a number is never used twice.
+    /// `None` when the job is unknown, done or failed.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn next_send<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<i32>, DbErr> {
+        Ok(Sends::find_by_statement(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            NEXT_SEND,
+            [pid.into()],
+        ))
+        .one(db)
+        .await?
+        .map(|row| row.sends))
+    }
+
+    /// Records that a delivery was handed over.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn mark_sent<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<(), DbErr> {
+        db.execute_raw(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            SENT,
+            [pid.into()],
+        ))
+        .await?;
+        Ok(())
+    }
+
+    /// Jobs whose delivery seems lost: queued and not sent for `quiet_minutes`, or
+    /// running and silent for longer than [`STALE_RUNNING_MINUTES`]. Oldest first.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn waiting<C: ConnectionTrait>(
+        db: &C,
+        quiet_minutes: i32,
+        limit: u64,
+    ) -> Result<Vec<Uuid>, DbErr> {
+        let rows = Pid::find_by_statement(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            WAITING,
+            [
+                quiet_minutes.into(),
+                STALE_RUNNING_MINUTES.into(),
+                i64::try_from(limit).unwrap_or(i64::MAX).into(),
+            ],
+        ))
+        .all(db)
+        .await?;
+        Ok(rows.into_iter().map(|row| row.pid).collect())
+    }
+
+    /// Puts a failed job back in the queue with fresh attempts. `None` when the job is
+    /// unknown or not failed.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn retry<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<Self>, DbErr> {
+        Entity::find()
+            .from_raw_sql(Statement::from_sql_and_values(
+                db.get_database_backend(),
+                RETRY,
+                [pid.into()],
+            ))
+            .one(db)
+            .await
+    }
+}

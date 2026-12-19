@@ -20,7 +20,10 @@ use crate::{
     models::_entities::{staff, users},
     settings::Settings,
     tasks,
-    workers::staff_mail::{CodeLockWorker, StaffLinkWorker},
+    workers::{
+        jobs::JobWorker,
+        staff_mail::{CodeLockWorker, StaffLinkWorker},
+    },
 };
 
 pub struct App;
@@ -69,10 +72,12 @@ impl Hooks for App {
             ))
             .add_route(controllers::api_key_auth::routes())
             .add_routes(controllers::admin::routes(ctx))
+            .add_route(controllers::internal::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(StaffLinkWorker::build(ctx)).await?;
         queue.register(CodeLockWorker::build(ctx)).await?;
+        queue.register(JobWorker::build(ctx)).await?;
         Ok(())
     }
 
@@ -80,6 +85,7 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(tasks::billing_autopay::BillingAutopay);
+        tasks.register(tasks::jobs::Jobs);
         tasks.register(tasks::staff_owner::StaffOwner);
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);

@@ -20,6 +20,92 @@ pub struct Settings {
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+    #[serde(default)]
+    pub jobs: JobSettings,
+}
+
+/// How background jobs are delivered. See `docs/specs/jobs.md`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct JobSettings {
+    #[serde(default)]
+    pub delivery: Delivery,
+    pub cloud_tasks: Option<CloudTasks>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Delivery {
+    /// Loco's queue; needs a worker process. Development and tests.
+    #[default]
+    Loco,
+    /// Google Cloud Tasks calls `/internal/jobs/{pid}`; no worker process.
+    CloudTasks,
+}
+
+/// Where tasks are created and how Google signs the calls back.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct CloudTasks {
+    #[serde(default)]
+    pub project: String,
+    #[serde(default)]
+    pub location: String,
+    #[serde(default)]
+    pub queue: String,
+    /// The service account whose Google-signed token the internal endpoints accept.
+    #[serde(default)]
+    pub service_account: String,
+    /// The audience of that token.
+    #[serde(default)]
+    pub audience: String,
+    /// The public https URL of this API, without a trailing slash.
+    #[serde(default)]
+    pub api_url: String,
+}
+
+impl JobSettings {
+    /// The Cloud Tasks settings when that delivery is chosen and complete.
+    #[must_use]
+    pub fn cloud_tasks(&self) -> Option<&CloudTasks> {
+        if self.delivery != Delivery::CloudTasks {
+            return None;
+        }
+        self.cloud_tasks
+            .as_ref()
+            .filter(|tasks| tasks.problem().is_none())
+    }
+}
+
+impl CloudTasks {
+    fn problem(&self) -> Option<&'static str> {
+        let blank = [
+            &self.project,
+            &self.location,
+            &self.queue,
+            &self.service_account,
+            &self.audience,
+        ]
+        .iter()
+        .any(|value| value.trim().is_empty());
+        if blank {
+            Some(
+                "with JOBS_DELIVERY=cloud_tasks, set CLOUD_TASKS_PROJECT, CLOUD_TASKS_LOCATION, \
+                 CLOUD_TASKS_QUEUE, CLOUD_TASKS_SERVICE_ACCOUNT and CLOUD_TASKS_AUDIENCE",
+            )
+        } else if [&self.project, &self.location, &self.queue]
+            .iter()
+            .any(|part| {
+                !part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            })
+        {
+            Some("CLOUD_TASKS_PROJECT, _LOCATION and _QUEUE take letters, digits, - _ and . only")
+        } else if !self.api_url.starts_with("https://") || self.api_url.ends_with('/') {
+            Some("with JOBS_DELIVERY=cloud_tasks, set API_URL to this API's https URL")
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -118,11 +204,21 @@ impl Settings {
 
     /// # Errors
     ///
+    /// When Cloud Tasks delivery is chosen with missing settings.
     /// In production, when a staff setting is missing or weak, or when it is not said
     /// how clients are told apart: behind a proxy every client would otherwise share
     /// the proxy's rate-limit bucket. Everywhere, when a staff key is malformed.
     pub fn check(&self, environment: &Environment) -> Result<()> {
         let ring = self.staff_keys.ring()?;
+        if self.jobs.delivery == Delivery::CloudTasks {
+            let problem = self.jobs.cloud_tasks.as_ref().map_or(
+                Some("with JOBS_DELIVERY=cloud_tasks, set the cloud_tasks settings"),
+                CloudTasks::problem,
+            );
+            if let Some(problem) = problem {
+                return Err(Error::Message(problem.to_owned()));
+            }
+        }
         if !matches!(environment, Environment::Production) {
             return Ok(());
         }

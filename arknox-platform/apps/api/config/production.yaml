@@ -131,6 +131,17 @@ settings:
   panel_url: <%= get_env(name="PANEL_URL") %>
   admin_url: <%= get_env(name="ADMIN_URL") %>
   admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET") %>"
+  # Background jobs: `loco` needs a worker process (`start --server-and-worker`);
+  # `cloud_tasks` needs none and is called back by Google. See docs/specs/jobs.md.
+  jobs:
+    delivery: <%= get_env(name="JOBS_DELIVERY", default="loco") %>
+    cloud_tasks:
+      project: "<%= get_env(name="CLOUD_TASKS_PROJECT", default="") %>"
+      location: "<%= get_env(name="CLOUD_TASKS_LOCATION", default="") %>"
+      queue: "<%= get_env(name="CLOUD_TASKS_QUEUE", default="") %>"
+      service_account: "<%= get_env(name="CLOUD_TASKS_SERVICE_ACCOUNT", default="") %>"
+      audience: "<%= get_env(name="CLOUD_TASKS_AUDIENCE", default="") %>"
+      api_url: "<%= get_env(name="API_URL", default="") %>"
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

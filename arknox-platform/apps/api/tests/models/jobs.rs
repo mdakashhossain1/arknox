@@ -1,0 +1,203 @@
+use arknox_api::{
+    app::App,
+    jobs::{self, Kind, NewJob, Outcome, Schedule, MAX_ATTEMPTS},
+    models::jobs::{Claim, Entity, Model},
+};
+use loco_rs::{app::AppContext, testing::prelude::*};
+use sea_orm::{EntityTrait, TransactionTrait};
+use serde_json::json;
+use serial_test::serial;
+use uuid::Uuid;
+
+use super::billing_support::{number, run};
+
+async fn context() -> AppContext {
+    let ctx = boot_test::<App>().await.unwrap().app_context;
+    run(&ctx.db, "DELETE FROM jobs").await;
+    ctx
+}
+
+async fn job(ctx: &AppContext, pid: Uuid) -> Model {
+    Model::find_by_pid(&ctx.db, pid).await.unwrap().unwrap()
+}
+
+#[tokio::test]
+#[serial]
+async fn a_job_is_written_with_the_change_or_not_at_all() {
+    let ctx = context().await;
+    let txn = ctx.db.begin().await.unwrap();
+    jobs::enqueue(&txn, NewJob::new(Kind::BillingAutopay))
+        .await
+        .unwrap();
+    txn.rollback().await.unwrap();
+    assert_eq!(number(&ctx.db, "SELECT count(*) FROM jobs").await, 0);
+
+    let txn = ctx.db.begin().await.unwrap();
+    let pid = jobs::enqueue(&txn, NewJob::new(Kind::BillingAutopay))
+        .await
+        .unwrap();
+    txn.commit().await.unwrap();
+    let written = job(&ctx, pid).await;
+    assert_eq!(
+        (written.status.as_str(), written.attempts, written.sent_at),
+        ("queued", 0, None)
+    );
+    assert_eq!(written.args, json!({}));
+}
+
+#[tokio::test]
+#[serial]
+async fn a_unique_key_writes_one_job() {
+    let ctx = context().await;
+    let first = jobs::enqueue(&ctx.db, NewJob::new(Kind::BillingAutopay).unique("k:1"))
+        .await
+        .unwrap();
+    let second = jobs::enqueue(&ctx.db, NewJob::new(Kind::BillingAutopay).unique("k:1"))
+        .await
+        .unwrap();
+    assert_eq!(first, second);
+    assert_eq!(number(&ctx.db, "SELECT count(*) FROM jobs").await, 1);
+}
+
+#[tokio::test]
+#[serial]
+async fn the_daily_run_pays_once_however_often_it_is_called() {
+    let ctx = context().await;
+    jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
+    jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
+    let rows = number(&ctx.db, "SELECT count(*) FROM jobs").await;
+    assert_eq!(rows, 1, "the second run must not add a job");
+    let pid = Entity::find().one(&ctx.db).await.unwrap().unwrap().pid;
+    let done = job(&ctx, pid).await;
+    assert_eq!(done.kind, "billing.autopay");
+    assert_eq!((done.status.as_str(), done.attempts), ("done", 1));
+    assert!(done.sent_at.is_some() && done.finished_at.is_some());
+    assert!(done.unique_key.unwrap().starts_with("billing.autopay:"));
+
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Skipped);
+    assert_eq!(
+        job(&ctx, pid).await.attempts,
+        1,
+        "a finished job does not run again"
+    );
+    assert_eq!(
+        jobs::run(&ctx, Uuid::new_v4()).await.unwrap(),
+        Outcome::Skipped
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn an_unknown_kind_fails_and_staff_can_retry_it() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, "no.such.kind", json!({}), None)
+        .await
+        .unwrap();
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Failed);
+    let failed = job(&ctx, pid).await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.last_error.as_deref(), Some("unknown_kind"));
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Skipped);
+
+    jobs::retry(&ctx, pid).await.unwrap();
+    let again = job(&ctx, pid).await;
+    assert_eq!((again.status.as_str(), again.attempts), ("failed", 1));
+    assert!(jobs::retry(&ctx, Uuid::new_v4()).await.is_err());
+}
+
+#[tokio::test]
+#[serial]
+async fn a_running_job_is_taken_over_only_when_silent() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    let Claim::Taken(running) = Model::claim(&ctx.db, pid).await.unwrap() else {
+        panic!("a queued job is taken");
+    };
+    assert!(matches!(
+        Model::claim(&ctx.db, pid).await.unwrap(),
+        Claim::Busy
+    ));
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Busy);
+
+    run(
+        &ctx.db,
+        "UPDATE jobs SET started_at = now() - interval '16 minutes'",
+    )
+    .await;
+    let Claim::Taken(again) = Model::claim(&ctx.db, pid).await.unwrap() else {
+        panic!("a silent job is taken over");
+    };
+    assert_eq!(again.attempts, 2);
+    running.release(&ctx.db, "late").await.unwrap();
+    let kept = job(&ctx, pid).await;
+    assert_eq!(
+        (kept.status.as_str(), kept.last_error),
+        ("running", None),
+        "only the delivery holding the claim may finish it"
+    );
+    again.release(&ctx.db, "boom").await.unwrap();
+    let released = job(&ctx, pid).await;
+    assert_eq!(released.status, "queued");
+    assert_eq!(released.last_error.as_deref(), Some("boom"));
+    assert_eq!(released.finished_at, None);
+    assert!(
+        released.sent_at.is_some(),
+        "a retry under way counts as sent"
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn a_job_that_keeps_crashing_is_failed() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    run(
+        &ctx.db,
+        &format!("UPDATE jobs SET attempts = {MAX_ATTEMPTS} WHERE pid = '{pid}'"),
+    )
+    .await;
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Failed);
+    let failed = job(&ctx, pid).await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.last_error.as_deref(), Some("abandoned"));
+}
+
+#[tokio::test]
+#[serial]
+async fn the_last_attempt_marks_the_job_failed() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    let Claim::Taken(taken) = Model::claim(&ctx.db, pid).await.unwrap() else {
+        panic!("a queued job is taken");
+    };
+    taken.mark_failed(&ctx.db, &"x".repeat(900)).await.unwrap();
+    let failed = job(&ctx, pid).await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.last_error.map(|error| error.len()), Some(500));
+}
+
+#[tokio::test]
+#[serial]
+async fn the_sweep_sends_only_jobs_whose_delivery_was_lost() {
+    let ctx = context().await;
+    let lost = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    let fresh = Model::insert(&ctx.db, Kind::BillingAutopay.name(), json!({}), None)
+        .await
+        .unwrap();
+    run(
+        &ctx.db,
+        &format!("UPDATE jobs SET created_at = now() - interval '2 hours' WHERE pid = '{lost}'"),
+    )
+    .await;
+    jobs::run_schedule(&ctx, Schedule::Sweep).await.unwrap();
+    assert_eq!(job(&ctx, lost).await.status, "done");
+    assert_eq!(job(&ctx, fresh).await.status, "queued");
+}
