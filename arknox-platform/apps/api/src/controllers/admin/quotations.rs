@@ -11,13 +11,15 @@ use sea_orm::TransactionTrait;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::{actor, invalid_request, path_pid, read_form, Body};
+use super::{actor, invalid_request, path_pid, read_form, Body, IdempotencyKey};
 use crate::{
-    dtos::sales::{CreatedResponse, QuotationQuery, QuotationSave},
+    dtos::sales::{CreatedResponse, QuotationQuery, QuotationSave, QuotationSend},
     files::{self, Kind, UPLOAD_LIMIT},
+    jobs,
     sales::{
         acceptance::{self, StaffAcceptance},
         content,
+        mail::{self, SendInput},
         quotations::{self, ListQuery, VIEWS},
     },
     staff_access::{gate, gate_with_limit, not_found, CurrentStaff, Gate, Permission},
@@ -64,7 +66,7 @@ async fn list(
 
 #[debug_handler(state = AppContext)]
 async fn defaults(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
-    format::json(quotations::defaults(&ctx.db).await?)
+    format::json(quotations::defaults(&ctx).await?)
 }
 
 #[debug_handler(state = AppContext)]
@@ -73,7 +75,7 @@ async fn show(
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    format::json(quotations::show(&ctx.db, path_pid(&pid)?).await?)
+    format::json(quotations::show(&ctx, path_pid(&pid)?).await?)
 }
 
 #[debug_handler]
@@ -88,7 +90,7 @@ async fn create(
     let pid =
         quotations::create(&txn, actor(&current), input.lead_pid.as_deref(), &checked).await?;
     txn.commit().await?;
-    format::json(quotations::show(&ctx.db, pid).await?)
+    format::json(quotations::show(&ctx, pid).await?)
 }
 
 #[debug_handler]
@@ -106,7 +108,7 @@ async fn save_draft(
     let quotation = quotations::locked(&txn, pid).await?;
     quotations::save_draft(&txn, actor(&current), &quotation, revision, &checked).await?;
     txn.commit().await?;
-    format::json(quotations::show(&ctx.db, pid).await?)
+    format::json(quotations::show(&ctx, pid).await?)
 }
 
 #[debug_handler]
@@ -163,7 +165,86 @@ async fn issue(
     let quotation = quotations::locked(&txn, pid).await?;
     quotations::issue(&ctx, &txn, actor(&current), quotation).await?;
     txn.commit().await?;
-    format::json(quotations::show(&ctx.db, pid).await?)
+    format::json(quotations::show(&ctx, pid).await?)
+}
+
+/// Sends the latest version by mail, issuing the draft first. A repeated
+/// `Idempotency-Key` sends nothing new.
+#[debug_handler]
+async fn send(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+    IdempotencyKey(key): IdempotencyKey,
+    Body(input): Body<QuotationSend>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let link_expires_on = NaiveDate::parse_from_str(&input.link_expires_on, "%Y-%m-%d")
+        .map_err(|_| invalid_request())?;
+    let send = SendInput {
+        to: &input.to,
+        cc: &input.cc,
+        subject: &input.subject,
+        message: &input.message,
+        attach: input.attach,
+        link_expires_on,
+    };
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    let job = mail::send(&ctx, &txn, actor(&current), quotation, send, key).await?;
+    txn.commit().await?;
+    if let Some(job) = job {
+        jobs::dispatch_or_log(&ctx, job).await;
+    }
+    format::json(quotations::show(&ctx, pid).await?)
+}
+
+#[debug_handler]
+async fn resend(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path((pid, activity)): Path<(String, String)>,
+) -> Result<Response> {
+    let (pid, activity) = (path_pid(&pid)?, path_pid(&activity)?);
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    let job = mail::resend(&txn, actor(&current), &quotation, activity).await?;
+    txn.commit().await?;
+    jobs::dispatch_or_log(&ctx, job).await;
+    format::json(quotations::show(&ctx, pid).await?)
+}
+
+/// Makes the view link, or keeps the one there is, and answers the quotation with it.
+#[debug_handler]
+async fn create_link(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    mail::create_link(&ctx, &txn, actor(&current), quotation).await?;
+    txn.commit().await?;
+    format::json(quotations::show(&ctx, pid).await?)
+}
+
+#[debug_handler]
+async fn revoke_link(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    mail::revoke_link(&txn, actor(&current), quotation).await?;
+    txn.commit().await?;
+    format::json(json!({}))
 }
 
 #[debug_handler]
@@ -178,7 +259,7 @@ async fn new_version(
     let quotation = quotations::locked(&txn, pid).await?;
     quotations::new_version(&txn, actor(&current), &quotation).await?;
     txn.commit().await?;
-    format::json(quotations::show(&ctx.db, pid).await?)
+    format::json(quotations::show(&ctx, pid).await?)
 }
 
 #[debug_handler]
@@ -303,4 +384,10 @@ pub fn routes(ctx: &AppContext) -> Routes {
             long((UPLOAD_LIMIT, "file_too_large"), post(accept)),
         )
         .add("/{pid}/acceptance/proof", billing(get(proof)))
+        .add("/{pid}/send", billing(post(send)))
+        .add("/{pid}/activity/{activity}/resend", billing(post(resend)))
+        .add(
+            "/{pid}/link",
+            billing(post(create_link).delete(revoke_link)),
+        )
 }

@@ -473,11 +473,20 @@ pub struct QuoteVersionResponse {
 pub struct QuotationActivityResponse {
     pub pid: String,
     pub at: String,
-    /// `numbered` (issued), `withdrawn`, `accepted`; mail and link kinds come later.
+    /// `numbered` (issued), `sent`, `opened`, `link_created`, `link_revoked`, `withdrawn`,
+    /// `accepted`.
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub version: Option<i32>,
+    /// For `sent`: the address it went to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub to: Option<String>,
+    /// For `sent`: `queued`, `sent` (the mail server took it) or `failed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub delivery: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub by: Option<String>,
@@ -517,10 +526,22 @@ pub struct QuotationResponse {
     pub activity: Vec<QuotationActivityResponse>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
+    pub link: Option<ViewLinkResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub acceptance: Option<QuoteAcceptanceResponse>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub project: Option<QuoteProjectResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewLinkResponse {
+    /// The client's page, with the token after `#`.
+    pub url: String,
+    /// The last day it opens, `YYYY-MM-DD`.
+    pub expires_at: String,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -620,6 +641,22 @@ pub struct QuotationSave {
     pub document: QuoteDocument,
 }
 
+/// The send popup.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct QuotationSend {
+    pub to: String,
+    /// Copy addresses, separated by commas.
+    #[serde(default)]
+    pub cc: String,
+    pub subject: String,
+    #[serde(default)]
+    pub message: String,
+    pub attach: bool,
+    /// `YYYY-MM-DD`.
+    pub link_expires_on: String,
+}
+
 #[derive(Debug, Serialize, TS)]
 pub struct SellerResponse {
     pub country: String,
@@ -636,4 +673,15 @@ pub struct SalesDefaultsResponse {
     /// Rich text.
     pub terms: String,
     pub company_name: String,
+    /// Who sales mail comes from; absent when no sender is on for it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sender: Option<SenderResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SenderResponse {
+    pub from_name: String,
+    pub from_address: String,
 }

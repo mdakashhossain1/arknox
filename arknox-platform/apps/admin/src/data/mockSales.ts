@@ -335,7 +335,7 @@ export function salesApi(context: Context): SalesApi {
         quote.versions.at(-1)!.issuedAt = ago(age + (issued - version) * 3)
       }
       quote.activity = [
-        { pid: uuid(), at: ago(age), kind: 'sent', version: issued, to: profile.email, delivery: failed ? 'failed' : 'delivered', by: context.actor() },
+        { pid: uuid(), at: ago(age), kind: 'sent', version: issued, to: profile.email, delivery: failed ? 'failed' : 'sent', by: context.actor() },
         { pid: uuid(), at: ago(age + issued), kind: 'numbered', by: context.actor() },
       ]
       if (opened) {
@@ -676,7 +676,7 @@ export function salesApi(context: Context): SalesApi {
         const token = quote.link?.url.split('/').at(-1) ?? uuid().replaceAll('-', '')
         quote.link = viewLink(token, input.validUntil)
         quote.withdrawn = false
-        note(quote, 'sent', { to: input.to, delivery: 'delivered', version: quote.versions.length })
+        note(quote, 'sent', { to: input.to, delivery: 'sent', version: quote.versions.length })
         touch(quote)
       }),
 
@@ -685,7 +685,7 @@ export function salesApi(context: Context): SalesApi {
         const quote = find(pid)
         const item = quote.activity.find((entry) => entry.pid === activityPid)
         if (!item) throw new ApiError('not_found')
-        item.delivery = 'delivered'
+        item.delivery = 'sent'
         item.at = new Date().toISOString()
       }),
 

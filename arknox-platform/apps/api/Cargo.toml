@@ -16,6 +16,8 @@ loco-rs = { version = "1.4", default-features = false }
 loco-rs = { workspace = true , features = ["auth", "auth_session", "cli", "with-db", "cache_inmem", "worker", "db-postgres", "compression", "generators", "mailer"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
+# The same lettre as Loco's mailer, to send a mail with an attachment through its transport.
+lettre = { version = "0.11.4", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1-rustls-tls"] }
 tokio = { version = "1.45", default-features = false, features = [
   "rt-multi-thread",
   "time",

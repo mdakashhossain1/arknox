@@ -90,7 +90,8 @@ export function useQuotationActions(reload: () => void) {
       reason: false,
       done: m.quote_issued_done(),
       run: async () => {
-        const quote = await api.issueQuotation(pid)
+        await api.issueQuotation(pid)
+        const quote = await api.createViewLink(pid)
         if (quote.link) await copyText(quote.link.url, m.quote_link_copied())
         else toastManager.add({ type: 'info', title: m.quote_link_unavailable() })
         reload()

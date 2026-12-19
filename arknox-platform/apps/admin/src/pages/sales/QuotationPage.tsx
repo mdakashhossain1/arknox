@@ -543,8 +543,12 @@ function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void 
             <span className="text-muted-foreground">{formatDateTime(item.at)}</span>
             <span className="min-w-0 flex-1 break-words">{text(item)}</span>
             {item.kind === 'sent' && (
-              <span className={item.delivery === 'failed' ? 'text-destructive-foreground' : 'text-success-foreground'}>
-                {item.delivery === 'failed' ? m.quote_delivery_failed() : m.delivery_delivered()}
+              <span
+                className={
+                  item.delivery === 'failed' ? 'text-destructive-foreground' : item.delivery === 'queued' ? 'text-muted-foreground' : 'text-success-foreground'
+                }
+              >
+                {item.delivery === 'failed' ? m.quote_delivery_failed() : item.delivery === 'queued' ? m.quote_delivery_queued() : m.quote_delivery_sent()}
               </span>
             )}
             {item.delivery === 'failed' && quote.status !== 'accepted' && (

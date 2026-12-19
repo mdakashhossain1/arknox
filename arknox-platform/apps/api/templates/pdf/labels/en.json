@@ -37,5 +37,7 @@
   "dueAcceptance": "On acceptance",
   "dueMilestone": "On milestone",
   "accountNumber": "Account number",
-  "stageTaxNote": "Each stage's tax is rounded on its own, so together they can differ from the total tax by a small amount."
+  "stageTaxNote": "Each stage's tax is rounded on its own, so together they can differ from the total tax by a small amount.",
+  "mailView": "View the quotation",
+  "mailAttached": "The quotation is attached as a PDF."
 }

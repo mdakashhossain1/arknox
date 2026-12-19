@@ -162,6 +162,7 @@ dependencies = [
  "hyper-util",
  "include_dir",
  "insta",
+ "lettre",
  "loco-rs",
  "migration",
  "rand 0.9.5",

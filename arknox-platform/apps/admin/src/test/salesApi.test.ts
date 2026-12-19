@@ -68,7 +68,10 @@ test('PDF errors keep their reference and the API names map to the screens’ co
   await expect(salesApi.issueQuotation('q1')).rejects.toEqual(new ApiError('build_failed', 'ref-1'))
   serve(409, { error: 'over_total' })
   await expect(salesApi.saveQuotation({ pid: 'q1', revision: 1, document: {} as never })).rejects.toEqual(new ApiError('over_schedule'))
-  await expect(salesApi.sendQuotation('q1', {} as never)).rejects.toEqual(new ApiError('not_available'))
+  serve(409, { error: 'no_sender' })
+  await expect(salesApi.sendQuotation('q1', { to: '', copyTo: '', subject: '', message: '', attachPdf: true, validUntil: '' })).rejects.toEqual(
+    new ApiError('no_sender'),
+  )
 })
 
 test('an acceptance is sent as a form with the proof file and answers the project', async () => {
@@ -95,4 +98,25 @@ test('an acceptance is sent as a form with the proof file and answers the projec
   expect(sent).toMatchObject({ method: 'POST', url: '/api/v1/admin/quotations/q1/acceptance' })
   expect(sent.form!.get('method')).toBe('purchase_order')
   expect((sent.form!.get('file') as File).name).toBe('po.pdf')
+})
+
+test('sending carries an idempotency key and the API field names', async () => {
+  const calls: { url: string; init?: RequestInit }[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ url, init })
+    return new Response('{}', { status: 200 })
+  })
+  await salesApi.sendQuotation('q1', { to: 'a@example.org', copyTo: 'b@example.org', subject: 'S', message: '<p>Hi</p>', attachPdf: false, validUntil: '2027-01-05' })
+  expect(calls[0]!.url).toBe('/api/v1/admin/quotations/q1/send')
+  expect((calls[0]!.init!.headers as Record<string, string>)['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+  expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({
+    to: 'a@example.org',
+    cc: 'b@example.org',
+    subject: 'S',
+    message: '<p>Hi</p>',
+    attach: false,
+    linkExpiresOn: '2027-01-05',
+  })
+  await salesApi.revokeViewLink('q1')
+  expect(calls[1]).toMatchObject({ url: '/api/v1/admin/quotations/q1/link', init: { method: 'DELETE' } })
 })

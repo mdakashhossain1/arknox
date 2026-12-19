@@ -72,6 +72,8 @@ export const auditActions = [
   'quotation_issued',
   'quotation_withdrawn',
   'quotation_accepted',
+  'quotation_sent',
+  'quotation_link_changed',
   'auto_pay_changed',
   'balance_deducted',
   'balance_deposited',

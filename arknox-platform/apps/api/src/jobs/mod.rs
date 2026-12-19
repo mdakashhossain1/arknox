@@ -51,16 +51,19 @@ pub enum Kind {
     MailStaffLink,
     /// The mail that the staff code step is locked.
     MailStaffCodeLocked,
+    /// A quotation sent by mail, named by its activity row.
+    MailQuotation,
 }
 
 impl Kind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
         Self::MailAccountReset,
         Self::MailStaffLink,
         Self::MailStaffCodeLocked,
+        Self::MailQuotation,
     ];
 
     #[must_use]
@@ -72,6 +75,7 @@ impl Kind {
             Self::MailAccountReset => "mail.account_reset",
             Self::MailStaffLink => "mail.staff_link",
             Self::MailStaffCodeLocked => "mail.staff_code_locked",
+            Self::MailQuotation => "mail.quotation",
         }
     }
 
@@ -89,6 +93,7 @@ impl Kind {
             Self::MailAccountReset => mail::account_reset(ctx, args).await,
             Self::MailStaffLink => mail::staff_link(ctx, args).await,
             Self::MailStaffCodeLocked => mail::staff_code_locked(ctx, args).await,
+            Self::MailQuotation => mail::quotation(ctx, args).await,
         }
     }
 }

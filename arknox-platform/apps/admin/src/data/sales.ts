@@ -141,7 +141,8 @@ export type QuotationActivity = {
   kind: 'numbered' | 'sent' | 'opened' | 'link_revoked' | 'link_created' | 'withdrawn' | 'accepted'
   version?: number
   to?: string
-  delivery?: 'delivered' | 'failed'
+  /** `sent` means the mail server took it, not that it arrived. */
+  delivery?: 'queued' | 'sent' | 'failed'
   by?: string
 }
 

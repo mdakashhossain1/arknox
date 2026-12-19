@@ -72,6 +72,9 @@ pub struct Labels {
     pub sample_tax_note: String,
     pub payment_schedule: String,
     pub stage_tax_note: String,
+    /// The button in the mail that sends a quotation.
+    pub mail_view: String,
+    pub mail_attached: String,
     pub stage: String,
     pub terms: String,
     pub bank: String,

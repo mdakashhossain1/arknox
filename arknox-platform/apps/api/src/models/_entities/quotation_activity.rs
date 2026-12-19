@@ -16,6 +16,10 @@ pub struct Model {
     pub email: Option<String>,
     pub mail_state: Option<String>,
     pub by_name: String,
+    #[sea_orm(unique)]
+    pub request_key: Option<Uuid>,
+    pub mail: Option<Json>,
+    pub version: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

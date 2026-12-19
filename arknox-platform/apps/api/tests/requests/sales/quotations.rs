@@ -655,3 +655,177 @@ async fn parallel_acceptances_make_one_project() {
     })
     .await;
 }
+
+fn sending(to: &str, expires: &str) -> Value {
+    json!({
+        "to": to,
+        "cc": "accounts@example.org; owner@example.org",
+        "subject": "Quotation for School ERP",
+        "message": "<p>Hello Meher,</p><p>The quotation is <strong>below</strong>.</p><script>alert(1)</script>",
+        "attach": true,
+        "linkExpiresOn": expires,
+    })
+}
+
+/// The newest mail written in code, with soft line breaks joined.
+async fn last_mail() -> String {
+    arknox_api::email::test_outbox()
+        .await
+        .pop()
+        .unwrap()
+        .replace("=\r\n", "")
+}
+
+#[tokio::test]
+#[serial]
+async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        company(&ctx).await;
+        let client = client(&server, &mut owner, "16").await;
+        let until = day(&ctx, 30).await;
+        let created = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &until) }),
+            )
+            .await);
+        let pid = created["pid"].as_str().unwrap().to_owned();
+        let send = path(&pid, "/send");
+        let key = uuid::Uuid::new_v4();
+        let before = arknox_api::email::test_outbox().await.len();
+
+        owner
+            .post_once(&server, &send, key, sending("not an address", &until))
+            .await
+            .refused(400, "invalid_email");
+        let yesterday = day(&ctx, -1).await;
+        owner
+            .post_once(
+                &server,
+                &send,
+                key,
+                sending("meher16@example.org", &yesterday),
+            )
+            .await
+            .refused(400, "invalid_request");
+
+        // Sending issues the draft, makes the link and queues the mail, which the test
+        // queue sends at once.
+        let sent = ok(owner
+            .post_once(&server, &send, key, sending("meher16@example.org", &until))
+            .await);
+        assert_eq!(sent["number"], json!("Q-0001"));
+        assert_eq!(sent["status"], json!("sent"));
+        let url = sent["link"]["url"].as_str().unwrap().to_owned();
+        let (page, token) = url.split_once("/q#").unwrap();
+        assert!(page.starts_with("http"));
+        assert_eq!(token.len(), 43);
+        assert_eq!(sent["link"]["expiresAt"], json!(until));
+        let mailed = sent["activity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["kind"] == json!("sent"))
+            .unwrap()
+            .clone();
+        assert_eq!(mailed["to"], json!("meher16@example.org"));
+        assert_eq!(mailed["delivery"], json!("sent"));
+        assert_eq!(mailed["version"], json!(1));
+        assert_eq!(arknox_api::email::test_outbox().await.len(), before + 1);
+        let mail = last_mail().await;
+        assert!(mail.contains("To: meher16@example.org"));
+        assert!(mail.contains("accounts@example.org"));
+        assert!(mail.contains("Subject: Quotation for School ERP"));
+        assert!(mail.contains("Q-0001-v1.pdf"));
+        assert!(mail.contains(token));
+        assert!(mail.contains("<strong>below</strong>"));
+        assert!(!mail.contains("<script"));
+        assert!(mail.contains("Hello Meher,"));
+        // The job names the activity row only: no address or token waits in it.
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM jobs WHERE kind = 'mail.quotation' \
+                 AND args::text NOT LIKE '%@%' AND args ? 'activity'"
+            )
+            .await,
+            1
+        );
+        assert_eq!(audits(&ctx, "quotation_sent").await, 1);
+
+        // The same key sends nothing new.
+        ok(owner
+            .post_once(&server, &send, key, sending("meher16@example.org", &until))
+            .await);
+        assert_eq!(arknox_api::email::test_outbox().await.len(), before + 1);
+
+        // A failed mail can be sent again, as it was written.
+        let activity = mailed["pid"].as_str().unwrap().to_owned();
+        sql(
+            &ctx,
+            "UPDATE quotation_activity SET mail_state = 'failed' WHERE kind = 'email'",
+        )
+        .await;
+        let resent = ok(owner
+            .post(
+                &server,
+                &path(&pid, &format!("/activity/{activity}/resend")),
+                json!({}),
+            )
+            .await);
+        assert_eq!(arknox_api::email::test_outbox().await.len(), before + 2);
+        assert!(resent["activity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["pid"] == json!(activity) && item["delivery"] == json!("sent")));
+        owner
+            .post(
+                &server,
+                &path(&pid, &format!("/activity/{activity}/resend")),
+                json!({}),
+            )
+            .await
+            .refused(409, "locked");
+
+        // Revoking ends the link; a new one has another token.
+        ok(owner.delete(&server, &path(&pid, "/link")).await);
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert!(shown.get("link").is_none());
+        assert_eq!(shown["activity"][0]["kind"], json!("link_revoked"));
+        owner
+            .delete(&server, &path(&pid, "/link"))
+            .await
+            .refused(409, "locked");
+        let linked = ok(owner.post(&server, &path(&pid, "/link"), json!({})).await);
+        let again = linked["link"]["url"].as_str().unwrap();
+        assert_ne!(again, url);
+        let copied = ok(owner.post(&server, &path(&pid, "/link"), json!({})).await);
+        assert_eq!(copied["link"]["url"].as_str().unwrap(), again);
+        assert_eq!(audits(&ctx, "quotation_link_changed").await, 2);
+
+        // With senders set up but none on for sales mail, nothing is sent.
+        sql(
+            &ctx,
+            "INSERT INTO mail_connections (pid, name, host, port, encryption, username, \
+             password_secret, password_updated_at) VALUES (gen_random_uuid(), 'Local', \
+             'localhost', 1025, 'none', '', '\\x00', now()); \
+             INSERT INTO mail_senders (pid, from_name, from_address, connection_id, enabled) \
+             SELECT gen_random_uuid(), 'Off', 'off@example.org', id, false FROM mail_connections",
+        )
+        .await;
+        owner
+            .post_once(
+                &server,
+                &send,
+                uuid::Uuid::new_v4(),
+                sending("meher16@example.org", &until),
+            )
+            .await
+            .refused(409, "no_sender");
+    })
+    .await;
+}

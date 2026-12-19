@@ -4,5 +4,6 @@
 pub mod acceptance;
 pub mod content;
 pub mod leads;
+pub mod mail;
 pub mod quotations;
 pub mod render;

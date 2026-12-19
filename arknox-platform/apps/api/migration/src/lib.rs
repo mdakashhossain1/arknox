@@ -15,6 +15,7 @@ mod m20261219_000010_email;
 mod m20261219_000020_gateway_orders;
 mod m20261219_000030_exchange_rate_holds;
 mod m20261219_000040_organization_suspension;
+mod m20261219_000050_quotation_mail;
 
 pub struct Migrator;
 
@@ -36,6 +37,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261219_000020_gateway_orders::Migration),
             Box::new(m20261219_000030_exchange_rate_holds::Migration),
             Box::new(m20261219_000040_organization_suspension::Migration),
+            Box::new(m20261219_000050_quotation_mail::Migration),
             // inject-above (do not remove this comment)
         ]
     }

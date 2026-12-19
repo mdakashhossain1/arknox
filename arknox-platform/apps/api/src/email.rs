@@ -7,10 +7,20 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use chrono::Utc;
+use std::sync::LazyLock;
+
+use lettre::{
+    message::{header::ContentType, Mailbox, MultiPart},
+    transport::{
+        smtp::{authentication::Credentials, extension::ClientId},
+        stub::AsyncStubTransport,
+    },
+    AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
+};
 use loco_rs::{
     config::{MailerAuth, MailerTls, SmtpMailer},
     environment::Environment,
-    mailer::{Args, EmailSender},
+    mailer::{Args, EmailSender, DEFAULT_FROM_SENDER},
     prelude::*,
 };
 use sea_orm::{QueryOrder, Statement};
@@ -336,6 +346,173 @@ pub async fn send_through(
     sent
 }
 
+/// A mail written in code rather than from a template, with an optional attachment, which
+/// Loco's template mailer cannot carry.
+pub struct Outgoing {
+    pub to: String,
+    pub cc: Vec<String>,
+    pub subject: String,
+    pub text: String,
+    pub html: String,
+    pub attachment: Option<Attachment>,
+}
+
+pub struct Attachment {
+    pub name: String,
+    pub content_type: &'static str,
+    pub bytes: Vec<u8>,
+}
+
+impl Outgoing {
+    fn message(&self, from: &str, reply_to: Option<&str>) -> Result<Message> {
+        let address = |value: &str| -> Result<Mailbox> {
+            value
+                .parse()
+                .map_err(|_| Error::Message("a mail address does not parse".to_owned()))
+        };
+        let mut builder = Message::builder()
+            .from(address(from)?)
+            .to(address(&self.to)?)
+            .subject(self.subject.clone());
+        for copy in &self.cc {
+            builder = builder.cc(address(copy)?);
+        }
+        if let Some(reply_to) = reply_to {
+            builder = builder.reply_to(address(reply_to)?);
+        }
+        let body = MultiPart::alternative_plain_html(self.text.clone(), self.html.clone());
+        let body = match &self.attachment {
+            Some(file) => MultiPart::mixed().multipart(body).singlepart(
+                lettre::message::Attachment::new(file.name.clone()).body(
+                    file.bytes.clone(),
+                    ContentType::parse(file.content_type)
+                        .map_err(|_| Error::Message("bad attachment type".to_owned()))?,
+                ),
+            ),
+            None => body,
+        };
+        builder
+            .multipart(body)
+            .map_err(|err| Error::Message(format!("could not build a mail: {err}")))
+    }
+}
+
+/// Where mail written in code goes when the mailer is stubbed (tests): kept in memory.
+static TEST_OUTBOX: LazyLock<AsyncStubTransport> = LazyLock::new(AsyncStubTransport::new_ok);
+
+/// The raw mails written in code that a stubbed mailer kept, oldest first.
+pub async fn test_outbox() -> Vec<String> {
+    TEST_OUTBOX
+        .messages()
+        .await
+        .into_iter()
+        .map(|(_, raw)| raw)
+        .collect()
+}
+
+async fn keep_in_test_outbox(message: Message) -> Result<()> {
+    TEST_OUTBOX
+        .send(message)
+        .await
+        .map(drop)
+        .map_err(|err| Error::Message(format!("the test mailer refused the mail: {err}")))
+}
+
+/// Mail written in code goes from a configured sender.
+///
+/// The app's own mailer has only Loco's placeholder From address, so it serves development and tests only; elsewhere such mail
+/// counts as having no sender.
+#[must_use]
+pub fn outgoing_route(environment: &Environment, route: Route) -> Route {
+    match route {
+        Route::AppMailer if !allows_local_servers(environment) => Route::Off,
+        other => other,
+    }
+}
+
+/// Sends through the given server; `None` is a stubbed mailer (tests), whose mail is kept
+/// in [`test_outbox`].
+async fn deliver(config: Option<&SmtpMailer>, message: Message) -> Result<()> {
+    let Some(config) = config else {
+        return keep_in_test_outbox(message).await;
+    };
+    let builder = match config.tls_mode() {
+        MailerTls::Starttls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.host),
+        MailerTls::Implicit => AsyncSmtpTransport::<Tokio1Executor>::relay(&config.host),
+        MailerTls::None => Ok(AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(
+            &config.host,
+        )),
+    }
+    .map_err(|err| Error::Message(format!("could not set up the mail server: {err}")))?;
+    let mut builder = builder.port(config.port);
+    if let Some(auth) = &config.auth {
+        builder = builder.credentials(Credentials::new(auth.user.clone(), auth.password.clone()));
+    }
+    if let Some(hello_name) = &config.hello_name {
+        builder = builder.hello_name(ClientId::Domain(hello_name.clone()));
+    }
+    builder
+        .build()
+        .send(message)
+        .await
+        .map(drop)
+        .map_err(|err| Error::Message(format!("the mail server refused the mail: {err}")))
+}
+
+/// Sends a mail written in code from the sender chosen for `purpose`, like [`send`].
+/// Returns whether it was sent; mail whose sender is off is dropped with a log line.
+///
+/// # Errors
+///
+/// When the mail cannot be built or the mail server refuses it.
+pub async fn send_outgoing(ctx: &AppContext, purpose: Purpose, mail: &Outgoing) -> Result<bool> {
+    match outgoing_route(
+        &ctx.environment,
+        MailState::load(&ctx.db).await?.route(purpose),
+    ) {
+        Route::AppMailer => {
+            let mailer = ctx
+                .config
+                .mailer
+                .as_ref()
+                .ok_or_else(|| Error::Message("no mailer configured".to_owned()))?;
+            let message = mail.message(DEFAULT_FROM_SENDER, None)?;
+            if mailer.stub {
+                keep_in_test_outbox(message).await?;
+            } else {
+                let smtp = mailer
+                    .smtp
+                    .as_ref()
+                    .filter(|smtp| smtp.enable)
+                    .ok_or_else(|| Error::Message("no mailer configured".to_owned()))?;
+                deliver(Some(smtp), message).await?;
+            }
+            Ok(true)
+        }
+        Route::Off => {
+            tracing::info!(
+                purpose = purpose.as_str(),
+                "no sender is on for this mail, so it was not sent"
+            );
+            Ok(false)
+        }
+        Route::Through { sender, connection } => {
+            let from = mailbox(&sender.from_name, &sender.from_address);
+            let sent = async {
+                let message = mail.message(&from, sender.reply_to.as_deref())?;
+                let config = smtp_config(ctx, &connection).await?;
+                deliver(config.as_ref(), message).await
+            }
+            .await;
+            if let Err(err) = &sent {
+                tracing::warn!(connection = %connection.pid, error = %err, "mail was not sent");
+            }
+            mail_connections::Model::record_send(&ctx.db, &connection, sent.is_ok()).await?;
+            sent.map(|()| true)
+        }
+    }
+}
+
 /// Sends through the app's mailer the way a template mailer does, with whatever
 /// mailer the context carries.
 struct RoutedMailer;
@@ -361,6 +538,22 @@ pub const fn allows_local_servers(environment: &Environment) -> bool {
 }
 
 async fn transport(ctx: &AppContext, connection: &mail_connections::Model) -> Result<EmailSender> {
+    // Without a server (tests), deliveries are recorded instead of opening a connection.
+    smtp_config(ctx, connection).await?.map_or_else(
+        || {
+            ctx.mailer
+                .clone()
+                .ok_or_else(|| Error::Message("no mailer configured".to_owned()))
+        },
+        |config| EmailSender::smtp(&config),
+    )
+}
+
+/// The server settings of a connection, or `None` when the mailer is stubbed (tests).
+async fn smtp_config(
+    ctx: &AppContext,
+    connection: &mail_connections::Model,
+) -> Result<Option<SmtpMailer>> {
     let encryption = Encryption::parse(&connection.encryption)
         .ok_or_else(|| Error::Message("unknown mail encryption".to_owned()))?;
     let port = u16::try_from(connection.port)
@@ -372,11 +565,7 @@ async fn transport(ctx: &AppContext, connection: &mail_connections::Model) -> Re
         ));
     }
     if mailer_stubbed(ctx) {
-        // Tests record deliveries instead of opening a connection.
-        return ctx
-            .mailer
-            .clone()
-            .ok_or_else(|| Error::Message("no mailer configured".to_owned()));
+        return Ok(None);
     }
     check_addresses(&connection.host, port, local_allowed).await?;
     // A password never goes over a cleartext connection; a local catcher needs none.
@@ -397,7 +586,7 @@ async fn transport(ctx: &AppContext, connection: &mail_connections::Model) -> Re
         auth,
         hello_name: None,
     };
-    EmailSender::smtp(&config)
+    Ok(Some(config))
 }
 
 fn bare_host(host: &str) -> &str {

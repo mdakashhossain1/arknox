@@ -1,8 +1,8 @@
 import type { ClientSummary, Company, Quotation, Registration, SalesApi, SalesClient, Uploading } from './sales'
 import { ApiError, errorCodes, type BankTransfer, type Page, type ProjectApi } from './types'
 
-// Clients, leads, quotations, acceptance, company settings and the bank account come from the
-// API. Sending and view links are later steps; until then they answer `not_available`.
+// Clients, leads, quotations (with sending, view links and acceptance), company settings and
+// the bank account come from the API.
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -32,16 +32,12 @@ async function pdf(path: string): Promise<string> {
   return URL.createObjectURL(await response.blob())
 }
 
-const notYet = async (): Promise<never> => {
-  throw new ApiError('not_available')
-}
-
-async function request<T>(method: Method, path: string, body?: object): Promise<T> {
+async function request<T>(method: Method, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
   let response: Response
   try {
     response = await fetch(`/api/v1/admin${path}`, {
       method,
-      headers: body && { 'Content-Type': 'application/json' },
+      headers: body && { 'Content-Type': 'application/json', ...headers },
       body: body && JSON.stringify(body),
     })
   } catch {
@@ -213,10 +209,19 @@ export const salesApi: SalesPart = {
   issueQuotation: (pid) => request('POST', quotation(pid, '/issue'), {}),
   withdrawQuotation: (pid) => done(request('POST', quotation(pid, '/withdraw'), {})),
   buildPreview: (pid) => pdf(quotation(pid, '/preview')),
-  sendQuotation: notYet,
-  resendQuotation: notYet,
-  revokeViewLink: notYet,
-  createViewLink: notYet,
+  sendQuotation: (pid, input) =>
+    done(
+      request(
+        'POST',
+        quotation(pid, '/send'),
+        { to: input.to, cc: input.copyTo, subject: input.subject, message: input.message, attach: input.attachPdf, linkExpiresOn: input.validUntil },
+        // One key per press: a retried request sends nothing new.
+        { 'Idempotency-Key': crypto.randomUUID() },
+      ),
+    ),
+  resendQuotation: (pid, activityPid) => done(request('POST', quotation(pid, `/activity/${encodeURIComponent(activityPid)}/resend`), {})),
+  revokeViewLink: (pid) => done(request('DELETE', quotation(pid, '/link'))),
+  createViewLink: (pid) => request('POST', quotation(pid, '/link'), {}),
   recordAcceptance: async (pid, input) => {
     const form = new FormData()
     form.set('date', input.date)

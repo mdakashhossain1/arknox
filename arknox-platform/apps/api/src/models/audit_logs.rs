@@ -95,6 +95,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "quotation_issued",
     "quotation_withdrawn",
     "quotation_accepted",
+    "quotation_sent",
+    "quotation_link_changed",
 ];
 
 #[must_use]

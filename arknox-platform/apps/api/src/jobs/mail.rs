@@ -119,3 +119,7 @@ pub(super) async fn staff_code_locked(ctx: &AppContext, args: &Value) -> Result<
         _ => Ok(()),
     }
 }
+
+pub(super) async fn quotation(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::sales::mail::deliver(ctx, named(args, "activity")?).await
+}

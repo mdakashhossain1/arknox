@@ -1,8 +1,8 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 1 (sample approved) to 9 of the build order are built (2026-12-19, see "Built
-so far", "Renderer sample", "Quotations, step 7", "Quotation screens, step 8" and "Staff
-acceptance, step 9"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: steps 1 (sample approved) to 10 of the build order are built (2026-12-19, see "Built
+so far", "Renderer sample", "Quotations, step 7", "Quotation screens, step 8", "Staff
+acceptance, step 9" and "Sending by mail, step 10"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -680,7 +680,8 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
 - The preview shows the PDF in the dialog; download and open use it. An issued version
   downloads from its `pdfUrl`.
 - The tax menu offers only "Automatic" until the CA answers.
-- Sending, resending and view links answer `not_available` until steps 10 and 11; "Issue and copy link" issues and says links are not available yet.
+- Sending, resending and view links use the API since step 10; "Issue and copy link" issues,
+  makes the link and copies it.
 - The API's `pdf_failed` and `pdf_busy` show as `build_failed` (with the reference), and
   `over_total` as `over_schedule`; `incomplete` has its own message.
 - The builder's language menu offers English, Hindi and Arabic (decided 2026-12-19); the Hindi
@@ -715,5 +716,45 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
 - The quotation response carries `acceptance` (`at` as `YYYY-MM-DD`, `version`, `by`, `how`,
   `reference`, `proof`, `proofUrl`, `note`) and `project` (`pid`, `name`). The admin
   acceptance dialog posts the form; the quotation page links the proof file.
-- Confirmation mails are queued in step 10.
+- Confirmation mails come with the client's acceptance in step 11.
 - Tests 7 to 9 and 11 are in `tests/requests/sales/quotations.rs`.
+
+## Sending by mail, step 10 (2026-12-19)
+
+Mail goes only where the configured sender or mailer sends it. Tests use a stubbed mailer that
+keeps mail in memory (`email::test_outbox`); no test or task sent real mail.
+
+- `POST /quotations/{pid}/send` takes `to`, `cc` (up to 5, commas or semicolons), `subject`
+  (up to 200), `message` (rich text, cleaned like terms), `attach` and `linkExpiresOn` (today to
+  366 days ahead), with an `Idempotency-Key` header; a repeated key sends nothing new, a key
+  used on another quotation answers `idempotency_mismatch`. It answers the quotation.
+- It issues the draft first when there is one, makes the view link when there is none (or sets
+  its expiry), sets `sent_to`, writes an `email` activity row (`queued`) and audits
+  `quotation_sent`. `no_sender` when no sender is on for sales mail; `locked` when accepted or
+  withdrawn.
+- The job `mail.quotation` names only the activity row. When it runs it reads the address,
+  copies, subject and message from the row (`mail` column), writes the mail in the version's
+  language (button "View the quotation" from the document labels), attaches the stored PDF if
+  asked and marks the row `sent` (the mail server took it) or `failed`. A row that is not
+  `queued` is left alone, so a repeated job sends no copy; a withdrawn or accepted quotation
+  marks it `failed`.
+- `POST /quotations/{pid}/activity/{activityPid}/resend` queues a `failed` mail again as it was
+  written.
+- `POST /quotations/{pid}/link` makes the link (expiring with the latest version, not before
+  today) or keeps the existing one; `DELETE` revokes it. Both write activity and audit
+  `quotation_link_changed`. The token is 32 random bytes: its hash is kept for lookups and it
+  is sealed with the staff keyring so it can be copied again. The page is `<panel>/q#<token>`.
+- Mail written in code (with an attachment) goes through `email::send_outgoing`, which uses the
+  same routing as template mail: the purpose's sender and connection, or the app's mailer. The
+  app's mailer has only a placeholder From address, so outside development and tests it counts
+  as no sender (`no_sender`); a stubbed mailer keeps the mail in memory and a switched-off one
+  sends nothing.
+- A database or storage error while writing the mail makes the job run again; a refused mail, no
+  sender, or a quotation withdrawn or accepted meanwhile marks the row `failed`.
+- `GET /quotations/defaults` now names the sales sender (`sender`), absent when none is on.
+- The quotation response carries `link` (`url`, `expiresAt`) and activity rows `sent` (with
+  `to`, `version` and `delivery`: `queued`, `sent` or `failed`), `link_created` and
+  `link_revoked`. The admin shows Sending, Sent or Failed; the wireframe's Delivered is not
+  known over SMTP.
+- Migration `m20261219_000050_quotation_mail` adds `request_key`, `mail` and `version` to
+  `quotation_activity` and the `link_revoked` kind.

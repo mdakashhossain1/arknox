@@ -5,6 +5,7 @@
 //! else expired, else viewed or sent.
 
 use chrono::{NaiveDate, Utc};
+use loco_rs::mailer::DEFAULT_FROM_SENDER;
 use loco_rs::prelude::*;
 use sea_orm::{
     sea_query::Expr, ActiveValue::Set, DatabaseTransaction, FromQueryResult, QueryOrder, Statement,
@@ -25,8 +26,9 @@ use crate::{
         OpenedResponse, QuotationActivityResponse, QuotationCounts, QuotationPage,
         QuotationResponse, QuotationSummaryResponse, QuoteAcceptanceResponse, QuoteProjectResponse,
         QuoteTotalsResponse, QuoteVersionResponse, SalesDefaultsResponse, SellerResponse,
-        TaxLineResponse,
+        SenderResponse, TaxLineResponse, ViewLinkResponse,
     },
+    email::{outgoing_route, MailState, Purpose, Route},
     files::{self, Kind},
     models::{
         audit_logs, billing_settings, files as file_rows, leads, organizations, quotation_activity,
@@ -606,9 +608,26 @@ async fn next_number(txn: &DatabaseTransaction) -> Result<i32> {
 /// # Errors
 ///
 /// On a database error.
-pub async fn defaults<C: ConnectionTrait>(db: &C) -> Result<SalesDefaultsResponse> {
+pub async fn defaults(ctx: &AppContext) -> Result<SalesDefaultsResponse> {
+    let db = &ctx.db;
     let rate = billing_settings::Model::get(db).await?.tax_rate_bp;
     let company = company::profile(db).await?;
+    let route = MailState::load(db).await?.route(Purpose::Sales);
+    let sender = match outgoing_route(&ctx.environment, route) {
+        Route::Off => None,
+        Route::Through { sender, .. } => Some(SenderResponse {
+            from_name: sender.from_name,
+            from_address: sender.from_address,
+        }),
+        // No sender is set up yet: the server's own mailer configuration sends it.
+        Route::AppMailer => DEFAULT_FROM_SENDER
+            .parse::<lettre::message::Mailbox>()
+            .ok()
+            .map(|mailbox| SenderResponse {
+                from_name: mailbox.name.unwrap_or_default(),
+                from_address: mailbox.email.to_string(),
+            }),
+    };
     Ok(SalesDefaultsResponse {
         tax_rate: rate,
         seller: SellerResponse {
@@ -621,6 +640,7 @@ pub async fn defaults<C: ConnectionTrait>(db: &C) -> Result<SalesDefaultsRespons
         } else {
             company.trade_name
         },
+        sender,
     })
 }
 
@@ -748,7 +768,8 @@ fn status(
 /// # Errors
 ///
 /// `not_found`, or on a database error.
-pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<QuotationResponse> {
+pub async fn show(ctx: &AppContext, pid: Uuid) -> Result<QuotationResponse> {
+    let db = &ctx.db;
     let quotation = find(db, pid).await?;
     let organization = organizations::Entity::find_by_id(quotation.organization_id)
         .one(db)
@@ -808,22 +829,19 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<QuotationResp
             at: row.created_at.to_utc().to_rfc3339(),
             kind: match row.kind.as_str() {
                 "issued" => "numbered".to_owned(),
+                "email" => "sent".to_owned(),
+                "link" => "link_created".to_owned(),
                 other => other.to_owned(),
             },
-            version: None,
+            version: row.version,
+            to: row.email,
+            delivery: row.mail_state,
             by: Some(row.by_name).filter(|name| !name.is_empty()),
         })
         .collect();
     let acceptance = acceptance_response(db, &quotation).await?;
-    let project = match quotation.project_pid {
-        Some(pid) => projects::name_of(db, pid)
-            .await?
-            .map(|name| QuoteProjectResponse {
-                pid: pid.to_string(),
-                name,
-            }),
-        None => None,
-    };
+    let link = link_response(ctx, &quotation)?;
+    let project = project_response(db, &quotation).await?;
     Ok(QuotationResponse {
         pid: quotation.pid.to_string(),
         number: quotation.number.map(display_number),
@@ -839,9 +857,38 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<QuotationResp
             at: quotation.viewed_at.map(|at| at.to_utc().to_rfc3339()),
         },
         activity,
+        link,
         acceptance,
         project,
     })
+}
+
+fn link_response(
+    ctx: &AppContext,
+    quotation: &quotations::Model,
+) -> Result<Option<ViewLinkResponse>> {
+    let url = super::mail::link_url(ctx, quotation)?;
+    Ok(url
+        .zip(quotation.link_expires_on)
+        .map(|(url, day)| ViewLinkResponse {
+            url,
+            expires_at: day.to_string(),
+        }))
+}
+
+async fn project_response<C: ConnectionTrait>(
+    db: &C,
+    quotation: &quotations::Model,
+) -> Result<Option<QuoteProjectResponse>> {
+    let Some(pid) = quotation.project_pid else {
+        return Ok(None);
+    };
+    Ok(projects::name_of(db, pid)
+        .await?
+        .map(|name| QuoteProjectResponse {
+            pid: pid.to_string(),
+            name,
+        }))
 }
 
 /// Where the acceptance's proof file downloads.
