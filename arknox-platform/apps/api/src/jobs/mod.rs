@@ -7,6 +7,7 @@
 //! call more than once. A scheduled sweep sends rows whose delivery was lost.
 
 pub mod google;
+mod mail;
 
 use loco_rs::prelude::*;
 use serde_json::Value;
@@ -33,15 +34,33 @@ const SWEEP_LIMIT: u64 = 500;
 pub enum Kind {
     /// Pay due instalments from client balances.
     BillingAutopay,
+    /// The email check mail for a customer account.
+    MailAccountVerify,
+    /// The password reset mail for a customer account.
+    MailAccountReset,
+    /// A sign-in link for an invited or reset staff member.
+    MailStaffLink,
+    /// The mail that the staff code step is locked.
+    MailStaffCodeLocked,
 }
 
 impl Kind {
-    pub const ALL: [Self; 1] = [Self::BillingAutopay];
+    pub const ALL: [Self; 5] = [
+        Self::BillingAutopay,
+        Self::MailAccountVerify,
+        Self::MailAccountReset,
+        Self::MailStaffLink,
+        Self::MailStaffCodeLocked,
+    ];
 
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::BillingAutopay => "billing.autopay",
+            Self::MailAccountVerify => "mail.account_verify",
+            Self::MailAccountReset => "mail.account_reset",
+            Self::MailStaffLink => "mail.staff_link",
+            Self::MailStaffCodeLocked => "mail.staff_code_locked",
         }
     }
 
@@ -51,9 +70,13 @@ impl Kind {
     }
 
     /// Runs the job. Handlers must be idempotent: a job may run more than once.
-    async fn perform(self, ctx: &AppContext, _args: &Value) -> Result<()> {
+    async fn perform(self, ctx: &AppContext, args: &Value) -> Result<()> {
         match self {
             Self::BillingAutopay => crate::billing::autopay(ctx).await,
+            Self::MailAccountVerify => mail::account_verify(ctx, args).await,
+            Self::MailAccountReset => mail::account_reset(ctx, args).await,
+            Self::MailStaffLink => mail::staff_link(ctx, args).await,
+            Self::MailStaffCodeLocked => mail::staff_code_locked(ctx, args).await,
         }
     }
 }
@@ -95,6 +118,17 @@ pub async fn enqueue<C: ConnectionTrait>(db: &C, job: NewJob) -> Result<Uuid> {
     Ok(jobs::Model::insert(db, job.kind.name(), job.args, job.unique_key.as_deref()).await?)
 }
 
+/// Like [`enqueue`], but first closes any waiting job of the same kind and arguments,
+/// for mail that issues a new token: an older job running later would undo the newer one.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn enqueue_replacing<C: ConnectionTrait>(db: &C, job: NewJob) -> Result<Uuid> {
+    jobs::Model::supersede(db, job.kind.name(), job.args.clone()).await?;
+    enqueue(db, job).await
+}
+
 /// Hands a committed job to the configured delivery. A lost hand-over is sent again by
 /// the sweep, so callers may log the error and go on (see [`dispatch_or_log`]).
 ///
@@ -127,6 +161,22 @@ pub async fn dispatch(ctx: &AppContext, pid: Uuid) -> Result<()> {
 pub async fn dispatch_or_log(ctx: &AppContext, pid: Uuid) {
     if let Err(err) = dispatch(ctx, pid).await {
         tracing::error!(error = %err, job = %pid, "could not send a job; the sweep will retry");
+    }
+}
+
+/// [`dispatch_or_log`] without making the caller wait on a remote call.
+///
+/// With Cloud Tasks the hand-over runs in the background, so an answer that must not
+/// depend on whether an account exists takes the same time either way. Loco's queue is
+/// a local insert (or, in tests, runs the job at once) and stays in line.
+pub async fn dispatch_soon(ctx: &AppContext, pid: Uuid) {
+    let remote = Settings::load(&ctx.config)
+        .is_ok_and(|settings| settings.jobs.delivery == Delivery::CloudTasks);
+    if remote {
+        let ctx = ctx.clone();
+        tokio::spawn(async move { dispatch_or_log(&ctx, pid).await });
+    } else {
+        dispatch_or_log(ctx, pid).await;
     }
 }
 

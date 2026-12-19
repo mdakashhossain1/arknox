@@ -23,6 +23,7 @@ use uuid::Uuid;
 use crate::{
     controllers::coded_error,
     initializers::rate_limit::recorded_address,
+    jobs::{self, NewJob},
     models::{
         audit_logs::{self, StaffEvent},
         staff::{self, ATTEMPT_LIMIT},
@@ -30,7 +31,6 @@ use crate::{
     },
     secrets::Keyring,
     settings::Settings,
-    workers::staff_mail::{CodeLockArgs, CodeLockWorker},
 };
 
 pub const SESSION_KEY: &str = "staff_session";
@@ -240,22 +240,12 @@ pub async fn claim_code(ctx: &AppContext, person: &staff::Model) -> Result<i32> 
     })
 }
 
+/// Queues the lock mail. The job names the person only; the lock's end is read when the
+/// mail is written. The lock itself is already recorded, so a failure here is logged.
 async fn mail_code_lock(ctx: &AppContext, person: &staff::Model) {
-    let queued = async {
-        let until = staff::Model::find_by_id(&ctx.db, person.id)
-            .await?
-            .and_then(|person| person.code_locked_until);
-        if let Some(until) = until {
-            let args = CodeLockArgs {
-                staff: person.pid,
-                until: until.to_utc(),
-            };
-            CodeLockWorker::perform_later(ctx, args).await?;
-        }
-        Ok::<_, Error>(())
-    };
-    if let Err(err) = queued.await {
-        tracing::warn!(error = %err, "could not queue the code lock mail");
+    match jobs::enqueue(&ctx.db, NewJob::staff_code_locked(person.pid)).await {
+        Ok(job) => jobs::dispatch_soon(ctx, job).await,
+        Err(err) => tracing::warn!(error = %err, "could not queue the code lock mail"),
     }
 }
 

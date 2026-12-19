@@ -1,0 +1,121 @@
+//! Mail jobs. A job names the person by public id only; the address, and any token
+//! the mail carries, are read when the mail is written, so no secret or personal data
+//! waits in the job row or in a delivery.
+//!
+//! Each handler checks that the mail is still wanted and does nothing otherwise, so a
+//! job that runs again sends at most another copy of a current, valid message.
+
+use chrono::Utc;
+use loco_rs::prelude::*;
+use sea_orm::TransactionTrait;
+use serde_json::{json, Value};
+
+use super::{Kind, NewJob};
+use crate::{
+    mailers::{auth::AuthMailer, staff::StaffMailer},
+    models::{staff, users},
+};
+
+const USER: &str = "user";
+const STAFF: &str = "staff";
+
+impl NewJob {
+    fn naming(kind: Kind, key: &str, pid: Uuid) -> Self {
+        Self {
+            args: json!({ key: pid }),
+            ..Self::new(kind)
+        }
+    }
+
+    /// The email check mail for a customer account, with its current link.
+    #[must_use]
+    pub fn account_verify(user: Uuid) -> Self {
+        Self::naming(Kind::MailAccountVerify, USER, user)
+    }
+
+    /// The password reset mail for a customer account, with its current link.
+    #[must_use]
+    pub fn account_reset(user: Uuid) -> Self {
+        Self::naming(Kind::MailAccountReset, USER, user)
+    }
+
+    /// A new sign-in link for an invited or reset staff member.
+    #[must_use]
+    pub fn staff_link(staff: Uuid) -> Self {
+        Self::naming(Kind::MailStaffLink, STAFF, staff)
+    }
+
+    /// Tells a staff member that the code step is locked, and until when.
+    #[must_use]
+    pub fn staff_code_locked(staff: Uuid) -> Self {
+        Self::naming(Kind::MailStaffCodeLocked, STAFF, staff)
+    }
+}
+
+/// Keeps the mail server's answer, which often quotes the address, out of the job row:
+/// the detail goes to the log and the row gets a fixed code.
+fn without_detail(sent: Result<()>) -> Result<()> {
+    sent.map_err(|err| {
+        tracing::warn!(error = %err, "mail job could not send");
+        Error::Message("mail_send_failed".to_owned())
+    })
+}
+
+/// The public id a mail job names under `key`.
+fn named(args: &Value, key: &str) -> Result<Uuid> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .and_then(|pid| Uuid::parse_str(pid).ok())
+        .ok_or_else(|| Error::Message(format!("mail job without a valid `{key}`")))
+}
+
+pub(super) async fn account_verify(ctx: &AppContext, args: &Value) -> Result<()> {
+    let Some(user) = users::Model::find_by_public_id(&ctx.db, named(args, USER)?).await? else {
+        return Ok(());
+    };
+    if user.email_verified_at.is_some() {
+        return Ok(());
+    }
+    let Some(token) = user.email_verification_token.as_deref() else {
+        return Ok(());
+    };
+    without_detail(AuthMailer::send_welcome(ctx, &user.email, token).await)
+}
+
+pub(super) async fn account_reset(ctx: &AppContext, args: &Value) -> Result<()> {
+    let Some(user) = users::Model::find_by_public_id(&ctx.db, named(args, USER)?).await? else {
+        return Ok(());
+    };
+    let Some(token) = user.live_reset_token() else {
+        return Ok(());
+    };
+    let name = user.email_verified_at.map(|_| user.name.as_str());
+    without_detail(AuthMailer::send_reset(ctx, &user.email, name, token).await)
+}
+
+/// Issues the link only when the mail is written: a waiting job holds no secret.
+pub(super) async fn staff_link(ctx: &AppContext, args: &Value) -> Result<()> {
+    let txn = ctx.db.begin().await?;
+    let waiting = staff::Model::lock_by_pid(&txn, named(args, STAFF)?)
+        .await?
+        .filter(|person| person.disabled_at.is_none() && person.password_hash.is_none());
+    let Some(person) = waiting else {
+        return Ok(());
+    };
+    let token = person.issue_link(&txn).await?;
+    txn.commit().await?;
+    without_detail(StaffMailer::send_link(ctx, &person.email, &token).await)
+}
+
+/// Reads the lock from the row, so a lock that has ended or been cleared sends nothing.
+pub(super) async fn staff_code_locked(ctx: &AppContext, args: &Value) -> Result<()> {
+    let Some(person) = staff::Model::find_by_pid(&ctx.db, named(args, STAFF)?).await? else {
+        return Ok(());
+    };
+    match person.code_locked_until.map(|until| until.to_utc()) {
+        Some(until) if until > Utc::now() => {
+            without_detail(StaffMailer::send_code_locked(ctx, &person.email, until).await)
+        }
+        _ => Ok(()),
+    }
+}

@@ -8,6 +8,7 @@ use loco_rs::{
     },
     prelude::*,
 };
+use sea_orm::TransactionTrait;
 use serde::{Deserialize, Serialize};
 
 use super::coded_error;
@@ -15,7 +16,7 @@ use crate::{
     clients,
     identity::{clean_name, normalize_email, verify_password_or_waste},
     initializers::rate_limit::ClientAddress,
-    mailers::auth::AuthMailer,
+    jobs::{self, NewJob},
     models::{
         audit_logs,
         users::{self, LoginParams, PasswordCheck, RegisterParams},
@@ -83,12 +84,19 @@ async fn register(
     format::json(())
 }
 
+/// Sets a new email check link and queues its mail in the same transaction. A mail
+/// that cannot be handed over now is sent by the sweep, and the answer stays the same,
+/// so the forms cannot be used to find accounts.
 async fn send_verification_mail(ctx: &AppContext, user: users::Model) -> Result<()> {
+    let txn = ctx.db.begin().await?;
     let user = user
         .into_active_model()
-        .set_email_verification_sent(&ctx.db)
+        .set_email_verification_sent(&txn)
         .await?;
-    AuthMailer::send_welcome(ctx, &user).await
+    let job = jobs::enqueue(&txn, NewJob::account_verify(user.pid)).await?;
+    txn.commit().await?;
+    jobs::dispatch_soon(ctx, job).await;
+    Ok(())
 }
 
 #[debug_handler]
@@ -148,11 +156,14 @@ async fn forgot(
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
         return format::json(());
     };
+    let txn = ctx.db.begin().await?;
     let user = user
         .into_active_model()
-        .set_forgot_password_sent(&ctx.db)
+        .set_forgot_password_sent(&txn)
         .await?;
-    AuthMailer::forgot_password(&ctx, &user).await?;
+    let job = jobs::enqueue(&txn, NewJob::account_reset(user.pid)).await?;
+    txn.commit().await?;
+    jobs::dispatch_soon(&ctx, job).await;
     format::json(())
 }
 

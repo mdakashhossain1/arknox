@@ -1,7 +1,9 @@
 use loco_rs::prelude::*;
 
+use sea_orm::TransactionTrait;
+
 use crate::{
-    mailers::auth::AuthMailer,
+    jobs::{self, NewJob},
     models::{_entities::users, users::RegisterParams},
 };
 
@@ -54,31 +56,29 @@ impl Task for UserCreate {
             }
         };
 
-        // Set email verification sent (same as register controller)
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
+        // Set email verification sent and queue its mail (same as register controller)
+        let queued = async {
+            let txn = app_context.db.begin().await?;
+            let user = user
+                .into_active_model()
+                .set_email_verification_sent(&txn)
+                .await?;
+            let job = jobs::enqueue(&txn, NewJob::account_verify(user.pid)).await?;
+            txn.commit().await?;
+            Ok::<_, Error>((user, job))
+        };
+        let (user, job) = queued.await.map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_email = &register_params.email,
+                "could not set email verification"
+            );
+            Error::string("Failed to set email verification")
+        })?;
 
-        // Send welcome email (same as register controller)
-        AuthMailer::send_welcome(app_context, &user)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not send welcome email"
-                );
-                Error::string("Failed to send welcome email")
-            })?;
+        // Send welcome email (same as register controller); a lost hand-over is sent by
+        // the sweep, and the user exists either way.
+        jobs::dispatch_or_log(app_context, job).await;
 
         tracing::info!(
             message = "User creation task completed successfully",
