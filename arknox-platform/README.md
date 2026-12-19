@@ -118,3 +118,5 @@ Billing: run `cargo run -- task billing_autopay` once a day. It first fetches th
 exchange rates from `EXCHANGE_RATE_URL` (default: ExchangeRate-API's free open access
 endpoint, no key; must be https; empty stops fetching), then pays due bills. A rate older
 than 36 hours is never used, so without fetching, conversion stops after 36 hours. `cargo run -- task exchange_rates` fetches the rates alone.
+A new rate more than 1.2 times away from the stored one is held: conversion from that currency
+waits until an Owner confirms it or staff reject it (`/api/v1/admin/exchange-rates/holds`).

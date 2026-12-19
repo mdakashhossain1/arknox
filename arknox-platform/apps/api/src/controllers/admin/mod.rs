@@ -8,6 +8,7 @@ pub mod billing;
 pub mod clients;
 pub mod company;
 pub mod email;
+pub mod exchange_rates;
 pub mod leads;
 pub mod overview;
 pub mod projects;
@@ -178,6 +179,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             email::routes(ctx),
             email::test_routes(ctx),
             balances::routes(ctx),
+            exchange_rates::routes(ctx),
             projects::routes(ctx),
             clients::routes(ctx),
             company::routes(ctx),

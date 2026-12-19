@@ -10,6 +10,7 @@ pub use super::billing_settings::Entity as BillingSettings;
 pub use super::certificates::Entity as Certificates;
 pub use super::client_profiles::Entity as ClientProfiles;
 pub use super::company_profile::Entity as CompanyProfile;
+pub use super::exchange_rate_holds::Entity as ExchangeRateHolds;
 pub use super::exchange_rates::Entity as ExchangeRates;
 pub use super::files::Entity as Files;
 pub use super::instalments::Entity as Instalments;
