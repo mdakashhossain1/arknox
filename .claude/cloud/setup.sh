@@ -13,7 +13,14 @@ mkdir -p "$memory" && try cp "$src"/memory/*.md "$memory/"
 find "$HOME/.claude/skills" \( -name '*.sh' -o -path '*/scripts/*' \) -type f -exec chmod +x {} +
 
 try rustup component add rust-analyzer clippy rustfmt
-command -v mailpit >/dev/null || try bash -c 'curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | bash'
+install_mailpit() {
+  local version=v1.35.1 arch tmp
+  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; *) echo "unsupported arch $(uname -m)"; return 1 ;; esac
+  tmp=$(mktemp -d) &&
+    curl -fsSL "https://github.com/axllent/mailpit/releases/download/$version/mailpit-linux-$arch.tar.gz" | tar -xz -C "$tmp" mailpit &&
+    install -m 755 "$tmp/mailpit" /usr/local/bin/mailpit && rm -rf "$tmp" && mailpit version --no-release-check
+}
+command -v mailpit >/dev/null || try install_mailpit
 for app in admin panel web; do try npm --prefix "$root/arknox-platform/apps/$app" ci; done
 
 try service postgresql start
