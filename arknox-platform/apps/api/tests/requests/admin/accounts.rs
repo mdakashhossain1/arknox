@@ -64,14 +64,12 @@ async fn every_role_reads_a_client_account_and_its_activity() {
         }
 
         let events = ok(help.get(&server, &client(&pid, "activity")).await);
-        assert!(
-            events
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|event| event["action"] == "key_created"),
-            "{events}"
-        );
+        let created = events
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|event| event["action"] == "key_created");
+        assert!(created, "{events}");
         let sign_ins = ok(help
             .get(&server, &client(&pid, "activity?scope=sign_ins"))
             .await);

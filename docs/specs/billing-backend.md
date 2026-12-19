@@ -2,7 +2,7 @@
 
 Status: steps 1 to 8 and 10 of the build order are built in `apps/api`, and step 9 connects the
 panel and admin screens to them. The hold on exchange rates that jump (decision 13) is built
-in the API; its staff screen waits for the wireframe in that section. The
+in the API and in the admin app (Billing > Approvals). The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
 `balance.md`, `hosting.md` and `jobs.md`. Screen data contracts are `apps/panel/src/{projects,balance}/types.ts`
@@ -692,12 +692,15 @@ what a refresh keeps and when converted auto-pay may use a currency.
   `source`, `ratedAt`, `heldAt`, `status`, and `decidedAt` and `reason` when set. The
   previous rate, change and stored rate are missing when there is none.
   Pending holds come first, then the 50 most recently decided. Other roles get 404.
-- **Not built:** the staff screen. It is a new part of Billing, so it waits for the
-  wireframe below to be approved. Until then a hold shows only in the audit log and the
-  server log, and through the API. A staff email when a rate is held would help; it is not
-  built and needs a decision.
+- **Staff screen** (wireframe below, approved by the user on 2026-12-19 with both rules:
+  Owner and code for Confirm and Reject, and a first rate held too): built in the admin app
+  at Billing > Approvals, above the bank transfers (`pages/billing/RateHolds.tsx`). The
+  Approvals tab count includes pending holds. Finance sees the list and a note that only an
+  Owner decides. The recently decided list shows five and a Show all button. The section
+  carries the provider's credit link. If the list cannot load, the transfers still show. A
+  staff email when a rate is held is not built and needs a decision.
 
-### Wireframe: held exchange rates (proposed, waiting for the user)
+### Wireframe: held exchange rates (approved 2026-12-19, built)
 
 Suggested place: Billing, Approvals tab, above the bank transfers, because confirming a
 rate is an approval like the others. The tab label shows a count while anything waits.
@@ -756,8 +759,8 @@ Authenticator code   [ ______ ]
   sides, so it mirrors in Arabic.
 - The example bill line in the confirm dialog is a suggestion: it shows what the new rate
   means in money before the code is asked for.
-- Open for the user: this place or a separate "Exchange rates" tab; whether Billing home
-  shows a notice too; whether staff get an email when a rate is held.
+- Open for the user: whether Billing home shows a notice too; whether staff get an email
+  when a rate is held.
 
 ## Build order
 

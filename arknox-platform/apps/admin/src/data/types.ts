@@ -226,6 +226,7 @@ export const errorCodes = [
   'reference_used',
   'idempotency_mismatch',
   'already_reversed',
+  'already_decided',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
@@ -426,7 +427,32 @@ export interface ProjectApi {
   resendMessage(pid: string, messagePid: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi {
+/** A published exchange rate held because it moved too far (billing-backend.md, decision 13). Rates are millionths of a
+ * unit of `currency` per US dollar. `previousRateMicros` and `changeBp` are missing for a currency's first rate;
+ * `storedRateMicros` is the rate in use now, which a rejection keeps. */
+export type RateHold = {
+  pid: string
+  currency: string
+  rateMicros: number
+  previousRateMicros?: number
+  changeBp?: number
+  storedRateMicros?: number
+  storedRatedAt?: string
+  source: string
+  ratedAt: string
+  heldAt: string
+  status: 'pending' | 'confirmed' | 'rejected' | 'superseded'
+  decidedAt?: string
+  reason?: string
+}
+
+export interface RateHoldApi {
+  rateHolds(): Promise<RateHold[]>
+  confirmRateHold(pid: string, code: string): Promise<void>
+  rejectRateHold(pid: string, reason: string, code: string): Promise<void>
+}
+
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi {
   saveTaxRate(rate: number): Promise<void>
   saveGateway(id: GatewayId, input: GatewayInput, code: string): Promise<void>
   saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
