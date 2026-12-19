@@ -9,13 +9,13 @@ use super::{invalid_request, refused, Body};
 use crate::{
     dtos::staff::StaffResponse,
     identity::normalize_email,
+    jobs::{self, NewJob},
     models::{
         audit_logs::{self, StaffEvent},
         staff::{self, is_email, Status},
         staff_sessions,
     },
     staff_access::{gate, not_found, step_up, CurrentStaff, Gate, Permission, Role},
-    workers::staff_mail::{StaffLinkArgs, StaffLinkWorker},
 };
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -70,14 +70,13 @@ fn already_invited() -> Error {
     refused(StatusCode::CONFLICT, "already_invited")
 }
 
-async fn mail_link(ctx: &AppContext, staff: Uuid) -> Result<()> {
-    StaffLinkWorker::perform_later(ctx, StaffLinkArgs { staff })
-        .await
-        .map(drop)
-        .map_err(|err| {
-            tracing::error!(error = %err, "could not queue a staff link");
-            refused(StatusCode::BAD_GATEWAY, "email_failed")
-        })
+/// Hands over a committed link mail job. The job stays queued when this fails, but
+/// the person is told now so they can resend it.
+async fn mail_link(ctx: &AppContext, job: Uuid) -> Result<()> {
+    jobs::dispatch(ctx, job).await.map_err(|err| {
+        tracing::error!(error = %err, job = %job, "could not send a staff link");
+        refused(StatusCode::BAD_GATEWAY, "email_failed")
+    })
 }
 
 #[debug_handler]
@@ -107,8 +106,9 @@ async fn invite(
         ..Default::default()
     };
     audit_logs::Model::record_staff(&txn, event).await?;
+    let job = jobs::enqueue_replacing(&txn, NewJob::staff_link(person.pid)).await?;
     txn.commit().await?;
-    mail_link(&ctx, person.pid).await?;
+    mail_link(&ctx, job).await?;
     format::json(json!({}))
 }
 
@@ -184,13 +184,18 @@ async fn change(
         ..Default::default()
     };
     audit_logs::Model::record_staff(&txn, event).await?;
+    let link_job = if send_link {
+        Some(jobs::enqueue_replacing(&txn, NewJob::staff_link(person_pid)).await?)
+    } else {
+        None
+    };
     txn.commit().await?;
 
     if kind != Kind::Enable {
         session_store::sign_out_everywhere(&ctx, &person_pid.to_string()).await?;
     }
-    if send_link {
-        mail_link(&ctx, person_pid).await?;
+    if let Some(job) = link_job {
+        mail_link(&ctx, job).await?;
     }
     format::json(json!({}))
 }

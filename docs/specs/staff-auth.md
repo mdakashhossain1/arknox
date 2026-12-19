@@ -264,14 +264,16 @@ Status codes: 400 invalid input or code, 401 `invalid_credentials`, 403 `owner_o
 
 ## Background jobs
 
-Only staff mail (invite and reset links, code lock notices) on the existing Postgres queue.
-No scheduler: old sessions are deleted when the same person next signs in. `email_failed`
-means the mail could not be queued; a later SMTP failure shows only in Operations, and
-Resend fixes it.
+Staff mail (invite and reset links, code lock notices) goes through the jobs outbox of
+`jobs.md` (kinds `mail.staff_link` and `mail.staff_code_locked`). No scheduler: old sessions
+are deleted when the same person next signs in. `email_failed` means the mail job could not
+be handed over; the job stays queued and the sweep sends it later, and Resend sends a new
+link now. A later SMTP failure shows only in Operations.
 
-A staff mail job names the person only. The worker issues the link token and sends the mail
-itself, so no token waits in the queue. Because of that there is no purge of queued jobs:
-clearing them would have removed other jobs' records and protects nothing here.
+A staff mail job names the person only (`{"staff": <pid>}`). The handler issues the link
+token, or reads the lock's end, when it writes the mail, so no token waits in the outbox or
+the queue. Because of that there is no purge of queued jobs: clearing them would have
+removed other jobs' records and protects nothing here.
 
 ## Third parties and cost
 

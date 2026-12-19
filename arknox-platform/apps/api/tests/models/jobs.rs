@@ -279,3 +279,27 @@ async fn a_cleanup_with_nothing_old_deletes_nothing() {
     assert_eq!(jobs::cleanup(&ctx).await.unwrap(), 0);
     assert!(Model::find_by_pid(&ctx.db, pid).await.unwrap().is_some());
 }
+
+#[tokio::test]
+#[serial]
+async fn a_newer_link_mail_closes_the_waiting_one_for_the_same_person() {
+    let ctx = context().await;
+    let (person, other) = (Uuid::new_v4(), Uuid::new_v4());
+    let first = jobs::enqueue_replacing(&ctx.db, NewJob::staff_link(person))
+        .await
+        .unwrap();
+    let elsewhere = jobs::enqueue_replacing(&ctx.db, NewJob::staff_link(other))
+        .await
+        .unwrap();
+    let second = jobs::enqueue_replacing(&ctx.db, NewJob::staff_link(person))
+        .await
+        .unwrap();
+
+    let closed = job(&ctx, first).await;
+    assert_eq!(closed.status, "done");
+    assert_eq!(closed.last_error.as_deref(), Some("superseded"));
+    assert_eq!(jobs::run(&ctx, first).await.unwrap(), Outcome::Skipped);
+    assert_eq!(job(&ctx, second).await.status, "queued");
+    assert_eq!(job(&ctx, elsewhere).await.status, "queued");
+    assert_eq!(job(&ctx, second).await.args, json!({ "staff": person }));
+}

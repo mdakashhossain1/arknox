@@ -48,6 +48,12 @@ SET status = $2, last_error = $3, updated_at = now(),
     sent_at = CASE WHEN $2 = 'queued' THEN now() ELSE sent_at END
 WHERE id = $1 AND status = 'running' AND attempts = $4";
 
+// A waiting job of the same kind and arguments is closed when a newer one replaces it.
+const SUPERSEDE: &str = r"
+UPDATE jobs
+SET status = 'done', last_error = 'superseded', finished_at = now(), updated_at = now()
+WHERE kind = $1 AND args = $2 AND status IN ('queued', 'failed')";
+
 const NEXT_SEND: &str = r"
 UPDATE jobs SET sends = sends + 1, updated_at = now()
 WHERE pid = $1 AND status IN ('queued', 'running')
@@ -127,6 +133,26 @@ impl Model {
             .await?
             .map(|job| job.pid)
             .ok_or_else(|| DbErr::RecordNotFound("jobs".to_owned()))
+    }
+
+    /// Closes queued or failed jobs of this kind with these arguments, so they never run.
+    /// A job already running is left to finish.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn supersede<C: ConnectionTrait>(
+        db: &C,
+        kind: &str,
+        args: Json,
+    ) -> Result<(), DbErr> {
+        db.execute_raw(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            SUPERSEDE,
+            [kind.into(), args.into()],
+        ))
+        .await?;
+        Ok(())
     }
 
     /// # Errors

@@ -66,6 +66,13 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   at most 10,000 a day. Queued, running and failed jobs are never deleted; failed ones stay
   for staff. A `unique_key` stops a repeat only while its row exists, so keys must not come
   round again after 90 days; date them, as the daily run does.
+- Mail is a job too. Account mail (`mail.account_verify`, `mail.account_reset`) names the
+  user and staff mail (`mail.staff_link`, `mail.staff_code_locked`) names the staff member,
+  by `pid` only. The handler reads the address, and the current token or lock end, when it
+  writes the mail, and sends nothing when the mail is no longer wanted (address already
+  checked, reset link expired, invite accepted, lock over). The job row is written in the
+  same transaction as the new token. `JobWorker` is the only Loco worker; nothing else is
+  queued on Loco directly.
 - Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 
@@ -77,8 +84,6 @@ Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS
 
 - Staff screen to see and retry failed jobs (needs the admin Operations wireframe). Until
   then: `cargo loco task jobs retry:<job pid>`.
-- Staff mail and Loco's own mailer still use Loco's queue directly. They must move to this
-  interface before production runs without a queue worker (the email backend work).
 - The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
   service account, audience ending in `/schedules`) are created at deploy time.
 - Failed rows are kept until staff retry them; there is no clean-up for them yet.

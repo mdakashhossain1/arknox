@@ -14,7 +14,7 @@ use totp_rs::Secret;
 
 use arknox_api::{
     app::App,
-    models::{audit_logs, staff},
+    models::{audit_logs, jobs, staff},
     staff_access::Role,
 };
 use axum::{
@@ -367,6 +367,7 @@ async fn the_queued_mail_job_holds_no_link_token() {
     environment();
     let (ctx, server) = booted("arknox-queued-mail", QUEUED).await;
     sql(&ctx, "DELETE FROM pg_loco_queue").await;
+    sql(&ctx, "DELETE FROM jobs").await;
     fresh(&ctx).await;
     let mut browser = signed_in(&server, &ctx, OWNER).await;
     let body = json!({ "email": NEW, "role": "support", "code": code(0).await });
@@ -380,7 +381,18 @@ async fn the_queued_mail_job_holds_no_link_token() {
     sql(&ctx, "DELETE FROM pg_loco_queue").await;
     assert_eq!(rows.len(), 1);
     let data: Value = from_str(&rows[0]).unwrap();
-    assert_eq!(data, json!({ "staff": person.pid }));
+    let job = jobs::Entity::find()
+        .filter(jobs::Column::Kind.eq("mail.staff_link"))
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        data,
+        json!({ "job": job.pid }),
+        "the queue carries the job pid only"
+    );
+    assert_eq!(job.args, json!({ "staff": person.pid }));
     assert!(person.link_token_hash.is_none());
 }
 

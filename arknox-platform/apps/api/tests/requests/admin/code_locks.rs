@@ -1,6 +1,12 @@
-use arknox_api::{app::App, models::staff, staff_access::Role};
+use arknox_api::{
+    app::App,
+    jobs::{self, Outcome},
+    models::{jobs as job_rows, staff},
+    staff_access::Role,
+};
 use chrono::Utc;
 use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
 use serial_test::serial;
 
@@ -115,6 +121,20 @@ async fn a_lock_from_a_sensitive_action_mails_the_staff_member_once() {
         assert!(message.contains(OWNER), "{message}");
         assert!(message.contains("locked until"), "{message}");
         assert!(!message.contains(PASSWORD) && !message.contains("/invite#"));
+
+        // The job names the person only, and a lock that has ended sends nothing more.
+        let job = job_rows::Entity::find()
+            .filter(job_rows::Column::Kind.eq("mail.staff_code_locked"))
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(job.args, json!({ "staff": owner.pid }));
+        assert_eq!(job.status, "done");
+        end_lock(&ctx).await;
+        sql(&ctx, "UPDATE jobs SET status = 'queued'").await;
+        assert_eq!(jobs::run(&ctx, job.pid).await.unwrap(), Outcome::Done);
+        assert_eq!(mails(&ctx), 1);
     })
     .await;
 }

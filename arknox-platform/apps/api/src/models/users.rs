@@ -119,6 +119,28 @@ impl Model {
         user.ok_or_else(|| ModelError::EntityNotFound)
     }
 
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn find_by_public_id<C: ConnectionTrait>(
+        db: &C,
+        pid: Uuid,
+    ) -> ModelResult<Option<Self>> {
+        Ok(users::Entity::find()
+            .filter(users::Column::Pid.eq(pid))
+            .one(db)
+            .await?)
+    }
+
+    /// The reset token, while it may still be used.
+    #[must_use]
+    pub fn live_reset_token(&self) -> Option<&str> {
+        let sent_at = self.reset_sent_at?;
+        (sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= Local::now())
+            .then_some(self.reset_token.as_deref())
+            .flatten()
+    }
+
     /// finds a user by the provided reset token, locking the row when `db` is a
     /// transaction
     ///
@@ -323,9 +345,9 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error
-    pub async fn set_email_verification_sent(
+    pub async fn set_email_verification_sent<C: ConnectionTrait>(
         mut self,
-        db: &DatabaseConnection,
+        db: &C,
     ) -> ModelResult<Model> {
         self.email_verification_sent_at = ActiveValue::set(Some(Local::now().into()));
         self.email_verification_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
@@ -344,7 +366,10 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error
-    pub async fn set_forgot_password_sent(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+    pub async fn set_forgot_password_sent<C: ConnectionTrait>(
+        mut self,
+        db: &C,
+    ) -> ModelResult<Model> {
         self.reset_sent_at = ActiveValue::set(Some(Local::now().into()));
         self.reset_token = ActiveValue::Set(Some(Uuid::new_v4().to_string()));
         self.update(db).await.map_err(ModelError::from)

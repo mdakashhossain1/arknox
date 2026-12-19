@@ -1,6 +1,7 @@
 use arknox_api::{
     app::App,
-    models::_entities::{api_keys as api_key_rows, audit_logs, memberships},
+    jobs::{self, Outcome},
+    models::_entities::{api_keys as api_key_rows, audit_logs, jobs as job_rows, memberships},
     models::{
         api_keys, organizations,
         users::{self, PasswordCheck, RegisterParams},
@@ -21,7 +22,7 @@ use loco_rs::{
 };
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, EntityTrait,
-    IntoActiveModel, QuerySelect, TransactionTrait,
+    IntoActiveModel, QueryOrder, QuerySelect, TransactionTrait,
 };
 use serde_json::{json, Value};
 use serial_test::serial;
@@ -750,6 +751,53 @@ async fn mail_links_point_to_the_panel_and_hide_unverified_names() {
         verify_email(&ctx, EMAIL).await;
         requested_reset_token(&request, &ctx).await;
         assert!(mails(&ctx)[2].contains(name));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn account_mail_jobs_name_the_user_only_and_stale_ones_send_nothing() {
+    request::<App, _, _>(|request, ctx| async move {
+        ctx.db.execute_unprepared("DELETE FROM jobs").await.unwrap();
+        register(&request, EMAIL).await;
+        requested_reset_token(&request, &ctx).await;
+        let user = user_by_email(&ctx).await;
+        let rows = job_rows::Entity::find()
+            .order_by_asc(job_rows::Column::Id)
+            .all(&ctx.db)
+            .await
+            .unwrap();
+        let kinds: Vec<_> = rows
+            .iter()
+            .map(|row| (row.kind.as_str(), row.status.as_str()))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("mail.account_verify", "done"),
+                ("mail.account_reset", "done")
+            ]
+        );
+        for row in &rows {
+            assert_eq!(row.args, json!({ "user": user.pid }), "no address or token");
+        }
+        let sent = mails(&ctx).len();
+        assert_eq!(sent, 2);
+
+        // Run again once the address is checked and the reset link has expired.
+        verify_email(&ctx, EMAIL).await;
+        ctx.db
+            .execute_unprepared(
+                "UPDATE users SET reset_sent_at = now() - interval '31 minutes'; \
+                 UPDATE jobs SET status = 'queued'",
+            )
+            .await
+            .unwrap();
+        for row in &rows {
+            assert_eq!(jobs::run(&ctx, row.pid).await.unwrap(), Outcome::Done);
+        }
+        assert_eq!(mails(&ctx).len(), sent);
     })
     .await;
 }
