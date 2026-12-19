@@ -28,5 +28,6 @@ Support messaging is dropped. Billing, Projects, instalments, recurring services
 orders wait until the old design is audited (`billing-legacy-audit.md`) and the new data
 model is agreed: history must never be overwritten and each table has one writer.
 
-Not carried over without a decision: employee records, client site monitoring, raw code
-editors.
+Decided 2026-12-19: employee records and raw code editors are dropped; client site
+monitoring moves to Hosting (waiting for the monitoring repository); no KYC before a project
+for now. See `admin-legacy.md` section 8 and `admin-wireframe.md`.

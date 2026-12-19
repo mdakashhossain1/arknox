@@ -14,7 +14,7 @@ use crate::{
     controllers::coded_error,
     dtos::sales::{ClientInput, ClientQuery, CreatedResponse, EmailQuery},
     models::organizations,
-    staff_access::{gate, not_found, CurrentStaff, Gate, Permission},
+    staff_access::{allows, gate, not_found, CurrentStaff, Gate, Permission},
     views::billing as billing_views,
 };
 
@@ -24,7 +24,7 @@ const SEARCH_LIMIT: usize = 200;
 
 #[debug_handler(state = AppContext)]
 async fn list(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     query: StdResult<Query<ClientQuery>, QueryRejection>,
 ) -> Result<Response> {
@@ -67,7 +67,19 @@ async fn list(
         page,
         size,
     };
-    format::json(clients::list(&ctx.db, query).await?)
+    let mut page = clients::list(&ctx.db, query).await?;
+    // Support sees who the client is, not what they owe.
+    let billing = current
+        .staff
+        .role()
+        .is_some_and(|role| allows(role, Permission::Billing));
+    if !billing {
+        for item in &mut page.items {
+            item.projects = 0;
+            item.owed.clear();
+        }
+    }
+    format::json(page)
 }
 
 #[debug_handler(state = AppContext)]
@@ -147,12 +159,15 @@ async fn update(
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let billing = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
+    let view = |route| gate(ctx, Gate::Allowed(Permission::ViewCustomers), route);
     Routes::new()
         .prefix("/api/v1/admin/clients")
         // `GET /clients` is billing's client picker; the paged list has its own path.
         .add("/", billing(post(create)))
-        .add("/list", billing(get(list)))
+        // Every role sees clients (approved 2026-12-19); only billing edits them.
+        .add("/list", view(get(list)))
         .add("/match", billing(get(find)))
-        .add("/{pid}", billing(get(show).put(update)))
+        .add("/{pid}", view(get(show)))
+        .add("/{pid}", billing(put(update)))
         .add("/{pid}/projects", billing(get(projects)))
 }

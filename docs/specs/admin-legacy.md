@@ -176,8 +176,11 @@ Ours to decide; only the grouping comes from the old system.
 
 Suggested starting roles (not from the old system): owner, admin, finance, support, content.
 
-## 8. For the user to decide
+## 8. Decided by the user on 2026-12-19
 
-- Which roles, and who may approve payments or see KYC files?
-- Is KYC still required before a project, and for which countries?
-- Keep employee records, client site monitoring and raw code editors?
+- Roles: Owner, Support and Finance. Owner and Finance approve payments (built: both have
+  the billing permission) and may see KYC files; Support may not. KYC files are not built.
+- KYC is not required before a project for now; add a rule per country later if needed.
+- Old employee records and the raw head, footer and code editors are dropped.
+- Client site monitoring belongs in Hosting. That work waits until the user attaches the
+  monitoring repository.

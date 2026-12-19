@@ -63,6 +63,17 @@ pub struct ClientSummaryResponse {
     #[ts(type = "number")]
     pub projects: i64,
     pub owed: Vec<MoneyResponse>,
+    /// Why the row matched a search when its name does not show it.
+    #[serde(rename = "match", skip_serializing_if = "Option::is_none")]
+    #[ts(rename = "match", optional)]
+    pub matched: Option<MatchResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct MatchResponse {
+    /// `email` or `prefix`.
+    pub kind: String,
+    pub value: String,
 }
 
 #[derive(Debug, Deserialize, TS)]
