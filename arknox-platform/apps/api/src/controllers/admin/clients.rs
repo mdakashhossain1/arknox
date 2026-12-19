@@ -13,7 +13,9 @@ use crate::{
     clients::{self, ListQuery, Match, Profile},
     controllers::coded_error,
     dtos::sales::{ClientInput, ClientQuery, CreatedResponse, EmailQuery},
-    staff_access::{gate, CurrentStaff, Gate, Permission},
+    models::organizations,
+    staff_access::{gate, not_found, CurrentStaff, Gate, Permission},
+    views::billing as billing_views,
 };
 
 const PAGE_SIZE: u32 = 20;
@@ -97,6 +99,19 @@ async fn show(
     format::json(clients::show(&ctx.db, path_pid(&pid)?).await?)
 }
 
+/// The client's projects for the client page; the projects list pages and filters by status.
+#[debug_handler(state = AppContext)]
+async fn projects(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let client = organizations::Model::find_by_pid(&ctx.db, path_pid(&pid)?)
+        .await?
+        .ok_or_else(not_found)?;
+    format::json(billing_views::client_projects(&ctx.db, client.id).await?)
+}
+
 #[debug_handler]
 async fn create(
     current: CurrentStaff,
@@ -139,4 +154,5 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .add("/list", billing(get(list)))
         .add("/match", billing(get(find)))
         .add("/{pid}", billing(get(show).put(update)))
+        .add("/{pid}/projects", billing(get(projects)))
 }

@@ -587,6 +587,23 @@ struct SummaryRow {
     next_due: Option<NaiveDate>,
 }
 
+impl SummaryRow {
+    fn response(self) -> ProjectSummaryResponse {
+        ProjectSummaryResponse {
+            pid: self.pid.to_string(),
+            name: self.name,
+            currency: self.currency,
+            status: self.status,
+            client: self.client,
+            total: self.total,
+            paid: self.paid,
+            pending: self.total - self.paid,
+            overdue: self.overdue,
+            next_due: self.next_due.map(|day| day.to_string()),
+        }
+    }
+}
+
 #[derive(FromQueryResult)]
 struct StatusRow {
     status: String,
@@ -651,24 +668,33 @@ pub async fn project_page<C: ConnectionTrait>(
         }
     }
     Ok(ProjectPageResponse {
-        items: rows
-            .into_iter()
-            .map(|row| ProjectSummaryResponse {
-                pid: row.pid.to_string(),
-                name: row.name,
-                currency: row.currency,
-                status: row.status,
-                client: row.client,
-                total: row.total,
-                paid: row.paid,
-                pending: row.total - row.paid,
-                overdue: row.overdue,
-                next_due: row.next_due.map(|day| day.to_string()),
-            })
-            .collect(),
+        items: rows.into_iter().map(SummaryRow::response).collect(),
         total,
         counts,
     })
+}
+
+/// Every project of one client, running ones first and the newest first within a status.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn client_projects<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+) -> Result<Vec<ProjectSummaryResponse>> {
+    let sql = "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
+         t.overdue, t.next_due FROM projects p JOIN organizations o ON o.id = p.organization_id \
+         JOIN project_totals t ON t.project_id = p.id WHERE p.organization_id = $1 \
+         ORDER BY CASE p.status WHEN 'ongoing' THEN 0 WHEN 'on_hold' THEN 1 ELSE 2 END, p.id DESC";
+    let rows = SummaryRow::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        sql,
+        [organization_id.into()],
+    ))
+    .all(db)
+    .await?;
+    Ok(rows.into_iter().map(SummaryRow::response).collect())
 }
 
 /// What is due on running projects and everything paid so far.

@@ -32,8 +32,8 @@ export type BalanceDeposit = Money & {
 
 export type BalanceChange = Money & { kind: 'refund' | 'adjustment'; reason: string; code: string }
 
-// Clients are still sample data, so every real balance opens on its own page.
-export const balanceHref = (client: Client) => `/billing/balances/${client.pid}`
+// Every billing client is a client with its own page, where the balance is a tab.
+export const balanceHref = (client: Client) => `/clients/${client.pid}?tab=balance`
 
 export interface BalanceApi {
   balances(): Promise<BalanceSummary[]>
