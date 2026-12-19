@@ -1,10 +1,11 @@
-//! The only way to put text into a LaTeX document. Template markup is `&'static str`, so a
-//! value can never be pasted into it; every value goes through [`Document::text`], which
-//! escapes it and picks the font for each script.
+//! The only way to put text into a LaTeX document.
+//!
+//! Template markup is `&'static str`, so a value can never be pasted into it; every value
+//! goes through [`Document::text`], which escapes it and picks the font for each script.
 
 use std::collections::BTreeSet;
 
-/// Characters no font in the document covers. XeTeX would drop them silently.
+/// Characters no font in the document covers. `XeTeX` would drop them silently.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsupported(pub Vec<char>);
 

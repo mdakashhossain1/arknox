@@ -1,5 +1,7 @@
 //! Integer arithmetic on minor units. Rates of tax are basis points.
 
+use std::fmt::Write;
+
 use sea_orm::prelude::Decimal;
 
 pub const MAX_OPERATION: i64 = 10_000_000_000_000;
@@ -75,7 +77,7 @@ pub fn grouped(amount: i64, currency: &str) -> String {
     if digits > 0 {
         let fraction = absolute % unit;
         let width = usize::try_from(digits).unwrap_or(2);
-        out.push_str(&format!(".{fraction:0width$}"));
+        let _ = write!(out, ".{fraction:0width$}");
     }
     out
 }

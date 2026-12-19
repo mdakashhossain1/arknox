@@ -1,6 +1,7 @@
-//! The quotation document in the house style of the packages file: title box, ruled grid
-//! tables with a repeated header, a terms box and centred page numbers. Totals are worked out
-//! by the caller; this only lays them out.
+//! The quotation document in the house style of the packages file.
+//!
+//! Title box, ruled grid tables with a repeated header, a terms box and centred page
+//! numbers. Totals are worked out by the caller; this only lays them out.
 
 use chrono::NaiveDate;
 

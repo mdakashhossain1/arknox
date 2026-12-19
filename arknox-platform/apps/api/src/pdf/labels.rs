@@ -20,6 +20,9 @@ impl Language {
         matches!(self, Self::Ar)
     }
 
+    /// # Panics
+    ///
+    /// When a label file built into the binary is not valid; a test reads all of them.
     #[must_use]
     pub fn labels(self) -> &'static Labels {
         static LABELS: OnceLock<[Labels; 3]> = OnceLock::new();
