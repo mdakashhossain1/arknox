@@ -287,6 +287,7 @@
   "pay_gateway_slow": "आपका भुगतान {gateway} के पास है। यह जल्द ही आपके बैलेंस में दिखेगा।",
   "pay_gateway_closed": "भुगतान पूरा नहीं हुआ।",
   "pay_gateway_unavailable": "{gateway} से संपर्क नहीं हो सका। थोड़ी देर में फिर कोशिश करें।",
+  "pay_gateway_amount": "{gateway} यह रकम नहीं लेता। कोई छोटी या बड़ी रकम आज़माएँ।",
   "pay_amount": "{amount} का भुगतान करें",
   "notifications": "सूचनाएँ",
   "notifications_unread": "सूचनाएँ, {count} बिना पढ़ी",

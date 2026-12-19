@@ -287,6 +287,7 @@
   "pay_gateway_slow": "دفعتك لدى {gateway}. ستظهر في رصيدك قريبًا.",
   "pay_gateway_closed": "لم تكتمل عملية الدفع.",
   "pay_gateway_unavailable": "تعذّر الوصول إلى {gateway}. حاول مرة أخرى بعد قليل.",
+  "pay_gateway_amount": "لا تقبل {gateway} هذا المبلغ. جرّب مبلغًا أصغر أو أكبر.",
   "pay_amount": "ادفع {amount}",
   "notifications": "الإشعارات",
   "notifications_unread": "الإشعارات، {count} غير مقروءة",

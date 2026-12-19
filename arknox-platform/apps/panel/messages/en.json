@@ -287,6 +287,7 @@
   "pay_gateway_slow": "{gateway} has your payment. It will show in your balance shortly.",
   "pay_gateway_closed": "The payment was not completed.",
   "pay_gateway_unavailable": "{gateway} could not be reached. Try again in a moment.",
+  "pay_gateway_amount": "{gateway} does not take this amount. Try a smaller or larger one.",
   "pay_amount": "Pay {amount}",
   "notifications": "Notifications",
   "notifications_unread": "Notifications, {count} unread",

@@ -34,12 +34,14 @@ export function loadCheckout(): Promise<void> {
     const script = document.createElement('script')
     script.src = CHECKOUT
     script.async = true
-    script.onload = () => resolve()
-    script.onerror = () => {
+    const failed = () => {
       loading = undefined
       script.remove()
       reject(new Error('Razorpay checkout did not load'))
     }
+    // A script that loads without defining the checkout (a blocker, say) can be tried again.
+    script.onload = () => (window.Razorpay ? resolve() : failed())
+    script.onerror = failed
     document.head.append(script)
   })
   return loading
@@ -70,10 +72,22 @@ export async function openCheckout(order: GatewayOrder, name: string): Promise<'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** The dialog was closed while the payment was under way; nothing more is shown. */
+export class Abandoned extends Error {}
+
+function stopIfAbandoned(signal?: AbortSignal) {
+  if (signal?.aborted) throw new Abandoned('the dialog was closed')
+}
+
 /** Asks the server until the order is paid, for at most `CONFIRM_FOR_MS`. */
-export async function waitForPaid(read: () => Promise<GatewayOrder>, wait = pause): Promise<'paid' | 'slow'> {
+export async function waitForPaid(
+  read: () => Promise<GatewayOrder>,
+  wait = pause,
+  signal?: AbortSignal,
+): Promise<'paid' | 'slow'> {
   for (let waited = 0; waited < CONFIRM_FOR_MS; waited += CONFIRM_EVERY_MS) {
     await wait(CONFIRM_EVERY_MS)
+    stopIfAbandoned(signal)
     const order = await read().catch(() => undefined)
     if (order?.paid) return 'paid'
   }
@@ -88,6 +102,8 @@ type Steps = {
   source?: Pick<BalanceSource, 'openGatewayOrder' | 'gatewayOrder'>
   checkout?: typeof openCheckout
   wait?: typeof pause
+  /** Aborted when the dialog closes: no window opens and the wait stops after that. */
+  signal?: AbortSignal
 }
 
 /** Adds money through a gateway: opens the order, Razorpay's window, then waits for the server. */
@@ -96,12 +112,18 @@ export async function addThroughGateway(
   request: NewGatewayOrder,
   key: string,
   name: string,
-  { confirming, source = balanceSource, checkout = openCheckout, wait = pause }: Steps,
+  { confirming, source = balanceSource, checkout = openCheckout, wait = pause, signal }: Steps,
 ): Promise<GatewayOutcome> {
   if (request.gateway !== 'razorpay') throw new Error(`no checkout for ${request.gateway}`)
   const order = await source.openGatewayOrder(orgPid, request, key)
   if (order.paid) return 'paid'
-  if ((await checkout(order, name)) === 'closed') return 'closed'
+  stopIfAbandoned(signal)
+  const read = () => source.gatewayOrder(orgPid, order.pid)
+  if ((await checkout(order, name)) === 'closed') {
+    // Some ways to pay (a UPI app, say) finish before the window reports it; ask once.
+    const now = await read().catch(() => undefined)
+    return now?.paid ? 'paid' : 'closed'
+  }
   confirming()
-  return waitForPaid(() => source.gatewayOrder(orgPid, order.pid), wait)
+  return waitForPaid(read, wait, signal)
 }

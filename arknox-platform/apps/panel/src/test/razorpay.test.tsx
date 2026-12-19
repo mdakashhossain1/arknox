@@ -2,7 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { addThroughGateway, CONFIRM_EVERY_MS, CONFIRM_FOR_MS, waitForPaid } from '../balance/razorpay'
+import { ApiError } from '../api'
+import { Abandoned, addThroughGateway, CONFIRM_EVERY_MS, CONFIRM_FOR_MS, waitForPaid } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { GatewayOrder, Wallet } from '../balance/types'
 import { formatMoney } from '../format'
@@ -84,6 +85,7 @@ test('a closed Razorpay window says so, and trying again reopens the same order'
   serve('owner', { wallet: offered() })
   const opened = stubCheckout()
   const open = vi.spyOn(balanceSource, 'openGatewayOrder').mockResolvedValue(order())
+  vi.spyOn(balanceSource, 'gatewayOrder').mockResolvedValue(order())
   window.history.pushState(null, '', path)
   const user = userEvent.setup()
   render(<App />)
@@ -102,10 +104,13 @@ test('a closed Razorpay window says so, and trying again reopens the same order'
   expect(open.mock.calls[1][2]).toBe(open.mock.calls[0][2])
 })
 
-test('a Razorpay failure says Razorpay could not be reached', async () => {
+test('a Razorpay failure says Razorpay could not be reached, and an amount it refuses says so', async () => {
   serve('owner', { wallet: offered() })
   stubCheckout()
-  vi.spyOn(balanceSource, 'openGatewayOrder').mockRejectedValue(new Error('503'))
+  const open = vi
+    .spyOn(balanceSource, 'openGatewayOrder')
+    .mockRejectedValueOnce(new ApiError(503, '', 'gateway_unavailable'))
+    .mockRejectedValueOnce(new ApiError(400, '', 'invalid_amount'))
   window.history.pushState(null, '', path)
   const user = userEvent.setup()
   render(<App />)
@@ -116,6 +121,9 @@ test('a Razorpay failure says Razorpay could not be reached', async () => {
   await user.type(dialog.getByRole('spinbutton'), '5000')
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
   expect(await dialog.findByText(m.pay_gateway_unavailable({ gateway: 'Razorpay' }))).toBeTruthy()
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.pay_gateway_amount({ gateway: 'Razorpay' }))).toBeTruthy()
+  expect(open).toHaveBeenCalledTimes(2)
 })
 
 test('Razorpay is offered only in the currencies the server takes', async () => {
@@ -142,5 +150,36 @@ test('an order the server already counts as paid needs no window', async () => {
     checkout,
   })
   expect(outcome).toBe('paid')
+  expect(checkout).not.toHaveBeenCalled()
+})
+
+test('a window closed after a UPI payment finished counts as paid', async () => {
+  const source = { openGatewayOrder: vi.fn().mockResolvedValue(order()), gatewayOrder: vi.fn().mockResolvedValue(order(true)) }
+  const outcome = await addThroughGateway('o1', { gateway: 'razorpay', amount: 500_000, currency: 'INR' }, 'key', 'Arknox', {
+    confirming: vi.fn(),
+    source,
+    checkout: vi.fn().mockResolvedValue('closed'),
+  })
+  expect(outcome).toBe('paid')
+})
+
+test('a dialog closed while the order opens never opens the window', async () => {
+  const controller = new AbortController()
+  const checkout = vi.fn()
+  const source = {
+    openGatewayOrder: vi.fn().mockImplementation(async () => {
+      controller.abort()
+      return order()
+    }),
+    gatewayOrder: vi.fn(),
+  }
+  await expect(
+    addThroughGateway('o1', { gateway: 'razorpay', amount: 500_000, currency: 'INR' }, 'key', 'Arknox', {
+      confirming: vi.fn(),
+      source,
+      checkout,
+      signal: controller.signal,
+    }),
+  ).rejects.toBeInstanceOf(Abandoned)
   expect(checkout).not.toHaveBeenCalled()
 })

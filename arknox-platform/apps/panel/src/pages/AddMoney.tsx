@@ -15,7 +15,7 @@ type Props = {
   suggested: number | undefined
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
-  /** A gateway confirmed the money; the balance has changed. */
+  /** A gateway payment ended, confirmed or still being confirmed; the balance may have changed. */
   onPaid: () => void
   onClose: () => void
 }
@@ -79,10 +79,13 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
       }
       onTransfer={(value, reference) => balanceSource.submitDeposit(current!.pid, { amount: value, reference })}
       onSubmitted={onSubmitted}
-      onGateway={(gateway, value, confirming) =>
-        addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), { confirming })
+      onGateway={(gateway, value, confirming, signal) =>
+        addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), {
+          confirming,
+          signal,
+        })
       }
-      onGatewayPaid={onPaid}
+      onGatewayDone={onPaid}
     />
   )
 }
