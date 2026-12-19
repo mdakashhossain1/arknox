@@ -419,7 +419,8 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 label={m.tax()}
                 value={document.tax}
                 onValueChange={(tax) => set({ tax })}
-                items={taxModes.map((value) => ({ value, label: taxModeLabel[value]() }))}
+                // Staff cannot choose the tax until the CA has answered (sales-backend.md, Decisions).
+                items={taxModes.filter((value) => value === 'auto').map((value) => ({ value, label: taxModeLabel[value]() }))}
               />
               {reason && <p className="text-muted-foreground text-xs">{reason}</p>}
             </BuilderCard>

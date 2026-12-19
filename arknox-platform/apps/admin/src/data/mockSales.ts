@@ -722,6 +722,7 @@ export function salesApi(context: Context): SalesApi {
       find(pid)
       await new Promise((resolve) => setTimeout(resolve, scenario() === 'slow' ? 60_000 : 900))
       if (scenario() === 'pdf') throw new ApiError('build_failed', uuid().slice(0, 8).toUpperCase())
+      return ''
     },
 
     recordAcceptance: async (pid, input) => {

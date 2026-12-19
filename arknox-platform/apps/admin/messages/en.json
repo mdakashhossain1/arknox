@@ -994,7 +994,7 @@
   "quote_issue_description": "It gets a number and this version can no longer change. No email is sent.",
   "quote_duplicate": "Duplicate",
   "quote_duplicated": "A draft copy was created.",
-  "quote_pdf_unavailable": "No PDF yet. The server will build it once it is connected.",
+  "quote_pdf_unavailable": "This quotation has no PDF yet. Issue it first.",
   "quote_basics": "Basics",
   "quote_language": "Document language",
   "quote_language_hint": "Hindi and Arabic come after a sample PDF is checked.",
@@ -1264,5 +1264,10 @@
   "rate_holds_decided": "Recently decided exchange rates",
   "rate_hold_change_from": "{change} from {rate}, the rate about a day old",
   "rate_holds_show_all": "Show all",
-  "rate_credit": "Rates By Exchange Rate API"
+  "rate_credit": "Rates By Exchange Rate API",
+  "error_incomplete": "The quotation is missing details it needs before it can be issued, such as the client's address or email, or your company details.",
+  "error_unsupported_characters": "Some characters cannot be printed in the PDF. Remove symbols or emoji and try again.",
+  "error_not_available": "This is not available yet.",
+  "quote_issued_done": "Quotation issued",
+  "quote_link_unavailable": "View links are not available yet."
 }

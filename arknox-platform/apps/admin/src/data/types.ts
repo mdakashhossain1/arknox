@@ -229,6 +229,9 @@ export const errorCodes = [
   'idempotency_mismatch',
   'already_reversed',
   'already_decided',
+  'incomplete',
+  'unsupported_characters',
+  'not_available',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 

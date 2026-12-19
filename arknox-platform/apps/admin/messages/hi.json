@@ -994,7 +994,7 @@
   "quote_issue_description": "इसे नंबर मिलेगा और यह संस्करण फिर नहीं बदलेगा। कोई ईमेल नहीं जाएगा।",
   "quote_duplicate": "नकल बनाएँ",
   "quote_duplicated": "ड्राफ़्ट नकल बन गई।",
-  "quote_pdf_unavailable": "अभी PDF नहीं है। सर्वर जुड़ने पर वही बनाएगा।",
+  "quote_pdf_unavailable": "इस कोटेशन का अभी PDF नहीं है। पहले इसे जारी करें।",
   "quote_basics": "मुख्य जानकारी",
   "quote_language": "दस्तावेज़ की भाषा",
   "quote_language_hint": "नमूना PDF जाँचने के बाद हिंदी और अरबी आएँगी।",
@@ -1264,5 +1264,10 @@
   "rate_holds_decided": "विनिमय दरों पर हाल के फ़ैसले",
   "rate_hold_change_from": "{change}, लगभग एक दिन पुरानी दर {rate} से",
   "rate_holds_show_all": "सभी दिखाएँ",
-  "rate_credit": "दरें Exchange Rate API द्वारा"
+  "rate_credit": "दरें Exchange Rate API द्वारा",
+  "error_incomplete": "कोटेशन जारी करने से पहले कुछ जानकारी चाहिए, जैसे क्लाइंट का पता या ईमेल, या आपकी कंपनी की जानकारी।",
+  "error_unsupported_characters": "कुछ अक्षर PDF में नहीं छप सकते। चिह्न या इमोजी हटाकर फिर कोशिश करें।",
+  "error_not_available": "यह अभी उपलब्ध नहीं है।",
+  "quote_issued_done": "कोटेशन जारी हुआ",
+  "quote_link_unavailable": "देखने के लिंक अभी उपलब्ध नहीं हैं।"
 }

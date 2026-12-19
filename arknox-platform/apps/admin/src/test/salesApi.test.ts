@@ -45,3 +45,28 @@ test('bank changes carry the authenticator code', async () => {
   await salesApi.saveBankOnDocuments(false, '123456')
   expect(calls[0]).toMatchObject({ url: '/api/v1/admin/settings/bank-transfer', method: 'PATCH', body: { show: false, code: '123456' } })
 })
+
+test('a client page lists all of that client’s quotations', async () => {
+  const calls = serve(200, { items: [], total: 0, totalUnfiltered: 0, counts: {} })
+  await salesApi.quotations({ view: 'sent', search: ' Q-0001 ', page: 1, pageSize: 20 })
+  expect(calls[0]!.url).toBe('/api/v1/admin/quotations?view=sent&q=Q-0001&page=1&pageSize=20')
+  await salesApi.quotations({ view: 'draft', search: '', clientPid: 'c1', page: 1, pageSize: 20 })
+  expect(calls[1]!.url).toBe('/api/v1/admin/quotations?client=c1&page=1&pageSize=20')
+})
+
+test('a new quotation is created once and its draft is saved with the revision', async () => {
+  const document = { clientPid: 'c1' } as never
+  const calls = serve(200, { pid: 'q1' })
+  await salesApi.saveQuotation({ leadPid: 'l1', document })
+  expect(calls[0]).toMatchObject({ url: '/api/v1/admin/quotations', method: 'POST', body: { leadPid: 'l1', document } })
+  await salesApi.saveQuotation({ pid: 'q1', revision: 3, document })
+  expect(calls[1]).toMatchObject({ url: '/api/v1/admin/quotations/q1/draft', method: 'PUT', body: { revision: 3, document } })
+})
+
+test('PDF errors keep their reference and the API names map to the screens’ codes', async () => {
+  serve(500, { error: 'pdf_failed', errors: { reference: 'ref-1' } })
+  await expect(salesApi.issueQuotation('q1')).rejects.toEqual(new ApiError('build_failed', 'ref-1'))
+  serve(409, { error: 'over_total' })
+  await expect(salesApi.saveQuotation({ pid: 'q1', revision: 1, document: {} as never })).rejects.toEqual(new ApiError('over_schedule'))
+  await expect(salesApi.sendQuotation('q1', {} as never)).rejects.toEqual(new ApiError('not_available'))
+})

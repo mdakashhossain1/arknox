@@ -38,7 +38,7 @@ import { usePageTitle } from '../../usePageTitle'
 import { AcceptDialog } from './AcceptDialog'
 import { PreviewDialog } from './PreviewDialog'
 import { SendDialog } from './SendDialog'
-import { copyText, downloadUnavailable, Money, QuoteNumber, SalesOnly, useQuotationActions } from './shared'
+import { copyText, downloadPdf, Money, QuoteNumber, SalesOnly, useQuotationActions } from './shared'
 
 export function QuotationPage() {
   return (
@@ -145,7 +145,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
     })
 
   const share = () => {
-    if (!quote.link) return downloadUnavailable()
+    if (!quote.link) return void toastManager.add({ type: 'info', title: m.quote_link_unavailable() })
     if (!navigator.share) return void copyText(quote.link.url, m.quote_link_copied())
     void navigator.share({ title: name, url: quote.link.url }).catch(() => {})
   }
@@ -191,7 +191,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
             <Icon icon={ViewIcon} />
             {m.quote_preview_short()}
           </Button>
-          <Button variant="outline" className="max-md:hidden" onClick={downloadUnavailable}>
+          <Button variant="outline" className="max-md:hidden" onClick={() => downloadPdf(latest.pdfUrl)}>
             <Icon icon={Download01Icon} />
             {m.download()}
           </Button>
@@ -226,7 +226,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
                 <Icon icon={ViewIcon} />
                 {m.quote_preview_short()}
               </MenuItem>
-              <MenuItem className="md:hidden" onClick={downloadUnavailable}>
+              <MenuItem className="md:hidden" onClick={() => downloadPdf(latest.pdfUrl)}>
                 <Icon icon={Download01Icon} />
                 {m.download()}
               </MenuItem>
@@ -491,7 +491,7 @@ function Versions({ quote, onPreview }: { quote: Quotation; onPreview: () => voi
                   {m.quote_preview_short()}
                 </Button>
               )}
-              <Button size="sm" variant="ghost" aria-label={m.quote_download_version({ version: formatNumber(version.version) })} onClick={downloadUnavailable}>
+              <Button size="sm" variant="ghost" aria-label={m.quote_download_version({ version: formatNumber(version.version) })} onClick={() => downloadPdf(version.pdfUrl)}>
                 <Icon icon={Download01Icon} />
                 {m.download()}
               </Button>
