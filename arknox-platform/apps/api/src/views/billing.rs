@@ -114,8 +114,15 @@ fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse> {
         .collect()
 }
 
+/// The gateway that brought a deposit, read from its `source_key` (`razorpay:pay_X`).
+fn gateway_of(entry: &balance_entries::Model) -> Option<String> {
+    let (gateway, _) = entry.source_key.as_deref()?.split_once(':')?;
+    Some(gateway.to_owned())
+}
+
 fn balance_line(entry: balance_entries::Model) -> BalanceLineResponse {
     BalanceLineResponse {
+        method: gateway_of(&entry),
         pid: entry.pid.to_string(),
         at: timestamp(entry.created_at),
         kind: entry.kind,
@@ -123,7 +130,6 @@ fn balance_line(entry: balance_entries::Model) -> BalanceLineResponse {
         amount: entry.amount,
         after: entry.balance_after,
         subject: entry.subject,
-        method: None,
         reason: None,
         by: None,
     }
@@ -221,7 +227,10 @@ pub async fn wallet<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<
         entries: history
             .into_iter()
             .map(|entry| {
-                let method = entry.payment_id.and_then(|id| methods.get(&id).cloned());
+                let method = entry
+                    .payment_id
+                    .and_then(|id| methods.get(&id).cloned())
+                    .or_else(|| gateway_of(&entry));
                 BalanceLineResponse {
                     method,
                     ..balance_line(entry)

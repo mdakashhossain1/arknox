@@ -3,14 +3,23 @@ use sea_orm::TransactionTrait;
 use serde_json::json;
 
 use super::{
-    admin::{invalid_request, path_pid, Body},
+    admin::{invalid_request, path_pid, Body, IdempotencyKey},
     organizations::manageable,
 };
 use crate::{
-    billing,
-    dtos::billing::{AutoPay, ReadInput},
+    billing::{
+        self,
+        deposits::{self, NewOrder, RAZORPAY},
+    },
+    dtos::{
+        billing::{AutoPay, GatewayOrderInput, GatewayOrderResponse, ReadInput},
+        staff::timestamp,
+    },
     initializers::rate_limit::ClientAddress,
-    models::{organizations, users},
+    models::{gateway_orders, organizations, users},
+    razorpay,
+    settings::{Razorpay, Settings},
+    staff_access::not_found,
     views::billing as views,
 };
 
@@ -99,12 +108,99 @@ async fn read(
     format::json(json!({}))
 }
 
+/// Razorpay's settings, or `not_found` while it is turned off.
+fn razorpay_settings(ctx: &AppContext) -> Result<Razorpay> {
+    Settings::load(&ctx.config)?
+        .razorpay(&ctx.environment)
+        .cloned()
+        .ok_or_else(not_found)
+}
+
+fn order_response(order: &gateway_orders::Model, key_id: &str) -> GatewayOrderResponse {
+    GatewayOrderResponse {
+        pid: order.pid.to_string(),
+        gateway: order.gateway.clone(),
+        key_id: key_id.to_owned(),
+        order: order.gateway_order.clone(),
+        amount: order.amount,
+        currency: order.currency.clone(),
+        paid: order.paid_at.is_some(),
+        paid_at: order.paid_at.map(timestamp),
+    }
+}
+
+/// Opens an order at the gateway for money to add to the balance. Nothing is credited
+/// here; the gateway's webhook does that.
+#[debug_handler]
+async fn open_order(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+    IdempotencyKey(key): IdempotencyKey,
+    Body(input): Body<GatewayOrderInput>,
+) -> Result<Response> {
+    let settings = razorpay_settings(&ctx)?;
+    let organization = organization(&ctx, &pid, &user).await?;
+    if input.gateway != RAZORPAY {
+        return Err(invalid_request());
+    }
+    if !settings.takes(&input.currency) {
+        return Err(billing::invalid("invalid_currency"));
+    }
+    if !settings
+        .amounts(&input.currency)
+        .is_some_and(|amounts| amounts.contains(&input.amount))
+    {
+        return Err(billing::invalid("invalid_amount"));
+    }
+    let new = NewOrder {
+        organization_id: organization.id,
+        by_pid: user.pid,
+        gateway: RAZORPAY,
+        amount: input.amount,
+        currency: &input.currency,
+        key,
+    };
+    if let Some(order) = deposits::repeated(&ctx.db, &new).await? {
+        return format::json(order_response(&order, &settings.key_id));
+    }
+    let order_pid = Uuid::new_v4();
+    // The gateway is called outside any transaction, so no lock waits on the network.
+    let opened =
+        razorpay::create_order(&settings, new.amount, new.currency, &order_pid.to_string()).await?;
+    let txn = ctx.db.begin().await?;
+    let order = deposits::keep_order(&txn, &new, order_pid, &opened.id).await?;
+    txn.commit().await?;
+    format::json(order_response(&order, &settings.key_id))
+}
+
+/// Whether the gateway has confirmed an order's payment yet. Readable also after the
+/// gateway is turned off, so a paid order never disappears.
+#[debug_handler]
+async fn order_status(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path((pid, order)): Path<(String, String)>,
+) -> Result<Response> {
+    let key_id = Settings::load(&ctx.config)?
+        .razorpay(&ctx.environment)
+        .map(|settings| settings.key_id.clone())
+        .unwrap_or_default();
+    let organization = organization(&ctx, &pid, &user).await?;
+    let order =
+        gateway_orders::Model::find_in_organization(&ctx.db, organization.id, path_pid(&order)?)
+            .await?
+            .ok_or_else(not_found)?;
+    format::json(order_response(&order, &key_id))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
         .add("/{pid}/projects", get(projects))
         .add("/{pid}/balance", get(balance))
         .add("/{pid}/notifications", get(notifications))
+        .add("/{pid}/balance/gateway-orders/{order}", get(order_status))
 }
 
 pub fn guarded_routes() -> Routes {
@@ -112,4 +208,5 @@ pub fn guarded_routes() -> Routes {
         .prefix("/api/v1/organizations")
         .add("/{pid}/balance/auto-pay", put(auto_pay))
         .add("/{pid}/notifications/read", post(read))
+        .add("/{pid}/balance/gateway-orders", post(open_order))
 }

@@ -486,3 +486,32 @@ pub struct TaxInput {
 pub struct ReadInput {
     pub pids: Vec<String>,
 }
+
+/// A client's request to add money through a gateway.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayOrderInput {
+    pub gateway: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+}
+
+/// An order opened at a gateway. `keyId` and `order` are what the gateway's checkout
+/// needs; the money is credited only when the gateway confirms the payment to the
+/// server, and `paid` turns true then.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayOrderResponse {
+    pub pid: String,
+    pub gateway: String,
+    pub key_id: String,
+    pub order: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    pub paid: bool,
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid_at: Option<String>,
+}

@@ -767,6 +767,8 @@
   "action_lead_file_changed": "लीड की फ़ाइलें बदलीं",
   "action_auto_pay_changed": "ऑटो-पे बदला",
   "action_balance_deducted": "बैलेंस से चुकाया",
+  "action_balance_deposited": "बैलेंस में पैसे जोड़े गए",
+  "action_gateway_payment_uncredited": "गेटवे का भुगतान बैलेंस में नहीं जुड़ा",
   "permission_adjust_balance": "क्लाइंट बैलेंस रिफ़ंड या समायोजित करना",
   "column_description": "विवरण",
   "balance_extra_hint": "{amount} अतिरिक्त क्लाइंट के बैलेंस में जाएगा।",

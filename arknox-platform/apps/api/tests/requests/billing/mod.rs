@@ -5,6 +5,7 @@ mod converted;
 mod panel;
 mod payments;
 mod projects;
+mod razorpay;
 mod reversal;
 mod review;
 pub mod support;

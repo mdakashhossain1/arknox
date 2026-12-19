@@ -3,6 +3,7 @@
 //! The lock order is: the staff row (staff routes), the billing profile of the
 //! organization, then project, instalment and ledger rows.
 
+pub mod deposits;
 pub mod payments;
 pub mod projects;
 
@@ -75,6 +76,8 @@ pub struct Posting<'a> {
     pub reason: Option<String>,
     pub actor: Option<&'a staff::Model>,
     pub request_key: Option<Uuid>,
+    /// The gateway payment that brought the money, such as `razorpay:pay_X`; unique.
+    pub source_key: Option<String>,
 }
 
 /// The only writer of the ledger.
@@ -127,6 +130,7 @@ pub async fn post(
             .actor
             .map_or_else(String::new, |person| person.name.clone())),
         request_key: Set(posting.request_key),
+        source_key: Set(posting.source_key),
         ..Default::default()
     }
     .insert(txn)
@@ -400,6 +404,7 @@ impl Deduction<'_> {
                 reason: None,
                 actor: None,
                 request_key: None,
+                source_key: None,
             },
         )
         .await?;
@@ -477,6 +482,7 @@ pub async fn change_balance(
             reason: Some(change.reason.to_owned()),
             actor: actor.staff,
             request_key: Some(key),
+            source_key: None,
         },
     )
     .await?;

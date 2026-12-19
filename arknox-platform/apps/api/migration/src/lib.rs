@@ -12,6 +12,7 @@ mod m20261219_000001_jobs;
 mod m20261219_000001_sales_core;
 mod m20261219_000002_sales;
 mod m20261219_000010_email;
+mod m20261219_000020_gateway_orders;
 
 pub struct Migrator;
 
@@ -30,6 +31,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261219_000001_sales_core::Migration),
             Box::new(m20261219_000002_sales::Migration),
             Box::new(m20261219_000010_email::Migration),
+            Box::new(m20261219_000020_gateway_orders::Migration),
             // inject-above (do not remove this comment)
         ]
     }

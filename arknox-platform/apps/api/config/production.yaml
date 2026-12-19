@@ -144,6 +144,16 @@ settings:
       api_url: "<%= get_env(name="API_URL", default="") %>"
   # Daily exchange rates (ExchangeRate-API open access, free, no key). Empty: none.
   exchange_rate_url: "<%= get_env(name="EXCHANGE_RATE_URL", default="https://open.er-api.com/v6/latest/USD") %>"
+  # Razorpay, the first payment gateway. Off unless RAZORPAY_ENABLED=true; only test keys
+  # (rzp_test_) are taken unless RAZORPAY_ALLOW_LIVE=true. See docs/specs/payments-razorpay.md.
+  razorpay:
+    enabled: <%= get_env(name="RAZORPAY_ENABLED", default="false") %>
+    key_id: "<%= get_env(name="RAZORPAY_KEY_ID", default="") %>"
+    key_secret: "<%= get_env(name="RAZORPAY_KEY_SECRET", default="") %>"
+    webhook_secret: "<%= get_env(name="RAZORPAY_WEBHOOK_SECRET", default="") %>"
+    allow_live: <%= get_env(name="RAZORPAY_ALLOW_LIVE", default="false") %>
+    currencies: "<%= get_env(name="RAZORPAY_CURRENCIES", default="") %>"
+    max_amount: <%= get_env(name="RAZORPAY_MAX_AMOUNT", default="50000000") %>
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

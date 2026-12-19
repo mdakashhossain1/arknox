@@ -1,0 +1,198 @@
+//! Money a client adds to their balance through a payment gateway.
+//!
+//! Opening an order changes no money. The gateway's signed webhook credits the balance,
+//! once per gateway payment, as a ledger `deposit`; auto-pay then pays what is due.
+
+use chrono::Utc;
+use loco_rs::prelude::*;
+use sea_orm::{ActiveValue::Set, DatabaseTransaction};
+use uuid::Uuid;
+
+use super::{conflict, post, with_balances, Actor, Posting};
+use crate::{
+    models::{audit_logs, billing_profiles, gateway_orders},
+    razorpay::Captured,
+};
+
+pub const RAZORPAY: &str = "razorpay";
+
+/// An order to open: who asks, how much, and the request's idempotency key.
+#[derive(Clone, Copy)]
+pub struct NewOrder<'a> {
+    pub organization_id: i64,
+    pub by_pid: Uuid,
+    pub gateway: &'a str,
+    pub amount: i64,
+    pub currency: &'a str,
+    pub key: Uuid,
+}
+
+impl NewOrder<'_> {
+    fn same_as(&self, order: &gateway_orders::Model) -> bool {
+        order.organization_id == self.organization_id
+            && order.gateway == self.gateway
+            && order.amount == self.amount
+            && order.currency == self.currency
+    }
+}
+
+/// The order already opened for this request's key, if any. Checked before the gateway
+/// is called, so a repeated request opens nothing new.
+///
+/// # Errors
+///
+/// `idempotency_mismatch` when the key was used for another order.
+pub async fn repeated<C: ConnectionTrait>(
+    db: &C,
+    new: &NewOrder<'_>,
+) -> Result<Option<gateway_orders::Model>> {
+    match gateway_orders::Model::find_by_request_key(db, new.key).await? {
+        Some(order) if new.same_as(&order) => Ok(Some(order)),
+        Some(_) => Err(conflict("idempotency_mismatch")),
+        None => Ok(None),
+    }
+}
+
+/// Keeps an order the gateway opened as `gateway_order`. When the same request was kept
+/// meanwhile, that one is answered and this gateway order is left unused (an unpaid
+/// order expires at the gateway).
+///
+/// # Errors
+///
+/// `idempotency_mismatch`, or on a database error.
+pub async fn keep_order(
+    txn: &DatabaseTransaction,
+    new: &NewOrder<'_>,
+    pid: Uuid,
+    gateway_order: &str,
+) -> Result<gateway_orders::Model> {
+    billing_profiles::Model::lock(txn, new.organization_id).await?;
+    if let Some(order) = repeated(txn, new).await? {
+        return Ok(order);
+    }
+    Ok(gateway_orders::ActiveModel {
+        pid: Set(pid),
+        organization_id: Set(new.organization_id),
+        gateway: Set(new.gateway.to_owned()),
+        gateway_order: Set(gateway_order.to_owned()),
+        currency: Set(new.currency.to_owned()),
+        amount: Set(new.amount),
+        request_key: Set(new.key),
+        by_pid: Set(new.by_pid),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?)
+}
+
+/// What a captured payment came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Credit {
+    /// The balance was credited.
+    Credited,
+    /// This payment was credited before; nothing changed.
+    Repeated,
+    /// No order of ours has this id; nothing changed.
+    UnknownOrder,
+    /// The amount or currency differs from the order; nothing was credited.
+    Mismatch,
+    /// The order was already paid by another payment; nothing was credited.
+    SecondPayment,
+}
+
+/// Credits a captured gateway payment to the balance of the order's organization, once.
+///
+/// Safe to repeat and to run twice at once: the organization's money lock and the order
+/// row lock let one through, and the ledger's unique `source_key` backs that up. Auto-pay
+/// is not run here: the caller commits the credit first and then calls `settle` on its
+/// own, so a failing bill can never undo money the client has paid.
+///
+/// A payment that cannot be credited (`Mismatch`, `SecondPayment`) is written to the
+/// audit log once, as `gateway_payment_uncredited`, so staff can refund or credit it.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn credit(
+    txn: &DatabaseTransaction,
+    gateway: &str,
+    payment: &Captured,
+) -> Result<Credit> {
+    let Some(order) =
+        gateway_orders::Model::find_by_gateway_order(txn, gateway, &payment.order, false).await?
+    else {
+        return Ok(Credit::UnknownOrder);
+    };
+    // Money lock first, then the order, as every money command does.
+    billing_profiles::Model::lock(txn, order.organization_id).await?;
+    let order = gateway_orders::Model::find_by_gateway_order(txn, gateway, &payment.order, true)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    if order.paid_at.is_some() {
+        if order.gateway_payment.as_deref() == Some(payment.payment.as_str()) {
+            return Ok(Credit::Repeated);
+        }
+        uncredited(txn, gateway, &order, payment, "second payment").await?;
+        return Ok(Credit::SecondPayment);
+    }
+    if order.amount != payment.amount || order.currency != payment.currency {
+        uncredited(txn, gateway, &order, payment, "amount differs").await?;
+        return Ok(Credit::Mismatch);
+    }
+    let entry = post(
+        txn,
+        Posting {
+            organization_id: order.organization_id,
+            currency: &order.currency,
+            kind: "deposit",
+            amount: order.amount,
+            payment: None,
+            subject: None,
+            reason: None,
+            actor: None,
+            request_key: None,
+            source_key: Some(format!("{gateway}:{}", payment.payment)),
+        },
+    )
+    .await?;
+    let mut row = order.clone().into_active_model();
+    row.paid_at = Set(Some(Utc::now().into()));
+    row.gateway_payment = Set(Some(payment.payment.clone()));
+    row.balance_entry_id = Set(Some(entry.id));
+    row.update(txn).await?;
+
+    let mut event = Actor::default().event("balance_deposited", Some(order.organization_id));
+    event.amount = Some(order.amount);
+    event.currency = Some(order.currency.clone());
+    event.target = Some(format!("{gateway} {}", payment.payment));
+    with_balances(&mut event, &entry);
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(Credit::Credited)
+}
+
+/// Records money the gateway took that the balance does not show, once per payment.
+async fn uncredited(
+    txn: &DatabaseTransaction,
+    gateway: &str,
+    order: &gateway_orders::Model,
+    payment: &Captured,
+    why: &str,
+) -> Result<()> {
+    let target = format!(
+        "{gateway} {} for order {}; {why}",
+        payment.payment, order.gateway_order
+    );
+    let action = "gateway_payment_uncredited";
+    if audit_logs::Model::exists(txn, action, &target).await? {
+        return Ok(());
+    }
+    let mut event = Actor::default().event(action, Some(order.organization_id));
+    // The currency is only stored when it is one we know; the target names the payment.
+    if crate::money::minor_digits(&payment.currency).is_some() {
+        event.amount = Some(payment.amount);
+        event.currency = Some(payment.currency.clone());
+    }
+    event.target = Some(target);
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(())
+}
