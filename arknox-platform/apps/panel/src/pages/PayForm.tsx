@@ -20,9 +20,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { formatMoney, formatPercent } from '../format'
 import { m } from '../paraglide/messages'
 import { offeredGateways } from '../projects/gateways'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import { taxOn } from '../projects/totals'
-import type { PaymentMethod } from '../projects/types'
+import type { BankAccount, PaymentMethod } from '../projects/types'
 import { useSource } from '../projects/useSource'
 import { usePanel } from '../shell/panel'
 import { option } from './AmountChoice'
@@ -77,16 +77,19 @@ type Props = {
   fixedTax?: number
   onTransfer: (amount: number, reference: string) => Promise<void>
   onSubmitted: () => void
+  /** Where the bank details come from; hosting still passes its sample account. */
+  bankAccount?: (orgPid: string) => Promise<BankAccount>
 }
 
 export function PayForm(props: Props) {
   const { title, amount, terms, choice, currencyNote, source, fixedTax, untaxed, onTransfer, onSubmitted } = props
+  const { bankAccount = projectsSource.bankAccount } = props
   const { dueAmount = 0, description = m.pay_due_amount({ amount: formatMoney(dueAmount, terms.currency) }) } = props
   const { current } = usePanel()
   const { currency, taxBasisPoints } = terms
-  const bank = useSource(current?.pid, projectsSource.bankAccount)
+  const bank = useSource(current?.pid, bankAccount)
   const methods: PaymentMethod[] = offeredGateways(terms.gateways, terms)
-  if (bank.data?.on !== false) methods.push('bankTransfer')
+  if (bank.data?.on !== false) methods.push('bank_transfer')
   const [chosen, setMethod] = useState(methods[0])
   const method = methods.includes(chosen) ? chosen : methods[0]
   const [reference, setReference] = useState('')
@@ -97,7 +100,7 @@ export function PayForm(props: Props) {
   const tax = amount === undefined ? undefined : (fixedTax ?? taxOn(amount, taxBasisPoints))
   const due = amount === undefined ? undefined : amount + tax!
   const money = (value: number | undefined) => (value === undefined ? '—' : formatMoney(value, currency))
-  const byTransfer = method === 'bankTransfer'
+  const byTransfer = method === 'bank_transfer'
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -166,7 +169,7 @@ export function PayForm(props: Props) {
                 <label key={value} className={option}>
                   <Radio value={value} />
                   <MethodName method={value} />
-                  {index === 0 && value !== 'bankTransfer' && (
+                  {index === 0 && value !== 'bank_transfer' && (
                     <Badge variant="info" className="ms-auto">
                       {m.pay_suggested()}
                     </Badge>

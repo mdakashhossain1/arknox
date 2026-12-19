@@ -6,19 +6,13 @@ import { formatMoney, formatMonth } from '../format'
 import { lastGraceDay, months, toLocal } from '../hosting/months'
 import { hostingSource } from '../hosting/sample'
 import { m } from '../paraglide/messages'
+import { serve } from './billing'
 
 const shop = '4b8e1f02-6a3d-4c59-9e71-2d5f8a0c3b11'
 const archive = 'd1f6b3c8-5a27-4e90-8b4c-0e9a2d7f1c33'
 
 function open(path: string, role = 'owner') {
-  vi.stubGlobal('fetch', async (url: string) => {
-    const body = url.endsWith('/auth/current')
-      ? { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true }
-      : url.endsWith('/organizations')
-        ? [{ pid: 'o1', name: 'Asha Studio', role }]
-        : []
-    return new Response(JSON.stringify(body), { status: 200 })
-  })
+  serve(role)
   window.history.pushState(null, '', path)
   const user = userEvent.setup()
   render(<App />)

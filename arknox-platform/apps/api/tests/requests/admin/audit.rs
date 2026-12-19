@@ -267,7 +267,7 @@ fn every_action_the_admin_app_knows_has_a_stored_name() {
         .collect();
     assert!(names.len() > 30);
     for name in names {
-        assert!(audit_logs::contract_name(name).is_some(), "{name}");
+        assert!(audit_logs::is_contract_name(name), "{name}");
     }
     for (stored, contract) in [
         ("auth.login", "sign_in"),
@@ -276,4 +276,9 @@ fn every_action_the_admin_app_knows_has_a_stored_name() {
     ] {
         assert_eq!(audit_logs::contract_name(stored), Some(contract));
     }
+    assert_eq!(
+        audit_logs::contract_name("billing.auto_pay_changed"),
+        Some("auto_pay_changed")
+    );
+    assert!(!audit_logs::is_contract_name("billing.auto_pay_changed"));
 }

@@ -1,6 +1,6 @@
 import { useId, useState, type RefObject } from 'react'
 import { Input } from '@/components/ui/input'
-import { balanceSource } from '../balance/sample'
+import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
@@ -10,6 +10,7 @@ import { PayForm, PayShell } from './PayForm'
 type Props = {
   open: boolean
   wallet: Wallet
+  currency: string
   suggested: number | undefined
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
@@ -24,11 +25,10 @@ export function AddMoney({ open, focusAfterSubmit, onSubmitted, onClose, ...form
   )
 }
 
-type FormProps = Pick<Props, 'wallet' | 'suggested' | 'onSubmitted'>
+type FormProps = Pick<Props, 'wallet' | 'currency' | 'suggested' | 'onSubmitted'>
 
-function AddMoneyForm({ wallet, suggested, onSubmitted }: FormProps) {
+function AddMoneyForm({ wallet, currency, suggested, onSubmitted }: FormProps) {
   const { current } = usePanel()
-  const { currency } = wallet
   const scale = 10 ** currencyDigits(currency)
   const [typed, setTyped] = useState(suggested ? String(Math.ceil(suggested / scale)) : '')
   const id = useId()
@@ -40,7 +40,7 @@ function AddMoneyForm({ wallet, suggested, onSubmitted }: FormProps) {
       title={m.balance_add()}
       description={m.balance_rules()}
       amount={amount}
-      terms={{ ...wallet, taxBasisPoints: 0 }}
+      terms={{ ...wallet, currency, taxBasisPoints: 0 }}
       untaxed
       choice={
         <div className="flex flex-col gap-1.5">

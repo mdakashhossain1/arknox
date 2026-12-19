@@ -1,6 +1,6 @@
 import type { Part } from './split'
 
-export type ProjectStatus = 'ongoing' | 'onHold' | 'completed'
+export type ProjectStatus = 'ongoing' | 'on_hold' | 'completed'
 
 export type PaymentMethod = string
 
@@ -15,16 +15,20 @@ export type TransferRequest = { amount: number; reference: string; instalmentPid
 
 export type Transfer = { pid: string; amount: number; reference: string; parts: Part[] }
 
+/** `covered` is the part paid so far, before tax, however it was paid. */
 export type Instalment = {
   pid: string
   title: string
   amount: number
-  dueOn: string
+  dueOn?: string
+  covered: number
+  /** Kept from auto-pay after a payment was reversed, until it is paid or staff release it. */
+  held: boolean
   paid?: Payment
   fromBalance?: { amount: number; charged: number }
 }
 
-export type AmountChange = { pid: string; at: string; delta: number; reason: string; by: string }
+export type AmountChange = { pid: string; at: string; delta: number; reason: string }
 
 export type Project = {
   pid: string
@@ -51,6 +55,7 @@ export type ProjectNotification = {
 } & (
   | { kind: 'amountChanged'; from: number; to: number }
   | { kind: 'paymentReceived'; amount: number; method: PaymentMethod }
+  | { kind: 'paymentReversed'; amount: number }
   | { kind: 'paymentDue'; amount: number; dueOn: string }
 )
 

@@ -4,23 +4,27 @@ const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + amo
 
 export const today = () => new Date().toLocaleDateString('en-CA')
 
-export const isOverdue = (instalment: Instalment) => !instalment.paid && instalment.dueOn < today()
+export const isOverdue = (instalment: Instalment) => !instalment.paid && !!instalment.dueOn && instalment.dueOn < today()
+
+/** Undated instalments sort last. */
+const byDue = (a: Instalment, b: Instalment) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999')
 
 export const taxOn = (amount: number, basisPoints: number) => Math.round((amount * basisPoints) / 10_000)
 
 export function totals({ initialAmount, changes, instalments, transfers }: Project) {
   const total = initialAmount + sum(changes.map((change) => change.delta))
-  const unpaid = instalments.filter((item) => !item.paid).sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+  const unpaid = instalments.filter((item) => !item.paid).sort(byDue)
   const settled = instalments.filter((item) => item.paid).sort((a, b) => a.paid!.at.localeCompare(b.paid!.at))
-  const paid = sum(settled.map((item) => item.amount)) + sum(unpaid.map((item) => item.fromBalance?.amount ?? 0))
+  // Covered counts every part paid, by any method, before tax.
+  const paid = sum(instalments.map((item) => item.covered))
   const waiting = sum(transfers.map((transfer) => transfer.amount))
   const parts = transfers.flatMap((transfer) => transfer.parts)
-  const dues = unpaid.map(({ pid, title, dueOn, amount, fromBalance }) => ({
+  const dues = unpaid.map(({ pid, title, dueOn, amount, covered, held }) => ({
     pid,
     title,
     dueOn,
-    open:
-      amount - (fromBalance?.amount ?? 0) - sum(parts.filter((part) => part.instalmentPid === pid).map((part) => part.amount)),
+    held,
+    open: amount - covered - sum(parts.filter((part) => part.instalmentPid === pid).map((part) => part.amount)),
   }))
 
   return {
@@ -30,7 +34,7 @@ export function totals({ initialAmount, changes, instalments, transfers }: Proje
     waiting,
     payable: total - paid - waiting,
     dues,
-    overdue: sum(unpaid.filter(isOverdue).map((item) => item.amount - (item.fromBalance?.amount ?? 0))),
+    overdue: sum(unpaid.filter(isOverdue).map((item) => item.amount - item.covered)),
     unscheduled: total - sum(instalments.map((item) => item.amount)),
     next: unpaid[0],
     ordered: [...settled, ...unpaid],

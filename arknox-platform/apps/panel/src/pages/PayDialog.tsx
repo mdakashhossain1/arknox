@@ -1,7 +1,7 @@
 import { useId, useState, type RefObject } from 'react'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import { splitPayment, type Part } from '../projects/split'
 import { taxOn, totals } from '../projects/totals'
 import type { Instalment, Project } from '../projects/types'

@@ -740,7 +740,8 @@ export function salesApi(context: Context): SalesApi {
         }))
         .filter((item) => item.amount > 0)
       ensureProjectClient(quote.clientPid)
-      const projectPid = await projects.createProject({
+      const projectPid = await projects.createProject(
+        {
         client: { pid: quote.clientPid },
         name: input.projectName.trim(),
         currency: document.currency,
@@ -748,7 +749,9 @@ export function salesApi(context: Context): SalesApi {
         instalments,
         taxRate: version.totals.taxable ? Math.round((version.totals.tax * 10_000) / version.totals.taxable) : 0,
         quotation: { pid: quote.pid, number: quote.number! },
-      })
+        },
+        crypto.randomUUID(),
+      )
       quote.acceptance = {
         at: input.date,
         version: version.version,

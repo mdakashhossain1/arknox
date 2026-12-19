@@ -33,3 +33,5 @@ export const formatMonth = ({ year, month }: { year: number; month: number }) =>
 
 export const formatPercent = (ratio: number) =>
   new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 2 }).format(ratio)
+
+export const formatList = (items: string[]) => new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(items)

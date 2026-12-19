@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/command'
 import { m } from '../paraglide/messages'
 import { hostingSource } from '../hosting/sample'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
 import { setTheme, themeLabel, themes } from '../theme'
 import { canManage, managedPid, usePanel } from './panel'
@@ -98,7 +98,7 @@ function Results({ onDone }: { onDone: () => void }) {
       })),
     },
     {
-      value: m.find_projects_sample(),
+      value: m.find_projects(),
       items: (projects.data ?? []).map((project) => ({
         value: project.pid,
         label: project.name,

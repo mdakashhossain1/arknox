@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { CodeInput } from '../../components/CodeInput'
 import { CurrencyField } from '../../components/CurrencyField'
 import { DateField } from '../../components/DateField'
 import { Column, FormDialog } from '../../components/FormDialog'
@@ -10,7 +11,7 @@ import { MethodName } from '../../components/MethodName'
 import { MoneyField } from '../../components/MoneyField'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
-import { api, recordableMethods, type Payment, type PaymentMethod, type Project } from '../../data'
+import { api, recordableMethods, referencedMethods, type Payment, type PaymentMethod, type Project } from '../../data'
 import { ledger, minorUnits, taxOf, today, type InstalmentLine } from '../../data/projectMath'
 import { formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
 import { m } from '../../paraglide/messages'
@@ -59,11 +60,16 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
   const [foreign, setForeign] = useState(false)
   const [chargedCurrency, setChargedCurrency] = useState(project.currency === 'USD' ? 'EUR' : 'USD')
   const [charged, setCharged] = useState<number | null>(null)
+  const [code, setCode] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
   const chosen = open.find((item) => item.pid === target)
   const money = (value: number) => formatMoney(value, project.currency)
   const tax = taxOf(amount ?? 0, project.taxRate)
   const owed = chosen ? chosen.remaining : books.unscheduled
   const extra = (amount ?? 0) + tax - owed - taxOf(owed, project.taxRate)
+  // Money beyond what is owed goes to the client's balance, which needs the staff member's code.
+  const credits = (amount ?? 0) > owed
+  const needsReference = referencedMethods.includes(method)
 
   return (
     <FormDialog
@@ -72,18 +78,23 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
       description={m.payment_record_hint()}
       submitLabel={m.payment_record()}
       done={m.payment_recorded()}
-      blocked={!amount || !date || (foreign && !charged)}
+      blocked={!amount || !date || (foreign && !charged) || (needsReference && !reference.trim()) || (credits && code.length < 6)}
       onClose={onClose}
       onSubmit={async () => {
-        await api.recordPayment(project.pid, {
-          amount: amount!,
-          date: date!,
-          method,
-          reference: reference.trim(),
-          instalmentPid: chosen?.pid,
-          title: m.payment_unscheduled(),
-          charged: foreign ? { amount: charged!, currency: chargedCurrency } : undefined,
-        })
+        await api.recordPayment(
+          project.pid,
+          {
+            amount: amount!,
+            date: date!,
+            method,
+            reference: reference.trim() || undefined,
+            instalmentPid: chosen?.pid,
+            title: m.payment_unscheduled(),
+            charged: foreign ? { amount: charged!, currency: chargedCurrency } : undefined,
+            code: credits ? code : undefined,
+          },
+          key,
+        )
         onDone()
       }}
     >
@@ -145,7 +156,22 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
             items={recordableMethods.map((value) => ({ value, label: <MethodName method={value} /> }))}
           />
         </div>
-        <TextField name="reference" label={m.payment_reference()} autoComplete="off" dir="ltr" value={reference} onValueChange={setReference} />
+        <TextField
+          name="reference"
+          label={m.payment_reference()}
+          autoComplete="off"
+          dir="ltr"
+          required={needsReference}
+          hint={m.payment_reference_hint()}
+          value={reference}
+          onValueChange={setReference}
+        />
+        {credits && (
+          <div className="flex flex-col gap-2">
+            <p className="text-muted-foreground text-sm">{m.payment_code_hint({ amount: money(Math.max(0, extra)) })}</p>
+            <CodeInput label={m.your_code()} value={code} onChange={setCode} />
+          </div>
+        )}
       </Column>
     </FormDialog>
   )
@@ -156,6 +182,7 @@ function EditInstalment({ project, line, onClose, onDone }: Props & { line?: Ins
   const [title, setTitle] = useState(line?.title ?? '')
   const [amount, setAmount] = useState<number | null>(line?.amount ?? unscheduled)
   const [due, setDue] = useState(line?.due)
+  const [key] = useState(() => crypto.randomUUID())
   const max = unscheduled + (line?.amount ?? 0)
   const error = !amount ? undefined : amount > max ? m.error_over_unscheduled() : amount < (line?.paid ?? 0) ? m.error_below_paid() : undefined
 
@@ -167,7 +194,7 @@ function EditInstalment({ project, line, onClose, onDone }: Props & { line?: Ins
       blocked={!amount || !!error}
       onClose={onClose}
       onSubmit={async () => {
-        await api.saveInstalment(project.pid, { pid: line?.pid, title: title.trim(), amount: amount!, due })
+        await api.saveInstalment(project.pid, { pid: line?.pid, title: title.trim(), amount: amount!, due }, key)
         onDone()
       }}
     >
@@ -190,6 +217,7 @@ function SplitInstalment({ project, line, onClose, onDone }: Props & { line: Ins
   const [title, setTitle] = useState<string>(m.instalment_split_title({ title: line.title }))
   const [amount, setAmount] = useState<number | null>(Math.floor(line.remaining / 2))
   const [due, setDue] = useState<string>()
+  const [key] = useState(() => crypto.randomUUID())
   const money = (value: number) => formatMoney(value, project.currency)
   const left = line.amount - (amount ?? 0)
   const error = !amount ? undefined : left <= 0 || left < line.paid ? m.error_split_too_large() : undefined
@@ -203,7 +231,7 @@ function SplitInstalment({ project, line, onClose, onDone }: Props & { line: Ins
       blocked={!amount || !!error}
       onClose={onClose}
       onSubmit={async () => {
-        await api.splitInstalment(project.pid, line.pid, { title: title.trim(), amount: amount!, due })
+        await api.splitInstalment(project.pid, line.pid, { title: title.trim(), amount: amount!, due }, key)
         onDone()
       }}
     >
@@ -257,6 +285,9 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
               [m.column_date(), formatDueDate(payment.date)],
               [m.payment_method(), <MethodName key="method" method={payment.method} />],
               ...(payment.reference ? ([[m.payment_reference(), payment.reference]] as [string, string][]) : []),
+              ...(payment.reverses ? ([[m.column_receipt(), m.payment_reversal_of({ number: payment.reverses })]] as [string, string][]) : []),
+              ...(payment.reversedBy ? ([[m.column_receipt(), m.payment_reversed_by({ number: payment.reversedBy })]] as [string, string][]) : []),
+              ...(payment.reason ? ([[m.reason_label(), payment.reason]] as [string, string][]) : []),
               [m.amount_before_tax(), money(payment.amount)],
               [m.tax_at({ rate: formatRate(payment.taxRate) }), money(payment.tax)],
               ...(payment.extra ? ([[m.balance_title(), formatMoney(payment.extra.amount, payment.extra.currency)]] as [string, string][]) : []),

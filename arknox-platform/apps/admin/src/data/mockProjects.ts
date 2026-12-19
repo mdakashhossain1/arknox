@@ -614,6 +614,12 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         context.book.settle(project.client.pid)
       }),
 
+    releaseInstalment: (pid, instalmentPid) =>
+      reply(() => {
+        const project = find(pid)
+        project.instalments = project.instalments.map((item) => (item.pid === instalmentPid ? { ...item, held: false } : item))
+      }),
+
     recordPayment: (pid, input) => reply(() => pay(find(pid), input)),
 
     remindInstalment: (pid, instalmentPid) =>

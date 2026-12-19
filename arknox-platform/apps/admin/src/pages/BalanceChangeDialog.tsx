@@ -22,6 +22,7 @@ export function BalanceChangeDialog({ clientPid, kind, balances, onClose, onDone
   const [amount, setAmount] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const [code, setCode] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
   const [codes] = useState(() => [...new Set([...supportedCurrencies, ...balances.map((item) => item.currency)])])
   const available = balances.find((item) => item.currency === currency)?.amount ?? 0
   const takes = refund || direction === 'deduct'
@@ -38,7 +39,7 @@ export function BalanceChangeDialog({ clientPid, kind, balances, onClose, onDone
       blocked={!amount || tooMuch || reason.trim().length < 3 || code.length < 6}
       onClose={onClose}
       onSubmit={async () => {
-        await api.changeBalance(clientPid, { kind, currency, amount: takes && !refund ? -amount! : amount!, reason: reason.trim(), code })
+        await api.changeBalance(clientPid, { kind, currency, amount: takes && !refund ? -amount! : amount!, reason: reason.trim(), code }, key)
         onDone()
       }}
     >

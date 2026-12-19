@@ -13,7 +13,7 @@ import { MethodName } from '../../components/MethodName'
 import { MoneyField } from '../../components/MoneyField'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
-import { api, recordableMethods, type Client, type PaymentMethod } from '../../data'
+import { api, recordableMethods, referencedMethods, type Client, type PaymentMethod } from '../../data'
 import { formatDueDate, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
@@ -46,6 +46,8 @@ export function NewProject({ onClose }: { onClose: () => void }) {
   const [withAdvance, setWithAdvance] = useState(false)
   const [advance, setAdvance] = useState<number | null>(null)
   const [method, setMethod] = useState<PaymentMethod>('bank_transfer')
+  const [reference, setReference] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
   const [withSplit, setWithSplit] = useState(false)
   const [count, setCount] = useState<number | null>(2)
   const [first, setFirst] = useState<string>()
@@ -54,6 +56,7 @@ export function NewProject({ onClose }: { onClose: () => void }) {
   const rest = (amount ?? 0) - paidNow
   const tooMuch = !!amount && rest < 0
   const parts = withSplit && count && rest >= count ? split(rest, count, first) : []
+  const needsReference = withAdvance && referencedMethods.includes(method)
 
   return (
     <FormDialog
@@ -62,17 +65,22 @@ export function NewProject({ onClose }: { onClose: () => void }) {
       description={m.project_new_hint()}
       submitLabel={m.project_create()}
       done={m.project_created()}
-      blocked={!amount || tooMuch || (withAdvance && !advance) || (withSplit && parts.length === 0)}
+      blocked={!amount || tooMuch || (withAdvance && !advance) || (needsReference && !reference.trim()) || (withSplit && parts.length === 0)}
       onClose={onClose}
       onSubmit={async () => {
-        const pid = await api.createProject({
-          client: adding ? added : { pid: client!.pid },
-          name: name.trim(),
-          currency,
-          amount: amount!,
-          advance: withAdvance ? { amount: advance!, method, title: m.instalment_advance() } : undefined,
-          instalments: withSplit ? parts : undefined,
-        })
+        const pid = await api.createProject(
+          {
+            client: adding ? added : { pid: client!.pid },
+            name: name.trim(),
+            currency,
+            amount: amount!,
+            advance: withAdvance
+              ? { amount: advance!, method, title: m.instalment_advance(), reference: reference.trim() || undefined }
+              : undefined,
+            instalments: withSplit ? parts : undefined,
+          },
+          key,
+        )
         void navigate(`/projects/${pid}`)
       }}
     >
@@ -124,6 +132,18 @@ export function NewProject({ onClose }: { onClose: () => void }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <MoneyField name="advance" label={m.instalment_advance()} currency={currency} value={advance} onValueChange={setAdvance} error={tooMuch ? m.error_over_pending() : undefined} />
             <SelectField name="method" label={m.payment_method()} value={method} onValueChange={setMethod} items={recordableMethods.map((value) => ({ value, label: <MethodName method={value} /> }))} />
+            <div className="sm:col-span-2">
+              <TextField
+                name="reference"
+                label={m.payment_reference()}
+                autoComplete="off"
+                dir="ltr"
+                required={needsReference}
+                hint={m.payment_reference_hint()}
+                value={reference}
+                onValueChange={setReference}
+              />
+            </div>
           </div>
         )}
         <Label className="flex items-center gap-2">

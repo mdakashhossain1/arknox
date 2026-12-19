@@ -11,26 +11,31 @@ import {
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { overdueBills } from '../balance/forecast'
-import { balanceSource } from '../balance/sample'
-import type { AutoPay, Wallet } from '../balance/types'
-import { formatMoney } from '../format'
-import { hostingSource } from '../hosting/sample'
+import { byCurrency, overdueBills } from '../balance/forecast'
+import { balanceSource } from '../balance/source'
+import type { AutoPay, Money, Wallet } from '../balance/types'
+import { formatList, formatMoney } from '../format'
 import type { Site } from '../hosting/types'
 import { m } from '../paraglide/messages'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import type { Project } from '../projects/types'
 import { usePanel } from '../shell/panel'
 
 type Props = { wallet: Wallet; sites: Site[]; projects: Project[]; onChange: () => void }
 
-type Ask = { kind: keyof AutoPay; now: number; left: number; changed?: boolean }
+type Ask = { kind: keyof AutoPay; now: Money[]; left: Money[]; changed?: boolean }
 
+const positive = (items: Money[]) => byCurrency(items).filter((item) => item.amount > 0)
+const same = (a: Money[], b: Money[]) => JSON.stringify(a) === JSON.stringify(b)
+const amounts = (items: Money[]) => formatList(items.map(({ amount, currency }) => formatMoney(amount, currency)))
+
+/** What the server will pay at once, per currency, and what stays owed. */
 function due(kind: keyof AutoPay, wallet: Wallet, sites: Site[], projects: Project[]) {
   const overdue = overdueBills(wallet, kind, sites, projects)
   if (!overdue.length) return undefined
-  const now = overdue.reduce((total, bill) => total + bill.covered, 0)
-  return { kind, now, left: overdue.reduce((total, bill) => total + bill.need, 0) - now }
+  const now = positive(overdue.map(({ covered, currency }) => ({ currency, amount: covered })))
+  const left = positive(overdue.map(({ need, covered, currency }) => ({ currency, amount: need - covered })))
+  return { kind, now, left }
 }
 
 export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
@@ -44,7 +49,6 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
     ['hosting', m.menu_hosting(), m.balance_auto_hosting()],
     ['projects', m.menu_projects(), m.balance_auto_projects()],
   ] as const
-  const money = (value: number) => formatMoney(value, wallet.currency)
 
   async function set(kind: keyof AutoPay, on: boolean) {
     setBusy(true)
@@ -72,13 +76,9 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
     setFailed(false)
     try {
       const orgPid = current!.pid
-      const [fresh, freshSites, freshProjects] = await Promise.all([
-        balanceSource.wallet(orgPid),
-        hostingSource.sites(orgPid),
-        projectsSource.projects(orgPid),
-      ])
-      const found = due(kind, fresh, freshSites, freshProjects)
-      if (found && (found.now !== now || found.left !== left)) {
+      const [fresh, freshProjects] = await Promise.all([balanceSource.wallet(orgPid), projectsSource.projects(orgPid)])
+      const found = due(kind, fresh, sites, freshProjects)
+      if (found && (!same(found.now, now) || !same(found.left, left))) {
         setAsk({ ...found, changed: true })
         setBusy(false)
         return
@@ -133,9 +133,11 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
                   </p>
                 )}
                 <AlertDialogDescription>
-                  <span className="block">{m.balance_confirm_now({ amount: money(ask.now) })}</span>
-                  {ask.left > 0 && (
-                    <span className="block">{m.balance_confirm_left({ amount: money(ask.left) })}</span>
+                  {ask.now.length > 0 && (
+                    <span className="block">{m.balance_confirm_now({ amount: amounts(ask.now) })}</span>
+                  )}
+                  {ask.left.length > 0 && (
+                    <span className="block">{m.balance_confirm_left({ amount: amounts(ask.left) })}</span>
                   )}
                 </AlertDialogDescription>
                 {error}

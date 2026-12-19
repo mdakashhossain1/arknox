@@ -3,13 +3,14 @@ import {
   Delete02Icon,
   Invoice01Icon,
   Money01Icon,
-  Notification01Icon,
   PencilEdit02Icon,
+  PlayIcon,
   Scissor01Icon,
   SquareLock02Icon,
 } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { toastManager } from '@/components/ui/toast'
@@ -58,10 +59,12 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
           <Icon icon={Money01Icon} />
           {m.payment_record()}
         </MenuItem>
-        <MenuItem onClick={() => void run(() => api.remindInstalment(project.pid, line.pid), m.reminder_sent())}>
-          <Icon icon={Notification01Icon} />
-          {m.instalment_remind()}
-        </MenuItem>
+        {line.held && (
+          <MenuItem onClick={() => void run(() => api.releaseInstalment(project.pid, line.pid), m.instalment_released())}>
+            <Icon icon={PlayIcon} />
+            {m.instalment_release()}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem onClick={() => setTask({ kind: 'instalment', line })}>
           <Icon icon={PencilEdit02Icon} />
@@ -81,10 +84,23 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
     )
 
   const due = (line: InstalmentLine) => (line.due ? formatDueDate(line.due) : m.no_due_date())
+  const state = (line: InstalmentLine) => (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <InstalmentBadge state={line.state} />
+      {line.held && line.remaining > 0 && <Badge variant="warning">{m.instalment_held()}</Badge>}
+    </span>
+  )
+  const number = (payment: Payment) => (
+    <span className="flex flex-col">
+      <bdi dir="ltr">{payment.number}</bdi>
+      {payment.reverses && <span className="text-muted-foreground text-xs">{m.payment_reversal_of({ number: payment.reverses })}</span>}
+      {payment.reversedBy && <span className="text-muted-foreground text-xs">{m.payment_reversed_by({ number: payment.reversedBy })}</span>}
+    </span>
+  )
 
   const schedule: ColumnDef<InstalmentLine>[] = [
     { id: 'title', header: m.column_instalment(), enableSorting: false, cell: ({ row }) => <span className="font-semibold">{row.original.title}</span> },
-    { id: 'state', header: m.column_status(), enableSorting: false, cell: ({ row }) => <InstalmentBadge state={row.original.state} /> },
+    { id: 'state', header: m.column_status(), enableSorting: false, cell: ({ row }) => state(row.original) },
     { id: 'due', header: m.column_due(), enableSorting: false, cell: ({ row }) => due(row.original) },
     { id: 'amount', header: m.column_amount(), enableSorting: false, cell: ({ row }) => money(row.original.amount) },
     { id: 'paid', header: m.money_paid(), enableSorting: false, cell: ({ row }) => money(row.original.paid) },
@@ -106,7 +122,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
 
   const received: ColumnDef<Payment>[] = [
     { id: 'date', accessorKey: 'date', header: m.column_date(), cell: ({ row }) => formatDueDate(row.original.date) },
-    { id: 'number', accessorKey: 'number', header: m.column_receipt(), cell: ({ row }) => <bdi dir="ltr">{row.original.number}</bdi> },
+    { id: 'number', accessorKey: 'number', header: m.column_receipt(), cell: ({ row }) => number(row.original) },
     { id: 'method', header: m.payment_method(), enableSorting: false, cell: ({ row }) => <MethodName method={row.original.method} /> },
     { id: 'amount', accessorKey: 'amount', header: m.column_amount(), cell: ({ row }) => money(row.original.amount) },
     { id: 'tax', accessorKey: 'tax', header: m.tax(), cell: ({ row }) => money(row.original.tax) },
@@ -164,7 +180,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
                   {money(line.amount)}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
-                  <InstalmentBadge state={line.state} />
+                  {state(line)}
                   <span>{due(line)}</span>
                   <span>
                     {m.money_paid()} {money(line.paid)}
@@ -203,6 +219,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
                 <span className="text-muted-foreground text-xs">
                   {formatDueDate(payment.date)} · <MethodName method={payment.method} />
                 </span>
+                <span className="text-muted-foreground text-xs">{number(payment)}</span>
               </div>
               {receipt(payment)}
             </div>

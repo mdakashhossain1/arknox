@@ -25,6 +25,7 @@ function describe({ kind, subject = '', period }: BalanceLine) {
   if (kind === 'extra') return m.balance_kind_extra({ subject: named })
   if (kind === 'hosting') return m.balance_kind_hosting({ subject: named })
   if (kind === 'project') return m.balance_kind_project({ subject: named })
+  if (kind === 'reversal') return m.balance_kind_reversal({ subject: named })
   return kind === 'refund' ? m.balance_kind_refund() : m.balance_kind_adjustment()
 }
 

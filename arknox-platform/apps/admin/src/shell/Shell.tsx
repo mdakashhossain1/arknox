@@ -24,8 +24,10 @@ export function Shell() {
   const [open, setOpen] = useState(() => localStorage.getItem(sidebarKey) !== 'closed')
   const [finding, setFinding] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
-  const { pathname } = useLocation()
-  const sample = !/^\/(staff|audit|account)(\/|$)/.test(pathname)
+  const { pathname, search } = useLocation()
+  // Projects and billing are real, apart from hosting approvals on the billing page.
+  const billing = /^\/billing(\/|$)/.test(pathname) && new URLSearchParams(search).get('tab') !== 'approvals'
+  const sample = !/^\/(staff|audit|account|projects)(\/|$)/.test(pathname) && !billing
   const mobile = useMediaQuery('max-md')
 
   useEffect(() => {

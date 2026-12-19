@@ -1,6 +1,7 @@
 # Billing backend, first slice: technical design
 
-Status: steps 1 to 8 of the build order are built in `apps/api`; steps 9 and 10 are not. The
+Status: steps 1 to 8 of the build order are built in `apps/api`, and step 9 connects the panel and
+admin screens to them; step 10 is not built. The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
 `balance.md`, `hosting.md` and `jobs.md`. Screen data contracts are `apps/panel/src/{projects,balance}/types.ts`
@@ -559,6 +560,26 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
 
 `billing.rs` has `billing/payments.rs` and `billing/projects.rs`; response building is in
 `views/billing.rs`. The `reserved(instalment)` seam is not written; `settle` is where it goes.
+
+## As built (step 9)
+
+- Panel: projects, balance, notifications and auto-pay read the API (`projects/source.ts`,
+  `balance/source.ts`); the sample sources and `payOverdue.ts` are gone. Pay and add-money buttons
+  appear only when the server offers a gateway or bank transfer, so they stay hidden now. The
+  balance forecast pays each bill only from the balance in its own currency, skips undated and
+  held bills, and counts a bill due today as payable at once. Hosting is still sample data, so only
+  the hosting pages put hosting bills in the forecast.
+- Admin: `data/billingApi.ts` covers projects, billing and balances. Every create, amount change,
+  new instalment, split, payment and balance change sends one `Idempotency-Key` per opened form.
+  A reference is required for bank transfer, UPI and cheque, including a new project's advance; a
+  payment above what is owed asks for the authenticator code. Held instalments show a label and a
+  release action. Remind, Resend and the bank transfer settings tab are hidden. Approvals still
+  list sample hosting transfers.
+- Clients and sales are still sample data: project and balance links that would open a sample
+  client go to `/billing/balances/{pid}`, and the client page's balance tab is hidden. A project
+  made by accepting a sample quotation exists only in the sample store.
+- Not built: a reversal button in the admin (the API exists; the screen needs a wireframe first),
+  and the server's billing day for "overdue" in the browser, which still uses the local date.
 
 ## Build order
 
