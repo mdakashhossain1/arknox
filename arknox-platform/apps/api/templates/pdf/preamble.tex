@@ -13,10 +13,11 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{bidi}
 
-\setmainfont{sans-regular.ttf}[Path=./,BoldFont=sans-bold.ttf]
-\newfontfamily\ArknoxLatinFont{sans-regular.ttf}[Path=./,BoldFont=sans-bold.ttf]
-\newfontfamily\ArknoxDevaFont{devanagari-regular.ttf}[Path=./,Script=Devanagari,BoldFont=devanagari-bold.ttf]
-\newfontfamily\ArknoxArabicFont{arabic-regular.ttf}[Path=./,Script=Arabic,BoldFont=arabic-bold.ttf]
+% Ligatures=TeXOff: "--", quotes and the like print exactly as typed.
+\setmainfont{sans-regular.ttf}[Path=./,BoldFont=sans-bold.ttf,Ligatures=TeXOff]
+\newfontfamily\ArknoxLatinFont{sans-regular.ttf}[Path=./,BoldFont=sans-bold.ttf,Ligatures=TeXOff]
+\newfontfamily\ArknoxDevaFont{devanagari-regular.ttf}[Path=./,Script=Devanagari,BoldFont=devanagari-bold.ttf,Ligatures=TeXOff]
+\newfontfamily\ArknoxArabicFont{arabic-regular.ttf}[Path=./,Script=Arabic,BoldFont=arabic-bold.ttf,Ligatures=TeXOff]
 
 % Runs of the other direction, written only by the text builder.
 \newcommand\ArknoxArabic[1]{\RL{\ArknoxArabicFont #1}}
@@ -36,6 +37,8 @@
 \renewcommand{\arraystretch}{1.35}
 \setlength{\tabcolsep}{5pt}
 \setlist{nosep,leftmargin=*}
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{\fill}
 
 \pagestyle{fancy}
 \fancyhf{}

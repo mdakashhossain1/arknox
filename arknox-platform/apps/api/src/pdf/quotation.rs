@@ -70,23 +70,34 @@ pub struct Quotation {
 }
 
 fn quantity(milli: i64) -> String {
-    let whole = milli / 1000;
-    let fraction = (milli % 1000).abs();
+    let sign = if milli < 0 { "-" } else { "" };
+    let absolute = milli.unsigned_abs();
+    let fraction = absolute % 1000;
     if fraction == 0 {
-        whole.to_string()
+        format!("{sign}{}", absolute / 1000)
     } else {
-        format!("{whole}.{fraction:03}")
-            .trim_end_matches('0')
-            .to_owned()
+        let fraction = format!("{fraction:03}");
+        format!(
+            "{sign}{}.{}",
+            absolute / 1000,
+            fraction.trim_end_matches('0')
+        )
     }
 }
 
 fn rate(rate_bp: i32) -> String {
-    let fraction = rate_bp % 100;
+    let sign = if rate_bp < 0 { "-" } else { "" };
+    let absolute = rate_bp.unsigned_abs();
+    let fraction = absolute % 100;
     if fraction == 0 {
-        format!("{}%", rate_bp / 100)
+        format!("{sign}{}%", absolute / 100)
     } else {
-        format!("{}.{fraction:02}%", rate_bp / 100).replace("0%", "%")
+        let fraction = format!("{fraction:02}");
+        format!(
+            "{sign}{}.{}%",
+            absolute / 100,
+            fraction.trim_end_matches('0')
+        )
     }
 }
 
@@ -147,9 +158,13 @@ impl Quotation {
         doc.markup("\\begin{minipage}[t]{0.56\\textwidth}\\vspace{0pt}{\\LARGE\\bfseries\\color{ArknoxBrand}")
             .text(&self.company.name)
             .markup("}\\par\\vspace{2pt}{\\small\\color{ArknoxMuted}");
-        for (index, line) in self.registrations.iter().enumerate() {
+        let registrations = self
+            .registrations
+            .iter()
+            .filter(|line| !line.trim().is_empty());
+        for (index, line) in registrations.enumerate() {
             if index > 0 {
-                doc.markup("\\newline{}");
+                doc.markup("\\leavevmode\\newline{}");
             }
             doc.text(line);
         }
@@ -181,10 +196,10 @@ impl Quotation {
     fn party(doc: &mut Document, labels: &Labels, party: &Party) {
         doc.markup("\\textbf{").text(&party.name).markup("}");
         for line in &party.lines {
-            doc.markup("\\newline{}").text(line);
+            doc.markup("\\leavevmode\\newline{}").text(line);
         }
         if let Some(tax_id) = &party.tax_id {
-            doc.markup("\\newline{}")
+            doc.markup("\\leavevmode\\newline{}")
                 .text(&labels.tax_id)
                 .markup(": ")
                 .text(tax_id);
@@ -192,7 +207,7 @@ impl Quotation {
     }
 
     fn parties(&self, doc: &mut Document, labels: &Labels) {
-        doc.markup("\\begin{tabular}{|L{0.455\\textwidth}|L{0.455\\textwidth}|}\\hline\n\\rowcolor{ArknoxShade}\\textbf{")
+        doc.markup("\\begin{longtable}{|L{0.455\\textwidth}|L{0.455\\textwidth}|}\\hline\n\\rowcolor{ArknoxShade}\\textbf{")
             .text(&labels.from)
             .markup("} & \\textbf{")
             .text(&labels.bill_to)
@@ -200,7 +215,7 @@ impl Quotation {
         Self::party(doc, labels, &self.company);
         doc.markup(" & ");
         Self::party(doc, labels, &self.client);
-        doc.markup("\\\\\\hline\n\\end{tabular}\\par\\vspace{6pt}\n\\textbf{")
+        doc.markup("\\\\\\hline\n\\end{longtable}\\vspace{-6pt}\n\\textbf{")
             .text(&labels.subject)
             .markup(":} ")
             .text(&self.subject)
@@ -308,17 +323,20 @@ impl Quotation {
         doc.markup("\\end{tabular}\\par\n");
     }
 
+    /// Not boxed: a box cannot break across pages, and long terms must not be cut off.
     fn terms(&self, doc: &mut Document, labels: &Labels) {
         if self.terms.is_empty() {
             return;
         }
-        doc.markup("\\vspace{8pt}\\noindent\\setlength{\\fboxsep}{8pt}\\fcolorbox{ArknoxRule}{white}{\\begin{minipage}{\\dimexpr\\textwidth-2\\fboxsep-2\\fboxrule\\relax}{\\bfseries\\color{ArknoxBrand}")
-            .text(&labels.terms)
-            .markup("}\\begin{enumerate}[label=\\arabic*.,topsep=4pt,itemsep=2pt]\n");
+        doc.markup(
+            "\\vspace{6pt}{\\color{ArknoxRule}\\hrule}\\vspace{4pt}{\\bfseries\\color{ArknoxBrand}",
+        )
+        .text(&labels.terms)
+        .markup("}\\begin{enumerate}[label=\\arabic*.,topsep=4pt,itemsep=2pt]\n");
         for term in &self.terms {
             doc.markup("\\item ").text(term).markup("\n");
         }
-        doc.markup("\\end{enumerate}\\end{minipage}}\\par\n");
+        doc.markup("\\end{enumerate}\\vspace{4pt}{\\color{ArknoxRule}\\hrule}\\par\n");
     }
 
     fn footer(&self, doc: &mut Document, labels: &Labels) {
@@ -326,7 +344,7 @@ impl Quotation {
         if !self.bank.is_empty() {
             doc.markup("\\textbf{").text(&labels.bank).markup("}");
             for line in &self.bank {
-                doc.markup("\\newline{}").text(line);
+                doc.markup("\\leavevmode\\newline{}").text(line);
             }
         }
         doc.markup("\\end{minipage}\\hfill\\begin{minipage}[t]{0.38\\textwidth}\\raggedleft ")
@@ -391,5 +409,8 @@ mod tests {
         assert_eq!(rate(900), "9%");
         assert_eq!(rate(1850), "18.5%");
         assert_eq!(rate(1825), "18.25%");
+        assert_eq!(quantity(-500), "-0.5");
+        assert_eq!(rate(-150), "-1.5%");
+        assert_eq!(rate(5), "0.05%");
     }
 }

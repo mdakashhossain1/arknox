@@ -6,7 +6,8 @@
 //! PDF_FONTS_DIR=/usr/share/fonts/truetype/noto TECTONIC=tectonic \
 //!   cargo run --example quotation_sample -- quotation-sample.pdf
 //! ```
-//! `TECTONIC_BUNDLE` picks another bundle, such as a local folder of TeX files.
+//! `TECTONIC_BUNDLE` picks another bundle, such as a local folder of TeX files;
+//! `TECTONIC_OFFLINE` forbids downloads once the cache is warm.
 
 use std::path::PathBuf;
 
@@ -136,6 +137,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         settings.fonts_dir = PathBuf::from(fonts);
     }
     settings.bundle = std::env::var("TECTONIC_BUNDLE").ok();
+    // The first run downloads Tectonic's bundle; set TECTONIC_OFFLINE once it is cached.
+    settings.only_cached = std::env::var_os("TECTONIC_OFFLINE").is_some();
     let started = std::time::Instant::now();
     let pdf = pdf::compile(&settings, sample().document()).await?;
     std::fs::write(&out, &pdf)?;

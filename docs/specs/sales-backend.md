@@ -581,19 +581,26 @@ Step 1, up to the sample. Built in `src/pdf.rs`, `src/pdf/latex.rs`, `src/pdf/la
 `src/pdf/quotation.rs` and `templates/pdf/`; the sample is
 `cargo run --example quotation_sample -- out.pdf`. It waits for the user's approval.
 
-- **Run.** Fresh folder under the temporary directory, removed on drop; server-named copies of
-  the six Noto files; child environment cleared except `HOME` (the folder) and
-  `TECTONIC_CACHE_DIR`; `--untrusted`; 30 second limit with kill on drop; one compile at a time,
-  30 seconds' wait, then `pdf_busy`; PDFs above 20 MB refused. Settings are `settings.pdf`
-  (`tectonic`, `bundle`, `fonts_dir`, `only_cached`, `cache_dir`); fonts default to
-  `/usr/share/fonts/truetype/noto`, which Debian's `fonts-noto-core` fills.
+- **Run.** Private (0700) folder under the temporary directory, removed on drop;
+  server-named copies of the six Noto files; child environment cleared except `HOME` (the
+  folder) and `TECTONIC_CACHE_DIR`; `--untrusted`; 30 second limit, after which the child is
+  killed and waited for; one compile at a time, 30 seconds' wait, then `pdf_busy`; PDFs above
+  20 MB refused. A failure logs only TeX's `!` lines, never the context lines that echo client
+  and bank details. Settings are `settings.pdf` (`tectonic`, `bundle`, `fonts_dir`,
+  `only_cached` on by default, `cache_dir`); fonts default to `/usr/share/fonts/truetype/noto`,
+  which Debian's `fonts-noto-core` fills.
 - **Text.** Every value goes through the builder: escaped, control and bidi characters dropped,
   split by script into Noto Sans, Noto Sans Devanagari and Noto Naskh Arabic. Arabic in
   left-to-right text is set with `bidi`'s `\RL`, with the digits and punctuation between and
   right after its words; Latin and Devanagari in right-to-left text with `\LR`, with a sign
-  before them and brackets that close inside. Brackets outside are mirrored. Characters outside
-  those scripts answer `unsupported_characters`. This follows the Unicode bidi algorithm for
-  ordinary text, not for every case.
+  before them and brackets that close inside. Brackets outside are mirrored. Accepted
+  characters are those the regular and bold fonts cover (an ignored test checks against
+  `fc-query`); anything else answers `unsupported_characters`. TeX ligatures are off, so `--`
+  and quotes print as typed. Blank lines at the start and end of a value are dropped. This
+  follows the Unicode bidi algorithm for ordinary text, not for every case.
+- **Long content.** Parties and items are `longtable`s and terms are not boxed, so they break
+  across pages. The header (company name and registrations) does not; the API must cap the
+  length of those fields when they are built.
 - **Labels.** Document words are in `templates/pdf/labels/{en,hi,ar}.json`; a missing key fails
   a test. The Hindi and Arabic labels need a native speaker's check before they are offered.
 - **Measured here** (not on Cloud Run): about 1.8 s a compile with a warm cache, about 180 MB

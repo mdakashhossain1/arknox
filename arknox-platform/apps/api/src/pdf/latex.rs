@@ -19,6 +19,8 @@ enum Class {
     Space,
 }
 
+/// The classes follow what the bundled Noto fonts cover, regular and bold (checked against
+/// `fc-query` for Debian's `fonts-noto-core`; `fonts_cover_every_accepted_character` repeats it).
 fn class(c: char) -> Option<Class> {
     let code = u32::from(c);
     match code {
@@ -26,19 +28,26 @@ fn class(c: char) -> Option<Class> {
         0x21..=0x7E | 0xA1..=0x24F if c.is_alphanumeric() => Some(Class::Latin),
         // Combining accents stay with the letter before them.
         0x300..=0x36F => Some(Class::Latin),
-        0x21..=0x7E
-        | 0xA1..=0x24F
-        | 0x2010..=0x2027
-        | 0x2030..=0x205E
-        | 0x20A0..=0x20C0
-        | 0x2122
-        | 0x2190..=0x2193 => Some(Class::Neutral),
-        0x900..=0x97F | 0xA8E0..=0xA8FF | 0x1CD0..=0x1CFF | 0x200C | 0x200D => {
+        0x21..=0x7E | 0xA1..=0x24F | 0x2010..=0x205E | 0x20A0..=0x20BF | 0x2122 => {
+            Some(Class::Neutral)
+        }
+        0x900..=0x97F | 0xA8E0..=0xA8FF | 0x1CD0..=0x1CF6 | 0x1CF8..=0x1CF9 | 0x200C | 0x200D => {
             Some(Class::Devanagari)
         }
-        0x600..=0x6FF | 0x750..=0x77F | 0x8A0..=0x8FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF => {
-            Some(Class::Arabic)
-        }
+        0x600..=0x604
+        | 0x606..=0x61B
+        | 0x61E..=0x6FF
+        | 0x750..=0x77F
+        | 0x8A0
+        | 0x8A2..=0x8AC
+        | 0x8E4..=0x8FE
+        | 0xFB50..=0xFBC1
+        | 0xFBD3..=0xFD3F
+        | 0xFD50..=0xFD8F
+        | 0xFD92..=0xFDC7
+        | 0xFDF0..=0xFDFD
+        | 0xFE70..=0xFE74
+        | 0xFE76..=0xFEFC => Some(Class::Arabic),
         _ => None,
     }
 }
@@ -46,7 +55,18 @@ fn class(c: char) -> Option<Class> {
 /// Dropped before anything else: control characters and every bidi control, so text cannot
 /// reorder what is printed around it.
 fn dropped(c: char) -> bool {
-    matches!(u32::from(c), 0x00..=0x08 | 0x0B..=0x1F | 0x7F..=0x9F | 0x200E | 0x200F | 0x202A..=0x202E | 0x2066..=0x2069 | 0xFEFF)
+    matches!(
+        u32::from(c),
+        0x00..=0x08
+            | 0x0B..=0x1F
+            | 0x7F..=0x9F
+            | 0x061C
+            | 0x200E
+            | 0x200F
+            | 0x202A..=0x202E
+            | 0x2066..=0x2069
+            | 0xFEFF
+    )
 }
 
 /// Signs that belong to the number or word right after them.
@@ -212,14 +232,27 @@ impl Document {
         self
     }
 
-    /// A value. Escaped, split by script, newlines become line breaks.
+    /// A value. Escaped, split by script. Newlines become line breaks; blank lines at the
+    /// start and end are left out and several in a row count as one, since a break with no
+    /// line before it stops LaTeX.
     pub fn text(&mut self, value: &str) -> &mut Self {
-        let mut lines = value.split('\n').peekable();
-        while let Some(line) = lines.next() {
-            self.line(line.trim_end_matches('\r'));
-            if lines.peek().is_some() {
-                self.out.push_str("\\newline{}");
+        let mut blank = false;
+        let mut first = true;
+        for line in value.split('\n') {
+            let line = line.trim_end_matches('\r');
+            if line.trim().is_empty() {
+                blank = true;
+                continue;
             }
+            if !first {
+                self.out.push_str("\\leavevmode\\newline{}");
+                if blank {
+                    self.out.push_str("\\leavevmode\\newline{}");
+                }
+            }
+            self.line(line);
+            first = false;
+            blank = false;
         }
         self
     }
@@ -334,12 +367,20 @@ mod tests {
 
     #[test]
     fn control_and_bidi_characters_are_dropped() {
-        assert_eq!(text("a\u{202E}b\u{2066}c\u{0007}d\u{200F}"), "abcd");
+        assert_eq!(
+            text("a\u{202E}b\u{2066}c\u{0007}d\u{200F}e\u{061C}"),
+            "abcde"
+        );
     }
 
     #[test]
     fn newlines_become_breaks() {
-        assert_eq!(text("a\r\nb"), r"a\newline{}b");
+        assert_eq!(text("a\r\nb"), r"a\leavevmode\newline{}b");
+        assert_eq!(
+            text("\n\na\n\n\n b\n"),
+            r"a\leavevmode\newline{}\leavevmode\newline{} b"
+        );
+        assert_eq!(text("\n \n"), "");
         assert_eq!(text("a\tb"), "a b");
         assert_eq!(text("Cafe\u{301}"), "Cafe\u{301}");
     }
@@ -395,5 +436,55 @@ mod tests {
             doc.finish(),
             Err(Unsupported(vec!['你', '好', '\u{1F600}']))
         );
+    }
+
+    /// Every character the builder accepts is in the font it is set in, regular and bold.
+    #[test]
+    #[ignore = "needs fc-query and the Noto fonts: cargo test -- --ignored"]
+    fn fonts_cover_every_accepted_character() {
+        fn charset(file: &str) -> BTreeSet<u32> {
+            let dir = std::env::var("PDF_FONTS_DIR")
+                .unwrap_or_else(|_| "/usr/share/fonts/truetype/noto".to_owned());
+            let out = std::process::Command::new("fc-query")
+                .args(["--format=%{charset}", &format!("{dir}/{file}")])
+                .output()
+                .unwrap();
+            let mut set = BTreeSet::new();
+            for part in String::from_utf8(out.stdout).unwrap().split_whitespace() {
+                let (from, to) = part.split_once('-').unwrap_or((part, part));
+                let (from, to) = (
+                    u32::from_str_radix(from, 16).unwrap(),
+                    u32::from_str_radix(to, 16).unwrap(),
+                );
+                set.extend(from..=to);
+            }
+            set
+        }
+        let fonts = [
+            (Font::Latin, ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"]),
+            (
+                Font::Devanagari,
+                [
+                    "NotoSansDevanagari-Regular.ttf",
+                    "NotoSansDevanagari-Bold.ttf",
+                ],
+            ),
+            (
+                Font::Arabic,
+                ["NotoNaskhArabic-Regular.ttf", "NotoNaskhArabic-Bold.ttf"],
+            ),
+        ];
+        for (font_kind, files) in fonts {
+            let covered: Vec<BTreeSet<u32>> = files.iter().map(|file| charset(file)).collect();
+            for c in (0..=0xFFFF).filter_map(char::from_u32) {
+                if let Some(class) = class(c) {
+                    if font(class) == Some(font_kind) && !dropped(c) {
+                        for set in &covered {
+                            assert!(set.contains(&u32::from(c)), "{:04X} missing", u32::from(c));
+                        }
+                    }
+                }
+            }
+        }
     }
 }

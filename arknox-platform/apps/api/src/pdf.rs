@@ -1,8 +1,9 @@
 //! Compiles LaTeX documents to PDF with the Tectonic command line program, as a child process
 //! in a fresh folder. See `docs/specs/sales-backend.md`, section PDF.
 //!
-//! Built so far: the folder, server-named font copies, a cleared environment, `--untrusted`,
-//! a time limit with kill on drop, one compile at a time and an output size limit. Still to
+//! Built so far: a private folder, server-named font copies, a cleared environment,
+//! `--untrusted`, a time limit that waits for the kill, one compile at a time, an output size
+//! limit, and logs without document text. Still to
 //! come with the image step: `prlimit` and marking the API not dumpable.
 
 pub mod labels;
@@ -11,6 +12,7 @@ pub mod quotation;
 
 use std::{
     path::{Path, PathBuf},
+    process::Stdio,
     sync::OnceLock,
     time::Duration,
 };
@@ -51,8 +53,8 @@ pub struct PdfSettings {
     /// Folder holding the Noto files named in [`FONTS`].
     #[serde(default = "default_fonts_dir")]
     pub fonts_dir: PathBuf,
-    /// Never download: everything must be in Tectonic's cache. On in the image.
-    #[serde(default)]
+    /// Never download: everything must be in Tectonic's cache. Off only in development.
+    #[serde(default = "default_only_cached")]
     pub only_cached: bool,
     /// Where Tectonic keeps its cache; passed to the child as `TECTONIC_CACHE_DIR`.
     /// Empty: the server's `TECTONIC_CACHE_DIR`, else `~/.cache/Tectonic`.
@@ -62,6 +64,10 @@ pub struct PdfSettings {
 
 fn default_tectonic() -> PathBuf {
     PathBuf::from("tectonic")
+}
+
+const fn default_only_cached() -> bool {
+    true
 }
 
 fn default_fonts_dir() -> PathBuf {
@@ -74,7 +80,7 @@ impl Default for PdfSettings {
             tectonic: default_tectonic(),
             bundle: None,
             fonts_dir: default_fonts_dir(),
-            only_cached: false,
+            only_cached: true,
             cache_dir: None,
         }
     }
@@ -150,7 +156,14 @@ pub async fn compile(
         .map_err(|_| PdfError::Busy)?;
 
     let folder = Folder(std::env::temp_dir().join(format!("arknox-pdf-{}", Uuid::new_v4())));
-    prepare(settings, &folder.0, &source).map_err(|err| failed(&err.to_string()))?;
+    let (fonts, path) = (settings.fonts_dir.clone(), folder.0.clone());
+    tokio::task::spawn_blocking(move || prepare(&fonts, &path, &source))
+        .await
+        .map_err(|err| failed(&err.to_string()))?
+        .map_err(|err| failed(&err.to_string()))?;
+    let log = std::fs::File::create(folder.0.join("tectonic.log"))
+        .and_then(|file| Ok((file.try_clone()?, file)))
+        .map_err(|err| failed(&err.to_string()))?;
 
     let mut command = Command::new(program(&settings.tectonic));
     command
@@ -158,6 +171,9 @@ pub async fn compile(
         .env_clear()
         .env("HOME", &folder.0)
         .args(["-X", "compile", "--untrusted"])
+        .stdin(Stdio::null())
+        .stdout(log.0)
+        .stderr(log.1)
         .kill_on_drop(true);
     if let Some(cache) = cache_dir(settings) {
         command.env("TECTONIC_CACHE_DIR", cache);
@@ -170,26 +186,20 @@ pub async fn compile(
     }
     command.arg("main.tex");
 
-    let output = tokio::time::timeout(COMPILE_LIMIT, command.output())
-        .await
-        .map_err(|_| failed("timed out"))?
+    let mut child = command
+        .spawn()
         .map_err(|err| failed(&format!("could not start tectonic: {err}")))?;
-    if !output.status.success() {
-        let log = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let tail: String = log
-            .lines()
-            .rev()
-            .take(30)
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect::<Vec<_>>()
-            .join("\n");
-        return Err(failed(&tail));
+    let status = if let Ok(status) = tokio::time::timeout(COMPILE_LIMIT, child.wait()).await {
+        status.map_err(|err| failed(&err.to_string()))?
+    } else {
+        // Wait for the kill, so nothing writes into the folder after it is removed.
+        let _ = child.start_kill();
+        let _ = child.wait().await;
+        return Err(failed("timed out"));
+    };
+    if !status.success() {
+        let log = std::fs::read(folder.0.join("tectonic.log")).unwrap_or_default();
+        return Err(failed(&errors_only(&String::from_utf8_lossy(&log))));
     }
     let pdf = folder.0.join("main.pdf");
     let size = std::fs::metadata(&pdf)
@@ -226,10 +236,23 @@ fn cache_dir(settings: &PdfSettings) -> Option<PathBuf> {
         })
 }
 
-fn prepare(settings: &PdfSettings, folder: &Path, source: &str) -> std::io::Result<()> {
-    std::fs::create_dir(folder)?;
+/// The error lines of a failed compile. TeX's context lines (`l.12 ...`) echo the document,
+/// which holds client and bank details, so they never reach the log.
+fn errors_only(log: &str) -> String {
+    log.lines()
+        .filter(|line| line.starts_with('!') || line.starts_with("error:"))
+        .take(10)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn prepare(fonts_dir: &Path, folder: &Path, source: &str) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(folder)?;
     for (name, file) in FONTS {
-        std::fs::copy(settings.fonts_dir.join(file), folder.join(name))?;
+        std::fs::copy(fonts_dir.join(file), folder.join(name))?;
     }
     std::fs::write(folder.join("main.tex"), source)
 }
@@ -247,6 +270,7 @@ mod tests {
             settings.fonts_dir = PathBuf::from(fonts);
         }
         settings.bundle = std::env::var("TECTONIC_BUNDLE").ok();
+        settings.only_cached = std::env::var_os("TECTONIC_ONLINE").is_none();
         settings
     }
 
@@ -270,6 +294,7 @@ mod tests {
         for value in [
             r"\input{/etc/passwd} \write18{id} ^^5c ^^5cinput }}}{{ \end{document}",
             "₹2,40,000.00 नमूना ट्रेडर्स مكتب دبي 12",
+            "\n\nstarts with blank lines\n\n\nand -- keeps \"quotes\" ``as'' typed\n",
         ] {
             doc.text(value).markup("\\par\n");
         }
