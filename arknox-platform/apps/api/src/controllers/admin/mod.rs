@@ -3,17 +3,27 @@
 pub mod account;
 pub mod audit;
 pub mod auth;
+pub mod balances;
+pub mod billing;
+pub mod projects;
 pub mod staff;
 
+use std::future::{ready, Future};
+
 use axum::{
-    extract::{FromRequest, Request},
-    http::StatusCode,
+    extract::{FromRequest, FromRequestParts, Request},
+    http::{request::Parts, StatusCode},
 };
 use loco_rs::prelude::*;
 use serde::de::DeserializeOwned;
+use uuid::Uuid;
 
 use super::coded_error;
-use crate::{identity::clean_name, staff_access::behind_proxy};
+use crate::{
+    billing::Actor,
+    identity::clean_name,
+    staff_access::{behind_proxy, not_found, CurrentStaff},
+};
 
 pub struct Body<T>(pub T);
 
@@ -32,11 +42,53 @@ where
     }
 }
 
+/// The key that lets a repeated money request be recognised.
+pub struct IdempotencyKey(pub Uuid);
+
+impl<S: Send + Sync> FromRequestParts<S> for IdempotencyKey {
+    type Rejection = Error;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Self::Rejection>> + Send {
+        ready(
+            parts
+                .headers
+                .get("idempotency-key")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| Uuid::parse_str(value).ok())
+                .map(Self)
+                .ok_or_else(invalid_request),
+        )
+    }
+}
+
+pub(super) fn path_pid(value: &str) -> Result<Uuid> {
+    Uuid::parse_str(value).map_err(|_| not_found())
+}
+
+fn actor(current: &CurrentStaff) -> Actor<'_> {
+    Actor {
+        staff: Some(&current.staff),
+        ip: current.ip.as_deref(),
+    }
+}
+
+fn reason(value: &str) -> Result<&str> {
+    let value = value.trim();
+    if (3..=500).contains(&value.chars().count()) {
+        Ok(value)
+    } else {
+        Err(invalid_request())
+    }
+}
+
 fn refused(status: StatusCode, code: &str) -> Error {
     coded_error(status, code, code)
 }
 
-fn invalid_request() -> Error {
+pub(super) fn invalid_request() -> Error {
     refused(StatusCode::BAD_REQUEST, "invalid_request")
 }
 
@@ -52,7 +104,14 @@ fn staff_name(name: &str) -> Result<String> {
 pub fn routes(ctx: &AppContext) -> Vec<Routes> {
     auth::routes(ctx)
         .into_iter()
-        .chain([staff::routes(ctx), audit::routes(ctx), account::routes(ctx)])
+        .chain([
+            staff::routes(ctx),
+            audit::routes(ctx),
+            account::routes(ctx),
+            billing::routes(ctx),
+            balances::routes(ctx),
+            projects::routes(ctx),
+        ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()
 }

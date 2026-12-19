@@ -8,9 +8,12 @@ use super::prepare_data::{sign_in, PASSWORD};
 const EMAIL: &str = "person@example.org";
 const NEW_PASSWORD: &str = "a-brand-new-password";
 
+/// Whole words only, so that `paid` is not read as an id.
 fn is_id_key(key: &str) -> bool {
-    let key = key.to_ascii_lowercase();
-    key.ends_with("id") || key.ends_with("ids")
+    matches!(key, "id" | "ids")
+        || ["Id", "Ids", "_id", "_ids"]
+            .iter()
+            .any(|end| key.ends_with(end))
 }
 
 fn holds_number(value: &Value) -> bool {
@@ -21,7 +24,7 @@ fn holds_number(value: &Value) -> bool {
     }
 }
 
-fn leaks(value: &Value) -> Vec<String> {
+pub fn leaks(value: &Value) -> Vec<String> {
     match value {
         Value::Object(map) => map
             .iter()
@@ -57,7 +60,8 @@ macro_rules! ok {
 
 #[test]
 fn the_walker_finds_numeric_ids() {
-    let sample = json!([{ "a": { "id": "x", "user_id": 1, "keyIds": [2], "pid": "ok" } }]);
+    let sample =
+        json!([{ "a": { "id": "x", "user_id": 1, "keyIds": [2], "pid": "ok", "paid": 5 } }]);
     assert_eq!(leaks(&sample).len(), 3);
 }
 

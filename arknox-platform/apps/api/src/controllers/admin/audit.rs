@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::invalid_request;
 use crate::{
+    controllers::contains_pattern,
     dtos::staff::{
         timestamp, ActorResponse, AuditEventResponse, AuditPageResponse, MoneyResponse,
         NamedResponse,
@@ -70,14 +71,9 @@ fn read_cursor(value: &str) -> Result<(DateTime<Utc>, Uuid)> {
     parsed.ok_or_else(invalid_request)
 }
 
-// Backslash is PostgreSQL's default LIKE escape.
 async fn organizations_named(ctx: &AppContext, part: &str) -> Result<Vec<i64>> {
-    let literal = part
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_");
     let rows = organizations::Entity::find()
-        .filter(Expr::col(organizations::Column::Name).ilike(format!("%{literal}%")))
+        .filter(Expr::col(organizations::Column::Name).ilike(contains_pattern(part)))
         .all(&ctx.db)
         .await?;
     Ok(rows.into_iter().map(|row| row.id).collect())

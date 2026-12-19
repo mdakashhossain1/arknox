@@ -32,7 +32,7 @@ export type BalanceDeposit = Money & {
 
 export type BalanceChange = Money & { kind: 'refund' | 'adjustment'; reason: string; code: string }
 
-export const balanceHref = (client: Client) => (client.customer ? `/customers/${client.pid}?tab=balance` : `/billing/balances/${client.pid}`)
+export const balanceHref = (client: Client) => (client.customer ? `/clients/${client.pid}?tab=balance` : `/billing/balances/${client.pid}`)
 
 export interface BalanceApi {
   balances(): Promise<BalanceSummary[]>

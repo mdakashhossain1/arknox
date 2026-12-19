@@ -1,4 +1,6 @@
 import type { SiteConnection } from './data/hosting'
+import type { AcceptanceMethod, BusinessType, DueKind, LeadSource, LeadStatus, QuotationStatus, QuoteBlock, QuoteUnit, TaxLine, TaxMode } from './data/sales'
+import type { IndianState } from './data/regions'
 import type { AuditAction, AuditEvent, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
 import { gateways, type GatewayId } from './gateways'
 import type { PermissionId } from './permissions'
@@ -29,6 +31,119 @@ export const paymentMethodLabel: Record<PaymentMethod, () => string> = {
   cheque: m.method_cheque,
   other: m.method_other,
   balance: m.method_balance,
+}
+
+export const leadSourceLabel: Record<LeadSource, () => string> = {
+  website: m.lead_source_website,
+  referral: m.lead_source_referral,
+  tender: m.lead_source_tender,
+  gem: m.lead_source_gem,
+  other: m.lead_source_other,
+}
+
+export const leadStatusLabel: Record<LeadStatus, () => string> = {
+  new: m.lead_status_new,
+  talking: m.lead_status_talking,
+  quoted: m.lead_status_quoted,
+  won: m.lead_status_won,
+  lost: m.lead_status_lost,
+}
+
+export const quotationStatusLabel: Record<QuotationStatus, () => string> = {
+  draft: m.quote_status_draft,
+  sent: m.quote_status_sent,
+  viewed: m.quote_status_viewed,
+  accepted: m.quote_status_accepted,
+  expired: m.quote_status_expired,
+  withdrawn: m.quote_status_withdrawn,
+}
+
+export const unitLabel: Record<QuoteUnit, () => string> = {
+  fixed: m.quote_unit_fixed,
+  hour: m.quote_unit_hour,
+  day: m.quote_unit_day,
+  month: m.quote_unit_month,
+}
+
+export const dueKindLabel: Record<DueKind, () => string> = {
+  acceptance: m.quote_due_acceptance,
+  milestone: m.quote_due_milestone,
+  date: m.quote_due_date,
+}
+
+export const taxModeLabel: Record<TaxMode, () => string> = {
+  auto: m.quote_tax_auto,
+  local: m.quote_tax_local,
+  interstate: m.quote_tax_interstate,
+  none: m.quote_tax_none,
+}
+
+export const taxLineLabel: Record<TaxLine['kind'], (input: { rate: string }) => string> = {
+  cgst: m.tax_cgst,
+  sgst: m.tax_sgst,
+  igst: m.tax_igst,
+}
+
+export const blockLabel: Record<QuoteBlock, () => string> = {
+  company: m.quote_block_company,
+  certificates: m.quote_block_certificates,
+  bank: m.quote_block_bank,
+  signature: m.quote_block_signature,
+}
+
+export const acceptanceLabel: Record<AcceptanceMethod | 'link', () => string> = {
+  purchase_order: m.quote_how_purchase_order,
+  signed_copy: m.quote_how_signed_copy,
+  email: m.quote_how_email,
+  other: m.quote_how_other,
+  link: m.quote_how_link,
+}
+
+export const businessTypeLabel: Record<BusinessType, () => string> = {
+  proprietorship: m.company_type_proprietorship,
+  partnership: m.company_type_partnership,
+  llp: m.company_type_llp,
+  private_limited: m.company_type_private_limited,
+  other: m.company_type_other,
+}
+
+export const stateLabel: Record<IndianState, () => string> = {
+  '01': m.state_01,
+  '02': m.state_02,
+  '03': m.state_03,
+  '04': m.state_04,
+  '05': m.state_05,
+  '06': m.state_06,
+  '07': m.state_07,
+  '08': m.state_08,
+  '09': m.state_09,
+  '10': m.state_10,
+  '11': m.state_11,
+  '12': m.state_12,
+  '13': m.state_13,
+  '14': m.state_14,
+  '15': m.state_15,
+  '16': m.state_16,
+  '17': m.state_17,
+  '18': m.state_18,
+  '19': m.state_19,
+  '20': m.state_20,
+  '21': m.state_21,
+  '22': m.state_22,
+  '23': m.state_23,
+  '24': m.state_24,
+  '26': m.state_26,
+  '27': m.state_27,
+  '29': m.state_29,
+  '30': m.state_30,
+  '31': m.state_31,
+  '32': m.state_32,
+  '33': m.state_33,
+  '34': m.state_34,
+  '35': m.state_35,
+  '36': m.state_36,
+  '37': m.state_37,
+  '38': m.state_38,
 }
 
 export const connectionLabel: Record<SiteConnection, () => string> = {
@@ -128,6 +243,17 @@ export const errorText: Record<ErrorCode, () => string> = {
   wrong_password: m.error_wrong_password,
   same_password: m.error_same_password,
   send_failed: m.error_send_failed,
+  sender_in_use: m.error_sender_in_use,
+  connection_in_use: m.error_connection_in_use,
+  sender_must_stay_on: m.error_sender_must_stay_on,
+  marketing_not_separate: m.error_marketing_not_separate,
+  stale: m.error_stale,
+  email_in_use: m.error_email_in_use,
+  build_failed: m.error_build_failed,
+  no_sender: m.error_no_sender,
+  already_accepted: m.error_already_accepted,
+  proof_required: m.error_proof_required,
+  over_schedule: m.error_over_schedule,
   not_found: m.error_not_found,
   network: m.error_network,
 }

@@ -20,6 +20,9 @@ pub struct StaffEvent<'a> {
     pub amount: Option<i64>,
     pub claimed: Option<i64>,
     pub currency: Option<String>,
+    pub organization_id: Option<i64>,
+    pub balance_before: Option<i64>,
+    pub balance_after: Option<i64>,
 }
 
 const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
@@ -30,6 +33,7 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("organization.renamed", "organization_renamed"),
     ("api_key.created", "key_created"),
     ("api_key.revoked", "key_revoked"),
+    ("billing.auto_pay_changed", "auto_pay_changed"),
 ];
 
 /// Staff events are stored under the staff app's own names.
@@ -72,6 +76,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "mark_paid_retried",
     "balance_refunded",
     "balance_adjusted",
+    "balance_deducted",
+    "payment_reversed",
     "invite_accepted",
     "two_factor_enrolled",
     "backup_code_used",
@@ -153,6 +159,32 @@ impl Model {
             organization_id: Set(organization_id),
             user_id: Set(user_id),
             action: Set(action.to_owned()),
+            ip: Set(ip.map(str::to_owned)),
+            ..Default::default()
+        }
+        .insert(db)
+        .await?;
+        Ok(())
+    }
+
+    /// A customer's action that changed something named by `target`.
+    ///
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn record_change<C: ConnectionTrait>(
+        db: &C,
+        organization_id: i64,
+        user_id: i64,
+        action: &str,
+        target: String,
+        ip: Option<&str>,
+    ) -> ModelResult<()> {
+        ActiveModel {
+            organization_id: Set(Some(organization_id)),
+            user_id: Set(Some(user_id)),
+            action: Set(action.to_owned()),
+            target: Set(Some(target)),
             ip: Set(ip.map(str::to_owned)),
             ..Default::default()
         }
@@ -253,6 +285,9 @@ impl Model {
             amount: Set(event.amount),
             claimed: Set(event.claimed),
             currency: Set(event.currency),
+            organization_id: Set(event.organization_id),
+            balance_before: Set(event.balance_before),
+            balance_after: Set(event.balance_after),
             ..Default::default()
         }
         .insert(db)

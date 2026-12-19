@@ -1,9 +1,13 @@
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, QueryOrder, TransactionSession, TransactionTrait};
+use sea_orm::{
+    sea_query::{Expr, ExprTrait, Func},
+    ActiveValue::Set,
+    QueryOrder, SqlErr, TransactionSession, TransactionTrait,
+};
 use uuid::Uuid;
 
-use super::_entities::memberships;
 pub use super::_entities::organizations::{self, ActiveModel, Column, Entity, Model};
+use super::_entities::{memberships, users};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -67,6 +71,50 @@ impl Model {
         .await?;
         txn.commit().await?;
         Ok(organization)
+    }
+
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn find_by_pid<C: ConnectionTrait>(db: &C, pid: Uuid) -> ModelResult<Option<Self>> {
+        Ok(Entity::find().filter(Column::Pid.eq(pid)).one(db).await?)
+    }
+
+    /// A customer staff added, with nobody who can sign in to it yet.
+    ///
+    /// # Errors
+    ///
+    /// `EntityAlreadyExists` when the address already belongs to a customer.
+    pub async fn create_for_client<C: ConnectionTrait>(
+        db: &C,
+        name: &str,
+        email: &str,
+    ) -> ModelResult<Self> {
+        let billed = Entity::find()
+            .filter(Expr::expr(Func::lower(Expr::col(Column::BillingEmail))).eq(email))
+            .one(db)
+            .await?
+            .is_some();
+        let registered = users::Entity::find()
+            .filter(Expr::expr(Func::lower(Expr::col(users::Column::Email))).eq(email))
+            .one(db)
+            .await?
+            .is_some();
+        if billed || registered {
+            return Err(ModelError::EntityAlreadyExists);
+        }
+        ActiveModel {
+            pid: Set(Uuid::new_v4()),
+            name: Set(name.to_owned()),
+            billing_email: Set(Some(email.to_owned())),
+            ..Default::default()
+        }
+        .insert(db)
+        .await
+        .map_err(|err| match err.sql_err() {
+            Some(SqlErr::UniqueConstraintViolation(_)) => ModelError::EntityAlreadyExists,
+            _ => err.into(),
+        })
     }
 
     /// # Errors

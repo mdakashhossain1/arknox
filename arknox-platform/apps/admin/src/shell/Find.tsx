@@ -47,18 +47,18 @@ function Results({ onDone }: { onDone: () => void }) {
   const navigate = useNavigate()
   const signOut = useSignOut()
   const found = useLoad(
-    () => api.organizations({ search: query, sort: 'createdAt', descending: true, page: 1, pageSize: 5 }),
+    () => api.salesClients({ search: query, sort: 'createdAt', descending: true, page: 1, pageSize: 5 }),
     query,
   )
   const matches = (entry: Entry) => entry.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   const go = (to: string) => () => void navigate(to)
 
-  const customers: Entry[] = (found.data?.items ?? []).map((organization) => ({
-    value: organization.pid,
-    label: organization.name,
-    detail: organization.match?.value ?? organization.owner.email,
+  const clients: Entry[] = (found.data?.items ?? []).map((client) => ({
+    value: client.pid,
+    label: client.legalName,
+    detail: client.match?.value ?? client.email,
     icon: Building06Icon,
-    run: go(`/customers/${organization.pid}`),
+    run: go(`/clients/${client.pid}`),
   }))
   const navigation: Entry[] = pages(staff.role)
     .map((page) => ({ value: page.to, label: page.label(), icon: page.icon, run: go(page.to) }))
@@ -76,7 +76,7 @@ function Results({ onDone }: { onDone: () => void }) {
   ].filter(matches)
 
   const groups: Group[] = [
-    { value: m.nav_customers(), items: customers },
+    { value: m.nav_clients(), items: clients },
     { value: m.find_pages(), items: navigation },
     { value: m.find_actions(), items: actions },
   ].filter((group) => group.items.length)

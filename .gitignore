@@ -1,6 +1,7 @@
 /andoid_app/
 /arknox-legacy-code/
 /creativlab-laravel/
+/company-docs/
 
 .env
 .env.*

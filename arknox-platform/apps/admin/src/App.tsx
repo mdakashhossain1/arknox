@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { Spinner } from '@/components/ui/spinner'
 import { LoadFailure } from './components/states'
 import { Invite } from './auth/Invite'
@@ -15,8 +16,13 @@ const Account = lazy(() => import('./pages/Account').then((module) => ({ default
 const Audit = lazy(() => import('./pages/Audit').then((module) => ({ default: module.Audit })))
 const ClientBalancePage = lazy(() => import('./pages/billing/ClientBalancePage').then((module) => ({ default: module.ClientBalancePage })))
 const Billing = lazy(() => import('./pages/billing/Billing').then((module) => ({ default: module.Billing })))
-const CustomerDetail = lazy(() => import('./pages/CustomerDetail').then((module) => ({ default: module.CustomerDetail })))
-const Customers = lazy(() => import('./pages/Customers').then((module) => ({ default: module.Customers })))
+const ClientDetail = lazy(() => import('./pages/clients/ClientDetail').then((module) => ({ default: module.ClientDetail })))
+const Clients = lazy(() => import('./pages/clients/Clients').then((module) => ({ default: module.Clients })))
+const Builder = lazy(() => import('./pages/sales/Builder').then((module) => ({ default: module.Builder })))
+const LeadPage = lazy(() => import('./pages/sales/LeadPage').then((module) => ({ default: module.LeadPage })))
+const Leads = lazy(() => import('./pages/sales/Leads').then((module) => ({ default: module.Leads })))
+const QuotationPage = lazy(() => import('./pages/sales/QuotationPage').then((module) => ({ default: module.QuotationPage })))
+const Quotations = lazy(() => import('./pages/sales/Quotations').then((module) => ({ default: module.Quotations })))
 const Home = lazy(() => import('./pages/Home').then((module) => ({ default: module.Home })))
 const Hosting = lazy(() => import('./pages/hosting/Hosting').then((module) => ({ default: module.Hosting })))
 const SiteDetail = lazy(() => import('./pages/hosting/SiteDetail').then((module) => ({ default: module.SiteDetail })))
@@ -38,6 +44,7 @@ function Protected() {
 
 export default function App() {
   const [session, setSession] = useState<Session>()
+  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <Screens /> }]))
 
   const [failure, setFailure] = useState<ErrorCode>()
 
@@ -70,42 +77,52 @@ export default function App() {
 
   return (
     <SessionContext.Provider value={{ session, setSession }}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/sign-in" element={<SignIn />} />
-          <Route path="/invite" element={<Invite />} />
-          <Route path="/two-factor" element={<TwoFactor />} />
-          <Route
-            path="/two-factor/setup"
-            element={
-              <Suspense fallback={null}>
-                <TwoFactorSetup />
-              </Suspense>
-            }
-          />
-          <Route element={<Protected />}>
-            <Route element={<Shell />}>
-              <Route index element={<Home />} />
-              <Route path="customers" element={<Customers />} />
-              <Route path="customers/:pid" element={<CustomerDetail />} />
-              <Route path="projects" element={<Projects />} />
-              <Route path="projects/:pid" element={<ProjectDetail />} />
-              <Route path="billing" element={<Billing />} />
-              <Route path="billing/balances/:pid" element={<ClientBalancePage />} />
-              <Route path="hosting" element={<Hosting />} />
-              <Route path="hosting/:pid" element={<SiteDetail />} />
-              <Route path="staff" element={<Staff />} />
-              <Route path="staff/roles" element={<Roles />} />
-              <Route path="staff/:pid" element={<Staff />} />
-              <Route path="audit" element={<Audit />} />
-              <Route path="settings" element={<Settings />} />
-              <Route path="settings/:section" element={<Settings />} />
-              <Route path="account" element={<Account />} />
-              <Route path="*" element={<NotFound />} />
-            </Route>
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </SessionContext.Provider>
+  )
+}
+
+function Screens() {
+  return (
+    <Routes>
+      <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/invite" element={<Invite />} />
+      <Route path="/two-factor" element={<TwoFactor />} />
+      <Route
+        path="/two-factor/setup"
+        element={
+          <Suspense fallback={null}>
+            <TwoFactorSetup />
+          </Suspense>
+        }
+      />
+      <Route element={<Protected />}>
+        <Route element={<Shell />}>
+          <Route index element={<Home />} />
+          <Route path="clients" element={<Clients />} />
+          <Route path="clients/:pid" element={<ClientDetail />} />
+          <Route path="sales" element={<Leads />} />
+          <Route path="sales/leads/:pid" element={<LeadPage />} />
+          <Route path="sales/quotations" element={<Quotations />} />
+          <Route path="sales/quotations/new" element={<Builder />} />
+          <Route path="sales/quotations/:pid" element={<QuotationPage />} />
+          <Route path="sales/quotations/:pid/edit" element={<Builder />} />
+          <Route path="projects" element={<Projects />} />
+          <Route path="projects/:pid" element={<ProjectDetail />} />
+          <Route path="billing" element={<Billing />} />
+          <Route path="billing/balances/:pid" element={<ClientBalancePage />} />
+          <Route path="hosting" element={<Hosting />} />
+          <Route path="hosting/:pid" element={<SiteDetail />} />
+          <Route path="staff" element={<Staff />} />
+          <Route path="staff/roles" element={<Roles />} />
+          <Route path="staff/:pid" element={<Staff />} />
+          <Route path="audit" element={<Audit />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="settings/:section" element={<Settings />} />
+          <Route path="account" element={<Account />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Route>
+    </Routes>
   )
 }

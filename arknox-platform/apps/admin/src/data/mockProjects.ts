@@ -169,7 +169,12 @@ const finished = [
   }
 })
 
-export function projectsApi(context: Context): ProjectApi {
+export type ProjectBook = {
+  summariesFor(clientPid: string): ProjectSummary[]
+  list(): Project[]
+}
+
+export function projectsApi(context: Context): ProjectApi & ProjectBook {
   const { reply, uuid, now, scenario, clients } = context
   const day = 86_400_000
   const stamp = (daysAgo: number) => new Date(now - daysAgo * day).toISOString()
@@ -462,6 +467,9 @@ export function projectsApi(context: Context): ProjectApi {
         context.log({ action: 'settings_updated', target: 'bank transfer' })
       }),
 
+    summariesFor: (clientPid) => (scenario() === 'empty' ? [] : projects.filter((project) => project.client.pid === clientPid).map(summarize)),
+    list: () => projects,
+
     projects: (query) =>
       reply(() => {
         const all = scenario() === 'empty' ? [] : projects.map(summarize)
@@ -513,7 +521,8 @@ export function projectsApi(context: Context): ProjectApi {
           createdAt: new Date().toISOString(),
           createdBy: context.actor(),
           agreedAmount: input.amount,
-          taxRate: context.taxRate(),
+          taxRate: input.taxRate ?? context.taxRate(),
+          quotation: input.quotation,
           changes: [],
           instalments: [],
           payments: [],

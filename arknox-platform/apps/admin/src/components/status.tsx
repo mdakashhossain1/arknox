@@ -1,9 +1,9 @@
 import { Badge } from '@/components/ui/badge'
 import type { InstalmentState } from '../data/projectMath'
-import type { OrganizationStatus, ProjectMessage, ProjectStatus, Staff } from '../data'
+import type { LeadStatus, OrganizationStatus, ProjectMessage, ProjectStatus, QuotationStatus, Staff } from '../data'
 import type { Billing, HostingInvoiceStatus, SiteConnection } from '../data/hosting'
 import { formatNumber } from '../format'
-import { connectionLabel, projectStatusLabel } from '../labels'
+import { connectionLabel, leadStatusLabel, projectStatusLabel, quotationStatusLabel } from '../labels'
 import { m } from '../paraglide/messages'
 
 const dot = <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
@@ -28,6 +28,26 @@ export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
     <Badge variant={variant[status]}>
       {dot}
       {projectStatusLabel[status]()}
+    </Badge>
+  )
+}
+
+export function LeadStatusBadge({ status }: { status: LeadStatus }) {
+  const variant = { new: 'info', talking: 'warning', quoted: 'secondary', won: 'success', lost: 'error' } as const
+  return (
+    <Badge variant={variant[status]}>
+      {dot}
+      {leadStatusLabel[status]()}
+    </Badge>
+  )
+}
+
+export function QuotationStatusBadge({ status }: { status: QuotationStatus }) {
+  const variant = { draft: 'secondary', sent: 'info', viewed: 'warning', accepted: 'success', expired: 'error', withdrawn: 'error' } as const
+  return (
+    <Badge variant={variant[status]}>
+      {dot}
+      {quotationStatusLabel[status]()}
     </Badge>
   )
 }

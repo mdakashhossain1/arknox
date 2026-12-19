@@ -1,10 +1,10 @@
 mod account;
-mod audit;
+pub mod audit;
 mod code_locks;
 mod guard;
 mod hardening;
 mod invite;
 mod sign_in;
 mod staff;
-mod support;
+pub mod support;
 mod two_factor;

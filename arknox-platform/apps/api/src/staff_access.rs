@@ -291,17 +291,33 @@ pub async fn refuse_code(
 /// `invalid_code` or `too_many_attempts`.
 pub async fn step_up(ctx: &AppContext, current: &CurrentStaff, code: &str) -> Result<()> {
     let person = &current.staff;
-    let keys = keys(ctx)?;
     let attempt = claim_code(ctx, person).await?;
-    let accepted = match authenticator_code(code) {
-        Some(code) => person.accept_code(&ctx.db, &keys, &code).await?,
-        None => false,
-    };
-    if !accepted {
+    if !spend_code(ctx, &ctx.db, person, code).await? {
         return Err(refuse_code(ctx, person, current.ip.clone(), attempt).await);
     }
-    person.clear_code_attempts(&ctx.db).await?;
     Ok(())
+}
+
+/// The part of [`step_up`] after an attempt was claimed. In a transaction the code is
+/// spent only if it commits; the claim must be made before the staff row is locked.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn spend_code<C: ConnectionTrait>(
+    ctx: &AppContext,
+    db: &C,
+    person: &staff::Model,
+    code: &str,
+) -> Result<bool> {
+    let accepted = match authenticator_code(code) {
+        Some(code) => person.accept_code(db, &keys(ctx)?, &code).await?,
+        None => false,
+    };
+    if accepted {
+        person.clear_code_attempts(db).await?;
+    }
+    Ok(accepted)
 }
 
 #[must_use]

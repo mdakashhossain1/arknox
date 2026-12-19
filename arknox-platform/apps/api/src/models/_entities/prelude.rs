@@ -2,8 +2,18 @@
 
 pub use super::api_keys::Entity as ApiKeys;
 pub use super::audit_logs::Entity as AuditLogs;
+pub use super::balance_entries::Entity as BalanceEntries;
+pub use super::bank_references::Entity as BankReferences;
+pub use super::billing_profiles::Entity as BillingProfiles;
+pub use super::billing_settings::Entity as BillingSettings;
+pub use super::instalments::Entity as Instalments;
 pub use super::memberships::Entity as Memberships;
 pub use super::organizations::Entity as Organizations;
+pub use super::payment_allocations::Entity as PaymentAllocations;
+pub use super::project_changes::Entity as ProjectChanges;
+pub use super::project_notices::Entity as ProjectNotices;
+pub use super::project_payments::Entity as ProjectPayments;
+pub use super::projects::Entity as Projects;
 pub use super::staff::Entity as Staff;
 pub use super::staff_backup_codes::Entity as StaffBackupCodes;
 pub use super::staff_sessions::Entity as StaffSessions;

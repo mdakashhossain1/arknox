@@ -2,6 +2,8 @@ import { gateways, type GatewayId } from '../gateways'
 
 import type { BalanceApi, Money } from './balance'
 import type { HostingApi } from './hosting'
+import type { MailApi, MailSettings } from './mail'
+import type { SalesApi } from './sales'
 
 export type { GatewayId }
 
@@ -169,6 +171,10 @@ export const errorCodes = [
   'wrong_password',
   'same_password',
   'send_failed',
+  'sender_in_use',
+  'connection_in_use',
+  'sender_must_stay_on',
+  'marketing_not_separate',
   'already_paid',
   'below_paid',
   'below_scheduled',
@@ -186,14 +192,23 @@ export const errorCodes = [
   'keys_missing',
   'not_found',
   'network',
+  'stale',
+  'email_in_use',
+  'build_failed',
+  'no_sender',
+  'already_accepted',
+  'proof_required',
+  'over_schedule',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
 export class ApiError extends Error {
   code: ErrorCode
-  constructor(code: ErrorCode) {
+  detail?: string
+  constructor(code: ErrorCode, detail?: string) {
     super(code)
     this.code = code
+    this.detail = detail
   }
 }
 
@@ -204,16 +219,6 @@ export type SocialPlatform = (typeof socialPlatforms)[number]
 export type SocialLink = { pid: string; platform: SocialPlatform; url: string; active: boolean }
 
 export type Maintenance = { on: boolean; title: string; message: string }
-export type MailSettings = {
-  host: string
-  port: number
-  encryption: 'tls' | 'ssl'
-  username: string
-  password: Secret
-  fromName: string
-  fromAddress: string
-}
-export type MailInput = Omit<MailSettings, 'password'> & { password?: string }
 export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret }
 export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret }
 
@@ -277,6 +282,7 @@ export type Project = {
   payments: Payment[]
   applications: Application[]
   messages: ProjectMessage[]
+  quotation?: { pid: string; number: string }
 }
 export type ProjectSummary = Pick<Project, 'pid' | 'name' | 'currency' | 'status'> & {
   client: string
@@ -313,6 +319,8 @@ export type NewProjectInput = {
   amount: number
   advance?: { amount: number; method: PaymentMethod; title: string }
   instalments?: Omit<InstalmentInput, 'pid'>[]
+  taxRate?: number
+  quotation?: { pid: string; number: string }
 }
 
 type ProjectRef = { projectPid: string; project: string; client: string; currency: string }
@@ -367,7 +375,7 @@ export interface ProjectApi {
   resendMessage(pid: string, messagePid: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi {
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi {
   saveTaxRate(rate: number): Promise<void>
   saveGateway(id: GatewayId, input: GatewayInput, code: string): Promise<void>
   saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
@@ -375,8 +383,6 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi {
   saveMaintenance(input: Maintenance): Promise<void>
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
   removeSocialLink(pid: string): Promise<void>
-  saveMail(input: MailInput, code: string): Promise<void>
-  sendTestEmail(to: string): Promise<void>
   saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
   saveBotCheck(input: { required: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>
   account(): Promise<Account>

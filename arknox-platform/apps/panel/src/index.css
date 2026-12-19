@@ -137,6 +137,36 @@
   }
 }
 
+@layer components {
+  .rich-text {
+    @apply space-y-2 leading-relaxed;
+
+    h2 {
+      @apply font-semibold text-lg;
+    }
+
+    h3 {
+      @apply font-semibold text-base;
+    }
+
+    ul {
+      @apply list-disc ps-5;
+    }
+
+    ol {
+      @apply list-decimal ps-5;
+    }
+
+    blockquote {
+      @apply border-s-4 ps-3 text-muted-foreground;
+    }
+
+    a {
+      @apply text-primary underline underline-offset-2;
+    }
+  }
+}
+
 [data-preview][data-paused] .loop {
   animation-play-state: paused;
 }

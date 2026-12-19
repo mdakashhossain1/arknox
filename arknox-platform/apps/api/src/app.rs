@@ -62,6 +62,11 @@ impl Hooks for App {
             .add_route(controllers::auth::routes())
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
             .add_route(controllers::organizations::routes())
+            .add_route(controllers::billing::routes())
+            .add_route(rate_limit::apply_coded(
+                ctx,
+                controllers::billing::guarded_routes(),
+            ))
             .add_route(controllers::api_key_auth::routes())
             .add_routes(controllers::admin::routes(ctx))
     }
@@ -74,6 +79,7 @@ impl Hooks for App {
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
+        tasks.register(tasks::billing_autopay::BillingAutopay);
         tasks.register(tasks::staff_owner::StaffOwner);
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);

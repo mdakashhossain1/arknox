@@ -97,9 +97,9 @@ function Stat({ icon, label, value, note }: { icon: IconSvgElement; label: strin
 
 function Attention({ attention }: { attention: Overview['attention'] }) {
   const items = [
-    { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/customers?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
-    { count: attention.unverified, label: m.attention_unverified(), icon: MailValidation01Icon, to: '/customers?attention=unverified', tone: 'bg-warning/15 text-warning-foreground' },
-    { count: attention.suspended, label: m.attention_suspended(), icon: UnavailableIcon, to: '/customers?status=suspended', tone: 'bg-muted text-foreground' },
+    { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/clients?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
+    { count: attention.unverified, label: m.attention_unverified(), icon: MailValidation01Icon, to: '/clients?attention=unverified', tone: 'bg-warning/15 text-warning-foreground' },
+    { count: attention.suspended, label: m.attention_suspended(), icon: UnavailableIcon, to: '/clients?status=suspended', tone: 'bg-muted text-foreground' },
   ].filter((item) => item.count)
 
   return (
@@ -157,7 +157,7 @@ function Recent({ events }: { events: AuditEvent[] }) {
                 </p>
                 <p className="truncate text-muted-foreground text-xs">
                   {event.organization && (
-                    <Link className="font-medium text-foreground hover:underline" to={`/customers/${event.organization.pid}`}>
+                    <Link className="font-medium text-foreground hover:underline" to={`/clients/${event.organization.pid}`}>
                       {event.organization.name}
                     </Link>
                   )}

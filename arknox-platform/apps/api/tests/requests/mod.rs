@@ -1,5 +1,6 @@
 mod admin;
 mod auth;
+mod billing;
 mod organizations;
 mod prepare_data;
-mod public_ids;
+pub mod public_ids;

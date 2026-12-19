@@ -13,12 +13,10 @@ export function Details({ project, reload }: { project: Project; reload: () => v
   const facts = [
     {
       label: m.column_client(),
-      value: project.client.customer ? (
-        <Link to={`/customers/${project.client.pid}`} className="hover:underline">
+      value: (
+        <Link to={`/clients/${project.client.pid}`} className="hover:underline">
           {project.client.name}
         </Link>
-      ) : (
-        project.client.name
       ),
     },
     { label: m.client_email(), value: <bdi dir="ltr">{project.client.email}</bdi> },
@@ -26,6 +24,18 @@ export function Details({ project, reload }: { project: Project; reload: () => v
     { label: m.tax(), value: formatRate(project.taxRate) },
     { label: m.column_created(), value: formatDate(project.createdAt) },
     { label: m.column_by(), value: project.createdBy },
+    ...(project.quotation
+      ? [
+          {
+            label: m.quote_label(),
+            value: (
+              <Link to={`/sales/quotations/${project.quotation.pid}`} className="hover:underline">
+                <bdi dir="ltr">{project.quotation.number}</bdi>
+              </Link>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (

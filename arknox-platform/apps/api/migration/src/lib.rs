@@ -4,6 +4,9 @@ pub use sea_orm_migration::prelude::*;
 mod m20220101_000001_users;
 mod m20261212_000001_platform_core;
 mod m20261213_000001_staff_auth;
+mod m20261213_000002_billing_ledger;
+mod m20261213_000003_billing_projects;
+mod m20261213_000004_reversal_notice;
 
 pub struct Migrator;
 
@@ -14,6 +17,9 @@ impl MigratorTrait for Migrator {
             Box::new(m20220101_000001_users::Migration),
             Box::new(m20261212_000001_platform_core::Migration),
             Box::new(m20261213_000001_staff_auth::Migration),
+            Box::new(m20261213_000002_billing_ledger::Migration),
+            Box::new(m20261213_000003_billing_projects::Migration),
+            Box::new(m20261213_000004_reversal_notice::Migration),
             // inject-above (do not remove this comment)
         ]
     }

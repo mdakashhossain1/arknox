@@ -1,0 +1,481 @@
+//! The billing API contract; it mirrors the `projects` and `balance` types of the
+//! panel and the admin app.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::staff::MoneyResponse;
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedResponse {
+    pub pid: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientResponse {
+    pub pid: String,
+    pub name: String,
+    pub email: String,
+    pub customer: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoPay {
+    pub hosting: bool,
+    pub projects: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceLineResponse {
+    pub pid: String,
+    pub at: String,
+    pub kind: String,
+    pub currency: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub after: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub subject: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub method: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub by: Option<String>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientBalanceResponse {
+    pub client: ClientResponse,
+    pub balances: Vec<MoneyResponse>,
+    pub auto_pay: AutoPay,
+    pub entries: Vec<BalanceLineResponse>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceSummaryResponse {
+    pub client: ClientResponse,
+    pub balances: Vec<MoneyResponse>,
+    pub last_at: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WalletResponse {
+    pub balances: Vec<MoneyResponse>,
+    pub auto_pay: AutoPay,
+    pub gateways: Vec<String>,
+    pub international: bool,
+    pub deposits: Vec<String>,
+    pub entries: Vec<BalanceLineResponse>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSummaryResponse {
+    pub pid: String,
+    pub name: String,
+    pub currency: String,
+    pub status: String,
+    pub client: String,
+    #[ts(type = "number")]
+    pub total: i64,
+    #[ts(type = "number")]
+    pub paid: i64,
+    #[ts(type = "number")]
+    pub pending: i64,
+    #[ts(type = "number")]
+    pub overdue: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub next_due: Option<String>,
+}
+
+/// The keys are the status names, so they are not camel case.
+#[derive(Debug, Default, Serialize, Deserialize, TS)]
+pub struct StatusCounts {
+    #[ts(type = "number")]
+    pub ongoing: i64,
+    #[ts(type = "number")]
+    pub on_hold: i64,
+    #[ts(type = "number")]
+    pub completed: i64,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectPageResponse {
+    pub items: Vec<ProjectSummaryResponse>,
+    #[ts(type = "number")]
+    pub total: i64,
+    pub counts: StatusCounts,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChargedResponse {
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    pub rate: f64,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentResponse {
+    pub pid: String,
+    pub number: String,
+    pub date: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub tax: i64,
+    pub tax_rate: i32,
+    pub method: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference: Option<String>,
+    pub by: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub charged: Option<ChargedResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub extra: Option<MoneyResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reverses: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reversed_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationResponse {
+    pub payment_pid: String,
+    pub instalment_pid: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeResponse {
+    pub pid: String,
+    pub at: String,
+    pub by: String,
+    #[ts(type = "number")]
+    pub delta: i64,
+    pub reason: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalmentResponse {
+    pub pid: String,
+    pub title: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due: Option<String>,
+    pub held: bool,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageResponse {
+    pub pid: String,
+    pub at: String,
+    pub channel: String,
+    pub kind: String,
+    pub to: String,
+    pub status: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectResponse {
+    pub pid: String,
+    pub name: String,
+    pub client: ClientResponse,
+    pub currency: String,
+    pub status: String,
+    pub description: String,
+    pub created_at: String,
+    pub created_by: String,
+    #[ts(type = "number")]
+    pub agreed_amount: i64,
+    pub tax_rate: i32,
+    pub changes: Vec<ChangeResponse>,
+    pub instalments: Vec<InstalmentResponse>,
+    pub payments: Vec<PaymentResponse>,
+    pub applications: Vec<ApplicationResponse>,
+    pub messages: Vec<MessageResponse>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DueItemResponse {
+    pub project_pid: String,
+    pub project: String,
+    pub client: String,
+    pub currency: String,
+    pub instalment_pid: String,
+    pub title: String,
+    pub due: String,
+    #[ts(type = "number")]
+    pub remaining: i64,
+    pub overdue: bool,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryItemResponse {
+    pub project_pid: String,
+    pub project: String,
+    pub client: String,
+    pub currency: String,
+    pub payment: PaymentResponse,
+}
+
+#[derive(Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BankTransferResponse {
+    pub on: bool,
+    pub instructions: String,
+    pub holder: String,
+    pub bank_name: String,
+    pub account_number: String,
+    pub ifsc: String,
+    pub upi_id: String,
+    pub swift: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BillingOverviewResponse {
+    pub due: Vec<DueItemResponse>,
+    pub transfers: Vec<String>,
+    pub history: Vec<HistoryItemResponse>,
+    pub bank_transfer: BankTransferResponse,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TaxResponse {
+    pub tax_rate: i32,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelChangeResponse {
+    pub pid: String,
+    pub at: String,
+    #[ts(type = "number")]
+    pub delta: i64,
+    pub reason: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PaidResponse {
+    pub at: String,
+    pub method: String,
+    pub charged: MoneyResponse,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub exchange_rate: Option<f64>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FromBalanceResponse {
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub charged: i64,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelInstalmentResponse {
+    pub pid: String,
+    pub title: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_on: Option<String>,
+    #[ts(type = "number")]
+    pub covered: i64,
+    pub held: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paid: Option<PaidResponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub from_balance: Option<FromBalanceResponse>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelProjectResponse {
+    pub pid: String,
+    pub name: String,
+    pub status: String,
+    pub currency: String,
+    pub agreed_at: String,
+    #[ts(type = "number")]
+    pub initial_amount: i64,
+    pub tax_basis_points: i32,
+    pub gateways: Vec<String>,
+    pub international: bool,
+    pub transfers: Vec<String>,
+    pub changes: Vec<PanelChangeResponse>,
+    pub instalments: Vec<PanelInstalmentResponse>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationResponse {
+    pub pid: String,
+    pub at: String,
+    pub read: bool,
+    pub project_pid: String,
+    pub project_name: String,
+    pub currency: String,
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub from: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub to: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub amount: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub method: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ProjectQuery {
+    pub status: Option<String>,
+    pub search: Option<String>,
+    pub sort: Option<String>,
+    pub descending: Option<bool>,
+    pub page: Option<u32>,
+    #[serde(rename = "pageSize")]
+    pub page_size: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum ClientInput {
+    Existing { pid: String },
+    New { name: String, email: String },
+}
+
+#[derive(Deserialize)]
+pub struct AdvanceInput {
+    pub amount: i64,
+    pub method: String,
+    pub title: String,
+    pub reference: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct TermsInput {
+    pub title: String,
+    pub amount: i64,
+    pub due: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct NewProjectInput {
+    pub client: ClientInput,
+    pub name: String,
+    pub currency: String,
+    pub amount: i64,
+    pub advance: Option<AdvanceInput>,
+    #[serde(default)]
+    pub instalments: Vec<TermsInput>,
+}
+
+#[derive(Deserialize)]
+pub struct DetailsInput {
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Deserialize)]
+pub struct StatusInput {
+    pub status: String,
+}
+
+#[derive(Deserialize)]
+pub struct AmountChangeInput {
+    pub delta: i64,
+    pub reason: String,
+}
+
+#[derive(Deserialize)]
+pub struct ChargedInput {
+    pub amount: i64,
+    pub currency: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentInput {
+    pub amount: i64,
+    pub date: String,
+    pub method: String,
+    pub reference: Option<String>,
+    pub instalment_pid: Option<String>,
+    pub title: Option<String>,
+    pub charged: Option<ChargedInput>,
+    pub code: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct ReversalInput {
+    pub reason: String,
+    pub code: String,
+}
+
+#[derive(Deserialize)]
+pub struct BalanceChangeInput {
+    pub kind: String,
+    pub currency: String,
+    pub amount: i64,
+    pub reason: String,
+    pub code: String,
+}
+
+#[derive(Deserialize)]
+pub struct TaxInput {
+    pub rate: i64,
+}
+
+#[derive(Deserialize)]
+pub struct ReadInput {
+    pub pids: Vec<String>,
+}

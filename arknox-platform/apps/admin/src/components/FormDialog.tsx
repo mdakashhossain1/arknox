@@ -16,7 +16,8 @@ type Props = {
   blocked?: boolean
   destructive?: boolean
   wide?: boolean
-  onSubmit: () => Promise<void>
+  onSubmit: () => Promise<boolean | void>
+  extra?: ReactNode
   onClose: () => void
   children?: ReactNode
 }
@@ -36,33 +37,36 @@ export function FormDialog({ onClose, ...props }: Props) {
   )
 }
 
-function Body({ title, description, submitLabel, done, blocked, destructive, wide, onSubmit, onClose, children }: Props) {
+function Body({ title, description, submitLabel, done, blocked, destructive, wide, extra, onSubmit, onClose, children }: Props) {
   const { busy, error, submit } = useSubmit(async () => {
-    await onSubmit()
+    if ((await onSubmit()) === false) return
     toastManager.add({ type: 'success', title: done })
     onClose()
   })
 
   return (
-    <Form className="contents" onSubmit={submit}>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        {description && <DialogDescription>{description}</DialogDescription>}
-      </DialogHeader>
-      <DialogPanel className={wide ? 'grid items-start gap-5 md:grid-cols-2' : 'flex flex-col gap-5'}>
-        {error && (
-          <div className="col-span-full">
-            <AuthError error={error} />
-          </div>
-        )}
-        {children}
-      </DialogPanel>
-      <DialogFooter>
-        <DialogClose render={<Button variant="ghost" />}>{m.cancel()}</DialogClose>
-        <Button type="submit" variant={destructive ? 'destructive' : 'default'} loading={busy} disabled={blocked}>
-          {submitLabel}
-        </Button>
-      </DialogFooter>
-    </Form>
+    <>
+      <Form className="contents" onSubmit={submit}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        <DialogPanel className={wide ? 'grid items-start gap-5 md:grid-cols-2' : 'flex flex-col gap-5'}>
+          {error && (
+            <div className="col-span-full">
+              <AuthError error={error} />
+            </div>
+          )}
+          {children}
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose render={<Button variant="ghost" />}>{m.cancel()}</DialogClose>
+          <Button type="submit" variant={destructive ? 'destructive' : 'default'} loading={busy} disabled={blocked}>
+            {submitLabel}
+          </Button>
+        </DialogFooter>
+      </Form>
+      {extra}
+    </>
   )
 }

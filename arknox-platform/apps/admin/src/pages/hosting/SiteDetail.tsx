@@ -114,7 +114,7 @@ function Site({ site, canEdit, reload }: { site: HostingSiteView; canEdit: boole
           </div>
           <p className="text-muted-foreground text-sm">
             {site.client.customer ? (
-              <Link to={`/customers/${site.client.pid}`} className="hover:underline">
+              <Link to={`/clients/${site.client.pid}`} className="hover:underline">
                 {site.client.name}
               </Link>
             ) : (

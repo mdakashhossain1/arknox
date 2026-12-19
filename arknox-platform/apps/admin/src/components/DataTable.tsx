@@ -125,7 +125,7 @@ export function DataTable<T>({ columns, rows, rowId, renderCard, onOpen, sorting
                       >
                         {row.getVisibleCells().map((cell) => (
                           <TableCell key={cell.id} className={cn('py-2.5', cell.column.columnDef.meta?.className)}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            {typeof cell.column.columnDef.cell === 'function' ? cell.column.columnDef.cell(cell.getContext()) : cell.column.columnDef.cell}
                           </TableCell>
                         ))}
                       </TableRow>

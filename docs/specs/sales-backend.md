@@ -1,0 +1,534 @@
+# Leads, clients and quotations: technical design
+
+Status: design, not built. Covers step 2 of the order in `sales-documents.md`. Screens and
+decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
+
+## Recommendation
+
+Build it inside the existing API and database. Compile PDFs with the Tectonic command line
+program, shipped in the API image with its support files already cached and run offline as a
+child process. Compile a quotation once, when it is issued, and keep the file in a private
+Cloudflare R2 bucket through Loco storage, so the public page never compiles anything. No new
+service, queue or database.
+
+## What has to exist first
+
+| Needed | State today | Effect |
+| :--- | :--- | :--- |
+| Billing commands (`billing::projects::create`) | being built | accept-to-project waits for them |
+| Mail: purposes, shared layout, sending with attachments (`email.md`) | screen only | Loco's mailer cannot attach a file. Send through `lettre` (already a Loco dependency) with `mrml`. If the email API is not ready, use one sender from `MAILER_*` behind the same function |
+| Bank account storage (D12) | screen only | billing adds it here, see build order |
+| A client claiming an organization by email (billing decision 3) | not built | part of this slice |
+
+## Core and service
+
+| Part | Owner |
+| :--- | :--- |
+| Sessions, permissions, step-up, audit (exist) | Platform core |
+| Clients (organizations plus their profile), company facts, certificates, private files, PDF renderer, mail | Platform core; invoices will use them too |
+| Projects, instalments, tax rate, bank account | Billing |
+| Leads, quotations, versions, view link, acceptance | Sales service |
+
+Sales calls billing only through functions (`projects::create`, tax rate, bank details) and
+never reads billing tables.
+
+**Deploying alone later.** Sales owns its tables and keeps `project_pid` with no foreign key.
+To run alone it would need from core an internal session and permission check, a client
+lookup, company facts, mail and audit intake; and from billing an internal "create project"
+call with the quotation `pid` as its idempotency key, so acceptance becomes a retried two-step.
+The renderer can move with it, since it is the same binary and image. Build none of this now.
+
+Leads are the company's own records and have no organization until a client exists. This is
+the one exception to "every row belongs to an organization"; all access is by staff permission.
+
+## Code layout (in `apps/api/src`)
+
+| Path | Holds |
+| :--- | :--- |
+| `pdf.rs`, `pdf/latex.rs` | run Tectonic; the only way to put text into LaTeX |
+| `rich_text.rs` | sanitise HTML, turn it into LaTeX |
+| `files.rs` | upload checks, storage |
+| `sales.rs`, `sales/quotations.rs` | totals, tax split, issue, accept |
+| `controllers/admin/{clients,company,leads,quotations}.rs` | staff routes |
+| `controllers/quotation_link.rs` | public routes |
+| `dtos/sales.rs` | request and response types, `ts-rs` |
+| `workers/sales_mail.rs` | quotation, code and confirmation mail |
+| `templates/pdf/` | preamble, warm-up document |
+
+## Clients
+
+A client is an `organizations` row, the same record that projects and balances already use.
+
+| | With account | Without account |
+| :--- | :--- | :--- |
+| Has members | yes | no |
+| Email | the Owner's login email, not editable here | `organizations.billing_email` |
+| Created by | registering | staff, through `create_for_client` |
+
+- Sales details (legal name, contact, address, tax id) go in `client_profiles`, one row per
+  organization, created on first save. The legal name never renames the client's workspace.
+- A lead needs no client. A quotation does: the builder adds or picks one.
+- Matching an email: `billing_email` first, then a **verified** user's owned organization (the
+  oldest if several). An email held only by an unverified sign-up answers `email_unverified`
+  rather than linking a stranger's organization to the client.
+- **Claiming.** When a user verifies an email (verify link or password reset), make them Owner
+  of the organization that has it as `billing_email` and has no members.
+- A quotation, invoice or acceptance keeps a copy of the client's details, so later edits
+  change nothing already issued.
+
+## Tables
+
+Raw SQL migrations, like billing. Times are `timestamptz` UTC, days are `date`, actors are
+copied as `by_pid` and `by_name`. Money is `bigint` minor units. "Today" is billing's day.
+Every table referred to from outside has a `pid`.
+
+### Core
+
+| Table | Columns that matter |
+| :--- | :--- |
+| `files` | `pid`, `kind`, `storage_key` unique, `name`, `content_type`, `size`, `sha256`, actor, `created_at` |
+| `company_profile` | one row (`id = 1`): legal and trade name, business type, address, city, region, PIN, country, website, email, phone, `logo_file_id?`, `signature_file_id?`, signer name and role, `signature_on`, `default_terms` (HTML) |
+| `certificates` | `pid`, `name`, `number`, `valid_from?`, `valid_until?`, `next_audit_on?`, `file_id?`, `on_documents` |
+| `client_profiles` | `organization_id` primary key, `legal_name`, `contact_name`, `phone`, `country` (ISO code), `region`, `tax_id`, `address` |
+
+### Billing
+
+`bank_account`, one row: holder, bank, number, IFSC, UPI, SWIFT, instructions, `on_documents`.
+
+### Sales
+
+**leads**: `pid`, `title`, `contact_name`, `email?`, `phone?`, `country?`, `source` (check
+`website`, `referral`, `tender`, `gem`, `other`), `tender_ref?`, `value?`, `currency?`,
+`status` (check `new`, `talking`, `quoted`, `won`, `lost`), `lost_reason?`,
+`requirements_html`, `organization_id?`, `created_at`, `updated_at`.
+
+**lead_files**: `lead_id`, `file_id`.
+
+**quotations**: `pid`, `number?` unique, `organization_id`, `lead_id?`, `current_version?`
+(latest issued), `sent_to?`, `token_hash?` unique, `token_sealed?`, `link_expires_on?`,
+`viewed_at?`, `last_viewed_at?`, `view_count`, `withdrawn_at?`, `accepted_at?`,
+`accepted_on?`, `accepted_version?`, `accepted_via?` (`link`, `staff`), `accepted_name?`,
+`accepted_designation?`, `accepted_method?`, `accepted_reference?`, `accepted_note?`,
+`accepted_ip?`, `proof_file_id?`, `project_pid?` unique, `created_at`.
+
+**quotation_versions**: `quotation_id`, `n`, `revision`, `title`, `currency`, `valid_until`,
+`language`, `content` (jsonb: items, stages, scope sections, terms, discount, tax mode, what
+to show on the PDF), `tax_rate_bp`, `tax_kind` (`cgst_sgst`, `igst`), `subtotal`, `discount`,
+`tax`, `total`, `snapshot?` (jsonb: company, client, bank, certificates), `pdf_file_id?`,
+`issued_at?`, actor. Unique `(quotation_id, n)`; at most one unissued version per quotation.
+
+**quotation_counter**: one row, `last integer`.
+
+**quotation_codes**: `quotation_id`, `pid`, `email`, `code_hash?`, `attempts`, `expires_at?`,
+`used_at?`, `created_at`.
+
+**quotation_activity**: `pid`, `quotation_id`, `kind` (`issued`, `email`, `opened`, `link`,
+`accepted`, `withdrawn`), `email?`, `mail_state?` (`queued`, `sent`, `failed`), `by_name`,
+`created_at`.
+
+Triggers: an issued version cannot be updated or deleted; a numbered quotation cannot be
+deleted; an accepted one cannot change its acceptance columns.
+
+## Totals and tax
+
+All integer, using `money.rs`.
+
+1. Line amount is `half_up(quantity x rate / 100)`, quantity stored in hundredths (1.5 hours is
+   150). A monthly line uses the months as quantity (D5).
+2. `taxable = sum of lines - discount`; it must pass `is_amount`. One discount, stored as an
+   amount (D15).
+3. `tax = money::tax(taxable, rate)`, rate from billing's tax setting (1800). `total = taxable + tax`.
+4. Kind: client in India with the company's region gives CGST and SGST; anything else gives
+   IGST, including abroad (D4, until the CA answers). CGST is `tax / 2` rounded down and SGST
+   is the rest.
+5. Stages are before tax and their sum is at most `taxable`. The PDF shows tax per stage as
+   billing will charge it, `money::tax(stage, rate)`. Stage taxes can differ from the
+   quotation's tax by at most 1 minor unit per stage; the PDF says so when they do.
+
+The browser may compute the same for display; the saved figures are the server's.
+
+## Lifecycle
+
+Status is derived, never stored: `accepted`; else `withdrawn`; else `draft` (nothing issued);
+else `expired` (today after `valid_until` or `link_expires_on`); else `viewed` or `sent`.
+
+**Save.** Only the unissued version is editable. The request carries `revision`; a mismatch is
+`stale`.
+
+**Issue** (send, download or copy link, D6), in one transaction:
+
+1. Lock the quotation. Check everything required: client name, address, country, region for
+   India, email; company facts; at least one item; schedule within the total; `valid_until` not
+   past. Missing things answer `incomplete` with their keys.
+2. If it has no number, `UPDATE quotation_counter SET last = last + 1 RETURNING`.
+3. Take the snapshot, compile, store the PDF, mark the version issued, set `current_version`,
+   clear `viewed_at`, set the lead to `quoted`.
+
+The counter lock is held while compiling. That serialises issuing for a few seconds, and in
+return a failed compile rolls the number back, so numbers are gapless. Shown as `Q-0012`, from
+`number`, never the row id. A file left by a rolled back issue is overwritten next time.
+
+An expired certificate, or one switched off, is not in the snapshot.
+
+**New version** copies the latest into an unissued one. The client keeps seeing the issued one.
+**Duplicate** makes a new unnumbered quotation. **Withdraw** ends it. **Delete** works only
+while unnumbered. A link's expiry starts as `valid_until` and can be changed in the send popup.
+
+## Accept and create the project
+
+One function for both routes, in one transaction: lock the quotation row, then
+`billing::projects::create` (which takes the organization's money lock).
+
+| `NewProject` | From the quotation |
+| :--- | :--- |
+| `client` | the existing organization |
+| `name` | the title (staff may change it); titles are limited to the project name rule, 2 to 150 characters without `<` or `>` |
+| `currency`, `amount` | the version's currency and `taxable` |
+| `instalments` | one per stage; due is the acceptance day, empty (milestone) or the date |
+| `advance` | none; no money is marked received |
+| key | the quotation `pid`, so a retry or a double click makes one project |
+
+Two changes to billing are needed:
+
+- `NewProject` accepts a tax rate, taken from the version instead of the current setting.
+- `create` requires a staff actor today. For a client's acceptance it must accept none and
+  write the nil `by_pid` with an empty name, as server tasks already do.
+
+Then set the acceptance columns and `project_pid`, delete any unissued version, set the lead to
+`won`, write activity and audit, and queue both confirmations. If anything fails, neither the
+acceptance nor the project is written.
+
+Staff acceptance needs a reference or a proof file (D9) and a date not after today; it may be
+recorded after expiry. A client's acceptance needs an unexpired, unrevoked link, the current
+version number and a valid code.
+
+## Private files
+
+| | |
+| :--- | :--- |
+| Where | a private R2 bucket (no public URL), Loco `storage` with the S3 driver and `aws::with_endpoint`; local folder in development, memory in tests |
+| Why not the server disk | Cloud Run's disk is memory and is lost when the instance stops |
+| Upload | multipart through the API. PDF, PNG, JPEG; lead files also DOCX and XLSX; checked by content, not extension; 10 MB; 20 files per lead |
+| Images | logo and signature PNG or JPEG, at most 4000 px a side (XeTeX takes no SVG or WebP) |
+| Download | only through an API route that checks access; `Content-Disposition: attachment`, `nosniff`. No signed URLs |
+| Keys | random; never built from a file name |
+
+Two limits in the code today block uploads and large forms: `limit_payload` is 1 MB, and
+`staff_access::gate` reads at most 64 KB. Give upload routes 11 MB and quotation and lead saves
+256 KB, per route; keep the defaults elsewhere.
+
+No virus scanner in this slice: only staff upload, and files are only ever downloaded.
+
+## PDF
+
+### Engine
+
+Tectonic 0.17.0 (27 July 2026, MIT; XeTeX based). Run the official static **musl** binary,
+pinned by checksum; the glibc build is reported to need a newer glibc than Debian bookworm has.
+
+The command line rather than the Rust crate: a hung or crashed compile can be killed, XeTeX
+keeps global C state that a failed run can leave dirty, and the API does not gain a large C
+build.
+
+- **Image.** A build stage runs a checked-in warm-up document that loads every package, font and
+  script the templates use, then copies the cache into the final image
+  (`TECTONIC_CACHE_DIR`). Also copy the fonts and add `fontconfig-config`.
+- **Run.** `tectonic -X compile --untrusted --only-cached` in a fresh temporary folder that is
+  removed afterwards. `--only-cached` means no network. Child environment cleared except the
+  cache path and `HOME`. Under `prlimit` (CPU, memory, file size), 30 second timeout, kill on
+  drop. One compile per instance at a time; wait 30 seconds, then `pdf_busy`.
+- **Failures** answer `pdf_failed` with a reference; the TeX log goes to the server log only,
+  and never to the browser.
+- **Development on Windows** uses a locally installed Tectonic, path from settings.
+
+### Safety of text
+
+`--untrusted` switches off shell escape. **It does not stop TeX from reading files**, so escaping
+is the real control and the rest is a second wall.
+
+- Templates are part of the program. No template editor in this slice.
+- The document is built by a small builder whose only way to add a string is escaping it.
+  Values are never pasted into a template.
+- Escape ``\ { } $ & # ^ _ % ~``, write `[`, `]` and `*` in braces so they cannot become
+  arguments, drop control and bidi override characters, turn newlines into spaces or breaks.
+- Images are passed as server-named copies in the compile folder, never as user names or paths.
+- On Linux the API marks itself not dumpable at start (`rustix`), so the child cannot read the
+  parent's secrets from `/proc`. Test this on Cloud Run.
+
+**Rich text.** Sanitise with `ammonia` on save (required by `admin.md`), allowing only what the
+editor produces: `p`, `br`, `h2`, `h3`, `strong`, `em`, `u`, `ul`, `ol`, `li`, `blockquote`,
+`a[href]` (`http`, `https`, `mailto`). Sanitise again before rendering, then walk the parsed
+tree (`scraper`): each element maps to one fixed LaTeX form, each text node goes through the
+escaper, anything else contributes its text only. Links are percent-encoded before `\href`.
+Lists deeper than 3 levels are flattened.
+
+### Template and fonts
+
+From the packages file: A4, `geometry`, ruled grid tables, centred page number, logo and title
+box; `longtable` with a repeated header; `enumitem`, `hyperref`; `fontspec` for fonts. Drafts
+carry a DRAFT stamp. Empty blocks are left out and numbering closes up.
+
+- Noto Sans, Noto Sans Devanagari and Noto Naskh Arabic (SIL OFL), loaded by file name.
+- The rupee sign is in Noto Sans. Money columns are written with the ISO code anyway
+  (`INR 2,40,000.00`: Indian grouping for INR, thousands otherwise, digits from `money.rs`).
+- XeTeX has no font fallback and drops missing characters silently. The builder splits text by
+  script and selects the font; a character no font covers is `unsupported_characters`, not a
+  blank.
+- **Hindi** shaping goes through HarfBuzz and is expected to work. **Arabic** also needs the
+  `bidi` package, and right-to-left tables are the risk. Neither is proven with Tectonic. Ship
+  English documents first; Hindi and Arabic text typed into fields must render correctly;
+  offer them as document languages only after approved samples.
+
+### Size, time and memory
+
+Not measured. Step 1 of the build measures them; these are planning figures.
+
+| | Estimate | Basis |
+| :--- | :--- | :--- |
+| Added to the image | 80 to 150 MB | binary under 20 MB as packaged elsewhere, one project's warm cache about 57 MB, plus fonts |
+| Compile time | 2 to 6 s warm | the same project reports about 2 s for its document |
+| Instance | 1 vCPU, 1 GiB | temporary files also use memory |
+
+Licences: Tectonic MIT, parts from XeTeX and TeX under their own permissive licences, TeX Live
+support files mostly LPPL, fonts OFL. The image is private and only PDFs leave it.
+
+## Public view and accept
+
+Page `/q/<token>` in the panel app (D10), outside sign in, with `noindex`,
+`Referrer-Policy: no-referrer`, no third-party scripts.
+
+- Token: 32 random bytes. Look up by `token_hash` (`identity::token_hash`). Also keep it sealed
+  with the existing `Keyring` so staff can copy it again (D7). After a key is dropped, old links
+  still open; copying makes a new one.
+- One link per quotation, showing the latest issued version. Revoke clears it.
+- The API takes the token in the body, never in a URL, so it stays out of API logs.
+- Unknown, revoked and withdrawn all answer the same `link_unavailable`.
+- The response holds only what the page shows: no ids, staff names, lead data or full email.
+
+**Code** (D11): 6 digits, sent to `sent_to`, else the client's email; shown masked. Keyed hash
+only, 10 minutes, 5 tries, one use. The worker makes the code, so none sits in the queue.
+A new code kills the old one. At most 1 a minute and 5 a day per quotation.
+
+| Abuse | Control |
+| :--- | :--- |
+| Guessing a link | 256-bit token; per IP limit |
+| Guessing a code | 5 tries a code, 5 codes a day; atomic attempt count before checking |
+| Mail bombing | the recipient is fixed; the per quotation limits above |
+| Forcing compiles | public routes serve the stored file and never compile |
+| Flooding | `rate_limit::apply_coded` with its own counters (burst 10, then 1 per 6 s, per instance); set a Cloud Run maximum instance count |
+| Forwarded link | the code goes to the client's address, not to whoever has the link |
+| Cross-site posts | existing `forgery_protection` in header mode |
+
+A view sets `viewed_at` and counts; one `opened` activity row an hour at most.
+
+## Permissions and audit
+
+| Action | Permission | Code |
+| :--- | :--- | :--- |
+| Leads, clients, quotations, acceptance | `Billing` (Owner, Finance) (D14) | no |
+| Company facts, signature | `ManageSettings` (Owner) | yes (D13) |
+| Logo, certificates, default terms | `ManageSettings` | no |
+| Bank account | `ManageSettings` | yes |
+
+Support gets 404, as elsewhere. Staff routes use `gate` behind the admin proxy and lock the
+staff row before writing.
+
+Audit, in the same transaction, with IP and the quotation number or lead title as target:
+`lead_created`, `lead_updated`, `lead_file_changed`, `client_saved`, `quotation_issued`,
+`quotation_sent`, `quotation_link_changed`, `quotation_withdrawn`, `quotation_accepted` (with
+amount; a client acceptance has no staff actor and names the signer in `reason`), and
+`settings_updated` with target `company`, `signature`, `certificate` or `bank`. Each new name
+goes into `audit_logs.rs`, the admin `auditActions` and en, hi, ar messages. Draft saves and
+views are not audited. Never log tokens, codes or bank numbers.
+
+## Endpoints
+
+JSON in camelCase, errors `{"error": "<code>", "description": "..."}`. Every route can answer
+`not_found` and `invalid_request`. Writes answer `{}` unless shown. Lists take `page`,
+`pageSize` (max 100) and `q`.
+
+### Staff, under `/api/v1/admin`
+
+| Method and path | Screen and body | Response | Errors |
+| :--- | :--- | :--- | :--- |
+| GET `/clients` | 3; `account=all,yes,no` | page with country, account, projects, owed | |
+| GET `/clients/match?email=` | 1, 3 | client or null | `email_unverified` |
+| POST `/clients` | 3 | `{pid}` | `client_exists`, `email_unverified`, `invalid_name`, `invalid_tax_id` |
+| GET, PUT `/clients/{pid}` | 3 | `Client` | `invalid_tax_id` |
+| GET `/leads` | 1; `tab`, `source` | page with tab counts | |
+| POST `/leads` | 1 | `{pid}` | `invalid_name`, `invalid_amount`, `invalid_currency` |
+| GET, PATCH `/leads/{pid}` | 2; fields, status, requirements | `Lead` | `lost_reason_required` |
+| POST `/leads/{pid}/files` | 2; multipart | `File` | `file_too_large`, `file_type`, `file_limit` |
+| GET, DELETE `/leads/{pid}/files/{fpid}` | 2 | file, `{}` | |
+| GET `/quotations` | 4; `tab`, `client`, `lead` | page with tab counts | |
+| POST `/quotations` | 5; client, lead, content | `Quotation` | the save errors below |
+| GET `/quotations/{pid}` | 8; with versions, activity, link state, missing list | `Quotation` | |
+| PUT `/quotations/{pid}/draft` | 5; content, `revision` | `Quotation` | `stale`, `locked`, `invalid_amount`, `invalid_currency`, `over_total` |
+| DELETE `/quotations/{pid}` | 4; unnumbered only | | `locked` |
+| POST `/quotations/{pid}/preview` | 6 | PDF | `pdf_failed`, `pdf_busy`, `unsupported_characters` |
+| POST `/quotations/{pid}/issue` | 8 | `Quotation` | `incomplete`, preview errors |
+| GET `/quotations/{pid}/versions/{n}/pdf` | 6, 8 | PDF | |
+| POST `/quotations/{pid}/send` | 9; `to`, `cc`, `subject`, `message`, `attach`, `linkExpiresOn`; issues first | `Quotation` | `invalid_email`, `no_sender`, issue errors |
+| POST, DELETE `/quotations/{pid}/link` | 8; create or copy, revoke | `{url}`, `{}` | issue errors |
+| POST `/quotations/{pid}/versions` | 8 | `Quotation` | `locked` |
+| POST `/quotations/{pid}/duplicate` | 4, 8 | `{pid}` | |
+| POST `/quotations/{pid}/withdraw` | 8 | | `locked` |
+| POST `/quotations/{pid}/acceptance` | 10; multipart: date, method, reference, proof, note, project name | `{projectPid}` | `proof_required`, `already_accepted`, `locked`, `invalid_name`, file errors |
+| GET, PUT `/settings/company` | 12; facts, default terms, `code` | `Company` | `invalid_code`, `too_many_attempts`, `invalid_tax_id` |
+| PUT, DELETE `/settings/company/logo`, `.../signature` | 12; multipart, `code` for signature | | file and code errors |
+| GET, POST `/settings/certificates`; PUT, DELETE `.../{pid}`; GET `.../{pid}/file` | 12 | `Certificate` | file errors |
+| GET, PUT `/settings/bank-transfer` | Payments; `code` | `Bank` | code errors |
+
+`send` with a repeated `Idempotency-Key` sends nothing new. Creating a quotation and accepting
+it require that header too.
+
+### Public, under `/api/v1/sales/quotation-link`, all `POST`
+
+| Path | Request | Response | Errors |
+| :--- | :--- | :--- | :--- |
+| `/view` | `token` | summary, `state` (`open`, `expired`, `accepted`) with date and signer | `link_unavailable` |
+| `/pdf` | `token` | PDF | `link_unavailable`, `expired` |
+| `/code` | `token` | masked email | `link_unavailable`, `expired`, `already_accepted`, `too_many_attempts` |
+| `/accept` | `token, version, code, name, designation, agreed` | `{}` | above, `version_changed`, `invalid_code`, `invalid_name` |
+
+### Error codes
+
+| HTTP | Codes |
+| :--- | :--- |
+| 400 | `invalid_request`, `invalid_name`, `invalid_amount`, `invalid_currency`, `invalid_email`, `invalid_tax_id`, `invalid_code`, `file_type`, `proof_required`, `lost_reason_required`, `unsupported_characters` |
+| 404 | `not_found`, `link_unavailable` |
+| 409 | `client_exists`, `email_unverified`, `stale`, `locked`, `over_total`, `incomplete` (with `missing`), `already_accepted`, `version_changed`, `expired`, `file_limit`, `no_sender`, `idempotency_mismatch` |
+| 413 | `file_too_large` |
+| 429 | `too_many_attempts` |
+| 500, 503 | `pdf_failed` (with `reference`), `pdf_busy` |
+
+## Background jobs
+
+| Job | Carries | Does |
+| :--- | :--- | :--- |
+| Quotation mail | activity `pid` | layout mail with the View button and the stored PDF; marks `sent` or `failed` |
+| Acceptance code | code `pid` | makes, stores and mails the code |
+| Acceptance confirmation | quotation `pid` | mails the client and staff |
+
+Loco's queue now, Cloud Tasks later through the one interface of `jobs.md`. Each does nothing if
+already done. No schedule: expiry and certificate warnings are worked out when read. SMTP only
+tells that the server took the mail, so the activity says Sent, not Delivered (the wireframe
+says Delivered).
+
+## Third parties and cost
+
+At a few hundred quotations a month the expected bill is zero apart from anything over the free
+image storage. Prices from web search on 2026-12-13; confirm before deploy.
+
+| Service | Free | Beyond it | Notes |
+| :--- | :--- | :--- | :--- |
+| Cloudflare R2 | 10 GB-month, 1 M writes, 10 M reads, no egress fee (Standard) | $0.015 a GB-month | files; Google may charge Cloud Run's egress on uploads to it |
+| Cloud Run | 180,000 vCPU-s, 360,000 GiB-s, 2 M requests a month | about $0.000024 a vCPU-s, $0.0000025 a GiB-s (third-party figures) | 1,000 compiles of 5 s use about 5,000 of each. A 1 GiB instance also raises the memory cost of ordinary requests |
+| Artifact Registry | 0.5 GB | about $0.10 a GiB-month | the larger image; keep a cleanup policy of few versions |
+| SMTP | provider not chosen | unknown | |
+| Tectonic, fonts | free | | |
+
+Secrets added: R2 access key and secret, limited to the one bucket.
+
+Sources: [Tectonic compile options](https://tectonic-typesetting.github.io/book/latest/v2cli/compile.html),
+[releases](https://github.com/tectonic-typesetting/tectonic/releases),
+[R2 pricing](https://developers.cloudflare.com/r2/pricing/),
+[Cloud Run pricing](https://cloud.google.com/run/pricing),
+[Artifact Registry pricing](https://cloud.google.com/artifact-registry/pricing).
+
+## Crates and features
+
+`ammonia`, `scraper`, `mrml`, `lettre`, `rustix`; Loco `storage_aws_s3`; axum `multipart`;
+tokio `process`. Run `cargo add` and `cargo audit` to confirm versions and feature names.
+
+## Tests to write first
+
+Totals:
+
+1. Line and total rounding; quantity 1.5; discount equal to or above the subtotal is refused;
+   overflow and currency outside the list are refused; JPY.
+2. Tax split: same region, other state, abroad; odd tax gives CGST one less than SGST; the two
+   always sum to `tax`.
+3. Stages above `taxable` refused; stage taxes equal what billing then charges.
+
+Numbering and versions:
+
+4. Twenty parallel issues give consecutive numbers; a failed compile uses none; deleting drafts
+   leaves no gap; a new version keeps the number.
+5. An issued version cannot be updated or deleted, also by SQL; changing company, client or
+   certificates later changes neither its PDF nor its summary.
+6. Stale revision is refused; expired and switched-off certificates are left out.
+
+Acceptance:
+
+7. Creates one project with the taxable amount, the version's tax rate and the stages; lead
+   `won`; no payment.
+8. Twice, in parallel, and staff against client: one project.
+9. A billing failure leaves the quotation unaccepted.
+10. Expired, revoked, withdrawn, old version, wrong, used, expired or sixth-try code: refused,
+    nothing written. Twenty parallel guesses stay within 5.
+11. Staff without reference or proof refused.
+
+PDF (run in the real image):
+
+12. Every LaTeX special and hostile strings (`\input`, `\write18`, `^^5c`, unbalanced braces)
+    print as text, in every field and in rich text and link targets.
+13. A test-only raw document cannot run a shell or read the parent's environment; timeout and
+    output size limits hold.
+14. Warm-up and fixtures compile with no network; rupee, Devanagari and Arabic glyphs appear;
+    an unsupported character is reported.
+
+Access and files:
+
+15. Support, customer session, no proxy header: 404 on every staff route. Company and bank
+    changes without a fresh code change nothing.
+16. Wrong content type, renamed file, oversized file and image refused; no file is reachable
+    without access.
+17. Public responses carry no row id, full email, staff name or lead data; `public_ids.rs`
+    covers the new routes; the token appears in no log.
+18. Claim: verified email only, only an organization without members.
+
+## Build order
+
+Each step ends with tests, review and, where marked, a security check. Start after the billing
+project commands are committed; do not edit `billing.rs` while another agent works on it.
+
+| # | Who | Step | Security |
+| :--- | :--- | :--- | :--- |
+| 1 | backend-builder | Renderer spike: image, warm-up, escaper, packages style sample with rupee, Hindi and Arabic; measure size, time and memory on Cloud Run; tests 12 to 14. **The user approves the sample.** | yes |
+| 2 | database-engineer | Core tables, `bank_account`, entities; schema tests | |
+| 3 | backend-builder | Files and storage, company, certificates, bank, clients, claiming; body limits; tests 15, 16, 18 | yes |
+| 4 | frontend-builder | Settings > Company, bank save, Clients | |
+| 5 | database-engineer | Sales tables and triggers; test 5 | |
+| 6 | backend-builder | Leads | |
+| 7 | backend-builder | Totals, tax, drafts, preview, issue, numbering; rich text; tests 1 to 6 | |
+| 8 | frontend-builder | Leads, lead, builder, list, preview, quotation; rename Customers to Clients | |
+| 9 | backend-builder | Billing changes above, staff acceptance; tests 7 to 9, 11 | |
+| 10 | backend-builder | Mail: layout, send, delivery state (with the email work) | yes |
+| 11 | backend-builder | Public link, code, accept; tests 10, 17 | yes |
+| 12 | frontend-builder | Send popup, record acceptance, `/q` page with the coss parts listed in the wireframe, en, hi, ar | |
+
+## Questions for the user
+
+| # | Question | Recommendation |
+| :-- | :--- | :--- |
+| 1 | If staff email the quotation to someone other than the client's address, who gets the acceptance code? | The address the latest version was emailed to; if never emailed, the client's address. Copy addresses never get it |
+| 2 | Until the CA answers, may staff override the tax on a quotation? | No: "Automatic" only. The wireframe's menu gains zero rated after the CA answers |
+| 3 | For the CA: is splitting an odd total into CGST and SGST that differ by one paisa acceptable, or must they be equal? | Keep the split, so quotation and project charge the same |
+| 4 | Do quotation numbers run on for ever, or restart each financial year? Should the first one follow numbers you have already used? | Run on (`Q-0001`); tell us a starting number if you have one |
+| 5 | The approved address is `/q/<token>`, which web host logs record. Change to `/q#<token>`? | Yes, as staff invite links already do |
+| 6 | Cloud Run and database region (affects speed; not chosen yet) | Mumbai, with the database beside it; files stay in R2 |
+
+## Decisions
+
+Approved by the user on 2026-12-13; these settle the open business questions and win over any
+text above.
+
+- The acceptance code goes to the address the quotation was last emailed to, otherwise the
+  client's address; never to copy addresses.
+- Staff cannot override tax until the CA has answered.
+- CGST and SGST may differ by one paisa; ask the CA.
+- Quotation numbers run on from Q-0001 and do not restart each year.
+- The public page is `/q#<token>`.
+- Cloud Run and the database are in Mumbai.
+

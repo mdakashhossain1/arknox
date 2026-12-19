@@ -5,6 +5,7 @@ import {
   Folder01Icon,
   Home01Icon,
   Invoice01Icon,
+  Money03Icon,
   News01Icon,
   ServerStack01Icon,
   Settings01Icon,
@@ -18,9 +19,10 @@ import { can } from '../permissions'
 
 export const pages = (role: StaffRole) => [
   { to: '/', label: m.nav_home, icon: Home01Icon },
-  { to: '/customers', label: m.nav_customers, icon: UserGroupIcon },
+  { to: '/clients', label: m.nav_clients, icon: UserGroupIcon },
   ...(can(role, 'billing')
     ? [
+        { to: '/sales', label: m.nav_sales, icon: Money03Icon },
         { to: '/projects', label: m.nav_projects, icon: Folder01Icon },
         { to: '/billing', label: m.nav_billing, icon: Invoice01Icon },
         { to: '/hosting', label: m.nav_hosting, icon: CloudServerIcon },

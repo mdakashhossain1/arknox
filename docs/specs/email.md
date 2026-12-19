@@ -1,0 +1,88 @@
+# Email: several senders, one place to manage them
+
+Status: approved by the user on 2026-12-13. Build order: the admin screen on sample data, then
+the API once the billing tables are in.
+
+Requested by the user on 2026-12-13: separate addresses (no-reply, info, support and so on),
+different things sent from different addresses, and room for later automations (automatic
+replies, finding jobs, clients and projects, newsletters) without reworking the section.
+
+## Model
+
+| Thing | What it is |
+| :--- | :--- |
+| Connection | A mail server login: host, port, encryption, username, password. |
+| Sender | An address people see: from name, from address, reply-to, and the connection it uses. |
+| Purpose | A kind of mail, fixed in code. Each purpose is assigned to one sender. |
+
+A purpose with no sender uses the default sender. A future feature adds its own purpose and
+appears in the list by itself; the admin only picks a sender for it.
+
+| Purpose | Mail in it | Suggested address |
+| :--- | :--- | :--- |
+| Account and security | email check, password reset, staff invite, 2FA lock | `no-reply@arknox.in` |
+| Billing | receipts, instalment reminders, balance, auto-pay | `billing@arknox.in` |
+| Hosting alerts | site stopping, payment overdue | `alerts@arknox.in` |
+| General | contact-form answers, notes to a client | `info@arknox.in` |
+| Marketing | newsletter, offers | `news@news.arknox.in` |
+
+- Marketing uses its own connection and subdomain, so that spam complaints about a newsletter
+  do not stop password resets from arriving. It goes only to people who opted in and always
+  carries an unsubscribe link.
+- There is no support desk (dropped earlier). A `support@` address can still be added as a
+  sender or reply-to that lands in a normal mailbox.
+
+## Screen: admin > Settings > Email
+
+```
+Email
+[ Senders ]  [ Connections ]  [ What is sent from where ]
+
+Senders                                                      [ + Add sender ]
++---------------------------------------------------------------------------+
+| Arknox            no-reply@arknox.in   Main server   Default   [Test] [..] |
+| Arknox Billing    billing@arknox.in    Main server             [Test] [..] |
+| Arknox News       news@news.arknox.in  Bulk server   Off       [Test] [..] |
++---------------------------------------------------------------------------+
+
+Add sender (popup, two columns)
+  From name      [..............]   Reply-to     [..............] optional
+  From address   [..............]   Connection   [ Main server  v]
+                                             [ Cancel ]  [ Save, asks 2FA code ]
+
+Connections                                              [ + Add connection ]
+| Main server   smtp.hostinger.com:465   TLS   no-reply@...   Last sent OK    |
+
+What is sent from where
+| Account and security    emails about sign-in and passwords   [ no-reply@ v ] |
+| Billing                 receipts and reminders               [ billing@  v ] |
+| Hosting alerts          site and payment warnings            [ default   v ] |
+| General                 replies and notes                    [ info@     v ] |
+| Marketing               newsletter, opted-in people only     [ news@     v ] |
+```
+
+## Rules
+
+- Passwords are write-only and stored encrypted, like the other admin secrets.
+- Every change asks for the 2FA code and is written to the audit log.
+- A sender or connection that is in use cannot be deleted, only replaced first.
+- Account and security mail cannot be switched off.
+- A test send goes only to the signed-in staff member's own address.
+
+## Settled while building the screen
+
+- A sender can be switched off; mail assigned to it is not sent, and its row says so. The
+  default sender and the account and security sender cannot be switched off.
+- Marketing uses a sender, connection and domain that no other mail uses.
+- A test can be sent from a switched-off sender.
+- The first sender added is the default.
+
+For the API: changing a connection's host, port or username asks for its password again, so a
+stored password is never sent to a new host. The test recipient comes from the session.
+
+## Later, not in this work
+
+Receiving mail (automatic replies, reading job or project enquiries) and finding clients are
+separate modules. The connection list leaves room for incoming-mail settings. Unrequested
+mail to people who did not opt in is restricted by law in many countries, so outreach needs
+its own rules before it is built.

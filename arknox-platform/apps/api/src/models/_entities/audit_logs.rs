@@ -24,6 +24,8 @@ pub struct Model {
     pub amount: Option<i64>,
     pub claimed: Option<i64>,
     pub currency: Option<String>,
+    pub balance_before: Option<i64>,
+    pub balance_after: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

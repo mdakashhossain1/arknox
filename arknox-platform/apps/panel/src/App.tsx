@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Button } from '@/components/ui/button'
@@ -25,10 +25,24 @@ import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { NotFound } from './shell/Page'
 import { canManage, usePanel } from './shell/panel'
 
+const QuotePage = lazy(() => import('./quote/QuotePage').then((module) => ({ default: module.QuotePage })))
+
 type Session = { user: User | null; left?: boolean } | { failure: unknown } | undefined
 
 export default function App() {
-  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <Screens /> }]))
+  const [router] = useState(() =>
+    createBrowserRouter([
+      {
+        path: '/q',
+        element: (
+          <Suspense fallback={<div className="grid min-h-svh place-items-center"><Spinner className="size-8" /></div>}>
+            <QuotePage />
+          </Suspense>
+        ),
+      },
+      { path: '*', element: <Screens /> },
+    ]),
+  )
   return <RouterProvider router={router} />
 }
 

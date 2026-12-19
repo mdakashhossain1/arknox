@@ -11,6 +11,7 @@ import { useLoad } from '../../useLoad'
 import { useTabInView } from '../../useTabInView'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
+import { Company } from './Company'
 import { Email } from './Email'
 import { General } from './General'
 import { Payments } from './Payments'
@@ -19,6 +20,7 @@ import { Tax } from './Tax'
 
 const sections = [
   { id: 'general', label: m.settings_general, Panel: General },
+  { id: 'company', label: m.settings_company, Panel: Company },
   { id: 'email', label: m.settings_email, Panel: Email },
   { id: 'sign-in', label: m.settings_sign_in, Panel: SignInMethods },
   { id: 'payments', label: m.settings_payments, Panel: Payments },

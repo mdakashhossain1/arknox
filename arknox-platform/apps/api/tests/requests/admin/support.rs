@@ -94,6 +94,29 @@ impl Browser {
         self.send(server.patch(path).json(&body)).await
     }
 
+    pub async fn put(&mut self, server: &TestServer, path: &str, body: Value) -> Answer {
+        self.send(server.put(path).json(&body)).await
+    }
+
+    pub async fn delete(&mut self, server: &TestServer, path: &str) -> Answer {
+        self.send(server.delete(path)).await
+    }
+
+    /// A `POST` that carries an `Idempotency-Key`.
+    pub async fn post_once(
+        &mut self,
+        server: &TestServer,
+        path: &str,
+        key: Uuid,
+        body: Value,
+    ) -> Answer {
+        let request = server
+            .post(path)
+            .add_header("idempotency-key", key.to_string())
+            .json(&body);
+        self.send(request).await
+    }
+
     async fn send(&mut self, request: TestRequest) -> Answer {
         let ip = next_ip();
         let mut request = request

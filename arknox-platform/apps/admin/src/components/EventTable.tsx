@@ -31,7 +31,7 @@ function Target({ event, showOrganization, linkOrganization }: { event: AuditEve
     <span className="flex min-w-0 flex-col">
       {organization &&
         (linkOrganization ? (
-          <Link to={`/customers/${organization.pid}`} className="truncate font-medium hover:underline">
+          <Link to={`/clients/${organization.pid}`} className="truncate font-medium hover:underline">
             {organization.name}
           </Link>
         ) : (

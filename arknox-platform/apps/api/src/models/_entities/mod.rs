@@ -4,8 +4,18 @@ pub mod prelude;
 
 pub mod api_keys;
 pub mod audit_logs;
+pub mod balance_entries;
+pub mod bank_references;
+pub mod billing_profiles;
+pub mod billing_settings;
+pub mod instalments;
 pub mod memberships;
 pub mod organizations;
+pub mod payment_allocations;
+pub mod project_changes;
+pub mod project_notices;
+pub mod project_payments;
+pub mod projects;
 pub mod staff;
 pub mod staff_backup_codes;
 pub mod staff_sessions;

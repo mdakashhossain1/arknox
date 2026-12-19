@@ -1,4 +1,7 @@
 import { minorUnits } from './data/projectMath'
+import { indianStates, type IndianState } from './data/regions'
+import { stateLabel } from './labels'
+import { m } from './paraglide/messages'
 import { getLocale } from './paraglide/runtime'
 
 export const formatDateTime = (value: string) =>
@@ -51,3 +54,15 @@ export function initials(name: string) {
 }
 
 export const formatList = (items: readonly string[]) => new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(items)
+
+export const formatCountry = (code: string) => new Intl.DisplayNames(getLocale(), { type: 'region' }).of(code) ?? code
+
+const isIndianState = (code: string): code is IndianState => (indianStates as readonly string[]).includes(code)
+
+export const formatState = (code: string) =>
+  isIndianState(code) ? m.state_with_code({ name: stateLabel[code](), code: `\u2066${code}\u2069` }) : code
+
+export const formatFileSize = (bytes: number) => {
+  const [value, unit] = bytes < 1_048_576 ? ([bytes / 1024, 'kilobyte'] as const) : ([bytes / 1_048_576, 'megabyte'] as const)
+  return new Intl.NumberFormat(getLocale(), { style: 'unit', unit, maximumFractionDigits: 1 }).format(value)
+}

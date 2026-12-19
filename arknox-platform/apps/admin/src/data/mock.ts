@@ -15,8 +15,10 @@ import {
   type Settings,
 } from './types'
 import { balanceApi, balanceBook } from './mockBalance'
+import { mailApi, sampleMail } from './mockMail'
 import { hostingApi } from './mockHosting'
 import { projectsApi } from './mockProjects'
+import { salesApi } from './mockSales'
 
 const scenario = () => new URLSearchParams(location.search).get('mock')
 
@@ -200,15 +202,7 @@ const settings: Settings = {
     { pid: uuid(), platform: 'x', url: 'https://x.com/arknox_example', active: true },
     { pid: uuid(), platform: 'youtube', url: 'https://www.youtube.com/@arknox-example', active: false },
   ],
-  mail: {
-    host: 'smtp.mail.example',
-    port: 587,
-    encryption: 'tls',
-    username: 'mailer@arknox.example',
-    password: { set: true, updatedAt: ago(52 * day) },
-    fromName: 'Arknox',
-    fromAddress: 'no-reply@arknox.example',
-  },
+  mail: sampleMail(uuid, ago, scenario() === 'empty'),
   google: { on: false, clientId: '', clientSecret: { set: false } },
   botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) } },
   taxRate: 1800,
@@ -248,6 +242,13 @@ const summary = ({ people, keys, suspension: _suspension, ...rest }: Organizatio
   activeKeys: keys.filter((key) => !key.revokedAt).length,
 })
 
+function organizationMatch(organization: OrganizationDetail, search: string): OrganizationSummary['match'] {
+  const email = organization.people.find((person) => person.email.toLowerCase().includes(search))?.email
+  if (email) return { kind: 'email', value: email }
+  const key = organization.keys.find((item) => item.prefix.toLowerCase().includes(search))
+  return key && { kind: 'prefix', value: key.prefix }
+}
+
 function findMember(pid: string) {
   for (const organization of organizations) {
     const person = organization.people.find((item) => item.pid === pid)
@@ -275,44 +276,67 @@ const clients: Client[] = organizations
 
 const book = balanceBook(uuid)
 
+const hosting = hostingApi({
+  book,
+  approvedAmount,
+  reply,
+  uuid,
+  now,
+  scenario,
+  clients,
+  taxRate: () => settings.taxRate,
+  actor: () => me.name,
+  log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
+})
+
+const balances = balanceApi({
+  book,
+  approvedAmount,
+  reply,
+  checkCode: needCode,
+  uuid,
+  now,
+  scenario,
+  clients,
+  actor: () => me.name,
+  log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
+})
+
+const projects = projectsApi({
+  book,
+  approvedAmount,
+  reply,
+  checkCode: needCode,
+  uuid,
+  now,
+  scenario,
+  clients,
+  taxRate: () => settings.taxRate,
+  actor: () => me.name,
+  log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
+})
+
+const sales = salesApi({
+  reply,
+  uuid,
+  scenario,
+  checkCode: needCode,
+  actor: () => me.name,
+  log: (target) => record({ actor: staffActor(me), action: 'settings_updated', target, ip: '203.0.113.7' }),
+  organizations,
+  matches: (organization, search) => organizationMatch(organization, search),
+  failedSignIns: failedSignInOrganizations,
+  clients,
+  projects,
+  taxRate: () => settings.taxRate,
+  mail: () => settings.mail,
+})
+
 export const mockApi: Omit<AdminApi, keyof StaffApi> = {
-  ...hostingApi({
-    book,
-    approvedAmount,
-    reply,
-    uuid,
-    now,
-    scenario,
-    clients,
-    taxRate: () => settings.taxRate,
-    actor: () => me.name,
-    log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
-  }),
-  ...balanceApi({
-    book,
-    approvedAmount,
-    reply,
-    checkCode: needCode,
-    uuid,
-    now,
-    scenario,
-    clients,
-    actor: () => me.name,
-    log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
-  }),
-  ...projectsApi({
-    book,
-    approvedAmount,
-    reply,
-    checkCode: needCode,
-    uuid,
-    now,
-    scenario,
-    clients,
-    taxRate: () => settings.taxRate,
-    actor: () => me.name,
-    log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
-  }),
+  ...sales,
+  ...hosting,
+  ...balances,
+  ...projects,
   saveGateway: (id, { secrets, ...input }, code) =>
     reply(() => {
       needCode(code)
@@ -357,17 +381,14 @@ export const mockApi: Omit<AdminApi, keyof StaffApi> = {
       settings.links = settings.links.filter((item) => item.pid !== pid)
       changed('social links')
     }),
-  saveMail: ({ password, ...input }, code) =>
-    reply(() => {
-      needCode(code)
-      settings.mail = { ...input, password: replaced(settings.mail.password, password) }
-      changed('email')
-    }),
-  sendTestEmail: (to) =>
-    reply(() => {
-      if (to.startsWith('bounce')) throw new ApiError('send_failed')
-      record({ actor: staffActor(me), action: 'test_email_sent', target: to, ip: '203.0.113.7' })
-    }),
+  ...mailApi({
+    state: settings,
+    reply,
+    checkCode: needCode,
+    uuid,
+    log: () => changed('email'),
+    logTest: () => record({ actor: staffActor(me), action: 'test_email_sent', target: me.email, ip: '203.0.113.7' }),
+  }),
   saveGoogle: ({ clientSecret, ...input }, code) =>
     reply(() => {
       needCode(code)
@@ -419,10 +440,8 @@ export const mockApi: Omit<AdminApi, keyof StaffApi> = {
         if (query.attention === 'unverified' && organization.people[0]!.verified) return []
         const row = summary(organization)
         if (!search || row.name.toLowerCase().includes(search)) return [row]
-        const email = organization.people.find((person) => person.email.toLowerCase().includes(search))?.email
-        if (email) return [{ ...row, match: { kind: 'email', value: email } }]
-        const key = organization.keys.find((item) => item.prefix.toLowerCase().includes(search))
-        return key ? [{ ...row, match: { kind: 'prefix', value: key.prefix } }] : []
+        const match = organizationMatch(organization, search)
+        return match ? [{ ...row, match }] : []
       })
       rows.sort((a, b) => {
         const [x, y] = [a[query.sort], b[query.sort]]

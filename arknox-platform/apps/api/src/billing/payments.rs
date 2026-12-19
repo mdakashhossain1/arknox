@@ -1,0 +1,687 @@
+use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use loco_rs::prelude::*;
+use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction, SqlErr};
+use uuid::Uuid;
+
+use super::{conflict, invalid, notify, post, settle, with_balances, Actor, Posting};
+use crate::{
+    models::{
+        _entities::{bank_references, payment_allocations as allocation_rows},
+        audit_logs::{self, StaffEvent},
+        balance_entries, billing_profiles, billing_settings, instalments, payment_allocations,
+        project_payments, project_totals, projects,
+    },
+    money::{gross, is_amount, major, minor_digits, Covered},
+    staff_access::not_found,
+};
+
+const METHODS: [&str; 8] = [
+    "razorpay",
+    "cashfree",
+    "bank_transfer",
+    "upi",
+    "card",
+    "cash",
+    "cheque",
+    "other",
+];
+/// The same bank money must not be entered twice, so these carry its reference.
+const BANK_METHODS: [&str; 3] = ["bank_transfer", "upi", "cheque"];
+const REFERENCE_LIMIT: usize = 100;
+
+#[derive(Clone, Copy)]
+pub struct Charged<'a> {
+    pub currency: &'a str,
+    pub amount: i64,
+}
+
+/// A payment as staff entered it; `amount` is before tax, in the project's currency.
+#[derive(Clone, Copy)]
+pub struct PaymentEntry<'a> {
+    pub amount: i64,
+    pub date: NaiveDate,
+    pub method: &'a str,
+    pub reference: Option<&'a str>,
+    /// Without one, the payment is for the part not scheduled yet.
+    pub instalment: Option<Uuid>,
+    pub title: Option<&'a str>,
+    pub charged: Option<Charged<'a>>,
+    pub request_key: Option<Uuid>,
+    /// An authenticator code was accepted, so the balance may be credited.
+    pub verified: bool,
+}
+
+struct Conversion {
+    currency: String,
+    amount: i64,
+    rate: Decimal,
+    source: String,
+    at: DateTime<FixedOffset>,
+}
+
+pub(super) struct NewPayment<'a> {
+    method: &'a str,
+    reference: Option<String>,
+    paid_on: NaiveDate,
+    charged: Option<Conversion>,
+    actor: Actor<'a>,
+    request_key: Option<Uuid>,
+}
+
+impl NewPayment<'_> {
+    pub(super) fn from_balance(today: NaiveDate) -> Self {
+        NewPayment {
+            method: "balance",
+            reference: None,
+            paid_on: today,
+            charged: None,
+            actor: Actor::default(),
+            request_key: None,
+        }
+    }
+}
+
+/// # Errors
+///
+/// `invalid_request` for a title outside 1 to 120 characters.
+pub fn title(value: &str) -> Result<&str> {
+    let value = value.trim();
+    if (1..=120).contains(&value.chars().count()) {
+        Ok(value)
+    } else {
+        Err(invalid("invalid_request"))
+    }
+}
+
+/// Upper case without spaces and dashes, the form in which a reference is unique.
+fn reference_key(reference: &str) -> Result<Option<String>> {
+    // PostgreSQL and Rust do not upper case every non-ASCII letter alike.
+    if !reference.is_ascii() {
+        return Err(invalid("invalid_request"));
+    }
+    let key: String = reference
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace() && *c != '-' && !c.is_ascii_control())
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    Ok(Some(key).filter(|key| !key.is_empty()))
+}
+
+impl PaymentEntry<'_> {
+    /// What can be judged without reading the project's records.
+    ///
+    /// # Errors
+    ///
+    /// `invalid_amount`, `invalid_currency`, `invalid_request` or `reference_required`.
+    pub fn check(&self, project_currency: &str) -> Result<()> {
+        if !is_amount(self.amount) {
+            return Err(invalid("invalid_amount"));
+        }
+        if !METHODS.contains(&self.method) {
+            return Err(invalid("invalid_request"));
+        }
+        if let Some(charged) = self.charged {
+            if minor_digits(charged.currency).is_none() || charged.currency == project_currency {
+                return Err(invalid("invalid_currency"));
+            }
+            if !is_amount(charged.amount) {
+                return Err(invalid("invalid_amount"));
+            }
+        }
+        let reference = self.reference.unwrap_or_default();
+        if reference.chars().count() > REFERENCE_LIMIT {
+            return Err(invalid("invalid_request"));
+        }
+        if BANK_METHODS.contains(&self.method) && reference_key(reference)?.is_none() {
+            return Err(invalid("reference_required"));
+        }
+        Ok(())
+    }
+}
+
+pub(super) async fn insert_payment(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    instalment_id: i64,
+    part: Covered,
+    new: NewPayment<'_>,
+) -> Result<project_payments::Model> {
+    let mut row = project_payments::ActiveModel {
+        project_id: Set(project.id),
+        currency: Set(project.currency.clone()),
+        amount: Set(part.amount),
+        tax: Set(part.tax),
+        tax_rate_bp: Set(project.tax_rate_bp),
+        method: Set(new.method.to_owned()),
+        reference: Set(new.reference),
+        paid_on: Set(new.paid_on),
+        by_pid: Set(new.actor.pid()),
+        by_name: Set(new.actor.name()),
+        request_key: Set(new.request_key),
+        ..Default::default()
+    };
+    if let Some(charged) = new.charged {
+        row.charged_currency = Set(Some(charged.currency));
+        row.charged_amount = Set(Some(charged.amount));
+        row.fx_rate = Set(Some(charged.rate));
+        row.fx_source = Set(Some(charged.source));
+        row.fx_at = Set(Some(charged.at));
+    }
+    let payment = row.insert(txn).await?;
+    allocation_rows::ActiveModel {
+        payment_id: Set(payment.id),
+        instalment_id: Set(instalment_id),
+        project_id: Set(project.id),
+        amount: Set(part.amount),
+        tax: Set(part.tax),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    Ok(payment)
+}
+
+fn extra_of(amount: i64, open: i64, rate_bp: i32) -> i64 {
+    if amount > open {
+        gross(amount, rate_bp) - gross(open, rate_bp)
+    } else {
+        0
+    }
+}
+
+/// The extra in the currency the money came in, rounded down.
+fn kept(extra: i64, received: i64, charged: Option<Charged<'_>>) -> i64 {
+    charged.map_or(extra, |charged| {
+        let share = i128::from(charged.amount) * i128::from(extra) / i128::from(received.max(1));
+        i64::try_from(share).unwrap_or(i64::MAX)
+    })
+}
+
+/// Whether `entry` was already recorded under its request key.
+///
+/// # Errors
+///
+/// `idempotency_mismatch` when the key belongs to something else.
+pub async fn replayed<C: ConnectionTrait>(
+    db: &C,
+    project: &projects::Model,
+    entry: &PaymentEntry<'_>,
+) -> Result<bool> {
+    let Some(key) = entry.request_key else {
+        return Ok(false);
+    };
+    let Some(payment) = project_payments::Model::find_by_request_key(db, key).await? else {
+        return Ok(false);
+    };
+    let charged = entry.charged.map(|c| (c.currency, c.amount));
+    let mut same = payment.project_id == project.id
+        && payment.reverses_id.is_none()
+        && payment
+            .charged_currency
+            .as_deref()
+            .zip(payment.charged_amount)
+            == charged
+        && entry.amount >= payment.amount;
+    if same {
+        let extra = extra_of(entry.amount, payment.amount, payment.tax_rate_bp);
+        let expected = if extra == 0 {
+            0
+        } else {
+            kept(extra, payment.amount + payment.tax + extra, entry.charged)
+        };
+        let recorded = balance_entries::Model::of_payment(db, payment.id)
+            .await?
+            .map_or(0, |row| row.amount);
+        same = expected == recorded;
+    }
+    if let Some(wanted) = entry.instalment.filter(|_| same) {
+        let allocation = payment_allocations::Model::of_payment(db, payment.id).await?;
+        let found = match allocation.first() {
+            Some(row) => {
+                instalments::Entity::find_by_id(row.instalment_id)
+                    .one(db)
+                    .await?
+            }
+            None => None,
+        };
+        same = found.is_some_and(|instalment| instalment.pid == wanted);
+    }
+    if same {
+        Ok(true)
+    } else {
+        Err(conflict("idempotency_mismatch"))
+    }
+}
+
+async fn target(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    entry: &PaymentEntry<'_>,
+) -> Result<(Option<instalments::Model>, Covered, i64)> {
+    if let Some(pid) = entry.instalment {
+        let instalment = instalments::Model::find_live(txn, project.id, pid)
+            .await?
+            .ok_or_else(not_found)?;
+        let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
+        let open = instalment.amount - covered.amount;
+        if open <= 0 {
+            return Err(conflict("already_paid"));
+        }
+        return Ok((Some(instalment), covered, open));
+    }
+    let totals = project_totals::Entity::find_by_id(project.id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let unscheduled = totals.total - totals.scheduled;
+    if unscheduled <= 0 {
+        return Err(conflict("already_paid"));
+    }
+    Ok((None, Covered::default(), unscheduled))
+}
+
+/// Records money received for a project and runs auto-pay. Money above what the target owes goes to
+/// the balance.
+///
+/// # Errors
+///
+/// What [`PaymentEntry::check`] answers, and `already_paid`, `reference_used`,
+/// `idempotency_mismatch`, or `invalid_code` when the balance would be credited
+/// without a verified code.
+pub async fn record(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: &projects::Model,
+    entry: PaymentEntry<'_>,
+) -> Result<()> {
+    record_only(txn, actor, project, entry).await?;
+    settle(txn, project.organization_id).await
+}
+
+/// [`record`] for a caller that runs auto-pay itself once all its bills are in.
+pub(super) async fn record_only(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: &projects::Model,
+    entry: PaymentEntry<'_>,
+) -> Result<()> {
+    entry.check(&project.currency)?;
+    billing_profiles::Model::lock(txn, project.organization_id).await?;
+    if replayed(txn, project, &entry).await? {
+        return Ok(());
+    }
+    if entry.date > billing_settings::Model::today(txn).await? {
+        return Err(invalid("invalid_amount"));
+    }
+    let (instalment, covered, open) = target(txn, project, &entry).await?;
+    let part = covered.next(entry.amount.min(open), project.tax_rate_bp);
+    let extra = extra_of(entry.amount, open, project.tax_rate_bp);
+    let received = part.cost() + extra;
+    let back = if extra == 0 {
+        0
+    } else {
+        kept(extra, received, entry.charged)
+    };
+    if back > 0 && !entry.verified {
+        return Err(invalid("invalid_code"));
+    }
+    let instalment = if let Some(instalment) = instalment {
+        instalment
+    } else {
+        instalments::ActiveModel {
+            project_id: Set(project.id),
+            title: Set(title(entry.title.unwrap_or_default())?.to_owned()),
+            amount: Set(part.amount),
+            due_on: Set(Some(entry.date)),
+            unscheduled: Set(true),
+            ..Default::default()
+        }
+        .insert(txn)
+        .await?
+    };
+
+    let reference = entry
+        .reference
+        .map(str::trim)
+        .filter(|text| !text.is_empty());
+    let charged = entry
+        .charged
+        .map(|charged| conversion(charged, received, &project.currency));
+    let payment = insert_payment(
+        txn,
+        project,
+        instalment.id,
+        part,
+        NewPayment {
+            method: entry.method,
+            reference: reference.map(str::to_owned),
+            paid_on: entry.date,
+            charged,
+            actor,
+            request_key: entry.request_key,
+        },
+    )
+    .await?;
+    if BANK_METHODS.contains(&entry.method) {
+        keep_reference(txn, reference.unwrap_or_default(), payment.id).await?;
+    }
+
+    let mut note = project.name.clone();
+    if let Some(charged) = entry.charged {
+        note.push_str(&charged_note(charged.currency, charged.amount));
+    }
+    let mut event = actor.event("payment_recorded", Some(project.organization_id));
+    event.amount = Some(received);
+    event.currency = Some(project.currency.clone());
+    if back > 0 {
+        let currency = entry
+            .charged
+            .map_or(project.currency.as_str(), |charged| charged.currency);
+        let posted = post(
+            txn,
+            Posting {
+                organization_id: project.organization_id,
+                currency,
+                kind: "extra",
+                amount: back,
+                payment: Some(&payment),
+                subject: Some(format!("{}: {}", project.name, instalment.title)),
+                reason: None,
+                actor: actor.staff,
+                request_key: None,
+            },
+        )
+        .await?;
+        note_balance(&mut event, &mut note, &posted);
+    }
+    event.target = Some(note);
+    notify(txn, project.id, "payment_received", received, entry.method).await?;
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(())
+}
+
+fn charged_note(currency: &str, amount: i64) -> String {
+    format!("; charged {currency} {}", major(amount, currency))
+}
+
+/// The audit row's balance columns are in its own currency; a balance in another one
+/// is written out.
+fn note_balance(event: &mut StaffEvent<'_>, note: &mut String, entry: &balance_entries::Model) {
+    if event.currency.as_deref() == Some(entry.currency.as_str()) {
+        with_balances(event, entry);
+    } else {
+        let currency = &entry.currency;
+        *note = format!(
+            "{note}; balance {currency} {}>{}",
+            major(entry.balance_after - entry.amount, currency),
+            major(entry.balance_after, currency),
+        );
+    }
+}
+
+fn received_for(
+    project: &projects::Model,
+    payment: &project_payments::Model,
+    entry: Option<&balance_entries::Model>,
+) -> i64 {
+    let cost = payment.amount + payment.tax;
+    let Some(extra) = entry.filter(|entry| entry.kind == "extra") else {
+        return cost;
+    };
+    let unit = |currency: &str| Decimal::from(10_i64.pow(minor_digits(currency).unwrap_or(2)));
+    payment
+        .charged_amount
+        .zip(payment.charged_currency.as_deref())
+        .zip(payment.fx_rate)
+        .and_then(|((amount, currency), rate)| {
+            let received =
+                Decimal::from(amount) * unit(&project.currency) / (rate * unit(currency));
+            i64::try_from(received.round()).ok()
+        })
+        .unwrap_or_else(|| cost.saturating_add(extra.amount))
+}
+
+/// `rate` is what one unit of the project's currency cost in the charged one.
+fn conversion(charged: Charged<'_>, received: i64, project_currency: &str) -> Conversion {
+    let unit = |currency: &str| Decimal::from(10_i64.pow(minor_digits(currency).unwrap_or(2)));
+    let rate = Decimal::from(charged.amount) * unit(project_currency)
+        / (Decimal::from(received) * unit(charged.currency));
+    Conversion {
+        currency: charged.currency.to_owned(),
+        amount: charged.amount,
+        rate: rate.round_dp(18),
+        source: "staff".to_owned(),
+        at: Utc::now().into(),
+    }
+}
+
+async fn keep_reference(txn: &DatabaseTransaction, reference: &str, payment_id: i64) -> Result<()> {
+    let key = reference_key(reference)?.ok_or_else(|| invalid("reference_required"))?;
+    if bank_references::Entity::find_by_id(key.clone())
+        .one(txn)
+        .await?
+        .is_some()
+    {
+        return Err(conflict("reference_used"));
+    }
+    bank_references::ActiveModel {
+        reference_key: Set(key),
+        payment_id: Set(Some(payment_id)),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await
+    .map_err(|err| match err.sql_err() {
+        Some(SqlErr::UniqueConstraintViolation(_)) => conflict("reference_used"),
+        _ => err.into(),
+    })?;
+    Ok(())
+}
+
+/// Takes back a whole payment. When its extra has already been spent by auto-pay,
+/// the newest of those deductions are reversed too, so their bills are owed again.
+///
+/// # Errors
+///
+/// `not_found`, `already_reversed`, `idempotency_mismatch`, or `insufficient_balance`
+/// when reopening deductions cannot bring the extra back.
+pub async fn reverse(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: &projects::Model,
+    payment: Uuid,
+    reason: &str,
+    key: Uuid,
+) -> Result<()> {
+    billing_profiles::Model::lock(txn, project.organization_id).await?;
+    let original = project_payments::Model::find_in_project(txn, project.id, payment)
+        .await?
+        .ok_or_else(not_found)?;
+    if let Some(earlier) = project_payments::Model::find_by_request_key(txn, key).await? {
+        return if earlier.reverses_id == Some(original.id) {
+            Ok(())
+        } else {
+            Err(conflict("idempotency_mismatch"))
+        };
+    }
+    if original.reverses_id.is_some()
+        || project_payments::Model::reversal_of(txn, original.id)
+            .await?
+            .is_some()
+    {
+        return Err(conflict("already_reversed"));
+    }
+    let extra = balance_entries::Model::of_payment(txn, original.id)
+        .await?
+        .filter(|entry| entry.kind == "extra");
+    if let Some(extra) = extra {
+        if balance_entries::Model::taken_out_after(
+            txn,
+            extra.organization_id,
+            &extra.currency,
+            extra.seq,
+            extra.amount,
+        )
+        .await?
+        {
+            return Err(conflict("insufficient_balance"));
+        }
+        reopen_deductions(txn, actor, &extra, reason).await?;
+    }
+    reverse_one(txn, actor, project, &original, reason, Some(key)).await
+}
+
+async fn reopen_deductions(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    extra: &balance_entries::Model,
+    reason: &str,
+) -> Result<()> {
+    let organization = extra.organization_id;
+    let deductions =
+        balance_entries::Model::deductions_after(txn, organization, &extra.currency, extra.seq)
+            .await?;
+    for deduction in deductions {
+        if balance_entries::Model::balance(txn, organization, &extra.currency).await?
+            >= extra.amount
+        {
+            break;
+        }
+        let Some(id) = deduction.payment_id else {
+            continue;
+        };
+        if project_payments::Model::reversal_of(txn, id)
+            .await?
+            .is_some()
+        {
+            continue;
+        }
+        let payment = project_payments::Entity::find_by_id(id)
+            .one(txn)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        let project = projects::Entity::find_by_id(payment.project_id)
+            .one(txn)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        reverse_one(txn, actor, &project, &payment, reason, None).await?;
+    }
+    Ok(())
+}
+
+async fn reverse_one(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: &projects::Model,
+    original: &project_payments::Model,
+    reason: &str,
+    request_key: Option<Uuid>,
+) -> Result<()> {
+    let reversal = project_payments::ActiveModel {
+        project_id: Set(project.id),
+        currency: Set(original.currency.clone()),
+        amount: Set(-original.amount),
+        tax: Set(-original.tax),
+        tax_rate_bp: Set(original.tax_rate_bp),
+        method: Set(original.method.clone()),
+        reference: Set(original.reference.clone()),
+        paid_on: Set(billing_settings::Model::today(txn).await?),
+        charged_currency: Set(original.charged_currency.clone()),
+        charged_amount: Set(original.charged_amount.map(|amount| -amount)),
+        fx_rate: Set(original.fx_rate),
+        fx_source: Set(original.fx_source.clone()),
+        fx_at: Set(original.fx_at),
+        by_pid: Set(actor.pid()),
+        by_name: Set(actor.name()),
+        request_key: Set(request_key),
+        reverses_id: Set(Some(original.id)),
+        reason: Set(Some(reason.to_owned())),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    let mut note = project.name.clone();
+    for row in payment_allocations::Model::of_payment(txn, original.id).await? {
+        allocation_rows::ActiveModel {
+            payment_id: Set(reversal.id),
+            instalment_id: Set(row.instalment_id),
+            project_id: Set(row.project_id),
+            amount: Set(-row.amount),
+            tax: Set(-row.tax),
+            ..Default::default()
+        }
+        .insert(txn)
+        .await?;
+        if let Some(removed) = leave_owed(txn, row.instalment_id).await? {
+            note = format!("{note}; removed {removed}");
+        }
+    }
+    bank_references::Entity::delete_many()
+        .filter(bank_references::Column::PaymentId.eq(original.id))
+        .exec(txn)
+        .await?;
+
+    let entry = balance_entries::Model::of_payment(txn, original.id).await?;
+    let received = received_for(project, original, entry.as_ref());
+    if let Some((currency, amount)) = original
+        .charged_currency
+        .as_deref()
+        .zip(original.charged_amount)
+    {
+        note.push_str(&charged_note(currency, amount));
+    }
+    let mut event = actor.event("payment_reversed", Some(project.organization_id));
+    event.reason = Some(reason.to_owned());
+    event.amount = Some(received);
+    event.currency = Some(project.currency.clone());
+    if let Some(entry) = entry {
+        let posted = post(
+            txn,
+            Posting {
+                organization_id: project.organization_id,
+                currency: &entry.currency,
+                kind: "reversal",
+                amount: -entry.amount,
+                payment: Some(&reversal),
+                subject: entry.subject.clone(),
+                reason: Some(reason.to_owned()),
+                actor: actor.staff,
+                request_key: None,
+            },
+        )
+        .await?;
+        note_balance(&mut event, &mut note, &posted);
+    }
+    event.target = Some(note);
+    notify(
+        txn,
+        project.id,
+        "payment_reversed",
+        received,
+        &original.method,
+    )
+    .await?;
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(())
+}
+
+/// Holds a bill a reversal left owed from auto-pay. A bill that only the wrong payment
+/// brought about is removed instead, and its title answered.
+async fn leave_owed(txn: &DatabaseTransaction, instalment_id: i64) -> Result<Option<String>> {
+    let instalment = instalments::Entity::find_by_id(instalment_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let covered = payment_allocations::Model::covered(txn, instalment_id).await?;
+    let removed = (instalment.unscheduled && covered.amount == 0).then(|| instalment.title.clone());
+    let now: DateTime<FixedOffset> = Utc::now().into();
+    let mut row = instalment.into_active_model();
+    if removed.is_some() {
+        row.removed_at = Set(Some(now));
+    } else {
+        row.held_at = Set(Some(now));
+    }
+    row.updated_at = Set(now);
+    row.update(txn).await?;
+    Ok(removed)
+}
