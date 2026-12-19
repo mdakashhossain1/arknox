@@ -105,7 +105,8 @@ test('the project list asks the server for one page and shows no sample marker',
     },
   })
   open('/projects')
-  expect((await screen.findAllByText('Shop website')).length).toBeGreaterThan(0)
+  // The first render loads the lazy route chunks, which can take over a second on a busy machine.
+  expect((await screen.findAllByText('Shop website', {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   const [list] = api.sent('GET', '/projects')
   expect(Object.fromEntries(new URLSearchParams(list.query))).toMatchObject({ status: 'ongoing', page: '1', descending: 'false' })
   expect(screen.queryByText(m.sample_data())).toBeNull()

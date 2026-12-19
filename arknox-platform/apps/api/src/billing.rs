@@ -492,8 +492,9 @@ pub async fn change_balance(
     Ok(())
 }
 
-/// Fetches today's exchange rates, then pays due instalments from client balances,
-/// one organization per transaction so that one failure does not hold back the
+/// Fetches today's exchange rates, then pays due instalments from client balances.
+///
+/// One organization per transaction, so that one failure does not hold back the
 /// others. Safe to run again: only what is still due is paid.
 ///
 /// # Errors
