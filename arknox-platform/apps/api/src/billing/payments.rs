@@ -391,6 +391,7 @@ pub(super) async fn record_only(
                 reason: None,
                 actor: actor.staff,
                 request_key: None,
+                source_key: None,
             },
         )
         .await?;
@@ -653,6 +654,7 @@ async fn reverse_one(
                 reason: Some(reason.to_owned()),
                 actor: actor.staff,
                 request_key: None,
+                source_key: None,
             },
         )
         .await?;

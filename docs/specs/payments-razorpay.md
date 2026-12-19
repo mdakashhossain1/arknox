@@ -1,0 +1,150 @@
+# Razorpay, first payment gateway (test mode)
+
+Decided by the user on 2026-12-19: Razorpay is the first payment gateway, built in test mode
+only. Live keys and any real money are the user's to add later. India first; an international
+gateway is a separate, later decision. Tax rules are not settled (the user is asking their CA),
+so nothing here assumes a GST rate: money from Razorpay goes into the client's balance with no
+tax split, and tax is recorded only when the balance pays a bill, at the rate already stored on
+that project (`billing-backend.md`, "Tax stays configurable").
+
+## What is built (backend only)
+
+A client adds money to their balance through Razorpay. Paying one bill directly is the same
+money: the deposit runs auto-pay (`settle`) at once, which pays what is due, oldest first, when
+the client's project auto-pay is on.
+
+1. The panel asks the API to open an order: amount and currency. The API opens it with
+   Razorpay's Orders API and answers what Razorpay Checkout needs (key id and order id).
+2. The client pays in Razorpay's window. The browser's return carries no weight.
+3. Razorpay calls our webhook. Only a body signed with the webhook secret is read; a captured
+   payment of one of our orders, with the order's exact amount and currency, credits the
+   balance once as a ledger `deposit`, then auto-pay runs.
+
+Everything is behind configuration that is off by default; while it is off every Razorpay
+route answers 404. The panel is not told about the gateway yet (`Wallet.gateways` stays `[]`),
+because the checkout step in the panel waits for the wireframe below.
+
+## Endpoints
+
+| Method and path | Who | Request | Response | Errors |
+| :--- | :--- | :--- | :--- | :--- |
+| POST `/api/v1/organizations/{org}/balance/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `idempotency_mismatch`, `gateway_unavailable` (503, new), `too_many_attempts` |
+| GET `/api/v1/organizations/{org}/balance/gateway-orders/{pid}` | Owner, Admin | | `GatewayOrder` (readable also while Razorpay is off; `keyId` is then empty) | `not_found`, `forbidden` |
+| POST `/api/v1/webhooks/razorpay` | Razorpay | raw event (64 KB at most), `X-Razorpay-Signature` | `{}` | `invalid_signature` (400, new), 413 for a larger body, `not_found` while off |
+
+- `GatewayOrder`: `pid, gateway, keyId, order, amount, currency, paid, paidAt?`. `order` is
+  Razorpay's order id, not our row id.
+- `amount` is minor units, from one unit of the currency (Razorpay's minimum; 100 for INR) to
+  `max_amount`. The currency must be in `currencies`, which has no default.
+- A repeated `Idempotency-Key` answers the same order and calls Razorpay no second time. Two
+  copies at once may open two Razorpay orders; one is kept and the other expires unpaid.
+- Razorpay is called outside any database transaction, with a 10 second timeout and no
+  redirects. Its error details go to the log, never to the client. Only the amount, the
+  currency and our order `pid` (as `receipt`) are sent; nothing about the client.
+- The order route is rate limited per client address like the other panel writes.
+- The webhook answers 200 for every correctly signed event, including events we ignore, so
+  Razorpay does not send them again; only a database failure answers 500 and is retried.
+
+## Webhook rules
+
+- Signature: HMAC-SHA256 of the raw body under the webhook secret, compared in constant time.
+- Counted events: `payment.captured` and `order.paid` with a payment whose status is
+  `captured`. Both usually arrive for one payment; the second changes nothing.
+- The payment's `order_id` must be one of our orders, and its amount and currency must equal
+  the order's. Otherwise nothing is credited, an error is logged and the audit log gets one
+  `gateway_payment_uncredited` row (new, actor: the system) naming the payment and the order,
+  so staff can refund it in Razorpay or credit it by hand. A payment for an order we do not
+  know is only logged.
+- One credit per order and per payment: the organization's money lock, the order row lock,
+  the unique `source_key` (`razorpay:<payment id>`) on the ledger and unique
+  `(gateway, gateway_payment)` on the order.
+- A second, different payment on an already paid order is not credited; it is logged and
+  audited as `gateway_payment_uncredited` too.
+- Audit `balance_deposited` (new, actor: the system) with amount, currency and the balance
+  before and after; target `razorpay <payment id>`.
+- The credit is committed on its own; auto-pay then runs in a second transaction. If auto-pay
+  fails, the money stays credited, the failure is logged, and the daily auto-pay task pays the
+  bill later. If the credit itself fails, the webhook answers 500 and Razorpay sends it again.
+- The balance history shows a deposit with method `razorpay` (from its `source_key`).
+
+## Data
+
+`gateway_orders` (migration `m20261219_000020_gateway_orders`): `id`, `pid`,
+`organization_id` (FK to `billing_profiles`), `gateway` (`razorpay`), `gateway_order` (unique per
+gateway), `currency`, `amount`, `request_key` (unique), `by_pid` (the user who opened it),
+`created_at`, and, once paid, `paid_at`, `gateway_payment`, `balance_entry_id`. A trigger lets a
+row be marked paid once and refuses every other change, delete and truncate.
+
+## Configuration
+
+| Setting | Environment variable | Default |
+| :--- | :--- | :--- |
+| `razorpay.enabled` | `RAZORPAY_ENABLED` | `false` |
+| `razorpay.key_id` | `RAZORPAY_KEY_ID` | empty |
+| `razorpay.key_secret` | `RAZORPAY_KEY_SECRET` | empty |
+| `razorpay.webhook_secret` | `RAZORPAY_WEBHOOK_SECRET` | empty (at least 16 characters when on) |
+| `razorpay.allow_live` | `RAZORPAY_ALLOW_LIVE` | `false`: only `rzp_test_` keys start |
+| `razorpay.currencies` | `RAZORPAY_CURRENCIES` | none; required when on (`INR` for India first) |
+| `razorpay.max_amount` | `RAZORPAY_MAX_AMOUNT` | `50000000` minor units, for every currency (5,00,000.00 in INR) |
+| `razorpay.api_url` | none | `https://api.razorpay.com`; tests use a local stand-in |
+
+When `enabled` is true the app refuses to start with a missing or malformed key, a live key
+without `allow_live`, a short webhook secret, no currency or one outside the allow-list, or
+(in production) an `api_url` that is not https. No currency is assumed, so the code holds no
+Indian default (CLAUDE.md, "Global from the start").
+
+## What the user adds later
+
+1. In the Razorpay dashboard, in test mode: API keys (key id and secret) and a webhook to
+   `https://<api host>/api/v1/webhooks/razorpay` for `payment.captured` and `order.paid`, with
+   its own secret. Payment capture set to automatic.
+2. On the API host: `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+   `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_CURRENCIES=INR`.
+3. Live keys, `RAZORPAY_ALLOW_LIVE=true` and real money only after their own check.
+
+## Not built, each a later decision
+
+- The panel checkout step (wireframe below, waiting for approval).
+- Refunds and chargebacks from Razorpay: they would be reversed by new ledger entries
+  (`balance.md`); for now staff use a balance refund or adjustment.
+- Daily reconciliation against Razorpay settlements.
+- A staff screen or alert for payments that were not credited (today: the audit log, filter
+  "Gateway payment not credited").
+- International payments and a second gateway.
+- Paying one bill without auto-pay; a receipt voucher for advances if the CA asks for one.
+
+## Wireframe: Razorpay in "Add money" (waiting for the user's approval)
+
+The existing "Add money" dialog already lists Razorpay as a method and says it is coming.
+This is the step after the client picks it.
+
+```
+Add money                                                   [x]
+Money in your balance pays your Arknox bills.
++------------------------------+-------------------------------+
+| Amount to add (INR)          | Payment method                |
+| [ 5,000              ]       | (o) Razorpay      [Suggested] |
+| Suggested: 4,720.00          | ( ) Bank transfer             |
+|                              |                               |
+| Total               5,000.00 | You pay in Razorpay's own     |
+|                              | window. Your balance changes  |
+| (i) Razorpay opens over      | once Razorpay confirms the    |
+|     this page.               | payment to us.                |
+|                              |                               |
+|                              |   [ Pay 5,000.00 with Razorpay ]
++------------------------------+-------------------------------+
+
+After "Pay":
+  Waiting  : "Confirming your payment..." (checks every 3 seconds, up to 60 seconds)
+  Paid     : "5,000.00 added to your balance."                       [ Done ]
+  Slow     : "Razorpay has your payment. It will show in your balance shortly." [ Close ]
+  Closed   : back to the dialog, "The payment was not completed."    [ Try again ]
+```
+
+Suggestions for the user to decide:
+
+1. Razorpay first and marked "Suggested", bank transfer second.
+2. Wait up to 60 seconds for the webhook, then the "shortly" message.
+3. Do not prefill the client's name or email in Razorpay's window; Razorpay asks for them.
+4. Show the Razorpay button only when the API offers it (`Wallet.gateways`), so turning it off
+   on the server hides it.

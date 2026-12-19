@@ -12,6 +12,7 @@ pub use super::client_profiles::Entity as ClientProfiles;
 pub use super::company_profile::Entity as CompanyProfile;
 pub use super::exchange_rates::Entity as ExchangeRates;
 pub use super::files::Entity as Files;
+pub use super::gateway_orders::Entity as GatewayOrders;
 pub use super::instalments::Entity as Instalments;
 pub use super::jobs::Entity as Jobs;
 pub use super::lead_files::Entity as LeadFiles;

@@ -27,6 +27,127 @@ pub struct Settings {
     pub exchange_rate_url: Option<String>,
     #[serde(default)]
     pub jobs: JobSettings,
+    /// Razorpay, the first payment gateway. Off unless turned on; see `razorpay()`.
+    #[serde(default)]
+    pub razorpay: Razorpay,
+}
+
+/// Razorpay keys and limits. Only test keys (`rzp_test_`) are taken unless `allow_live`
+/// is set, so no real money can move by mistake.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Razorpay {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub key_id: String,
+    pub key_secret: Option<Hidden>,
+    pub webhook_secret: Option<Hidden>,
+    #[serde(default)]
+    pub allow_live: bool,
+    /// Razorpay's API, without a trailing slash. Tests point it at a local stand-in.
+    #[serde(default = "razorpay_api")]
+    pub api_url: String,
+    /// Currencies a client may add money in, comma separated. No default: it must be set
+    /// when Razorpay is on.
+    #[serde(default = "razorpay_currencies")]
+    pub currencies: String,
+    /// The largest single order, in minor units of any currency.
+    #[serde(default = "razorpay_max_amount")]
+    pub max_amount: i64,
+}
+
+fn razorpay_api() -> String {
+    RAZORPAY_API.to_owned()
+}
+
+const fn razorpay_currencies() -> String {
+    String::new()
+}
+
+const fn razorpay_max_amount() -> i64 {
+    50_000_000
+}
+
+/// Razorpay's own API.
+pub const RAZORPAY_API: &str = "https://api.razorpay.com";
+const WEBHOOK_SECRET_LENGTH: usize = 16;
+
+impl Default for Razorpay {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            key_id: String::new(),
+            key_secret: None,
+            webhook_secret: None,
+            allow_live: false,
+            api_url: razorpay_api(),
+            currencies: razorpay_currencies(),
+            max_amount: razorpay_max_amount(),
+        }
+    }
+}
+
+impl Razorpay {
+    #[must_use]
+    pub fn key_secret(&self) -> &str {
+        set(self.key_secret.as_ref().map(|secret| &secret.0)).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn webhook_secret(&self) -> &str {
+        set(self.webhook_secret.as_ref().map(|secret| &secret.0)).unwrap_or_default()
+    }
+
+    /// The currencies orders may be opened in, upper case.
+    pub fn currencies(&self) -> impl Iterator<Item = String> + '_ {
+        self.currencies
+            .split(',')
+            .map(|code| code.trim().to_ascii_uppercase())
+            .filter(|code| !code.is_empty())
+    }
+
+    #[must_use]
+    pub fn takes(&self, currency: &str) -> bool {
+        self.currencies().any(|code| code == currency)
+    }
+
+    /// The amounts an order may have in `currency`: from one unit of it (Razorpay's
+    /// minimum) to `max_amount`.
+    #[must_use]
+    pub fn amounts(&self, currency: &str) -> Option<std::ops::RangeInclusive<i64>> {
+        let unit = 10_i64.checked_pow(crate::money::minor_digits(currency)?)?;
+        Some(unit..=self.max_amount)
+    }
+
+    fn problem(&self, environment: &Environment) -> Option<&'static str> {
+        let key = self.key_id.trim();
+        let test = key.strip_prefix("rzp_test_");
+        let live = key.strip_prefix("rzp_live_");
+        let rest = test.or(live).unwrap_or_default();
+        if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_alphanumeric()) {
+            Some("with RAZORPAY_ENABLED=true, set RAZORPAY_KEY_ID to a Razorpay key id")
+        } else if live.is_some() && !self.allow_live {
+            Some("RAZORPAY_KEY_ID is a live key; only test keys are taken unless RAZORPAY_ALLOW_LIVE=true")
+        } else if self.key_secret().is_empty() {
+            Some("with RAZORPAY_ENABLED=true, set RAZORPAY_KEY_SECRET")
+        } else if self.webhook_secret().len() < WEBHOOK_SECRET_LENGTH {
+            Some("set RAZORPAY_WEBHOOK_SECRET to at least 16 random characters")
+        } else if self.currencies().next().is_none()
+            || self
+                .currencies()
+                .any(|code| crate::money::minor_digits(&code).is_none())
+        {
+            Some("RAZORPAY_CURRENCIES takes currency codes from the allow-list, comma separated")
+        } else if !(1..=crate::money::MAX_OPERATION).contains(&self.max_amount) {
+            Some("RAZORPAY_MAX_AMOUNT is out of range")
+        } else if matches!(environment, Environment::Production)
+            && !self.api_url.starts_with("https://")
+        {
+            Some("set razorpay.api_url to an https URL")
+        } else {
+            None
+        }
+    }
 }
 
 /// How background jobs are delivered. See `docs/specs/jobs.md`.
@@ -206,7 +327,21 @@ impl Settings {
         if let Some(url) = settings.exchange_rate_url.as_mut() {
             trimmed_url(url, "exchange_rate_url (EXCHANGE_RATE_URL)")?;
         }
+        if settings.razorpay.enabled {
+            trimmed_url(
+                &mut settings.razorpay.api_url,
+                "razorpay.api_url (RAZORPAY_API_URL)",
+            )?;
+        }
         Ok(settings)
+    }
+
+    /// Razorpay's settings when it is turned on and they are complete; `None` keeps every
+    /// Razorpay route answering 404.
+    #[must_use]
+    pub fn razorpay(&self, environment: &Environment) -> Option<&Razorpay> {
+        (self.razorpay.enabled && self.razorpay.problem(environment).is_none())
+            .then_some(&self.razorpay)
     }
 
     #[must_use]
@@ -228,6 +363,11 @@ impl Settings {
                 CloudTasks::problem,
             );
             if let Some(problem) = problem {
+                return Err(Error::Message(problem.to_owned()));
+            }
+        }
+        if self.razorpay.enabled {
+            if let Some(problem) = self.razorpay.problem(environment) {
                 return Err(Error::Message(problem.to_owned()));
             }
         }

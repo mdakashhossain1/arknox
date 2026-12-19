@@ -767,6 +767,8 @@
   "action_lead_file_changed": "Changed a lead's files",
   "action_auto_pay_changed": "Changed auto-pay",
   "action_balance_deducted": "Paid from balance",
+  "action_balance_deposited": "Money added to balance",
+  "action_gateway_payment_uncredited": "Gateway payment not credited",
   "permission_adjust_balance": "Refund or adjust client balances",
   "column_description": "Description",
   "balance_extra_hint": "{amount} extra goes to the client's balance.",

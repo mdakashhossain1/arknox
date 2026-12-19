@@ -25,7 +25,7 @@ Out, each with a seam:
 | Later | Seam left now |
 | :--- | :--- |
 | Bank transfer proof and approval | `bank_references`; `source_key`; `reserved(instalment)` returns 0; empty `transfers` |
-| Razorpay, Cashfree | `source_key` unique (`razorpay:<payment id>`); `method` is free text; the ledger kind `deposit` |
+| Razorpay, Cashfree | `source_key` unique (`razorpay:<payment id>`); `method` is free text; the ledger kind `deposit`. Razorpay is built in test mode (2026-12-19): `payments-razorpay.md` |
 | Hosting | ledger kind `hosting`; `auto_pay_hosting`; auto-pay takes a list of bills, projects being the first source |
 | Cloud Tasks and Scheduler | `settle` is one function, called by requests and by a Loco task |
 | Email | `project_notices` rows are what an email is later made from |
@@ -681,3 +681,7 @@ reviews of that build, the same day.
     paid or staff release it. It stays overdue, and the client can pay it or staff record it.
 11. **May a payment be reversed after its extra was refunded?** No. It stays refused with
     `insufficient_balance`.
+12. **Which payment gateway first?** (2026-12-19) Razorpay, in test mode only; live keys and
+    real money are the user's to add later. India first; an international gateway is a later
+    decision. Tax rules wait for the CA, so Razorpay money only credits the balance. See
+    `payments-razorpay.md`.
