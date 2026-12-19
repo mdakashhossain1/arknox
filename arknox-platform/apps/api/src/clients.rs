@@ -18,7 +18,7 @@ use crate::{
     billing::{invalid, Actor},
     controllers::{coded_error, contains_pattern},
     dtos::{
-        sales::{ClientResponse, ClientSummaryResponse, ListPage},
+        sales::{ClientResponse, ClientSummaryResponse, ListPage, MatchResponse},
         staff::MoneyResponse,
     },
     identity::{clean_name, normalize_email},
@@ -223,6 +223,9 @@ struct SummaryRow {
     account: bool,
     projects: i64,
     owed: serde_json::Value,
+    name_hit: bool,
+    email_hit: Option<String>,
+    prefix_hit: Option<String>,
 }
 
 #[derive(Debug, FromQueryResult)]
@@ -243,6 +246,47 @@ const COLUMNS: &str = "o.pid, coalesce(c.legal_name, o.name) AS legal_name, \
     EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = o.id) AS account";
 
 const FROM: &str = "FROM organizations o LEFT JOIN client_profiles c ON c.organization_id = o.id";
+
+/// The search, `$2`, matches the name or contact, or there is nothing to search for.
+const NAME_HIT: &str = "($2 = '%%' OR coalesce(c.legal_name, o.name) ILIKE $2 OR coalesce(c.contact_name, '') ILIKE $2)";
+
+/// The first member or billing address the search matches.
+const EMAIL_HIT: &str =
+    "coalesce((SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id \
+    WHERE m.organization_id = o.id AND u.email ILIKE $2 ORDER BY m.id LIMIT 1), \
+    CASE WHEN o.billing_email ILIKE $2 THEN o.billing_email END)";
+
+/// The first API key, revoked or not, whose shown prefix starts with the search, `$3`.
+const PREFIX_HIT: &str =
+    "CASE WHEN $3::text IS NULL THEN NULL ELSE (SELECT k.prefix FROM api_keys k \
+    WHERE k.organization_id = o.id AND k.prefix LIKE $3 ORDER BY k.id LIMIT 1) END";
+
+/// A member who has not verified their address three days after signing up.
+pub const UNVERIFIED_MEMBER: &str = "SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id \
+    WHERE m.organization_id = o.id AND u.email_verified_at IS NULL \
+    AND u.created_at < now() - interval '3 days'";
+
+/// A member with three or more failed sign-ins in the last 24 hours.
+pub const FAILING_MEMBER: &str = "SELECT 1 FROM memberships m WHERE m.organization_id = o.id \
+    AND (SELECT count(*) FROM audit_logs a WHERE a.user_id = m.user_id \
+         AND a.action = 'auth.login_failed' AND a.created_at > now() - interval '24 hours') >= 3";
+
+/// How many characters of a key are shown and stored in the clear.
+const SHOWN_PREFIX: usize = 10;
+
+/// A search can be a key prefix once it has four characters; a longer one is cut to the
+/// stored prefix. Key prefixes are case sensitive.
+fn key_prefix_pattern(search: &str) -> Option<String> {
+    if search.chars().count() < 4 || search.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let head: String = search.chars().take(SHOWN_PREFIX).collect();
+    let literal = head
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    Some(format!("{literal}%"))
+}
 
 fn response(row: ClientRow) -> ClientResponse {
     ClientResponse {
@@ -298,31 +342,24 @@ pub async fn list<C: ConnectionTrait>(
     let search = query.search.trim();
     let mut conditions = vec![
         "($1::boolean IS NULL OR $1 = EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = o.id))".to_owned(),
-        "($2 = '%%' OR coalesce(c.legal_name, o.name) ILIKE $2 OR c.contact_name ILIKE $2 \
-         OR o.billing_email ILIKE $2 OR EXISTS (SELECT 1 FROM memberships m \
-         JOIN users u ON u.id = m.user_id WHERE m.organization_id = o.id AND u.email ILIKE $2))"
-            .to_owned(),
+        format!("({NAME_HIT} OR {EMAIL_HIT} IS NOT NULL OR {PREFIX_HIT} IS NOT NULL)"),
     ];
     // Suspending an organization is not built yet, so none is suspended.
     if query.suspended {
         conditions.push("false".to_owned());
     }
+    // The same rules count the attention lines on the staff home page.
     match query.attention {
-        Some("unverified") => conditions.push(
-            "EXISTS (SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id \
-             WHERE m.organization_id = o.id AND u.email_verified_at IS NULL)"
-                .to_owned(),
-        ),
-        Some(_) => conditions.push(
-            "EXISTS (SELECT 1 FROM memberships m JOIN audit_logs a ON a.user_id = m.user_id \
-             WHERE m.organization_id = o.id AND a.action = 'auth.login_failed' \
-             AND a.created_at > now() - interval '7 days')"
-                .to_owned(),
-        ),
+        Some("unverified") => conditions.push(format!("EXISTS ({UNVERIFIED_MEMBER})")),
+        Some(_) => conditions.push(format!("EXISTS ({FAILING_MEMBER})")),
         None => {}
     }
     let filter = format!("{FROM} WHERE {}", conditions.join(" AND "));
-    let values: [Value; 2] = [query.account.into(), contains_pattern(search).into()];
+    let values: [Value; 3] = [
+        query.account.into(),
+        contains_pattern(search).into(),
+        key_prefix_pattern(search).into(),
+    ];
     let order = if query.by_name {
         "lower(coalesce(c.legal_name, o.name))"
     } else {
@@ -337,8 +374,9 @@ pub async fn list<C: ConnectionTrait>(
           FROM (SELECT p.currency, sum(t.total - t.paid)::bigint AS owed \
                 FROM projects p JOIN project_totals t ON t.project_id = p.id \
                 WHERE p.organization_id = o.id GROUP BY p.currency \
-                HAVING sum(t.total - t.paid) > 0) x) AS owed \
-         {filter} ORDER BY {order} {direction}, o.pid LIMIT $3 OFFSET $4"
+                HAVING sum(t.total - t.paid) > 0) x) AS owed, \
+         {NAME_HIT} AS name_hit, {EMAIL_HIT} AS email_hit, {PREFIX_HIT} AS prefix_hit \
+         {filter} ORDER BY {order} {direction}, o.pid LIMIT $4 OFFSET $5"
     );
     let mut all = values.to_vec();
     all.extend([
@@ -374,7 +412,22 @@ pub async fn list<C: ConnectionTrait>(
 
 fn summary(row: SummaryRow) -> ClientSummaryResponse {
     let owed = serde_json::from_value::<Vec<Owed>>(row.owed).unwrap_or_default();
+    // Say why a row matched only when its name does not show it.
+    let matched = if row.name_hit {
+        None
+    } else if let Some(value) = row.email_hit {
+        Some(MatchResponse {
+            kind: "email".to_owned(),
+            value,
+        })
+    } else {
+        row.prefix_hit.map(|value| MatchResponse {
+            kind: "prefix".to_owned(),
+            value,
+        })
+    };
     ClientSummaryResponse {
+        matched,
         projects: row.projects,
         owed: owed
             .into_iter()

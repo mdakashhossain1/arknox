@@ -83,7 +83,6 @@ const generated = Array.from({ length: 96 }, (_, i) => {
 
 const roster = ['Ravi', 'Nina', 'Sam', 'Aiko', 'Leo', 'Zara', 'Kofi', 'Elif', 'Mateo', 'Anya'] as const
 
-const joined: number[] = []
 
 const organizations: OrganizationDetail[] = [...companies, ...generated].map(([name, ownerName, handle], index) => {
   const domain = `${name.toLowerCase().replace(/[^a-z]+/g, '')}.example`
@@ -110,7 +109,6 @@ const organizations: OrganizationDetail[] = [...companies, ...generated].map(([n
       }
     }),
   ]
-  joined.push(now - age, ...people.slice(1).map(() => now - random() * age))
   const keys: ApiKey[] = Array.from({ length: index % 9 === 4 ? 0 : between(1, 4) }, (_, i) => {
     const created = between(1, Math.max(2, Math.floor(age / day))) * day
     const revoked = i > 1 && random() > 0.4
@@ -190,11 +188,6 @@ staffEvent(6 * day, me, 'organization_suspended', { organization: ref(organizati
 staffEvent(33 * day, me, 'staff_disabled', { target: 'diego@arknox.example', reason: 'Left the team.' })
 events.sort((a, b) => b.at.localeCompare(a.at))
 
-const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10)
-const signUps = Array.from({ length: 90 }, (_, i) => {
-  const date = dateOf(now - (89 - i) * day)
-  return { date, count: joined.filter((time) => dateOf(time) === date).length }
-})
 
 const settings: Settings = {
   maintenance: { on: false, title: 'We will be back shortly', message: '<p>Arknox is being updated. Please try again in a few minutes.</p>' },
@@ -394,34 +387,6 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi> = {
       settings.botCheck = { ...input, secretKey: replaced(settings.botCheck.secretKey, secretKey) }
       changed('bot check')
     }),
-
-  overview: () =>
-    reply(() => {
-      const empty = scenario() === 'empty'
-      const since = ago(day)
-      const lastDay = events.filter((event) => event.at >= since)
-      return {
-        totals: {
-          users: joined.length,
-          organizations: organizations.length,
-          activeKeys: organizations.reduce((sum, item) => sum + item.keys.filter((key) => !key.revokedAt).length, 0),
-        },
-        lastDay: {
-          signUps: joined.filter((time) => time >= now - day).length,
-          keysCreated: lastDay.filter((event) => event.action === 'key_created').length,
-          keysRevoked: lastDay.filter((event) => event.action === 'key_revoked').length,
-        },
-        signUps,
-        attention: empty
-          ? { failedSignIns: 0, unverified: 0, suspended: 0 }
-          : {
-              failedSignIns: failedSignInOrganizations.size,
-              unverified: organizations.filter((item) => !item.people[0]!.verified).length,
-              suspended: organizations.filter((item) => item.status === 'suspended').length,
-            },
-        recent: empty ? [] : events.filter((event) => event.actor.kind === 'staff').slice(0, 6),
-      }
-    }, true),
 
   organizations: (query) =>
     reply(() => {

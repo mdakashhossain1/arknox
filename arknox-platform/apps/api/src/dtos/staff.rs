@@ -169,3 +169,59 @@ pub struct AccountResponse {
     pub password_changed_at: String,
     pub authenticator_since: String,
 }
+
+/// The staff home page.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewResponse {
+    pub totals: OverviewTotals,
+    pub last_day: OverviewLastDay,
+    /// One point per UTC day, oldest first, for the last 90 days.
+    pub sign_ups: Vec<DayCount>,
+    pub attention: OverviewAttention,
+    /// The latest staff actions this staff member may see in the audit log.
+    pub recent: Vec<AuditEventResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewTotals {
+    #[ts(type = "number")]
+    pub users: i64,
+    /// Organizations with an account, not clients staff added without one.
+    #[ts(type = "number")]
+    pub organizations: i64,
+    #[ts(type = "number")]
+    pub active_keys: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewLastDay {
+    #[ts(type = "number")]
+    pub sign_ups: i64,
+    #[ts(type = "number")]
+    pub keys_created: i64,
+    #[ts(type = "number")]
+    pub keys_revoked: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
+pub struct DayCount {
+    /// `YYYY-MM-DD`.
+    pub date: String,
+    #[ts(type = "number")]
+    pub count: i64,
+}
+
+/// Each count is the number of clients the matching client list filter shows.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewAttention {
+    #[ts(type = "number")]
+    pub failed_sign_ins: i64,
+    #[ts(type = "number")]
+    pub unverified: i64,
+    #[ts(type = "number")]
+    pub suspended: i64,
+}

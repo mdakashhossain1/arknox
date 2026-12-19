@@ -79,7 +79,10 @@ async fn organizations_named(ctx: &AppContext, part: &str) -> Result<Vec<i64>> {
     Ok(rows.into_iter().map(|row| row.id).collect())
 }
 
-async fn events(ctx: &AppContext, rows: Vec<audit_logs::Model>) -> Result<Vec<AuditEventResponse>> {
+pub(super) async fn events(
+    ctx: &AppContext,
+    rows: Vec<audit_logs::Model>,
+) -> Result<Vec<AuditEventResponse>> {
     let customer_ids: Vec<i64> = rows
         .iter()
         .filter(|row| row.actor_pid.is_none())

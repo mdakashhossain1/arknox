@@ -1,6 +1,32 @@
 # Admin, first release: flow and wireframes
 
-Status: proposed, waiting for approval.
+Status: approved by the user on 2026-12-19, all 13 recommendations below.
+
+## Decisions (2026-12-19)
+
+The user accepted every recommendation in the table at the end, with two limits they set:
+new screens still need their own text wireframe and approval, and tax rules stay open.
+
+- Look: dark rail with the STAFF tag (built). Home: attention list (built). Search: name,
+  member or billing email, and key prefix (built). Roles: Owner, Support and Finance now
+  (built; Support now sees the client list and client page, without money).
+- Suspend: Owner only, at organization level; API keys and new keys stop, sign in still works
+  with a notice. Not built yet: its screens wait for approval in `admin-client-account.md`.
+- Resend verification and password reset from admin: approved; they sit on the client page's
+  Members tab, which waits for approval in `admin-client-account.md`.
+- Full audit log Owner only, others their own actions (built). The Home page's recent staff
+  actions follow the same rule.
+- 2FA code again on staff changes (built). Items 9, 11 and 12 were settled in `staff-auth.md`.
+- Since this wireframe, Customers became Clients (`/clients`), so the customer screens below
+  live on the client list and client page.
+
+### What Home counts (built 2026-12-19)
+- Organizations: those with an account; clients that staff added without one are not counted.
+- Repeated failed sign-ins: a member with three or more failed sign-ins in the last 24 hours.
+- Unverified: a member who has not verified their address three days after signing up.
+- Each attention line opens the client list filtered by the same rule, so the counts match.
+- Sign-ups: one point per UTC day for the last 90 days.
+- Suspended: always 0 until suspending is built.
 
 ### What makes it a different app
 - A permanent dark ink rail at the inline start. The customer panel has no sidebar.
