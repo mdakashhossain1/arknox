@@ -50,6 +50,25 @@ jobs:
           cache-dependency-path: arknox-platform/apps/panel/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: arknox-platform/apps/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: arknox-platform/apps/admin/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
 
