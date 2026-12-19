@@ -7,13 +7,17 @@ use crate::{
     billing::invalid,
     dtos::billing::{TaxInput, TaxResponse},
     models::{audit_logs, billing_settings},
-    staff_access::{gate, CurrentStaff, Gate, Permission},
+    staff_access::{allows, gate, CurrentStaff, Gate, Permission},
     views::billing as views,
 };
 
 #[debug_handler(state = AppContext)]
-async fn overview(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
-    format::json(views::overview(&ctx.db).await?)
+async fn overview(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+    let full_bank = current
+        .staff
+        .role()
+        .is_some_and(|role| allows(role, Permission::ManageSettings));
+    format::json(views::overview(&ctx.db, full_bank).await?)
 }
 
 #[debug_handler(state = AppContext)]

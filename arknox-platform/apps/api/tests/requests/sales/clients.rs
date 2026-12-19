@@ -1,0 +1,249 @@
+use arknox_api::app::App;
+use loco_rs::testing::prelude::*;
+use serde_json::{json, Value};
+use serial_test::serial;
+
+use crate::requests::{
+    admin::support::{environment, sql, Browser},
+    billing::support::{admin, audits, number, ok, owner, sign_up},
+};
+
+fn client(name: &str, email: &str) -> Value {
+    json!({
+        "legalName": name,
+        "contactName": "Meher Das",
+        "email": email,
+        "phone": "+91 90000 00000",
+        "country": "IN",
+        "state": "16",
+        "taxId": "16BIHPH4252H1ZE",
+        "address": "Agartala",
+    })
+}
+
+#[tokio::test]
+#[serial]
+async fn staff_add_find_and_edit_clients() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let saved = audits(&ctx, "client_saved").await;
+        let created = ok(owner
+            .post(&server, &admin("clients"), client("Meher Works", "Meher@Example.org"))
+            .await);
+        let pid = created["pid"].as_str().unwrap().to_owned();
+        assert_eq!(audits(&ctx, "client_saved").await, saved + 1);
+
+        owner
+            .post(&server, &admin("clients"), client("Again", "meher@example.org"))
+            .await
+            .refused(409, "client_exists");
+        let mut bad = client("Bad Tax", "bad@example.org");
+        bad["taxId"] = json!("12345");
+        owner
+            .post(&server, &admin("clients"), bad)
+            .await
+            .refused(400, "invalid_tax_id");
+        owner
+            .post(&server, &admin("clients"), client("<b>", "x@example.org"))
+            .await
+            .refused(400, "invalid_name");
+
+        let found = ok(owner
+            .get(&server, &admin("clients/match?email=MEHER@example.org"))
+            .await);
+        assert_eq!(found["pid"], json!(pid));
+        assert_eq!(found["account"], json!(false));
+        assert_eq!(found["state"], json!("16"));
+        let none = owner
+            .get(&server, &admin("clients/match?email=nobody@example.org"))
+            .await
+            .ok();
+        assert_eq!(none, Value::Null);
+
+        // An address only an unverified sign-up holds is not linked to a stranger.
+        sign_up(&server, "pending@example.org").await;
+        owner
+            .get(&server, &admin("clients/match?email=pending@example.org"))
+            .await
+            .refused(409, "email_unverified");
+        owner
+            .post(&server, &admin("clients"), client("Pending", "pending@example.org"))
+            .await
+            .refused(409, "email_unverified");
+
+        let page = ok(owner
+            .get(&server, &admin("clients/list?account=no&q=meher%20works&sort=name&dir=asc"))
+            .await);
+        assert_eq!(page["total"], json!(1));
+        assert_eq!(page["items"][0]["legalName"], json!("Meher Works"));
+        assert_eq!(page["items"][0]["email"], json!("meher@example.org"));
+        assert_eq!(page["items"][0]["projects"], json!(0));
+        assert_eq!(page["items"][0]["owed"], json!([]));
+        owner
+            .get(&server, &admin("clients/list?account=maybe"))
+            .await
+            .refused(400, "invalid_request");
+
+        let mut edited = client("Meher Works Pvt Ltd", "billing@meher.example.org");
+        edited["country"] = json!("AE");
+        edited["state"] = json!("Dubai");
+        edited["taxId"] = json!("TRN-100");
+        ok(owner
+            .put(&server, &admin(&format!("clients/{pid}")), edited)
+            .await);
+        let shown = ok(owner.get(&server, &admin(&format!("clients/{pid}"))).await);
+        assert_eq!(shown["legalName"], json!("Meher Works Pvt Ltd"));
+        assert_eq!(shown["email"], json!("billing@meher.example.org"));
+        assert_eq!(shown["taxId"], json!("TRN-100"));
+        // The legal name never renames the workspace.
+        assert_eq!(
+            number(
+                &ctx,
+                &format!("SELECT count(*) FROM organizations WHERE pid = '{pid}' AND name = 'Meher Works'")
+            )
+            .await,
+            1
+        );
+        owner
+            .get(&server, &admin("clients/00000000-0000-4000-8000-000000000000"))
+            .await
+            .refused(404, "not_found");
+        owner
+            .get(&server, &admin("clients/1"))
+            .await
+            .refused(404, "not_found");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn verifying_an_email_claims_the_client_staff_added_for_it() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let created = ok(owner
+            .post(
+                &server,
+                &admin("clients"),
+                client("Claim Co", "claim@example.org"),
+            )
+            .await);
+        let pid = created["pid"].as_str().unwrap().to_owned();
+        let members = format!(
+            "SELECT count(*) FROM memberships m JOIN organizations o ON o.id = m.organization_id \
+             WHERE o.pid = '{pid}' AND m.role = 'owner'"
+        );
+
+        sign_up(&server, "claim@example.org").await;
+        assert_eq!(number(&ctx, &members).await, 0, "claimed before verifying");
+        let token: String = {
+            use sea_orm::{ConnectionTrait, Statement};
+            ctx.db
+                .query_one_raw(Statement::from_string(
+                    ctx.db.get_database_backend(),
+                    "SELECT email_verification_token FROM users WHERE email = 'claim@example.org'",
+                ))
+                .await
+                .unwrap()
+                .unwrap()
+                .try_get_by_index(0)
+                .unwrap()
+        };
+        let mut visitor = Browser::default();
+        visitor
+            .get(&server, &format!("/api/v1/auth/verify/{token}"))
+            .await
+            .ok();
+        assert_eq!(number(&ctx, &members).await, 1);
+        let shown = ok(owner.get(&server, &admin(&format!("clients/{pid}"))).await);
+        assert_eq!(shown["account"], json!(true));
+        assert_eq!(shown["email"], json!("claim@example.org"));
+
+        // A password reset proves the address too.
+        let reset = ok(owner
+            .post(
+                &server,
+                &admin("clients"),
+                client("Reset Co", "reset@example.org"),
+            )
+            .await);
+        let reset = reset["pid"].as_str().unwrap().to_owned();
+        sign_up(&server, "reset@example.org").await;
+        visitor
+            .post(
+                &server,
+                "/api/v1/auth/forgot",
+                json!({ "email": "reset@example.org" }),
+            )
+            .await
+            .ok();
+        let token = arknox_api::models::users::Model::find_by_email(&ctx.db, "reset@example.org")
+            .await
+            .unwrap()
+            .reset_token
+            .unwrap();
+        visitor
+            .post(
+                &server,
+                "/api/v1/auth/reset",
+                json!({ "token": token, "password": "a-brand-new-password-42" }),
+            )
+            .await
+            .ok();
+        assert_eq!(
+            number(
+                &ctx,
+                &format!(
+                    "SELECT count(*) FROM memberships m JOIN organizations o \
+                     ON o.id = m.organization_id WHERE o.pid = '{reset}' AND m.role = 'owner'"
+                )
+            )
+            .await,
+            1
+        );
+
+        // A client someone can already sign in to is never claimed.
+        let taken = ok(owner
+            .post(
+                &server,
+                &admin("clients"),
+                client("Taken Co", "taken@example.org"),
+            )
+            .await);
+        let taken = taken["pid"].as_str().unwrap().to_owned();
+        sign_up(&server, "first@example.org").await;
+        sql(
+            &ctx,
+            &format!(
+                "INSERT INTO memberships (organization_id, user_id, role, created_at, updated_at) \
+                 SELECT o.id, u.id, 'owner', now(), now() FROM organizations o, users u \
+                 WHERE o.pid = '{taken}' AND u.email = 'first@example.org'"
+            ),
+        )
+        .await;
+        sign_up(&server, "taken@example.org").await;
+        sql(
+            &ctx,
+            "UPDATE users SET email_verified_at = now() WHERE email = 'taken@example.org'",
+        )
+        .await;
+        let user = arknox_api::models::users::Model::find_by_email(&ctx.db, "taken@example.org")
+            .await
+            .unwrap();
+        arknox_api::clients::claim(&ctx.db, &user).await.unwrap();
+        assert_eq!(
+            number(
+                &ctx,
+                &format!(
+                    "SELECT count(*) FROM memberships m JOIN organizations o \
+                     ON o.id = m.organization_id WHERE o.pid = '{taken}'"
+                )
+            )
+            .await,
+            1
+        );
+    })
+    .await;
+}

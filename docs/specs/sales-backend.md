@@ -1,6 +1,7 @@
 # Leads, clients and quotations: technical design
 
-Status: design, not built. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: steps 2 to 6 of the build order are built (2026-12-19, see "Built so far"); the
+rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -532,3 +533,36 @@ text above.
 - The public page is `/q#<token>`.
 - Cloud Run and the database are in Mumbai.
 
+
+## Built so far (2026-12-19)
+
+Steps 2 to 6: core tables, `bank_account`, entities; files and storage, company, certificates,
+bank, clients, claiming, body limits; the admin Company, bank and Clients screens on the API;
+sales tables and triggers; leads. The admin Leads screens use the API too. Where the build
+differs from the text above, this is what the API does:
+
+- `GET /clients` stays billing's client picker (`Client[]`). The paged list of clients is
+  `GET /clients/list` (`account`, `status`, `attention`, `q`, `sort` `name` or `createdAt`,
+  `dir`, `page`, `pageSize`), answering `{items, total, totalUnfiltered}` like the other admin
+  lists. Suspending is not built, so `status=suspended` lists nothing.
+- `GET /settings/company` answers the whole Settings > Company screen: details, logo,
+  certificates, the bank's name, ending and IFSC, signature and default terms.
+- Default terms are saved with `PUT /settings/company/terms` and need no code, as the
+  permissions table says.
+- The signature is one multipart `PUT /settings/company/signature` with `name`, `role`,
+  `show`, `remove`, `code` and an optional `file`; there is no `DELETE`.
+- Showing the bank on documents is `PATCH /settings/bank-transfer` with `show` and `code`.
+  The billing overview carries the bank account; staff without `ManageSettings` see only the
+  last four characters of its number.
+- `PATCH /leads/{pid}` takes exactly one of `details`, `status` (with `lostReason`) or
+  `requirements`. Staff choose `new`, `talking` or `lost`; a won lead answers `locked`.
+  Requirements are not audited, like drafts.
+- An image above 4,000 pixels a side answers `file_too_large`. A download keeps its name but
+  always ends with the extension of the type found in its content.
+- A route with a larger body (uploads 11 MB, lead saves 256 KB, terms 512 KB) checks the
+  session before reading the body; a larger body then answers 413 with `file_too_large` on
+  uploads and `invalid_request` on text.
+- Every field is checked before an authenticator code is spent.
+- Storage: memory in tests, the `storage/` folder in development. Production has no storage
+  yet: uploads fail there until the R2 bucket, its secrets and Loco's `storage_aws_s3`
+  feature are added (release step).

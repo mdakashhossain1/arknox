@@ -5,6 +5,7 @@ mod billing_support;
 mod job_tokens;
 mod jobs;
 mod money;
+mod sales_schema;
 mod secrets;
 mod staff_schema;
 mod users;

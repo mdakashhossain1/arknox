@@ -45,8 +45,14 @@ export function ClientDetail() {
   const { pid = '' } = useParams()
   const staff = useStaff()
   const client = useLoad(() => api.salesClient(pid), pid)
+  // Members, keys and activity come from the customer screens, which are not built yet;
+  // until then a client with an account opens without those tabs.
   const account = useLoad(
-    () => api.salesClient(pid).then((found) => (found.account ? api.organization(pid) : undefined)),
+    () =>
+      api
+        .salesClient(pid)
+        .then((found) => (found.account ? api.organization(pid) : undefined))
+        .catch(() => undefined),
     pid,
   )
   usePageTitle(client.data?.legalName ?? m.nav_clients())
@@ -57,7 +63,7 @@ export function ClientDetail() {
     account.reload()
   }
   const data = client.data?.pid === pid ? client.data : undefined
-  const ready = !!data && (!data.account || account.data?.pid === pid)
+  const ready = !!data && (!data.account || !account.loading)
 
   const crumbs = (
     <Breadcrumb>
@@ -105,7 +111,8 @@ export function ClientDetail() {
     )
   }
 
-  return <Page client={data} organization={account.data} crumbs={crumbs} billing={can(staff.role, 'billing')} reload={reload} />
+  const organization = account.data?.pid === pid ? account.data : undefined
+  return <Page client={data} organization={organization} crumbs={crumbs} billing={can(staff.role, 'billing')} reload={reload} />
 }
 
 type PageProps = {
@@ -144,7 +151,11 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
               <h1 className="font-semibold text-2xl tracking-tight">
                 <bdi>{client.legalName}</bdi>
               </h1>
-              {organization ? <OrganizationStatusBadge status={organization.status} /> : <Badge variant="secondary">{m.client_no_account()}</Badge>}
+              {organization ? (
+                <OrganizationStatusBadge status={organization.status} />
+              ) : (
+                !client.account && <Badge variant="secondary">{m.client_no_account()}</Badge>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

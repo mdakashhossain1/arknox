@@ -128,3 +128,8 @@ settings:
   auth_rate_limit:
     per_seconds: 2
     burst: 20
+
+# Private files (uploads). Production keeps them in a private Cloudflare R2 bucket.
+storage:
+  kind: Local
+  path: storage

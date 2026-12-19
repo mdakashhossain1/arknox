@@ -8,7 +8,7 @@ use std::iter::once;
 
 use axum::{
     body::{to_bytes, Body},
-    extract::{FromRequestParts, Request, State},
+    extract::{DefaultBodyLimit, FromRequestParts, Request, State},
     http::{header, request::Parts, HeaderValue, StatusCode},
     middleware::{from_fn_with_state, Next},
     response::{IntoResponse, Response},
@@ -349,14 +349,38 @@ pub async fn resolve(
         .map(|person| (person, row)))
 }
 
+/// How much body a route takes, and what a larger one answers once access is granted.
+#[derive(Clone, Copy)]
+struct Limit {
+    bytes: usize,
+    /// `None` answers `not_found`, as the default routes always have.
+    too_large: Option<&'static str>,
+}
+
+async fn admitted(ctx: &AppContext, parts: &Parts, gate: Gate) -> Result<bool> {
+    let session = Session::from_parts(parts, ctx).await?;
+    Ok(resolve(ctx, &session)
+        .await?
+        .is_some_and(|(person, row)| gate.admits(&person, &row)))
+}
+
 async fn check(
-    State((ctx, gate)): State<(AppContext, Gate)>,
+    State((ctx, gate, limit)): State<(AppContext, Gate, Limit)>,
     request: Request,
     next: Next,
 ) -> Result<Response> {
     let (mut parts, body) = request.into_parts();
+    // A route that takes a large body admits the session before reading it, so nobody
+    // without access can make the server hold megabytes.
+    if limit.too_large.is_some() && !admitted(&ctx, &parts, gate).await? {
+        return Err(not_found());
+    }
     // The whole body first, so access is judged when the request can actually run.
-    let body = to_bytes(body, BODY_LIMIT).await.map_err(|_| not_found())?;
+    let body = to_bytes(body, limit.bytes).await.map_err(|_| {
+        limit.too_large.map_or_else(not_found, |code| {
+            coded_error(StatusCode::PAYLOAD_TOO_LARGE, code, code)
+        })
+    })?;
     let session = Session::from_parts(&parts, &ctx).await?;
     let Some((person, mut row)) = resolve(&ctx, &session).await? else {
         return Err(not_found());
@@ -382,7 +406,28 @@ pub fn gate(
     gate: Gate,
     route: MethodRouter<AppContext>,
 ) -> MethodRouter<AppContext> {
-    route.layer(from_fn_with_state((ctx.clone(), gate), check))
+    let limit = Limit {
+        bytes: BODY_LIMIT,
+        too_large: None,
+    };
+    route.layer(from_fn_with_state((ctx.clone(), gate, limit), check))
+}
+
+/// [`gate`] for a route that takes a larger body, such as an upload or a long text.
+/// A body above `bytes` answers `too_large` with status 413, to an admitted session only.
+pub fn gate_with_limit(
+    ctx: &AppContext,
+    gate: Gate,
+    (bytes, too_large): (usize, &'static str),
+    route: MethodRouter<AppContext>,
+) -> MethodRouter<AppContext> {
+    let limit = Limit {
+        bytes,
+        too_large: Some(too_large),
+    };
+    route
+        .layer(DefaultBodyLimit::max(bytes))
+        .layer(from_fn_with_state((ctx.clone(), gate, limit), check))
 }
 
 async fn proxy(State(secret): State<Option<String>>, request: Request, next: Next) -> Response {

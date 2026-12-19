@@ -6,13 +6,20 @@ pub mod auth;
 pub mod balances;
 pub mod billing;
 pub mod email;
+pub mod clients;
+pub mod company;
+pub mod leads;
 pub mod projects;
 pub mod staff;
 
-use std::future::{ready, Future};
+use std::{
+    collections::HashMap,
+    future::{ready, Future},
+};
 
 use axum::{
-    extract::{FromRequest, FromRequestParts, Request},
+    body::Bytes,
+    extract::{multipart::MultipartRejection, FromRequest, FromRequestParts, Multipart, Request},
     http::{request::Parts, StatusCode},
 };
 use loco_rs::prelude::*;
@@ -65,6 +72,63 @@ impl<S: Send + Sync> FromRequestParts<S> for IdempotencyKey {
     }
 }
 
+/// A multipart form: short text fields and at most one file, sent as `file`.
+pub struct Form {
+    fields: HashMap<String, String>,
+    pub file: Option<(String, Bytes)>,
+}
+
+const FIELD_LIMIT: usize = 64 * 1024;
+
+impl Form {
+    #[must_use]
+    pub fn text(&self, name: &str) -> &str {
+        self.fields.get(name).map_or("", String::as_str)
+    }
+
+    #[must_use]
+    pub fn optional(&self, name: &str) -> Option<&str> {
+        self.fields.get(name).map(String::as_str)
+    }
+
+    #[must_use]
+    pub fn flag(&self, name: &str) -> bool {
+        self.text(name) == "true"
+    }
+}
+
+/// # Errors
+///
+/// `file_too_large`, or `invalid_request` for a malformed form, a repeated part or more
+/// than one file.
+pub async fn read_form(form: Result<Multipart, MultipartRejection>) -> Result<Form> {
+    let mut form = form.map_err(|_| invalid_request())?;
+    let mut fields = HashMap::new();
+    let mut file = None;
+    while let Some(part) = form.next_field().await.map_err(|err| {
+        if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            crate::files::too_large()
+        } else {
+            invalid_request()
+        }
+    })? {
+        let name = part.name().unwrap_or_default().to_owned();
+        if name == "file" {
+            let file_name = part.file_name().unwrap_or_default().to_owned();
+            let bytes = part.bytes().await.map_err(|_| crate::files::too_large())?;
+            if file.replace((file_name, bytes)).is_some() {
+                return Err(invalid_request());
+            }
+        } else {
+            let value = part.text().await.map_err(|_| invalid_request())?;
+            if value.len() > FIELD_LIMIT || fields.insert(name, value).is_some() {
+                return Err(invalid_request());
+            }
+        }
+    }
+    Ok(Form { fields, file })
+}
+
 pub(super) fn path_pid(value: &str) -> Result<Uuid> {
     Uuid::parse_str(value).map_err(|_| not_found())
 }
@@ -114,6 +178,9 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             email::test_routes(ctx),
             balances::routes(ctx),
             projects::routes(ctx),
+            clients::routes(ctx),
+            company::routes(ctx),
+            leads::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()

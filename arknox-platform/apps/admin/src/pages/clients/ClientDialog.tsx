@@ -36,7 +36,7 @@ export function ClientDialog({ client, initial, onClose, onSaved }: Props) {
   }))
   const set = (changes: Partial<SalesClientInput>) => setInput((current) => ({ ...current, ...changes }))
   const email = input.email.trim()
-  const found = useLoad(() => (email.includes('@') ? api.findClient(email) : Promise.resolve(null)), email)
+  const found = useLoad(() => (email.includes('@') && !client?.account ? api.findClient(email) : Promise.resolve(null)), email)
   const taken = !found.loading && found.data && found.data.pid !== client?.pid ? found.data : undefined
   const india = input.country === 'IN'
   const badGstin = india && !!input.taxId && !gstinPattern.test(input.taxId)
@@ -54,7 +54,17 @@ export function ClientDialog({ client, initial, onClose, onSaved }: Props) {
       <Column>
         <TextField name="legalName" label={m.client_legal_name()} dir="auto" required pattern=".*\S.*" value={input.legalName} onValueChange={(legalName) => set({ legalName })} />
         <TextField name="contactName" label={m.client_contact_name()} dir="auto" required value={input.contactName} onValueChange={(contactName) => set({ contactName })} />
-        <TextField name="email" label={m.email()} type="email" dir="ltr" required value={input.email} onValueChange={(next) => set({ email: next })} />
+        <TextField
+          name="email"
+          label={m.email()}
+          type="email"
+          dir="ltr"
+          required
+          readOnly={client?.account}
+          hint={client?.account ? m.client_email_owner() : undefined}
+          value={input.email}
+          onValueChange={(next) => set({ email: next })}
+        />
         {taken && (
           <Alert variant="warning">
             <Icon icon={InformationCircleIcon} />

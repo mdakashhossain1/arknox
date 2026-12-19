@@ -7,11 +7,12 @@ use loco_rs::{
     controller::AppRoutes,
     db::{self, truncate_table},
     environment::Environment,
+    storage::{drivers, Storage},
     task::Tasks,
     Result,
 };
 use migration::Migrator;
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 #[allow(unused_imports)]
 use crate::{
@@ -54,6 +55,12 @@ impl Hooks for App {
 
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         Settings::load(&ctx.config)?.check(&ctx.environment)?;
+        // Tests keep uploaded files in memory; other environments take `storage:` from
+        // their configuration.
+        if ctx.environment == Environment::Test {
+            let storage = Storage::single(drivers::mem::new());
+            return Ok(ctx.into_builder().storage(Arc::new(storage)).build());
+        }
         Ok(ctx)
     }
 
