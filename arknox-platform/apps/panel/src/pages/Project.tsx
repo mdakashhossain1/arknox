@@ -95,6 +95,9 @@ export function Project() {
   )
 }
 
+/** The exchange rate provider, credited as its terms require. */
+const RATE_PROVIDER = 'https://www.exchangerate-api.com'
+
 function Summary({ project, onPay }: { project: ProjectData; onPay?: () => void }) {
   const { total, paid, pending, overdue, waiting, payable } = totals(project)
   const ratio = total ? paid / total : 0
@@ -185,6 +188,9 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
     return `${amounts} · ${rate}`
   }
 
+  // The rate provider's terms ask for a visible credit wherever one of its rates is shown.
+  const rated = ordered.some((item) => !!item.paid?.exchangeRate)
+
   return (
     <Section title={m.payments_title()}>
       <ul className="-my-1 flex flex-col">
@@ -247,6 +253,13 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
           />
         ))}
       </ul>
+      {rated && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          <a href={RATE_PROVIDER} target="_blank" rel="noopener" className="underline underline-offset-4 hover:text-foreground">
+            {m.payment_rate_credit()}
+          </a>
+        </p>
+      )}
     </Section>
   )
 }

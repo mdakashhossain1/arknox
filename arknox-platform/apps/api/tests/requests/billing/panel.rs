@@ -33,6 +33,8 @@ async fn a_customer_sees_projects_and_notifications_without_staff_details() {
         let paid = instalment(&server, &mut owner, &pid, "Paid", 300, None).await;
         let part = instalment(&server, &mut owner, &pid, "Part", 500, Some(&past)).await;
         ok(record(&server, &mut owner, &pid, cash(&ctx, &paid, 300).await).await);
+        let today = day(&ctx, 0).await;
+        let due_today = instalment(&server, &mut owner, &pid, "Today", 100, Some(&today)).await;
         ok(owner
             .post_once(
                 &server,
@@ -77,11 +79,18 @@ async fn a_customer_sees_projects_and_notifications_without_staff_details() {
             json!({ "amount": 354, "currency": "INR" })
         );
         assert!(done.get("fromBalance").is_none() && done.get("dueOn").is_none());
+        assert_eq!(done["overdue"], false);
 
         let partly = line(&project["instalments"], "pid", &part);
         assert_eq!(partly["covered"], 200);
         assert_eq!(partly["dueOn"], past.as_str());
         assert!(partly.get("paid").is_none());
+        // The server's billing day decides: before it is overdue, on it is only due.
+        assert_eq!(partly["overdue"], true);
+        assert_eq!(
+            line(&project["instalments"], "pid", &due_today)["overdue"],
+            false
+        );
         assert_eq!(
             partly["fromBalance"],
             json!({ "amount": 200, "charged": 236 })
@@ -105,6 +114,7 @@ async fn a_customer_sees_projects_and_notifications_without_staff_details() {
         assert!(!notices.to_string().contains("Test Person"));
 
         let wallet = ok(browser.get(&server, &org(&client, "balance")).await);
+        assert_eq!(wallet["billingDay"], today.as_str());
         let debit = line(&wallet["entries"], "kind", "project");
         assert_eq!(debit["subject"], "Site: Part");
         assert_eq!(debit["method"], "balance");

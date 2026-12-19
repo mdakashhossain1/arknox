@@ -305,11 +305,13 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 
 - `Project`: `pid, name, status, currency, agreedAt, initialAmount, taxBasisPoints, gateways: [],
   international: false, transfers: [], changes[{pid, at, delta, reason}], instalments[]`.
-- `Instalment`: `pid, title, amount, dueOn?, covered, paid?{at, method, charged{amount,
-  currency}, exchangeRate?}, fromBalance?{amount, charged}`. `covered` is pre-tax.
+- `Instalment`: `pid, title, amount, dueOn?, covered, held, overdue, paid?{at, method,
+  charged{amount, currency}, exchangeRate?}, fromBalance?{amount, charged}`. `covered` is
+  pre-tax. `overdue` is the server's: not fully paid and due before the billing day.
 - `Wallet`: `balances[{currency, amount}], autoPay{hosting, projects}, gateways: [],
-  international: false, deposits: [], localPerUsd?, entries[{pid, at, kind, amount, currency,
-  after, method?, subject?, period?}]`.
+  international: false, deposits: [], localPerUsd?, billingDay, entries[{pid, at, kind, amount,
+  currency, after, method?, subject?, period?}]`. `billingDay` is today in the billing time zone
+  (`YYYY-MM-DD`); the balance forecast and the auto-pay question go by it.
 
 ### Staff, under `/api/v1/admin`
 
@@ -580,8 +582,11 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
 - Clients and sales are still sample data: project and balance links that would open a sample
   client go to `/billing/balances/{pid}`, and the client page's balance tab is hidden. A project
   made by accepting a sample quotation exists only in the sample store.
-- Not built: a reversal button in the admin (the API exists; the screen needs a wireframe first),
-  and the server's billing day for "overdue" in the browser, which still uses the local date.
+- Not built: a reversal button in the admin (the API exists; the screen needs a wireframe first).
+- Overdue (2026-12-19): the server decides. Panel instalments and the admin project's
+  instalments carry `overdue`; the panel's `Wallet.billingDay` dates the forecast, the next bill
+  and what auto-pay would pay at once. The hosting pages are still sample data and use the
+  browser's date.
 ## As built (step 10): exchange rates and converted auto-pay
 
 Built on 2026-12-19. Where it differs from "Different currency" above, this is what the API
@@ -613,10 +618,11 @@ does.
   `Site; charged INR 11210.00; balance INR 20000.00>8790.00` and the balance columns are
   empty, as for charged payments. Reversal works as for any charged payment: the money goes
   back to the currency it came from.
-- Still open for the screens: the provider's terms ask for a visible link,
-  `Rates By Exchange Rate API` to `https://www.exchangerate-api.com`, wherever a rate is
-  shown. The panel's `paid.exchangeRate` shows one, so the screen that shows it (step 9)
-  needs that link, in every language, before launch. `Wallet.localPerUsd` stays omitted.
+- Credit (2026-12-19): the provider's terms ask for a visible link, `Rates By Exchange Rate
+  API` to `https://www.exchangerate-api.com`, wherever a rate is shown. The panel project page
+  shows it under the payments whenever one shows `paid.exchangeRate` (message
+  `payment_rate_credit`, in en, hi and ar). Only converted auto-pay sets that rate today; a
+  gateway that converts would need its own source shown. `Wallet.localPerUsd` stays omitted.
 - Open question for the user: a rate is accepted anywhere from 1 millionth to a billion
   units per USD, so a wrong answer from the provider would be used as given. Should a new
   rate that moves more than a set share (say 20%) from the stored one be refused until staff

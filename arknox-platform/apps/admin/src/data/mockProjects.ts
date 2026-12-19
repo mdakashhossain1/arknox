@@ -179,6 +179,12 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
   const day = 86_400_000
   const stamp = (daysAgo: number) => new Date(now - daysAgo * day).toISOString()
   const dateIn = (days: number) => new Date(now + days * day).toISOString().slice(0, 10)
+  /** As the server does: overdue when due before today. Recomputed on every read of the sample. */
+  const late = (due?: string) => !!due && due < today()
+  const served = (project: Project): Project => ({
+    ...project,
+    instalments: project.instalments.map((item) => ({ ...item, overdue: late(item.due) })),
+  })
 
   let receipt = 1040
 
@@ -233,7 +239,8 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
       notify(project, 'amount_changed', stamp(daysAgo))
     }
     for (const [title, amount, dueInDays, paid, method] of seed.plan ?? []) {
-      const instalment = { pid: uuid(), title, amount: amount * unit, due: dateIn(dueInDays) }
+      const due = dateIn(dueInDays)
+      const instalment = { pid: uuid(), title, amount: amount * unit, due, overdue: late(due) }
       project.instalments.push(instalment)
       if (!paid) continue
       const date = dateIn(Math.min(dueInDays, -1))
@@ -330,7 +337,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
   }
 
   const summarize = (project: Project): ProjectSummary => {
-    const { total, paid, pending, overdue, next } = ledger(project)
+    const { total, paid, pending, overdue, next } = ledger(served(project))
     const { pid, name, currency, status } = project
     return { pid, name, currency, status, client: project.client.name, total, paid, pending, overdue, nextDue: next?.due }
   }
@@ -346,7 +353,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
     const covered = Math.min(received, withTax(project, owed))
     const amount = covered === withTax(project, owed) ? owed : preTax(project, covered)
     if (amount <= 0) return { extra: received, payment: undefined }
-    const instalment = line ?? { pid: uuid(), title, amount, due: input.date }
+    const instalment = line ?? { pid: uuid(), title, amount, due: input.date, overdue: late(input.date) }
     if (!line) project.instalments.push(instalment)
     const payment = receive(project, { ...input, amount }, by, covered - amount)
     if (payment.charged) payment.charged.rate = rateOf(project, received, payment.charged)
@@ -491,7 +498,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         return { items: rows.slice(start, start + query.pageSize), total: rows.length, counts }
       }, true),
 
-    project: (pid) => reply(() => find(pid), true),
+    project: (pid) => reply(() => served(find(pid)), true),
 
     clients: () => reply(() => clients, true),
 
@@ -530,7 +537,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
           messages: [],
         }
         if (input.advance) {
-          const instalment = { pid: uuid(), title: input.advance.title, amount: advance, due: today() }
+          const instalment = { pid: uuid(), title: input.advance.title, amount: advance, due: today(), overdue: false }
           project.instalments.push(instalment)
           const payment = receive(project, { amount: advance, date: today(), method: input.advance.method }, context.actor())
           project.applications.push({ paymentPid: payment.pid, instalmentPid: instalment.pid, amount: advance })
@@ -538,7 +545,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         }
         for (const item of input.instalments ?? []) {
           positive(item.amount)
-          project.instalments.push({ pid: uuid(), ...item })
+          project.instalments.push({ pid: uuid(), ...item, overdue: late(item.due) })
         }
         projects.unshift(project)
         log(project, 'project_created')
@@ -582,10 +589,10 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
           const line = openLine(project, instalmentPid)
           if (input.amount < line.paid) throw new ApiError('below_paid')
           if (input.amount - line.amount > unscheduled) throw new ApiError('over_unscheduled')
-          Object.assign(project.instalments.find((item) => item.pid === instalmentPid)!, input)
+          Object.assign(project.instalments.find((item) => item.pid === instalmentPid)!, input, { overdue: late(input.due) })
         } else {
           if (input.amount > unscheduled) throw new ApiError('over_unscheduled')
-          project.instalments.push({ pid: uuid(), ...input })
+          project.instalments.push({ pid: uuid(), ...input, overdue: late(input.due) })
         }
         log(project, 'instalments_changed')
         context.book.settle(project.client.pid)
@@ -599,7 +606,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         const left = line.amount - part.amount
         if (left <= 0 || left < line.paid) throw new ApiError('below_paid')
         project.instalments.find((item) => item.pid === instalmentPid)!.amount = left
-        project.instalments.push({ pid: uuid(), ...part })
+        project.instalments.push({ pid: uuid(), ...part, overdue: late(part.due) })
         log(project, 'instalments_changed')
         context.book.settle(project.client.pid)
       }),

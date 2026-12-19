@@ -79,6 +79,9 @@ pub struct WalletResponse {
     pub international: bool,
     pub deposits: Vec<String>,
     pub entries: Vec<BalanceLineResponse>,
+    /// Today in the company's billing time zone, so the screens judge "due" and "overdue" as
+    /// the server does, not by the browser's date.
+    pub billing_day: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -195,6 +198,8 @@ pub struct InstalmentResponse {
     #[ts(optional)]
     pub due: Option<String>,
     pub held: bool,
+    /// Something is still owed and the due day is before the server's billing day.
+    pub overdue: bool,
 }
 
 #[derive(Serialize, TS)]
@@ -325,6 +330,8 @@ pub struct PanelInstalmentResponse {
     #[ts(type = "number")]
     pub covered: i64,
     pub held: bool,
+    /// Not fully paid and the due day is before the server's billing day.
+    pub overdue: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub paid: Option<PaidResponse>,

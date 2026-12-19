@@ -1,6 +1,6 @@
 import { lastGraceDay, months } from '../hosting/months'
 import type { Period, Site } from '../hosting/types'
-import { taxOn, today, totals } from '../projects/totals'
+import { taxOn, totals } from '../projects/totals'
 import type { Project } from '../projects/types'
 import type { AutoPay, Money, Wallet } from './types'
 
@@ -23,8 +23,9 @@ export const available = ({ balances }: Pick<Wallet, 'balances'>, currency: stri
 /**
  * What the balance is expected to pay, oldest first. Each bill is paid only from the balance
  * in its own currency: the server converts nothing until it has a fresh exchange rate.
+ * `now` is the server's billing day (`Wallet.billingDay`), never the browser's date.
  */
-export function forecast(wallet: Wallet, sites: Site[], projects: Project[], now = today()): Bill[] {
+export function forecast(wallet: Wallet, sites: Site[], projects: Project[], now: string): Bill[] {
   const hosting = sites.flatMap((site) => {
     const running = site.monitor?.current
     if (!running) return []
@@ -89,7 +90,7 @@ export function overdueBills(
   kind: keyof AutoPay,
   sites: Site[],
   projects: Project[],
-  now = today(),
+  now: string,
 ) {
   const only = { hosting: kind === 'hosting', projects: kind === 'projects' }
   return forecast({ ...wallet, autoPay: only }, sites, projects, now).filter(
@@ -104,7 +105,7 @@ export function byCurrency(items: Money[]): Money[] {
   return [...sums].map(([currency, amount]) => ({ currency, amount }))
 }
 
-export function shortfall(bills: Bill[], now = today()) {
+export function shortfall(bills: Bill[], now: string) {
   const first = bills.find((bill) => bill.auto && bill.covered < bill.need)
   if (!first) return undefined
   const amount = bills
@@ -113,7 +114,7 @@ export function shortfall(bills: Bill[], now = today()) {
   return { on: first.on, amount, currency: first.currency, overdue: first.on < now }
 }
 
-export function nextBill(bills: Bill[], now = today()) {
+export function nextBill(bills: Bill[], now: string) {
   const first = bills.find((bill) => bill.on >= now)
   if (!first) return undefined
   const same = bills.filter((bill) => bill.on === first.on && bill.currency === first.currency)

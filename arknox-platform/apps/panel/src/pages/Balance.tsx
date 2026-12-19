@@ -48,7 +48,7 @@ export function Balance() {
   }
 
   const data = wallet.data
-  const short = shortfall(bills)
+  const short = shortfall(bills, data.billingDay)
   // Adding money appears only once a gateway or bank transfer is offered.
   const addCurrency = short?.currency ?? data.balances[0]?.currency ?? projects.data?.[0]?.currency
   const canAdd = (data.gateways.length > 0 || bank.data?.on === true) && !!addCurrency
@@ -81,7 +81,7 @@ export function Balance() {
               projects.reload()
             }}
           />
-          <Next bills={bills} />
+          <Next bills={bills} now={data.billingDay} />
         </div>
       </div>
       {sent && (
@@ -129,8 +129,8 @@ function Available({ wallet }: { wallet: Wallet }) {
   )
 }
 
-function Next({ bills }: { bills: Bill[] }) {
-  const next = nextBill(bills)
+function Next({ bills, now }: { bills: Bill[]; now: string }) {
+  const next = nextBill(bills, now)
 
   return (
     <div className="flex flex-col gap-1 border-t pt-4">
