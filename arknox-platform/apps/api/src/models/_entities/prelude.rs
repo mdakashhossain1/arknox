@@ -6,6 +6,7 @@ pub use super::balance_entries::Entity as BalanceEntries;
 pub use super::bank_references::Entity as BankReferences;
 pub use super::billing_profiles::Entity as BillingProfiles;
 pub use super::billing_settings::Entity as BillingSettings;
+pub use super::exchange_rates::Entity as ExchangeRates;
 pub use super::instalments::Entity as Instalments;
 pub use super::memberships::Entity as Memberships;
 pub use super::organizations::Entity as Organizations;

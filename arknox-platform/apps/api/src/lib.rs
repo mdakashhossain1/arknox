@@ -3,6 +3,7 @@ pub mod billing;
 pub mod controllers;
 pub mod data;
 pub mod dtos;
+pub mod exchange_rates;
 pub mod identity;
 pub mod initializers;
 pub mod mailers;

@@ -17,7 +17,7 @@ use std::path::Path;
 use crate::{
     controllers,
     initializers::rate_limit,
-    models::_entities::{staff, users},
+    models::_entities::{exchange_rates, staff, users},
     settings::Settings,
     tasks,
     workers::staff_mail::{CodeLockWorker, StaffLinkWorker},
@@ -80,6 +80,7 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(tasks::billing_autopay::BillingAutopay);
+        tasks.register(tasks::exchange_rates::ExchangeRates);
         tasks.register(tasks::staff_owner::StaffOwner);
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);
@@ -87,6 +88,7 @@ impl Hooks for App {
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, users::Entity).await?;
         truncate_table(&ctx.db, staff::Entity).await?;
+        truncate_table(&ctx.db, exchange_rates::Entity).await?;
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {

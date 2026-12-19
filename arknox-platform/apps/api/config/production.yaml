@@ -131,6 +131,8 @@ settings:
   panel_url: <%= get_env(name="PANEL_URL") %>
   admin_url: <%= get_env(name="ADMIN_URL") %>
   admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET") %>"
+  # Daily exchange rates (ExchangeRate-API open access, free, no key). Empty: none.
+  exchange_rate_url: "<%= get_env(name="EXCHANGE_RATE_URL", default="https://open.er-api.com/v6/latest/USD") %>"
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

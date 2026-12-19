@@ -9,6 +9,7 @@ pub mod balance_entries;
 pub mod bank_references;
 pub mod billing_profiles;
 pub mod billing_settings;
+pub mod exchange_rates;
 pub mod instalments;
 pub mod memberships;
 pub mod organizations;

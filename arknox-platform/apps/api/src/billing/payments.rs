@@ -51,12 +51,14 @@ pub struct PaymentEntry<'a> {
     pub verified: bool,
 }
 
-struct Conversion {
-    currency: String,
-    amount: i64,
-    rate: Decimal,
-    source: String,
-    at: DateTime<FixedOffset>,
+/// The money a payment was charged in, when that is not the project's currency.
+pub(super) struct Conversion {
+    pub(super) currency: String,
+    pub(super) amount: i64,
+    /// Units of the charged currency for one unit of the project's.
+    pub(super) rate: Decimal,
+    pub(super) source: String,
+    pub(super) at: DateTime<FixedOffset>,
 }
 
 pub(super) struct NewPayment<'a> {
@@ -69,12 +71,12 @@ pub(super) struct NewPayment<'a> {
 }
 
 impl NewPayment<'_> {
-    pub(super) fn from_balance(today: NaiveDate) -> Self {
+    pub(super) fn from_balance(today: NaiveDate, charged: Option<Conversion>) -> Self {
         NewPayment {
             method: "balance",
             reference: None,
             paid_on: today,
-            charged: None,
+            charged,
             actor: Actor::default(),
             request_key: None,
         }
@@ -400,13 +402,17 @@ pub(super) async fn record_only(
     Ok(())
 }
 
-fn charged_note(currency: &str, amount: i64) -> String {
+pub(super) fn charged_note(currency: &str, amount: i64) -> String {
     format!("; charged {currency} {}", major(amount, currency))
 }
 
 /// The audit row's balance columns are in its own currency; a balance in another one
 /// is written out.
-fn note_balance(event: &mut StaffEvent<'_>, note: &mut String, entry: &balance_entries::Model) {
+pub(super) fn note_balance(
+    event: &mut StaffEvent<'_>,
+    note: &mut String,
+    entry: &balance_entries::Model,
+) {
     if event.currency.as_deref() == Some(entry.currency.as_str()) {
         with_balances(event, entry);
     } else {

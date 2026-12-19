@@ -884,12 +884,12 @@ async fn the_entities_leave_numbers_to_the_database() {
 #[serial]
 async fn the_billing_migrations_can_be_undone_and_redone() {
     let db = database().await;
-    Migrator::down(&db, Some(3)).await.unwrap();
+    Migrator::down(&db, Some(4)).await.unwrap();
     assert_eq!(
         number(
             &db,
             "SELECT count(*) FROM information_schema.tables \
-             WHERE table_name IN ('balance_entries', 'projects', 'billing_settings')",
+             WHERE table_name IN ('balance_entries', 'projects', 'billing_settings', 'exchange_rates')",
         )
         .await,
         0

@@ -5,7 +5,9 @@ use sea_orm::TransactionTrait;
 
 use crate::{
     billing::settle,
+    exchange_rates,
     models::{billing_settings, instalments},
+    settings::Settings,
 };
 
 pub struct BillingAutopay;
@@ -15,11 +17,20 @@ impl Task for BillingAutopay {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "billing_autopay".to_owned(),
-            detail: "Pay due instalments from client balances. Run it once a day.".to_owned(),
+            detail: "Fetch exchange rates, then pay due instalments from client balances. \
+                     Run it once a day."
+                .to_owned(),
         }
     }
 
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
+        // Before any lock is taken. Without a fresh rate converted bills are only skipped,
+        // so a failed fetch must not stop the rest.
+        if let Some(url) = Settings::load(&ctx.config)?.exchange_rate_url {
+            if let Err(err) = exchange_rates::refresh(&ctx.db, &url).await {
+                tracing::warn!(error = %err, "exchange rates were not refreshed");
+            }
+        }
         let today = billing_settings::Model::today(&ctx.db).await?;
         let organizations: BTreeSet<i64> = instalments::Model::due(&ctx.db, None, today)
             .await?

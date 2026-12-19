@@ -20,6 +20,11 @@ pub struct Settings {
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+    /// Where the daily exchange rates come from. Empty or missing: none are fetched, so
+    /// once the stored rates are 36 hours old, bills in US dollars are paid only from a
+    /// US dollar balance.
+    #[serde(default)]
+    pub exchange_rate_url: Option<String>,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -108,6 +113,13 @@ impl Settings {
             from_value(value).map_err(|err| Error::Message(format!("settings: {err}")))?;
         trimmed_url(&mut settings.panel_url, "panel_url (PANEL_URL)")?;
         trimmed_url(&mut settings.admin_url, "admin_url (ADMIN_URL)")?;
+        settings.exchange_rate_url = settings
+            .exchange_rate_url
+            .map(|url| url.trim().to_owned())
+            .filter(|url| !url.is_empty());
+        if let Some(url) = settings.exchange_rate_url.as_mut() {
+            trimmed_url(url, "exchange_rate_url (EXCHANGE_RATE_URL)")?;
+        }
         Ok(settings)
     }
 
@@ -142,6 +154,12 @@ impl Settings {
             "set ADMIN_PROXY_SECRET to at least 32 random characters"
         } else if !self.admin_url.starts_with("https://") {
             "set ADMIN_URL to the https URL of the admin app"
+        } else if self
+            .exchange_rate_url
+            .as_deref()
+            .is_some_and(|url| !url.starts_with("https://"))
+        {
+            "set EXCHANGE_RATE_URL to an https URL, or leave it empty"
         } else {
             return Ok(());
         };

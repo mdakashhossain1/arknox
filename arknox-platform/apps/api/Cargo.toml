@@ -47,6 +47,8 @@ totp-rs = { version = "6", features = ["otpauth"] }
 chacha20poly1305 = "0.11"
 hmac = "0.13"
 zxcvbn = "3"
+# Fetches the daily exchange rates; rustls with ring, as sqlx already uses.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 [[bin]]
 name = "arknox_api-cli"
