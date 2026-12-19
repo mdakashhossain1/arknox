@@ -209,14 +209,15 @@ export const salesApi: SalesPart = {
   issueQuotation: (pid) => request('POST', quotation(pid, '/issue'), {}),
   withdrawQuotation: (pid) => done(request('POST', quotation(pid, '/withdraw'), {})),
   buildPreview: (pid) => pdf(quotation(pid, '/preview')),
-  sendQuotation: (pid, input) =>
+  sendQuotation: (pid, input, key) =>
     done(
       request(
         'POST',
         quotation(pid, '/send'),
         { to: input.to, cc: input.copyTo, subject: input.subject, message: input.message, attach: input.attachPdf, linkExpiresOn: input.validUntil },
-        // One key per press: a retried request sends nothing new.
-        { 'Idempotency-Key': crypto.randomUUID() },
+        // The dialog keeps one key while the request stays the same, so pressing Send again
+        // after a lost answer sends nothing new.
+        { 'Idempotency-Key': key ?? crypto.randomUUID() },
       ),
     ),
   resendQuotation: (pid, activityPid) => done(request('POST', quotation(pid, `/activity/${encodeURIComponent(activityPid)}/resend`), {})),

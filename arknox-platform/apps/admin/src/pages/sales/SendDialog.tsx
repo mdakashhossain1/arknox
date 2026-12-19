@@ -17,7 +17,7 @@ import { m } from '../../paraglide/messages'
 import { locales, type Locale } from '../../paraglide/runtime'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
-import { downloadUnavailable } from './shared'
+import { downloadPdf, downloadUnavailable } from './shared'
 
 type Props = { quote: Quotation; defaults: SalesDefaults; onClose: () => void; onSent: () => void }
 
@@ -42,7 +42,12 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
   })
   const [message] = useState(input.message)
   const [failed, setFailed] = useState(false)
-  const set = (changes: Partial<SendInput>) => setInput((current) => ({ ...current, ...changes }))
+  // One Idempotency-Key per request: a change to the mail makes it a new request.
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const set = (changes: Partial<SendInput>) => {
+    setInput((current) => ({ ...current, ...changes }))
+    setKey(crypto.randomUUID())
+  }
   const past = input.validUntil < today()
 
   return (
@@ -55,7 +60,7 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
       onClose={onClose}
       onSubmit={async () => {
         try {
-          await api.sendQuotation(quote.pid, input)
+          await api.sendQuotation(quote.pid, input, key)
         } catch (error) {
           setFailed(true)
           throw error
@@ -98,7 +103,12 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
           </p>
         )}
         {failed && (
-          <Button variant="outline" className="self-start" onClick={downloadUnavailable}>
+          <Button
+            variant="outline"
+            className="self-start"
+            // The send may have issued the draft, so read the quotation again for its PDF.
+            onClick={() => void api.quotation(quote.pid).then((fresh) => downloadPdf(fresh.versions.at(-1)?.pdfUrl), downloadUnavailable)}
+          >
             <Icon icon={Download01Icon} />
             {m.download()}
           </Button>

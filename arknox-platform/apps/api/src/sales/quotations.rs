@@ -536,6 +536,7 @@ pub async fn issue(
     let file = files::save(ctx, txn, by, checked).await?;
 
     let n = draft.n;
+    let valid_until = draft.valid_until;
     let mut row = draft.into_active_model();
     row.tax_rate_bp = Set(rate);
     row.tax_kind = Set(kind.as_str().to_owned());
@@ -553,10 +554,16 @@ pub async fn issue(
     // A code mailed for the older version cannot accept this one.
     super::link::end_codes(txn, quotation.id).await?;
     let lead_id = quotation.lead_id;
+    let has_link = quotation.token_hash.is_some();
     let mut row = quotation.into_active_model();
     row.number = Set(Some(number));
     row.current_version = Set(Some(n));
     row.viewed_at = Set(None);
+    if has_link {
+        // An existing link now shows this version, so its last day starts again from this
+        // version's valid-until date; staff may change it in the send popup.
+        row.link_expires_on = Set(Some(valid_until));
+    }
     let quotation = row.update(txn).await?;
     if let Some(lead_id) = lead_id {
         leads::Entity::update_many()

@@ -1094,6 +1094,7 @@
   "quote_accept_title": "تسجيل القبول: {name}",
   "quote_accept_submit": "قبول وإنشاء المشروع",
   "quote_accepted_done": "تم إنشاء المشروع",
+  "quote_signer_with_designation": "{name} ({designation})",
   "quote_accepted_on": "تاريخ القبول",
   "quote_how": "الطريقة",
   "quote_how_purchase_order": "أمر شراء",

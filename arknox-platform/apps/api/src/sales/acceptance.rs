@@ -305,6 +305,6 @@ async fn accept(
         event.reason = Some(accepted.name.to_owned());
     }
     audit_logs::Model::record_staff(txn, event).await?;
-    // Step 10 queues the confirmation mails here.
+    // A client's acceptance by link queues its confirmation mails in `link::accept`.
     Ok(project)
 }

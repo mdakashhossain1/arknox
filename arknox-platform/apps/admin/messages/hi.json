@@ -1094,6 +1094,7 @@
   "quote_accept_title": "स्वीकृति दर्ज करें: {name}",
   "quote_accept_submit": "स्वीकार करें और प्रोजेक्ट बनाएँ",
   "quote_accepted_done": "प्रोजेक्ट बन गया",
+  "quote_signer_with_designation": "{name} ({designation})",
   "quote_accepted_on": "स्वीकृति की तारीख",
   "quote_how": "किस तरह",
   "quote_how_purchase_order": "परचेज़ ऑर्डर",

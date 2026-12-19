@@ -1094,6 +1094,7 @@
   "quote_accept_title": "Record acceptance: {name}",
   "quote_accept_submit": "Accept and create project",
   "quote_accepted_done": "Project created",
+  "quote_signer_with_designation": "{name} ({designation})",
   "quote_accepted_on": "Accepted on",
   "quote_how": "How",
   "quote_how_purchase_order": "Purchase order",

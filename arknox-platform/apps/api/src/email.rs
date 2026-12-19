@@ -507,8 +507,20 @@ pub async fn send_outgoing(ctx: &AppContext, purpose: Purpose, mail: &Outgoing) 
             if let Err(err) = &sent {
                 tracing::warn!(connection = %connection.pid, error = %err, "mail was not sent");
             }
-            mail_connections::Model::record_send(&ctx.db, &connection, sent.is_ok()).await?;
-            sent.map(|()| true)
+            let recorded =
+                mail_connections::Model::record_send(&ctx.db, &connection, sent.is_ok()).await;
+            match (sent, recorded) {
+                // The server took the mail: a failed note of it must not make the caller
+                // count it as unsent and send it again.
+                (Ok(()), Err(err)) => {
+                    tracing::warn!(connection = %connection.pid, error = %err, "mail was sent, but its send was not recorded");
+                    Ok(true)
+                }
+                (sent, recorded) => {
+                    recorded?;
+                    sent.map(|()| true)
+                }
+            }
         }
     }
 }

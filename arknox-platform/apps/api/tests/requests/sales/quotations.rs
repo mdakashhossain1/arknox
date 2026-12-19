@@ -1140,3 +1140,73 @@ async fn codes_allow_five_tries_and_links_end() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, token) = mailed(&server, &ctx, &mut owner, "20").await;
+        // The link sent with version 1 has run out.
+        sql(
+            &ctx,
+            "UPDATE quotations SET link_expires_on = current_date - 2",
+        )
+        .await;
+        let page = ok(Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(page["state"], json!("expired"));
+
+        // Version 2 is issued: the same link shows it until its own valid-until date.
+        ok(owner
+            .post(&server, &path(&pid, "/versions"), json!({}))
+            .await);
+        ok(owner.post(&server, &path(&pid, "/issue"), json!({})).await);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotations q JOIN quotation_versions v \
+                 ON v.quotation_id = q.id AND v.n = q.current_version \
+                 WHERE q.current_version = 2 AND q.link_expires_on = v.valid_until"
+            )
+            .await,
+            1
+        );
+        let page = ok(Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(page["state"], json!("open"));
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert_ne!(shown["status"], json!("expired"));
+
+        // A suspended client's link still opens, but accepts nothing.
+        ok(ask_code(&server, &token).await);
+        let code = mailed_code().await;
+        sql(
+            &ctx,
+            "UPDATE organizations SET suspended_at = now(), suspension_reason = 'test', \
+             suspended_by = (SELECT min(id) FROM staff)",
+        )
+        .await;
+        Browser::default()
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 2, &code),
+            )
+            .await
+            .refused(404, "link_unavailable");
+        assert_eq!(count(&ctx, "projects").await, 0);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotations WHERE accepted_at IS NOT NULL"
+            )
+            .await,
+            0
+        );
+    })
+    .await;
+}

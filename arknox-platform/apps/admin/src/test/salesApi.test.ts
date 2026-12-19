@@ -120,3 +120,15 @@ test('sending carries an idempotency key and the API field names', async () => {
   await salesApi.revokeViewLink('q1')
   expect(calls[1]).toMatchObject({ url: '/api/v1/admin/quotations/q1/link', init: { method: 'DELETE' } })
 })
+
+test('sending again with the same key reuses it', async () => {
+  const keys: string[] = []
+  vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+    keys.push((init!.headers as Record<string, string>)['Idempotency-Key']!)
+    return new Response('{}', { status: 200 })
+  })
+  const input = { to: 'a@example.org', copyTo: '', subject: 'S', message: '<p>Hi</p>', attachPdf: true, validUntil: '2027-01-05' }
+  await salesApi.sendQuotation('q1', input, 'k-1')
+  await salesApi.sendQuotation('q1', input, 'k-1')
+  expect(keys).toEqual(['k-1', 'k-1'])
+})

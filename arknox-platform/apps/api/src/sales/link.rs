@@ -447,6 +447,8 @@ pub async fn deliver_code(ctx: &AppContext, pid: Uuid) -> Result<()> {
                 .filter(quotation_codes::Column::Id.eq(row.id))
                 .filter(quotation_codes::Column::CodeHash.eq(sealed_hash(&key_id, &hash)))
                 .filter(quotation_codes::Column::UsedAt.is_null())
+                // A code ended meanwhile (new address, version or link) stays ended.
+                .filter(quotation_codes::Column::ExpiresAt.gt(Utc::now()))
                 .exec(&ctx.db)
                 .await?;
             Err(err)
@@ -613,6 +615,9 @@ pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
     let txn = ctx.db.begin().await?;
     let quotation = locked(&txn, input.token).await?;
     check_open(ctx, &quotation, input.version).await?;
+    if client_suspended(&txn, &quotation).await? {
+        return Err(unavailable());
+    }
     let used = quotation_codes::Entity::update_many()
         .col_expr(quotation_codes::Column::UsedAt, Expr::current_timestamp())
         .filter(quotation_codes::Column::Id.eq(code.id))
@@ -655,6 +660,17 @@ pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
         jobs::dispatch_or_log(ctx, job).await;
     }
     Ok(project)
+}
+
+/// A suspended client's link opens but accepts nothing, so no project starts for it.
+async fn client_suspended<C: ConnectionTrait>(
+    db: &C,
+    quotation: &quotations::Model,
+) -> Result<bool> {
+    Ok(organizations::Entity::find_by_id(quotation.organization_id)
+        .one(db)
+        .await?
+        .is_some_and(|organization| organization.is_suspended()))
 }
 
 /// No control characters or direction overrides, which could make a signer's name read as

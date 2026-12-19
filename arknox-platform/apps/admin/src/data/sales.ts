@@ -292,7 +292,8 @@ export interface SalesApi {
   duplicateQuotation(pid: string): Promise<string>
   newVersion(pid: string): Promise<void>
   issueQuotation(pid: string): Promise<Quotation>
-  sendQuotation(pid: string, input: SendInput): Promise<void>
+  /** `key` is the Idempotency-Key: the same key for the same request sends the mail once. */
+  sendQuotation(pid: string, input: SendInput, key?: string): Promise<void>
   resendQuotation(pid: string, activityPid: string): Promise<void>
   revokeViewLink(pid: string): Promise<void>
   createViewLink(pid: string): Promise<Quotation>

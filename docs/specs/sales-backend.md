@@ -796,8 +796,11 @@ wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `
   and makes nothing for one that closed; if the mail fails it unmakes the code so the retry
   mails a new one.
 - Signer name and designation refuse control characters and direction overrides.
+- A suspended client's link still opens and shows the quotation, but accepting answers
+  `link_unavailable` and no project is made (default chosen 2026-12-19, open for the user).
 - Expiry: while a quotation has a link, the link's last day decides (staff may set it past the
-  valid-until date in the send popup); without a link, the version's valid-until date. The
-  admin status and list use the same rule. An expired page still shows the quotation, without
+  valid-until date in the send popup); without a link, the version's valid-until date. Issuing
+  a new version restarts an existing link's last day from that version's valid-until date, so
+  the link shows the new version until then. The admin status and list use the same rule. An expired page still shows the quotation, without
   Accept, and its PDF is refused.
 - Tests 10 and 17 are in `tests/requests/sales/quotations.rs`.
