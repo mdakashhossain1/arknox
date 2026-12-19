@@ -77,6 +77,7 @@ impl Hooks for App {
             .add_route(controllers::api_key_auth::routes())
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())
+            .add_route(controllers::webhooks::routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(JobWorker::build(ctx)).await?;

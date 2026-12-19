@@ -15,6 +15,7 @@ pub mod mailers;
 pub mod models;
 pub mod money;
 pub mod pdf;
+pub mod razorpay;
 pub mod rich_text;
 pub mod sales;
 pub mod secrets;

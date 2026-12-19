@@ -77,6 +77,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "balance_refunded",
     "balance_adjusted",
     "balance_deducted",
+    "balance_deposited",
+    "gateway_payment_uncredited",
     "payment_reversed",
     "invite_accepted",
     "two_factor_enrolled",
@@ -294,6 +296,24 @@ impl Model {
         let more = rows.len() > PAGE_SIZE;
         rows.truncate(PAGE_SIZE);
         Ok((rows, more))
+    }
+
+    /// Whether a row with this action and target was written before.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn exists<C: ConnectionTrait>(
+        db: &C,
+        action: &str,
+        target: &str,
+    ) -> ModelResult<bool> {
+        Ok(Entity::find()
+            .filter(Column::Action.eq(action))
+            .filter(Column::Target.eq(target))
+            .one(db)
+            .await?
+            .is_some())
     }
 
     /// # Errors

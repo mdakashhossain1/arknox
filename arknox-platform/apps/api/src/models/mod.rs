@@ -16,6 +16,7 @@ pub mod company_profile;
 pub mod exchange_rate_holds;
 pub mod exchange_rates;
 pub mod files;
+pub mod gateway_orders;
 pub mod instalments;
 pub mod jobs;
 pub mod lead_files;

@@ -1,4 +1,4 @@
-//! Decision 12 of `billing-backend.md`: a rate that moved more than about 20% is held,
+//! Decision 13 of `billing-backend.md`: a rate that moved more than about 20% is held,
 //! converted auto-pay waits for staff, and same-currency auto-pay goes on.
 
 use arknox_api::{app::App, staff_access::Role};

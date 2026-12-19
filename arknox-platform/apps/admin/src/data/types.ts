@@ -71,6 +71,8 @@ export const auditActions = [
   'lead_file_changed',
   'auto_pay_changed',
   'balance_deducted',
+  'balance_deposited',
+  'gateway_payment_uncredited',
   'payment_reversed',
   'exchange_rate_held',
   'exchange_rate_confirmed',

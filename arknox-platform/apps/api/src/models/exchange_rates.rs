@@ -30,7 +30,7 @@ pub struct FreshRate {
 impl Model {
     /// Rates published within the maximum age, by currency. A missing currency has no
     /// usable rate, and nothing is guessed for it. A currency with a pending hold is left
-    /// out until staff decide (decision 12 of `billing-backend.md`).
+    /// out until staff decide (decision 13 of `billing-backend.md`).
     ///
     /// # Errors
     ///

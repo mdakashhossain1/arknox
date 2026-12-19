@@ -767,6 +767,8 @@
   "action_lead_file_changed": "غيّر ملفات عميل محتمل",
   "action_auto_pay_changed": "غيّر الدفع التلقائي",
   "action_balance_deducted": "دُفع من الرصيد",
+  "action_balance_deposited": "أُضيف مبلغ إلى الرصيد",
+  "action_gateway_payment_uncredited": "دفعة عبر البوابة لم تُضف إلى الرصيد",
   "action_exchange_rate_held": "أوقف سعر صرف جديدًا",
   "action_exchange_rate_confirmed": "أكّد سعر صرف",
   "action_exchange_rate_rejected": "رفض سعر صرف",

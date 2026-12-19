@@ -1,7 +1,7 @@
 # Billing backend, first slice: technical design
 
 Status: steps 1 to 8 and 10 of the build order are built in `apps/api`, and step 9 connects the
-panel and admin screens to them. The hold on exchange rates that jump (decision 12) is built
+panel and admin screens to them. The hold on exchange rates that jump (decision 13) is built
 in the API; its staff screen waits for the wireframe in that section. The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
@@ -26,7 +26,7 @@ Out, each with a seam:
 | Later | Seam left now |
 | :--- | :--- |
 | Bank transfer proof and approval | `bank_references`; `source_key`; `reserved(instalment)` returns 0; empty `transfers` |
-| Razorpay, Cashfree | `source_key` unique (`razorpay:<payment id>`); `method` is free text; the ledger kind `deposit` |
+| Razorpay, Cashfree | `source_key` unique (`razorpay:<payment id>`); `method` is free text; the ledger kind `deposit`. Razorpay is built in test mode (2026-12-19): `payments-razorpay.md` |
 | Hosting | ledger kind `hosting`; `auto_pay_hosting`; auto-pay takes a list of bills, projects being the first source |
 | Cloud Tasks and Scheduler | `settle` is one function, called by requests and by a Loco task |
 | Email | `project_notices` rows are what an email is later made from |
@@ -286,7 +286,7 @@ Written in the same transaction, with `organization_id`, IP, `amount`, `currency
 | Tax rate saved | `settings_updated`, target `tax` |
 | Auto-pay switch, by a client | `auto_pay_changed` (new), target such as `projects:on` |
 | Auto-pay deduction | `balance_deducted` (new) |
-| Exchange rate held, confirmed, rejected (decision 12) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
+| Exchange rate held, confirmed, rejected (decision 13) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
 
 The two new names go into `audit_logs.rs`, the admin `auditActions` and en, hi and ar messages.
 
@@ -359,7 +359,7 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | `not_found` | 404 | |
 | `already_paid`, `below_paid`, `below_scheduled`, `over_unscheduled`, `insufficient_balance` | 409 | |
 | `client_exists`, `reference_used`, `idempotency_mismatch` | 409 | yes |
-| `already_decided` (a held exchange rate, decision 12) | 409 | yes |
+| `already_decided` (a held exchange rate, decision 13) | 409 | yes |
 | `too_many_attempts` | 429 | |
 
 `rate_unavailable` is not returned in this slice: a missing rate only skips a converted bill.
@@ -632,12 +632,12 @@ does.
   shows it under the payments whenever one shows `paid.exchangeRate` (message
   `payment_rate_credit`, in en, hi and ar). Only converted auto-pay sets that rate today; a
   gateway that converts would need its own source shown. `Wallet.localPerUsd` stays omitted.
-- The open question on rates that move too far was decided on 2026-12-19 (decision 12);
+- The open question on rates that move too far was decided on 2026-12-19 (decision 13);
   see "As built: a rate that jumps is held" below.
 
 ## As built: a rate that jumps is held
 
-Built on 2026-12-19 for decision 12. Rates are still fetched as step 10 says; this changes
+Built on 2026-12-19 for decision 13. Rates are still fetched as step 10 says; this changes
 what a refresh keeps and when converted auto-pay may use a currency.
 
 - **What counts as a jump.** A new rate is compared with the stored rate of its currency and
@@ -664,7 +664,7 @@ what a refresh keeps and when converted auto-pay may use a currency.
   stored rate stays and the currency converts again while that rate is within its 36 hours.
   Both answers let client money convert again, so both need an Owner and a code; Finance
   can see the list.
-- **Table** `exchange_rate_holds` (migration `m20261219_000020_exchange_rate_holds`, which
+- **Table** `exchange_rate_holds` (migration `m20261219_000030_exchange_rate_holds`, which
   also adds `day_micros` and `day_rated_at` to `exchange_rates`): `pid`, `currency`, the held
   rate and the rate it was compared with (none for a first rate; millionths per USD),
   `source`, the provider's time, `status` (`pending`, `confirmed`, `rejected`,
@@ -806,7 +806,11 @@ reviews of that build, the same day.
     paid or staff release it. It stays overdue, and the client can pay it or staff record it.
 11. **May a payment be reversed after its extra was refunded?** No. It stays refused with
     `insufficient_balance`.
-12. **What if a new exchange rate moves more than about 20% in a day?** Approved by the user
+12. **Which payment gateway first?** (2026-12-19) Razorpay, in test mode only; live keys and
+    real money are the user's to add later. India first; an international gateway is a later
+    decision. Tax rules wait for the CA, so Razorpay money only credits the balance. See
+    `payments-razorpay.md`.
+13. **What if a new exchange rate moves more than about 20% in a day?** Approved by the user
     on 2026-12-19: converted auto-pay from that currency is held until staff confirm the
     rate. Same-currency auto-pay keeps running. How it is built is under "As built: a rate
     that jumps is held".

@@ -7,7 +7,7 @@
 //!
 //! A new rate more than about 20% away from the stored one is not stored: it is held,
 //! and no balance in that currency pays a converted bill until staff confirm or reject
-//! it (decision 12 of `billing-backend.md`). Same-currency auto-pay is not affected.
+//! it (decision 13 of `billing-backend.md`). Same-currency auto-pay is not affected.
 
 use std::time::Duration;
 

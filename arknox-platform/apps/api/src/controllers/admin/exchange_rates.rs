@@ -1,5 +1,5 @@
 //! Exchange rates held because they moved too far from the stored rate
-//! (decision 12 of `billing-backend.md`).
+//! (decision 13 of `billing-backend.md`).
 
 use std::collections::BTreeMap;
 

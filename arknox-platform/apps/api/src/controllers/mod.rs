@@ -4,6 +4,7 @@ pub mod auth;
 pub mod billing;
 pub mod internal;
 pub mod organizations;
+pub mod webhooks;
 
 use axum::http::StatusCode;
 use loco_rs::{controller::ErrorDetail, Error};

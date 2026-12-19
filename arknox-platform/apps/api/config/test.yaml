@@ -114,6 +114,9 @@ settings:
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
     old_id: "<%= get_env(name="STAFF_SECRET_KEY_OLD_ID", default="") %>"
     old_key: "<%= get_env(name="STAFF_SECRET_KEY_OLD", default="") %>"
+  # Off in tests; the Razorpay tests turn it on with fake keys and a local stand-in.
+  razorpay:
+    enabled: false
   auth_rate_limit:
     per_seconds: 60
     burst: 10
