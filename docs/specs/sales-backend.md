@@ -1,7 +1,8 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 2 to 6 of the build order are built (2026-12-19, see "Built so far"); the
-rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: steps 2 to 6 of the build order are built (2026-12-19, see "Built so far"); step 1
+has its sample PDF waiting for the user's approval (see "Renderer sample"); the rest is
+design. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -533,6 +534,13 @@ text above.
 - The public page is `/q#<token>`.
 - Cloud Run and the database are in Mumbai.
 
+Approved on 2026-12-19:
+
+- Install Tectonic and make one sample quotation PDF with the rupee sign, Hindi and Arabic
+  (build step 1). Quotations from step 7 on wait for the user's approval of that sample.
+- Tax rules are not settled: the user is asking the CA about GST and tax outside India. Until
+  then every tax line on a document is marked as a sample.
+
 
 ## Built so far (2026-12-19)
 
@@ -566,3 +574,48 @@ differs from the text above, this is what the API does:
 - Storage: memory in tests, the `storage/` folder in development. Production has no storage
   yet: uploads fail there until the R2 bucket, its secrets and Loco's `storage_aws_s3`
   feature are added (release step).
+
+## Renderer sample (2026-12-19)
+
+Step 1, up to the sample. Built in `src/pdf.rs`, `src/pdf/latex.rs`, `src/pdf/labels.rs`,
+`src/pdf/quotation.rs` and `templates/pdf/`; the sample is
+`cargo run --example quotation_sample -- out.pdf`. It waits for the user's approval.
+
+- **Run.** Private (0700) folder under the temporary directory, removed on drop;
+  server-named copies of the six Noto files; child environment cleared except `HOME` (the
+  folder) and `TECTONIC_CACHE_DIR`; `--untrusted`; 30 second limit, after which the child is
+  killed and waited for; one compile at a time, 30 seconds' wait, then `pdf_busy`; PDFs above
+  20 MB refused. A failure logs only TeX's `!` lines, never the context lines that echo client
+  and bank details. Settings are `settings.pdf` (`tectonic`, `bundle`, `fonts_dir`,
+  `only_cached` on by default, `cache_dir`); fonts default to `/usr/share/fonts/truetype/noto`,
+  which Debian's `fonts-noto-core` fills.
+- **Text.** Every value goes through the builder: escaped, control and bidi characters dropped,
+  split by script into Noto Sans, Noto Sans Devanagari and Noto Naskh Arabic. Arabic in
+  left-to-right text is set with `bidi`'s `\RL`, with the digits and punctuation between and
+  right after its words; Latin and Devanagari in right-to-left text with `\LR`, with a sign
+  before them and brackets that close inside. Brackets outside are mirrored. Accepted
+  characters are those the regular and bold fonts cover (an ignored test checks against
+  `fc-query`); anything else answers `unsupported_characters`. TeX ligatures are off, so `--`
+  and quotes print as typed. Blank lines at the start and end of a value are dropped. This
+  follows the Unicode bidi algorithm for ordinary text, not for every case.
+- **Long content.** Parties and items are `longtable`s and terms are not boxed, so they break
+  across pages. The header (company name and registrations) does not; the API must cap the
+  length of those fields when they are built.
+- **Labels.** Document words are in `templates/pdf/labels/{en,hi,ar}.json`; a missing key fails
+  a test. The Hindi and Arabic labels need a native speaker's check before they are offered.
+- **Measured here** (not on Cloud Run): about 1.8 s a compile with a warm cache, about 180 MB
+  peak memory, binary 26 MB.
+
+Guessed, since the packages file is not in the repo: the layout (company name and
+registrations left, a shaded title box right with number, dates and total; ruled grid tables;
+terms in a framed box; signature line), the navy colour `#1F3A5F`, ISO dates, and "1 / 3"
+page numbers. There is no logo file in the repo, so the name stands in for it. The client,
+items and bank in the sample are made up.
+
+Still open in step 1:
+
+- Tectonic's own bundle server (`relay.fullyjustified.net`) was blocked in the cloud computer,
+  so the sample was compiled by Tectonic 0.17.0 with a folder of TeX Live 2023 files from
+  Ubuntu (`--bundle`). The image build must fetch the official bundle, run the warm-up and
+  compile the sample again with `--only-cached`; the image size is measured then.
+- `prlimit`, marking the API not dumpable, test 13, and timing on Cloud Run.
