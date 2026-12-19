@@ -113,3 +113,8 @@ Each service keeps to itself so it can later be deployed on its own:
 
 For staff sign-in also `ADMIN_URL` (https), `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` and
 `ADMIN_PROXY_SECRET` (32+ random characters). The API refuses to start without them.
+
+Billing: run `cargo run -- task billing_autopay` once a day. It first fetches the day's
+exchange rates from `EXCHANGE_RATE_URL` (default: ExchangeRate-API's free open access
+endpoint, no key; must be https; empty stops fetching), then pays due bills. A rate older
+than 36 hours is never used, so without fetching, conversion stops after 36 hours. `cargo run -- task exchange_rates` fetches the rates alone.

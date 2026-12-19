@@ -11,19 +11,20 @@ use std::collections::BTreeSet;
 use axum::http::StatusCode;
 use chrono::Utc;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, DatabaseTransaction};
+use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction};
 use uuid::Uuid;
 
-use self::payments::{insert_payment, NewPayment};
+use self::payments::{charged_note, insert_payment, note_balance, Conversion, NewPayment};
 use crate::{
     controllers::coded_error,
     models::{
         _entities::project_notices,
         audit_logs::{self, StaffEvent},
-        balance_entries, billing_profiles, billing_settings, instalments, payment_allocations,
-        project_payments, projects as project_rows, staff,
+        balance_entries, billing_profiles, billing_settings,
+        exchange_rates::{self, FreshRate},
+        instalments, payment_allocations, project_payments, projects as project_rows, staff,
     },
-    money::{minor_digits, MAX_BALANCE, MAX_OPERATION},
+    money::{currencies, minor_digits, Covered, MAX_BALANCE, MAX_OPERATION},
     staff_access::not_found,
 };
 
@@ -234,8 +235,11 @@ pub async fn mark_read(
     Ok(())
 }
 
-/// Pays what is due today or earlier from the balance in the bill's currency, oldest
-/// first. A second run finds nothing left, so it is safe to repeat.
+/// Pays what is due today or earlier, oldest first.
+///
+/// The balance in the bill's currency is used first; a bill in US dollars is then paid
+/// from balances in other currencies, in allow-list order, at a fresh rate. A second
+/// run finds nothing left, so it is safe to repeat.
 ///
 /// # Errors
 ///
@@ -246,6 +250,7 @@ pub async fn settle(txn: &DatabaseTransaction, organization_id: i64) -> Result<(
         return Ok(());
     }
     let today = billing_settings::Model::today(txn).await?;
+    let mut rates = None;
     for due in instalments::Model::due(txn, Some(organization_id), today).await? {
         let project = project_rows::Entity::find_by_id(due.project_id)
             .one(txn)
@@ -255,34 +260,143 @@ pub async fn settle(txn: &DatabaseTransaction, organization_id: i64) -> Result<(
             .one(txn)
             .await?
             .ok_or(ModelError::EntityNotFound)?;
-        let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
-        let available =
-            balance_entries::Model::balance(txn, organization_id, &project.currency).await?;
-        let part = covered.affordable(
-            instalment.amount - covered.amount,
-            available.min(MAX_OPERATION),
-            project.tax_rate_bp,
-        );
-        if part.amount == 0 {
+        let deduction = Deduction {
+            organization_id,
+            project: &project,
+            instalment: &instalment,
+            today,
+        };
+        let open = deduction.open(txn).await?;
+        if open.0 == 0
+            || !deduction.same_currency(txn, open).await?
+            || project.currency != CONVERTED_BILLS
+        {
             continue;
         }
+        // Read once, and only when a bill needs converting; never fetched under the lock.
+        let fresh = match &rates {
+            Some(fresh) => fresh,
+            None => rates.insert(exchange_rates::Model::fresh(txn).await?),
+        };
+        for currency in currencies().filter(|code| *code != CONVERTED_BILLS) {
+            if let Some(rate) = fresh.get(currency) {
+                if !deduction.converted(txn, currency, rate).await? {
+                    break;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Only bills in this currency are paid from balances in other currencies (`balance.md`).
+const CONVERTED_BILLS: &str = "USD";
+
+struct Deduction<'a> {
+    organization_id: i64,
+    project: &'a project_rows::Model,
+    instalment: &'a instalments::Model,
+    today: chrono::NaiveDate,
+}
+
+impl Deduction<'_> {
+    /// What is still owed before tax, with what is covered so far.
+    async fn open(&self, txn: &DatabaseTransaction) -> Result<(i64, Covered)> {
+        let covered = payment_allocations::Model::covered(txn, self.instalment.id).await?;
+        Ok((self.instalment.amount - covered.amount, covered))
+    }
+
+    /// Pays from the balance in the bill's own currency. Answers whether anything is
+    /// still owed afterwards.
+    async fn same_currency(
+        &self,
+        txn: &DatabaseTransaction,
+        (open, covered): (i64, Covered),
+    ) -> Result<bool> {
+        let currency = self.project.currency.clone();
+        let available =
+            balance_entries::Model::balance(txn, self.organization_id, &currency).await?;
+        let part = covered.affordable(open, available.min(MAX_OPERATION), self.project.tax_rate_bp);
+        if part.amount == 0 {
+            return Ok(true);
+        }
+        self.pay(txn, part, &currency, part.cost(), None).await?;
+        Ok(part.amount < open)
+    }
+
+    /// Pays from the balance in `currency` at `rate`: the whole bill when it is enough,
+    /// else all of it, crediting the US cents it buys rounded down. Answers whether
+    /// anything is still owed afterwards.
+    async fn converted(
+        &self,
+        txn: &DatabaseTransaction,
+        currency: &str,
+        rate: &FreshRate,
+    ) -> Result<bool> {
+        let (open, covered) = self.open(txn).await?;
+        if open == 0 {
+            return Ok(false);
+        }
+        let Some(digits) = minor_digits(currency) else {
+            return Ok(true);
+        };
+        // One operation at most; a larger balance pays the rest on the next run.
+        let available = balance_entries::Model::balance(txn, self.organization_id, currency)
+            .await?
+            .min(MAX_OPERATION);
+        if available <= 0 {
+            return Ok(true);
+        }
+        let bp = self.project.tax_rate_bp;
+        let whole = covered.next(open, bp);
+        let whole_local = rate.rate.to_local(whole.cost(), digits);
+        let (part, debit) = if whole_local <= available {
+            (whole, whole_local)
+        } else {
+            let usd = rate.rate.to_usd(available, digits);
+            (covered.affordable(open, usd, bp), available)
+        };
+        if part.amount == 0 || debit <= 0 {
+            return Ok(true);
+        }
+        let charged = Conversion {
+            currency: currency.to_owned(),
+            amount: debit,
+            rate: Decimal::new(rate.rate.micros(), 6),
+            source: rate.source.clone(),
+            at: rate.rated_at,
+        };
+        self.pay(txn, part, currency, debit, Some(charged)).await?;
+        Ok(part.amount < open)
+    }
+
+    /// One balance payment of `part`, debiting `debit` in `currency`.
+    async fn pay(
+        &self,
+        txn: &DatabaseTransaction,
+        part: Covered,
+        currency: &str,
+        debit: i64,
+        charged: Option<Conversion>,
+    ) -> Result<()> {
+        let project = self.project;
         let payment = insert_payment(
             txn,
-            &project,
-            instalment.id,
+            project,
+            self.instalment.id,
             part,
-            NewPayment::from_balance(today),
+            NewPayment::from_balance(self.today, charged),
         )
         .await?;
         let entry = post(
             txn,
             Posting {
-                organization_id,
-                currency: &project.currency,
+                organization_id: self.organization_id,
+                currency,
                 kind: "project",
-                amount: -part.cost(),
+                amount: -debit,
                 payment: Some(&payment),
-                subject: Some(format!("{}: {}", project.name, instalment.title)),
+                subject: Some(format!("{}: {}", project.name, self.instalment.title)),
                 reason: None,
                 actor: None,
                 request_key: None,
@@ -290,14 +404,18 @@ pub async fn settle(txn: &DatabaseTransaction, organization_id: i64) -> Result<(
         )
         .await?;
         notify(txn, project.id, "payment_received", part.cost(), "balance").await?;
-        let mut event = Actor::default().event("balance_deducted", Some(organization_id));
-        event.target = Some(project.name);
+        let mut event = Actor::default().event("balance_deducted", Some(self.organization_id));
         event.amount = Some(part.cost());
-        event.currency = Some(project.currency);
-        with_balances(&mut event, &entry);
+        event.currency = Some(project.currency.clone());
+        let mut target = project.name.clone();
+        if currency != project.currency {
+            target.push_str(&charged_note(currency, debit));
+        }
+        note_balance(&mut event, &mut target, &entry);
+        event.target = Some(target);
         audit_logs::Model::record_staff(txn, event).await?;
+        Ok(())
     }
-    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -374,14 +492,21 @@ pub async fn change_balance(
     Ok(())
 }
 
-/// Pays due instalments from client balances, one organization per transaction so
-/// that one failure does not hold back the others. Safe to run again: only what is
-/// still due is paid.
+/// Fetches today's exchange rates, then pays due instalments from client balances,
+/// one organization per transaction so that one failure does not hold back the
+/// others. Safe to run again: only what is still due is paid.
 ///
 /// # Errors
 ///
-/// When the due list cannot be read, or any organization failed.
+/// When the settings or the due list cannot be read, or any organization failed.
 pub async fn autopay(ctx: &AppContext) -> Result<()> {
+    // Before any lock is taken. Without a fresh rate converted bills are only skipped,
+    // so a failed fetch must not stop the rest.
+    if let Some(url) = crate::settings::Settings::load(&ctx.config)?.exchange_rate_url {
+        if let Err(err) = crate::exchange_rates::refresh(&ctx.db, &url).await {
+            tracing::warn!(error = %err, "exchange rates were not refreshed");
+        }
+    }
     let today = billing_settings::Model::today(&ctx.db).await?;
     let organizations: BTreeSet<i64> = instalments::Model::due(&ctx.db, None, today)
         .await?

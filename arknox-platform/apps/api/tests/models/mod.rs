@@ -4,6 +4,7 @@ mod billing_projects_schema;
 mod billing_support;
 mod job_tokens;
 mod jobs;
+mod exchange_rates;
 mod money;
 mod sales_schema;
 mod secrets;

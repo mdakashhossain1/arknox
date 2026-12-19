@@ -59,6 +59,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 webpki-roots = "1"
 ammonia = "4.2.6"
+# Fetches the daily exchange rates; rustls with ring, as sqlx already uses.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 [[bin]]
 name = "arknox_api-cli"

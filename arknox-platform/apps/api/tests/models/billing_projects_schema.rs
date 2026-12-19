@@ -896,7 +896,7 @@ async fn the_billing_migrations_can_be_undone_and_redone() {
         number(
             &db,
             "SELECT count(*) FROM information_schema.tables \
-             WHERE table_name IN ('balance_entries', 'projects', 'billing_settings', 'files', 'leads')",
+             WHERE table_name IN ('balance_entries', 'projects', 'billing_settings', 'files', 'leads', 'exchange_rates')",
         )
         .await,
         0

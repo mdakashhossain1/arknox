@@ -14,6 +14,7 @@ pub mod certificates;
 pub mod client_profiles;
 pub mod company_profile;
 pub mod files;
+pub mod exchange_rates;
 pub mod instalments;
 pub mod jobs;
 pub mod mail_connections;

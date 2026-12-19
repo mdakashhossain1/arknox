@@ -22,6 +22,11 @@ const BASIS: i128 = 10_000;
 const MICROS: i128 = 1_000_000;
 const USD_UNIT: i128 = 100;
 
+/// The allow-list, in the order auto-pay uses other balances.
+pub fn currencies() -> impl Iterator<Item = &'static str> {
+    CURRENCIES.iter().map(|(code, _)| *code)
+}
+
 #[must_use]
 pub fn minor_digits(currency: &str) -> Option<u32> {
     CURRENCIES
@@ -112,10 +117,15 @@ impl Covered {
 }
 
 /// Units of a local currency for one US dollar, in millionths.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rate(i64);
 
 impl Rate {
+    #[must_use]
+    pub const fn micros(self) -> i64 {
+        self.0
+    }
+
     #[must_use]
     pub const fn from_micros(micros: i64) -> Option<Self> {
         if micros > 0 {

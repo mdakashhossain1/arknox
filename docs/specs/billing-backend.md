@@ -1,7 +1,7 @@
 # Billing backend, first slice: technical design
 
-Status: steps 1 to 8 of the build order are built in `apps/api`, and step 9 connects the panel and
-admin screens to them; step 10 is not built. The
+Status: steps 1 to 8 and 10 of the build order are built in `apps/api`, and step 9 connects the
+panel and admin screens to them. The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
 `balance.md`, `hosting.md` and `jobs.md`. Screen data contracts are `apps/panel/src/{projects,balance}/types.ts`
@@ -53,12 +53,14 @@ call, an audit intake, and `organization_pid` in place of the foreign key. Build
 | Path | Holds |
 | :--- | :--- |
 | `money.rs` | currency allow-list with minor digits, tax, inverse tax, conversion |
+| `exchange_rates.rs`, `models/exchange_rates.rs` | daily rate fetch and the stored rates (step 10) |
 | `billing.rs` | money commands: lock, record payment, balance change, `settle` |
 | `models/{billing_profiles,balance_entries,projects,instalments,project_payments}.rs` | queries |
 | `controllers/billing.rs` | panel routes |
 | `controllers/admin/{billing,balances,projects}.rs` | staff routes |
 | `dtos/billing.rs` | request and response types, `ts-rs` |
-| `tasks/billing_autopay.rs` | due-date run |
+| `tasks/billing_autopay.rs` | due-date run, rates fetched first |
+| `tasks/exchange_rates.rs` | rate fetch alone |
 
 Each billing table is written only by `billing.rs` and its models.
 
@@ -580,6 +582,45 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
   made by accepting a sample quotation exists only in the sample store.
 - Not built: a reversal button in the admin (the API exists; the screen needs a wireframe first),
   and the server's billing day for "overdue" in the browser, which still uses the local date.
+## As built (step 10): exchange rates and converted auto-pay
+
+Built on 2026-12-19. Where it differs from "Different currency" above, this is what the API
+does.
+
+- Provider: ExchangeRate-API open access, `GET https://open.er-api.com/v6/latest/USD` (free,
+  no key, updated daily, 429 for 20 minutes when overused; caching allowed, redistribution
+  not). Confirmed against its docs on 2026-12-19. Setting `exchange_rate_url`
+  (`EXCHANGE_RATE_URL`); empty turns fetching off, production requires https. Tests never
+  fetch.
+- `billing_autopay` fetches before it takes any lock; a failed fetch is logged and the task
+  goes on. Task `exchange_rates` fetches alone. Payments, credits and the auto-pay switch only
+  read the stored rates; they never wait on the network.
+- Table `exchange_rates` (migration `m20261219_000001_exchange_rates`): one row per currency,
+  units per US dollar in millionths (`per_usd_micros`), `source`, the provider's own time
+  (`rated_at`) and `fetched_at`. An answer older than the stored one changes nothing. Only
+  allow-list currencies with a positive number are kept; an answer that is not a successful
+  USD list, is dated more than 10 minutes ahead, or is over 256 KB is refused. No redirects,
+  10 second timeout.
+- A rate is usable while its `rated_at` is within 36 hours (decision 8) and not more than
+  10 minutes ahead. No markup.
+- Order: the bill's own currency first, then the other balances in allow-list order (INR,
+  EUR, GBP, AED, SAR, JPY, CAD, AUD, SGD), each only with a usable rate. Only USD bills are
+  converted (decision 7).
+- A converted payment has method `balance`, `charged_currency` and `charged_amount` (the
+  debit), `fx_rate` (units per USD, 6 decimals), `fx_source` `exchangerate-api` and `fx_at`
+  (the provider's time). The ledger debit is in the balance's currency.
+- Audit `balance_deducted` holds the money in USD; the target is
+  `Site; charged INR 11210.00; balance INR 20000.00>8790.00` and the balance columns are
+  empty, as for charged payments. Reversal works as for any charged payment: the money goes
+  back to the currency it came from.
+- Still open for the screens: the provider's terms ask for a visible link,
+  `Rates By Exchange Rate API` to `https://www.exchangerate-api.com`, wherever a rate is
+  shown. The panel's `paid.exchangeRate` shows one, so the screen that shows it (step 9)
+  needs that link, in every language, before launch. `Wallet.localPerUsd` stays omitted.
+- Open question for the user: a rate is accepted anywhere from 1 millionth to a billion
+  units per USD, so a wrong answer from the provider would be used as given. Should a new
+  rate that moves more than a set share (say 20%) from the stored one be refused until staff
+  confirm it? A refused rate goes stale and converted bills stop, which fails safe.
 
 ## Build order
 

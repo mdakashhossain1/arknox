@@ -7,6 +7,7 @@ pub mod data;
 pub mod dtos;
 pub mod email;
 pub mod files;
+pub mod exchange_rates;
 pub mod identity;
 pub mod initializers;
 pub mod jobs;
