@@ -101,6 +101,7 @@ function ChangeAmount({ project, onClose, onDone }: { project: Project; onClose:
   const [direction, setDirection] = useState<'add' | 'reduce'>('add')
   const [amount, setAmount] = useState<number | null>(null)
   const [reason, setReason] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
   const books = ledger(project)
   const money = (value: number) => formatMoney(value, project.currency)
   const delta = (amount ?? 0) * (direction === 'add' ? 1 : -1)
@@ -122,7 +123,7 @@ function ChangeAmount({ project, onClose, onDone }: { project: Project; onClose:
       blocked={!amount || !!error || !reason.trim()}
       onClose={onClose}
       onSubmit={async () => {
-        await api.changeAmount(project.pid, delta, reason.trim())
+        await api.changeAmount(project.pid, delta, reason.trim(), key)
         onDone()
       }}
     >

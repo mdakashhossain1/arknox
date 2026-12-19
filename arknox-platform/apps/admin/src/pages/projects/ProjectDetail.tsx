@@ -206,7 +206,7 @@ function Folder({ project, reload, crumbs }: { project: Project; reload: () => v
           <AmountChanges project={project} reload={reload} />
         </TabsPanel>
         <TabsPanel value="messages">
-          <Messages project={project} reload={reload} />
+          <Messages project={project} />
         </TabsPanel>
         <TabsPanel value="details">
           <Details project={project} reload={reload} />

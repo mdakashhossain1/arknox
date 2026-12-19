@@ -1,7 +1,7 @@
 import type { Period } from './hosting'
 import type { Client } from './types'
 
-export type BalanceKind = 'deposit' | 'extra' | 'hosting' | 'project' | 'refund' | 'adjustment'
+export type BalanceKind = 'deposit' | 'extra' | 'hosting' | 'project' | 'refund' | 'adjustment' | 'reversal'
 export type Money = { currency: string; amount: number }
 export type AutoPay = { hosting: boolean; projects: boolean }
 
@@ -32,12 +32,13 @@ export type BalanceDeposit = Money & {
 
 export type BalanceChange = Money & { kind: 'refund' | 'adjustment'; reason: string; code: string }
 
-export const balanceHref = (client: Client) => (client.customer ? `/clients/${client.pid}?tab=balance` : `/billing/balances/${client.pid}`)
+// Clients are still sample data, so every real balance opens on its own page.
+export const balanceHref = (client: Client) => `/billing/balances/${client.pid}`
 
 export interface BalanceApi {
   balances(): Promise<BalanceSummary[]>
   clientBalance(clientPid: string): Promise<ClientBalance>
   balanceDeposits(): Promise<BalanceDeposit[]>
   decideDeposit(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
-  changeBalance(clientPid: string, change: BalanceChange): Promise<void>
+  changeBalance(clientPid: string, change: BalanceChange, key: string): Promise<void>
 }

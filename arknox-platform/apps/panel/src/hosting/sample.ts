@@ -1,3 +1,4 @@
+import type { BankAccount } from '../projects/types'
 import type { HostingPayment, HostingSource, Invoice, InvoiceStatus, Monitor, Period, Site } from './types'
 
 const cents = (value: number) => Math.round(value * 100) / 100
@@ -124,7 +125,7 @@ let sites: Site[] = [
     graceDays: 5,
     payments: [
       record(3, 275_530, 93.4, 'razorpay'),
-      record(2, 200_000, 94.1, 'bankTransfer'),
+      record(2, 200_000, 94.1, 'bank_transfer'),
       { ...record(1, 320_000, 95, 'balance'), at: dayAfter(monthsAgo(1)) },
     ],
   },
@@ -134,7 +135,7 @@ let sites: Site[] = [
     address: 'booking.example.org',
     monitor: monitor(booking, { status: 'healthy', ping_ms: 210 }, 1_400),
     graceDays: new Date().getDate() + 6,
-    payments: [record(2, 77_727, 94.1, 'bankTransfer'), record(3, 187_360, 93.4, 'razorpay')],
+    payments: [record(2, 77_727, 94.1, 'bank_transfer'), record(3, 187_360, 93.4, 'razorpay')],
   },
   {
     ...terms,
@@ -169,4 +170,19 @@ export const hostingSource: HostingSource = {
     const added = { pid: crypto.randomUUID(), ...transfer }
     sites = sites.map((site) => (site.pid === sitePid ? { ...site, transfers: [...site.transfers, added] } : site))
   },
+}
+
+// Hosting is still sample data, so its bank transfer shows sample account details.
+export const sampleBankAccount = async (): Promise<BankAccount> => bankAccount
+
+const bankAccount: BankAccount = {
+  on: true,
+  holder: 'Sample Company (not a real account)',
+  bankName: 'Example Bank (sample)',
+  accountNumber: '000000000000',
+  ifsc: 'XXXX0000000',
+  upiId: 'sample@example',
+  swift: 'XXXXXXXX',
+  instructions:
+    '<p><strong>Sample details.</strong> Do not send money to this account.</p><ul><li>Put your reference on the transfer.</li><li><a href="https://example.com/bank-transfer">How transfers work</a></li></ul>',
 }

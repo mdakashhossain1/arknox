@@ -21,7 +21,7 @@ import { Health, PartPaid, Standing } from './hostingParts'
 export function Hosting() {
   const { current } = usePanel()
   const { data, failed, reload } = useSource(current?.pid, hostingSource.sites)
-  const { bills } = useForecast()
+  const { bills } = useForecast({ hosting: true })
 
   return (
     <Page title={m.menu_hosting()} description={m.hosting_description({ organization: current!.name })}>
@@ -128,7 +128,7 @@ function SiteCard({ site, bill, orgPid, onRetry }: SiteCardProps) {
                   <p className="text-sm text-muted-foreground">
                     {m.hosting_requests_value({ count: formatNumber(current.request_count) })}
                   </p>
-                  <BalanceWill bill={bill} currency={site.currency} />
+                  <BalanceWill bill={bill} />
                   <p className="text-sm text-muted-foreground">{m.hosting_running_note()}</p>
                 </>
               )}

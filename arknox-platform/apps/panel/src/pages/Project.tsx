@@ -9,8 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useForecast } from '../balance/useForecast'
 import { formatDay, formatMoney, formatNumber, formatPercent } from '../format'
 import { m } from '../paraglide/messages'
-import { projectsSource } from '../projects/sample'
-import { SampleNotice } from '../projects/SampleMarker'
+import { projectsSource } from '../projects/source'
 import { isOverdue, taxOn, totals } from '../projects/totals'
 import type { Instalment, Project as ProjectData, ProjectStatus } from '../projects/types'
 import { useSource } from '../projects/useSource'
@@ -22,7 +21,7 @@ import { MethodName } from './MethodName'
 
 const statusBadge = {
   ongoing: { variant: 'info', label: m.project_status_ongoing },
-  onHold: { variant: 'warning', label: m.project_status_on_hold },
+  on_hold: { variant: 'warning', label: m.project_status_on_hold },
   completed: { variant: 'success', label: m.project_status_completed },
 } as const satisfies Record<ProjectStatus, unknown>
 
@@ -30,6 +29,7 @@ export function Project() {
   const { current } = usePanel()
   const { project: pid } = useParams()
   const { data, failed, reload } = useSource(current?.pid, projectsSource.projects)
+  const bank = useSource(current?.pid, projectsSource.bankAccount)
   const project = data?.find((item) => item.pid === pid)
   const back = { to: `/o/${current!.pid}/projects`, label: m.menu_projects() }
   const [paying, setPaying] = useState<PayTarget>()
@@ -54,6 +54,8 @@ export function Project() {
   }
 
   const status = statusBadge[project.status]
+  // Paying online or by transfer appears only once one of them is offered.
+  const payable = project.gateways.length > 0 || bank.data?.on === true
 
   return (
     <Page
@@ -65,10 +67,9 @@ export function Project() {
         </Badge>
       }
     >
-      <SampleNotice />
-      <Summary project={project} onPay={() => setPaying({})} />
+      <Summary project={project} onPay={payable ? () => setPaying({}) : undefined} />
       <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Payments project={project} onPay={(instalment) => setPaying({ instalment })} />
+        <Payments project={project} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
         <AmountChanges project={project} />
       </div>
       {sent && (
@@ -94,7 +95,7 @@ export function Project() {
   )
 }
 
-function Summary({ project, onPay }: { project: ProjectData; onPay: () => void }) {
+function Summary({ project, onPay }: { project: ProjectData; onPay?: () => void }) {
   const { total, paid, pending, overdue, waiting, payable } = totals(project)
   const ratio = total ? paid / total : 0
   const figures = [
@@ -127,7 +128,7 @@ function Summary({ project, onPay }: { project: ProjectData; onPay: () => void }
           {m.payment_waiting_part({ amount: formatMoney(waiting, project.currency) })}
         </p>
       )}
-      {payable > 0 && (
+      {payable > 0 && onPay && (
         <Button size="lg" className="self-start" onClick={onPay}>
           {m.pay_balance()}
         </Button>
@@ -136,8 +137,8 @@ function Summary({ project, onPay }: { project: ProjectData; onPay: () => void }
   )
 }
 
-function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment: Instalment) => void }) {
-  const { wallet, bills } = useForecast()
+function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalment: Instalment) => void }) {
+  const { bills } = useForecast()
   const { ordered, unscheduled, dues } = totals(project)
   const money = (amount: number) => formatMoney(amount, project.currency)
   const openOf = (item: Instalment) => dues.find((due) => due.pid === item.pid)?.open ?? 0
@@ -153,6 +154,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
         </>
       )
     }
+    if (!item.dueOn) return m.project_no_date()
     const date = formatDay(item.dueOn)
     if (!openOf(item)) return m.payment_waiting({ date })
     return isOverdue(item) ? m.payment_overdue_since({ date }) : m.payment_due_on({ date })
@@ -166,8 +168,11 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
 
   function note(item: Instalment) {
     if (!item.paid) {
-      const waiting = item.amount - (item.fromBalance?.amount ?? 0) - openOf(item)
-      return waiting > 0 && openOf(item) > 0 ? m.payment_waiting_part({ amount: money(waiting) }) : undefined
+      const waiting = item.amount - item.covered - openOf(item)
+      if (waiting > 0 && openOf(item) > 0) return m.payment_waiting_part({ amount: money(waiting) })
+      // Money paid other than from the balance, such as a part paid in cash.
+      const elsewhere = item.covered - (item.fromBalance?.amount ?? 0)
+      return elsewhere > 0 ? m.payment_paid_so_far({ amount: money(elsewhere) }) : undefined
     }
     const { charged, exchangeRate } = item.paid
     if (charged.currency === project.currency && charged.amount === item.amount) return
@@ -198,15 +203,18 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
                     {m.balance_paid_from({ amount: money(item.fromBalance.amount) })}
                   </span>
                 )}
-                {!item.paid && project.status === 'onHold' && (
+                {!item.paid && project.status === 'on_hold' && (
                   <span className="block text-sm text-muted-foreground">{m.balance_on_hold()}</span>
                 )}
-                <BalanceWill bill={bills?.find((bill) => bill.key === item.pid)} currency={wallet.data?.currency} />
+                {!item.paid && item.held && project.status !== 'on_hold' && (
+                  <span className="block text-sm text-warning-foreground">{m.payment_held()}</span>
+                )}
+                <BalanceWill bill={bills?.find((bill) => bill.key === item.pid)} />
               </>
             }
             amount={money(item.amount)}
           >
-            {openOf(item) > 0 && (
+            {openOf(item) > 0 && onPay && (
               <Button size="sm" aria-label={m.pay_named({ name: item.title })} onClick={() => onPay(item)}>
                 {m.pay()}
               </Button>
@@ -233,7 +241,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay: (instalment
             icon={Clock01Icon}
             tone="text-warning-foreground"
             title={m.transfer_waiting_title()}
-            detail={<MethodName method="bankTransfer" />}
+            detail={<MethodName method="bank_transfer" />}
             note={m.payment_transfer_submitted({ amount: money(transfer.amount), reference: transfer.reference })}
             amount={money(transfer.amount)}
           />
@@ -286,7 +294,7 @@ function AmountChanges({ project }: { project: ProjectData }) {
       pid: change.pid,
       at: change.at,
       title: change.delta < 0 ? m.change_removed() : m.change_added(),
-      detail: m.change_by({ reason: change.reason, name: change.by }),
+      detail: change.reason,
       amount: formatMoney(change.delta, project.currency, 'always'),
       total: totalAfter(index + 1),
     })),

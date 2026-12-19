@@ -6,8 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
 import { formatDay, formatMoney, formatNumber } from '../format'
 import { m } from '../paraglide/messages'
-import { projectsSource } from '../projects/sample'
-import { SampleNotice } from '../projects/SampleMarker'
+import { projectsSource } from '../projects/source'
 import { isOverdue, owedByCurrency, totals } from '../projects/totals'
 import type { Project, ProjectStatus } from '../projects/types'
 import { useSource } from '../projects/useSource'
@@ -16,7 +15,7 @@ import { usePanel } from '../shell/panel'
 
 const tabs: { status: ProjectStatus; label: () => string; empty: () => string }[] = [
   { status: 'ongoing', label: m.project_status_ongoing, empty: m.projects_none_ongoing },
-  { status: 'onHold', label: m.project_status_on_hold, empty: m.projects_none_on_hold },
+  { status: 'on_hold', label: m.project_status_on_hold, empty: m.projects_none_on_hold },
   { status: 'completed', label: m.project_status_completed, empty: m.projects_none_completed },
 ]
 
@@ -27,7 +26,6 @@ export function Projects() {
 
   return (
     <Page title={m.menu_projects()} description={m.projects_description({ organization: current!.name })}>
-      <SampleNotice />
       <p className="-mt-4 text-sm text-muted-foreground">{m.amounts_before_tax()}</p>
       {failed && <LoadFailure message={m.error_generic()} onRetry={reload} />}
       {!data && !failed && (
@@ -139,7 +137,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
                 <Cell label={m.project_next_due()}>
                   {next ? (
                     <span className={isOverdue(next) ? 'font-semibold text-destructive-foreground' : ''}>
-                      {formatDay(next.dueOn)}
+                      {next.dueOn ? formatDay(next.dueOn) : m.project_no_date()}
                       {isOverdue(next) && <span className="block text-xs">{m.project_overdue()}</span>}
                     </span>
                   ) : (

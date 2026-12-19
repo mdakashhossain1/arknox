@@ -3,19 +3,23 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { available, nextBill, shortfall, type Bill } from '../balance/forecast'
+import { nextBill, shortfall, type Bill } from '../balance/forecast'
 import type { Entry, Wallet } from '../balance/types'
 import { useForecast } from '../balance/useForecast'
-import { formatDay, formatMoney, formatMonth } from '../format'
+import { formatDay, formatMoney, formatMonth, formatNumber } from '../format'
 import { m } from '../paraglide/messages'
-import { SampleNotice } from '../projects/SampleMarker'
+import { projectsSource } from '../projects/source'
+import { useSource } from '../projects/useSource'
 import { LoadFailure, Message, Page, Section, surface } from '../shell/Page'
+import { usePanel } from '../shell/panel'
 import { AddMoney } from './AddMoney'
 import { AutoPaySwitches } from './AutoPay'
 import { MethodName } from './MethodName'
 
 export function Balance() {
+  const { current } = usePanel()
   const { wallet, sites, projects, bills } = useForecast()
+  const bank = useSource(current?.pid, projectsSource.bankAccount)
   const [adding, setAdding] = useState(false)
   const [sent, setSent] = useState(false)
   const sentNote = useRef<HTMLParagraphElement>(null)
@@ -45,7 +49,10 @@ export function Balance() {
 
   const data = wallet.data
   const short = shortfall(bills)
-  const add = (
+  // Adding money appears only once a gateway or bank transfer is offered.
+  const addCurrency = short?.currency ?? data.balances[0]?.currency ?? projects.data?.[0]?.currency
+  const canAdd = (data.gateways.length > 0 || bank.data?.on === true) && !!addCurrency
+  const add = canAdd && (
     <Button size="lg" onClick={() => setAdding(true)}>
       <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
       {m.balance_add()}
@@ -54,12 +61,11 @@ export function Balance() {
 
   return (
     <Page title={m.menu_balance()} description={m.balance_rules()} action={add}>
-      <SampleNotice text={m.balance_sample()} />
       {short && (
         <p className="rounded-lg border border-warning/48 bg-warning/8 px-4 py-3 text-sm font-semibold text-warning-foreground">
           {short.overdue
-            ? m.balance_overdue({ amount: formatMoney(short.amount, data.currency) })
-            : m.balance_short({ date: formatDay(short.on), amount: formatMoney(short.amount, data.currency) })}
+            ? m.balance_overdue({ amount: formatMoney(short.amount, short.currency) })
+            : m.balance_short({ date: formatDay(short.on), amount: formatMoney(short.amount, short.currency) })}
         </p>
       )}
       <div className="grid gap-7 md:grid-cols-2">
@@ -75,7 +81,7 @@ export function Balance() {
               projects.reload()
             }}
           />
-          <Next bills={bills} currency={data.currency} />
+          <Next bills={bills} />
         </div>
       </div>
       {sent && (
@@ -88,10 +94,12 @@ export function Balance() {
         </p>
       )}
       <History wallet={data} />
+      {canAdd && (
       <AddMoney
         open={adding}
         wallet={data}
-        suggested={short?.amount}
+        currency={addCurrency}
+        suggested={short?.currency === addCurrency ? short.amount : undefined}
         focusAfterSubmit={sentNote}
         onSubmitted={() => {
           setSent(true)
@@ -99,27 +107,29 @@ export function Balance() {
         }}
         onClose={() => setAdding(false)}
       />
+      )}
     </Page>
   )
 }
 
 function Available({ wallet }: { wallet: Wallet }) {
-  const currencies = [...new Set([wallet.currency, ...wallet.entries.map((entry) => entry.currency)])]
+  const shown = wallet.balances.filter((balance) => balance.amount > 0)
 
   return (
     <dl className={`${surface} flex flex-col justify-center gap-1 p-5 sm:p-7`}>
       <dt className="text-muted-foreground">{m.balance_available()}</dt>
-      {currencies.map((currency) => (
+      {shown.map(({ currency, amount }) => (
         <dd key={currency} className="text-4xl font-bold tabular-nums wrap-anywhere">
-          <bdi>{formatMoney(available(wallet, currency), currency)}</bdi>
+          <bdi>{formatMoney(amount, currency)}</bdi>
         </dd>
       ))}
-      <dd className="text-sm text-muted-foreground">{m.balance_converted()}</dd>
+      {!shown.length && <dd className="text-4xl font-bold text-muted-foreground">{formatNumber(0)}</dd>}
+      {wallet.localPerUsd !== undefined && <dd className="text-sm text-muted-foreground">{m.balance_converted()}</dd>}
     </dl>
   )
 }
 
-function Next({ bills, currency }: { bills: Bill[]; currency: string }) {
+function Next({ bills }: { bills: Bill[] }) {
   const next = nextBill(bills)
 
   return (
@@ -128,7 +138,7 @@ function Next({ bills, currency }: { bills: Bill[]; currency: string }) {
       {next ? (
         <>
           <p className="tabular-nums">
-            {m.balance_next_estimate({ date: formatDay(next.on), amount: formatMoney(next.amount, currency) })}
+            {m.balance_next_estimate({ date: formatDay(next.on), amount: formatMoney(next.amount, next.currency) })}
           </p>
           {!next.auto && (
             <p className="text-sm text-warning-foreground">
@@ -144,6 +154,7 @@ function Next({ bills, currency }: { bills: Bill[]; currency: string }) {
 }
 
 function describe({ kind, subject = '', period }: Entry) {
+  if (kind === 'reversal') return subject ? m.balance_entry_reversal({ name: subject }) : m.balance_entry_reversal_plain()
   const month = period ? formatMonth(period) : ''
   if (kind === 'deposit') return m.balance_entry_deposit()
   if (kind === 'hosting') return m.balance_entry_hosting({ name: subject, month })
@@ -154,15 +165,8 @@ function describe({ kind, subject = '', period }: Entry) {
 }
 
 function History({ wallet }: { wallet: Wallet }) {
-  const running = new Map<string, number>()
-  const rows = [...wallet.entries]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .map((entry) => {
-      const after = (running.get(entry.currency) ?? 0) + entry.amount
-      running.set(entry.currency, after)
-      return { ...entry, after }
-    })
-    .reverse()
+  // The server sends the entries newest first, each with the balance after it.
+  const rows = wallet.entries
   const head = 'border-b py-2 text-sm font-semibold whitespace-nowrap text-muted-foreground'
   const cell = 'border-b py-3.5 align-top group-last:border-b-0'
 

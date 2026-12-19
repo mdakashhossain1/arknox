@@ -5,25 +5,21 @@ import App from '../App'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { gateways, offeredGateways } from '../projects/gateways'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import { owedByCurrency, totals } from '../projects/totals'
+import type { Project } from '../projects/types'
+import { brand, projects as sampleProjects, serve, shop } from './billing'
 
-const shop = '7c0f4a52-3c1e-4a8e-9a43-1f6f0f0a9b11'
-
-function open(path: string, role = 'owner') {
-  vi.stubGlobal('fetch', async (url: string) => {
-    const body = url.endsWith('/auth/current')
-      ? { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true }
-      : url.endsWith('/organizations')
-        ? [{ pid: 'o1', name: 'Asha Studio', role }]
-        : []
-    return new Response(JSON.stringify(body), { status: 200 })
-  })
+function open(path: string, role = 'owner', projects?: Project[]) {
+  const served = serve(role, projects && { projects })
   window.history.pushState(null, '', path)
   const user = userEvent.setup()
   render(<App />)
-  return user
+  return { user, ...served }
 }
+
+/** The same projects with an online gateway on, so the pay screens can be checked. */
+const payable = () => sampleProjects().map((project) => ({ ...project, gateways: ['razorpay', 'cashfree'] }))
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -32,13 +28,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('totals are calculated from the records, per currency', async () => {
-  const projects = await projectsSource.projects('o1')
+test('totals count every part paid, before tax, per currency', () => {
+  const projects = sampleProjects()
   expect(totals(projects[0])).toMatchObject({ total: 6_000_000, paid: 3_000_000, pending: 3_000_000, unscheduled: 1_000_000 })
   expect(owedByCurrency(projects).map(({ currency, pending }) => [currency, pending])).toEqual([
     ['INR', 3_000_000],
     ['USD', 120_000],
   ])
+  const [first] = projects
+  const cash = { ...first.instalments[2], covered: 500_000 }
+  expect(totals({ ...first, instalments: [...first.instalments.slice(0, 2), cash] })).toMatchObject({ paid: 3_500_000, pending: 2_500_000 })
 })
 
 test('a gateway is offered only when its registry entry can take the charge', () => {
@@ -50,9 +49,9 @@ test('a gateway is offered only when its registry entry can take the charge', ()
 })
 
 test('ongoing projects show first, completed ones apart', async () => {
-  const user = open('/o/o1/projects')
+  const { user } = open('/o/o1/projects')
   expect(await screen.findByRole('link', { name: /Shop website/ })).toBeTruthy()
-  expect(screen.getByText(m.sample_data())).toBeTruthy()
+  expect(screen.queryByText(m.sample_data())).toBeNull()
   expect(screen.queryByText('Landing page')).toBeNull()
   await user.click(screen.getByRole('tab', { name: new RegExp(m.project_status_completed()) }))
   expect(screen.getByRole('link', { name: /Landing page/ })).toBeTruthy()
@@ -60,7 +59,7 @@ test('ongoing projects show first, completed ones apart', async () => {
 
 test('the list shows loading, a retryable failure and an empty state', async () => {
   const projects = vi.spyOn(projectsSource, 'projects').mockRejectedValueOnce(new Error()).mockResolvedValue([])
-  const user = open('/o/o1/projects')
+  const { user } = open('/o/o1/projects')
   await user.click(await screen.findByRole('button', { name: m.retry() }))
   expect(await screen.findByText(m.projects_none())).toBeTruthy()
 
@@ -71,7 +70,7 @@ test('the list shows loading, a retryable failure and an empty state', async () 
 })
 
 test('paying shows tax, offers both gateways and never claims success', async () => {
-  const user = open(`/o/o1/projects/${shop}`)
+  const { user } = open(`/o/o1/projects/${shop}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
   const dialog = within(await screen.findByRole('dialog'))
   expect(dialog.getByRole('radio', { name: new RegExp('Razorpay') }).getAttribute('aria-checked')).toBe('true')
@@ -89,13 +88,13 @@ test('paying shows tax, offers both gateways and never claims success', async ()
 })
 
 test('a charge in another currency shows what was charged and credited', async () => {
-  open('/o/o1/projects/e58c2b17-9f43-4c7a-a1d5-6d3b8e2f7c33')
+  open(`/o/o1/projects/${brand}`)
   const charged = m.payment_charged({ charged: formatMoney(130_272, 'EUR'), credited: formatMoney(120_000, 'USD') })
   expect(await screen.findByText((text) => text.startsWith(charged))).toBeTruthy()
 })
 
 test('paying the balance shows the split before anything is charged', async () => {
-  const user = open(`/o/o1/projects/${shop}`)
+  const { user } = open(`/o/o1/projects/${shop}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
   const dialog = within(await screen.findByRole('dialog'))
   const amount = dialog.getByLabelText(m.pay_balance_amount({ currency: 'INR' })) as HTMLInputElement
@@ -117,33 +116,22 @@ test('paying the balance shows the split before anything is charged', async () =
   await user.keyboard('{Escape}')
 })
 
-test('a bank transfer waits for approval and is not counted as paid', async () => {
-  const user = open(`/o/o1/projects/${shop}`)
-  await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
-  const dialog = within(await screen.findByRole('dialog'))
-  await user.click(dialog.getByRole('radio', { name: m.method_bank_transfer() }))
-  await user.type(dialog.getByLabelText(m.pay_reference()), 'UTR123{Enter}')
-
-  const note = m.payment_transfer_submitted({ amount: formatMoney(2_000_000, 'INR'), reference: 'UTR123' })
-  expect(await screen.findByText(note)).toBeTruthy()
+test('with no gateway or bank transfer offered, nothing offers to pay', async () => {
+  open(`/o/o1/projects/${shop}`)
+  expect(await screen.findByText('Development')).toBeTruthy()
   expect(screen.queryByRole('button', { name: m.pay_named({ name: 'Development' }) })).toBeNull()
-  await waitFor(() => expect(document.activeElement?.textContent).toBe(m.pay_reference_sample()))
-  const [project] = await projectsSource.projects('o1')
-  expect(totals(project).paid).toBe(3_000_000)
+  expect(screen.queryByRole('button', { name: m.pay_balance() })).toBeNull()
 })
 
-test('money waiting for approval leaves the balance that can be paid', async () => {
-  const user = open(`/o/o1/projects/${shop}`)
-  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
-  const dialog = within(await screen.findByRole('dialog'))
-  expect(dialog.getByText(m.pay_due_amount({ amount: formatMoney(1_000_000, 'INR') }))).toBeTruthy()
-  await user.click(dialog.getByRole('radio', { name: m.method_bank_transfer() }))
-  await user.type(dialog.getByLabelText(m.pay_reference()), 'ADV1{Enter}')
-
-  await waitFor(() => expect(screen.queryByRole('button', { name: m.pay_balance() })).toBeNull())
-  const [project] = await projectsSource.projects('o1')
-  expect(totals(project)).toMatchObject({ pending: 3_000_000, waiting: 3_000_000, payable: 0 })
-  expect(project.transfers.at(-1)!.parts).toMatchObject([{ instalmentPid: null, amount: 1_000_000 }])
+test('an instalment shows what was paid in cash, a missing date and a pause on auto-pay', async () => {
+  const [first, ...rest] = sampleProjects()
+  const [down, design, development] = first.instalments
+  const changed = [down, design, { ...development, covered: 500_000, held: true, dueOn: undefined }]
+  open(`/o/o1/projects/${shop}`, 'owner', [{ ...first, instalments: changed }, ...rest])
+  expect(await screen.findByText(m.payment_paid_so_far({ amount: formatMoney(500_000, 'INR') }))).toBeTruthy()
+  expect(screen.getByText(m.project_no_date())).toBeTruthy()
+  expect(screen.getByText(m.payment_held())).toBeTruthy()
+  expect(screen.getByText('Two more pages')).toBeTruthy()
 })
 
 test('an unknown project is not found', async () => {
@@ -152,19 +140,44 @@ test('an unknown project is not found', async () => {
 })
 
 test('the bell counts unread notifications and opening one marks it read', async () => {
-  const user = open('/o/o1')
+  const { user, calls } = open('/o/o1')
   await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '2' }) }))
   await user.click(await screen.findByRole('menuitem', { name: /changed from/ }))
   expect(window.location.pathname).toBe(`/o/o1/projects/${shop}`)
   await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '1' }) }))
   await user.click(await screen.findByRole('menuitem', { name: m.notifications_mark_read() }))
   expect(await screen.findByRole('button', { name: m.notifications(), hidden: true })).toBeTruthy()
+  const reads = calls.filter((call) => call.path === '/organizations/o1/notifications/read')
+  expect(reads.map((call) => call.body)).toEqual([
+    { pids: ['9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c01'] },
+    { pids: ['9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c02'] },
+  ])
+})
+
+test('a reversed payment is explained in the bell', async () => {
+  const reversed = {
+    pid: '9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c09',
+    at: '2026-12-12T09:00:00Z',
+    read: false,
+    projectPid: shop,
+    projectName: 'Shop website',
+    currency: 'INR',
+    kind: 'paymentReversed' as const,
+    amount: 1_180_000,
+  }
+  serve('owner', { notifications: [reversed] })
+  window.history.pushState(null, '', '/o/o1')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '1' }) }))
+  const text = m.notification_payment_reversed({ project: 'Shop website', amount: formatMoney(1_180_000, 'INR') })
+  expect(await screen.findByText(text)).toBeTruthy()
 })
 
 test('a member sees no projects or money anywhere', async () => {
   const projects = vi.spyOn(projectsSource, 'projects')
   const notifications = vi.spyOn(projectsSource, 'notifications')
-  const user = open('/o/o1', 'member')
+  const { user } = open('/o/o1', 'member')
 
   expect(await screen.findByText('Booking')).toBeTruthy()
   expect(screen.queryByText(m.menu_projects())).toBeNull()
@@ -199,7 +212,7 @@ test('an admin sees projects', async () => {
 })
 
 async function chooseTransfer() {
-  const user = open('/o/o1/projects/e58c2b17-9f43-4c7a-a1d5-6d3b8e2f7c33')
+  const { user } = open(`/o/o1/projects/${brand}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
   await user.click(screen.getByRole('radio', { name: m.method_bank_transfer() }))
   return user
@@ -218,7 +231,11 @@ test('bank transfer lists only the filled account fields, each copyable', async 
 })
 
 test('bank details can fail, be retried and be empty', async () => {
-  vi.spyOn(projectsSource, 'bankAccount').mockRejectedValueOnce(new Error()).mockResolvedValue({ on: true })
+  // The project page asks first, then the pay form: both fail once.
+  vi.spyOn(projectsSource, 'bankAccount')
+    .mockRejectedValueOnce(new Error())
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue({ on: true })
   const user = await chooseTransfer()
   await user.click(await screen.findByRole('button', { name: m.retry() }))
   expect(await screen.findByText(m.bank_none())).toBeTruthy()
@@ -226,7 +243,7 @@ test('bank details can fail, be retried and be empty', async () => {
 
 test('bank transfer is hidden when staff switch it off', async () => {
   vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: false, holder: 'Sample Holder' })
-  const user = open('/o/o1/projects/e58c2b17-9f43-4c7a-a1d5-6d3b8e2f7c33')
+  const { user } = open(`/o/o1/projects/${brand}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
   await waitFor(() => expect(screen.queryByRole('radio', { name: m.method_bank_transfer() })).toBeNull())
   expect(screen.getByRole('radio', { name: /Razorpay/ })).toBeTruthy()

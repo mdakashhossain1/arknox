@@ -7,8 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDay, formatMoney, formatNumber } from '../format'
 import { MethodName } from '../pages/MethodName'
 import { m } from '../paraglide/messages'
-import { projectsSource } from '../projects/sample'
-import { SampleMarker } from '../projects/SampleMarker'
+import { projectsSource } from '../projects/source'
 import type { ProjectNotification } from '../projects/types'
 import { useSource } from '../projects/useSource'
 import { canManage, managedPid, usePanel } from './panel'
@@ -21,6 +20,8 @@ function sentence(item: ProjectNotification) {
       return m.notification_amount_changed({ project, from: money(item.from), to: money(item.to) })
     case 'paymentReceived':
       return m.notification_payment_received({ project, amount: money(item.amount) })
+    case 'paymentReversed':
+      return m.notification_payment_reversed({ project, amount: money(item.amount) })
     case 'paymentDue':
       return m.notification_payment_due({ project, amount: money(item.amount), date: formatDay(item.dueOn) })
   }
@@ -57,9 +58,8 @@ export function Notifications() {
         )}
       </MenuTrigger>
       <MenuPopup align="end" className="w-[min(23rem,calc(100vw-1.5rem))]">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
+        <div className="px-2 py-1.5">
           <span className="font-bold">{m.notifications()}</span>
-          {manages && <SampleMarker />}
         </div>
         <MenuSeparator />
         {!data && !failed && (

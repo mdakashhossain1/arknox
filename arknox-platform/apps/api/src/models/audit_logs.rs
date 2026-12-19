@@ -94,6 +94,13 @@ pub fn contract_name(stored: &str) -> Option<&'static str> {
         .or_else(|| STAFF_ACTIONS.iter().copied().find(|name| *name == stored))
 }
 
+/// Whether the staff app can name this action, for example to filter by it. A customer
+/// action is stored under another name, so this is not the same as [`contract_name`].
+#[must_use]
+pub fn is_contract_name(contract: &str) -> bool {
+    !stored_names(Some(contract)).is_empty()
+}
+
 fn stored_names(contract: Option<&str>) -> Vec<&'static str> {
     CUSTOMER_ACTIONS
         .iter()

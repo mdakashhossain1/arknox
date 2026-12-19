@@ -1,12 +1,11 @@
 import { ArrowRight02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Link } from 'react-router'
-import { available } from '../balance/forecast'
-import { balanceSource } from '../balance/sample'
-import { formatMoney, formatNumber } from '../format'
+import { balanceSource } from '../balance/source'
+import { formatMoney, formatNumber, formatList } from '../format'
 import { m } from '../paraglide/messages'
 import { hostingSource } from '../hosting/sample'
-import { projectsSource } from '../projects/sample'
+import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
 import { productGroups, type Product, type ProductId } from '../products'
 import { canManage, usePanel } from '../shell/panel'
@@ -110,7 +109,7 @@ function ProjectsPlace({ product }: { product: Product }) {
   let state = failed ? m.load_failed() : m.loading()
   if (data) {
     const ongoing = data.filter((project) => project.status === 'ongoing').length
-    state = m.projects_ongoing_sample({ count: formatNumber(ongoing) })
+    state = m.projects_ongoing({ count: formatNumber(ongoing) })
   }
 
   return <OpenPlace to={`/o/${current.pid}/projects`} product={product} state={state} />
@@ -133,7 +132,12 @@ function BalancePlace({ product }: { product: Product }) {
   if (!current) return <Planned product={product} />
 
   let state = failed ? m.load_failed() : m.loading()
-  if (data) state = m.balance_available_sample({ amount: formatMoney(available(data, data.currency), data.currency) })
+  const held = data?.balances.filter((balance) => balance.amount > 0)
+  if (held) {
+    state = held.length
+      ? m.balance_available_list({ amount: formatList(held.map(({ amount, currency }) => formatMoney(amount, currency))) })
+      : m.balance_empty()
+  }
 
   return <OpenPlace to={`/o/${current.pid}/balance`} product={product} state={state} />
 }

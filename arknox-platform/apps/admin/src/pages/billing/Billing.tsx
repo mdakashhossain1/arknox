@@ -14,14 +14,14 @@ import { useTabInView } from '../../useTabInView'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
 import { Balances } from './Balances'
-import { BankTransferSettings } from './BankTransferSettings'
 import { Due } from './Due'
 import { History } from './History'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
 
-const tabs = ['due', 'approvals', 'balances', 'history', 'bank'] as const
-const tabLabel = { due: m.billing_due, approvals: m.billing_approvals, balances: m.billing_balances, history: m.billing_history, bank: m.billing_bank }
+// Bank transfer has no server side yet, so its settings tab stays hidden.
+const tabs = ['due', 'approvals', 'balances', 'history'] as const
+const tabLabel = { due: m.billing_due, approvals: m.billing_approvals, balances: m.billing_balances, history: m.billing_history }
 
 export function Billing() {
   const staff = useStaff()
@@ -32,8 +32,7 @@ function Page() {
   usePageTitle(m.nav_billing())
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { role } = useStaff()
-  const shown = tabs.filter((value) => value !== 'bank' || can(role, 'manage_settings'))
+  const shown = tabs
   const tab = shown.find((value) => value === params.get('tab')) ?? 'due'
   const tabBar = useTabInView(tab)
   const billing = useLoad(api.billing, 'billing')
@@ -52,7 +51,6 @@ function Page() {
     approvals: transfers?.filter((item) => item.status === 'pending').length,
     balances: undefined,
     history: undefined,
-    bank: undefined,
   }
 
   return (
@@ -85,10 +83,8 @@ function Page() {
               <Transfers transfers={transfers} reload={reload} />
             ) : value === 'balances' ? (
               <Balances />
-            ) : value === 'history' ? (
-              <History items={data.history} />
             ) : (
-              <BankTransferSettings bankTransfer={data.bankTransfer} reload={reload} />
+              <History items={data.history} />
             )}
           </TabsPanel>
         ))}

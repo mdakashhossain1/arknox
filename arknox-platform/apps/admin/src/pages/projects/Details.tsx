@@ -14,7 +14,8 @@ export function Details({ project, reload }: { project: Project; reload: () => v
     {
       label: m.column_client(),
       value: (
-        <Link to={`/clients/${project.client.pid}`} className="hover:underline">
+        // Clients are still sample data, so the real client opens on its balance page.
+        <Link to={`/billing/balances/${project.client.pid}`} className="hover:underline">
           {project.client.name}
         </Link>
       ),

@@ -9,12 +9,18 @@ export function onSessionLost(listener: () => void) {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object): Promise<T> {
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
+/** `key` is sent as `Idempotency-Key`, so that a repeated money request changes nothing. */
+export async function request<T>(method: Method, path: string, body?: object, key?: string): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (key) headers['Idempotency-Key'] = key
   let response: Response
   try {
     response = await fetch(`/api/v1/admin${path}`, {
       method,
-      headers: body && { 'Content-Type': 'application/json' },
+      headers,
       body: body && JSON.stringify(body),
     })
   } catch {

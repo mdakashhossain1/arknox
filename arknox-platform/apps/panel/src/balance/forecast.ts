@@ -1,15 +1,15 @@
-import { currencyDigits } from '../format'
-import { lastGraceDay, months, toLocal } from '../hosting/months'
+import { lastGraceDay, months } from '../hosting/months'
 import type { Period, Site } from '../hosting/types'
 import { taxOn, today, totals } from '../projects/totals'
 import type { Project } from '../projects/types'
-import type { AutoPay, Wallet } from './types'
+import type { AutoPay, Money, Wallet } from './types'
 
 export type Bill = {
   key: string
   kind: keyof AutoPay
   target: string
   period?: Period
+  currency: string
   on: string
   need: number
   covered: number
@@ -17,18 +17,20 @@ export type Bill = {
   onHold?: boolean
 }
 
-export const available = ({ entries }: Wallet, currency: string) =>
-  entries.reduce((total, entry) => (entry.currency === currency ? total + entry.amount : total), 0)
+export const available = ({ balances }: Pick<Wallet, 'balances'>, currency: string) =>
+  balances.find((balance) => balance.currency === currency)?.amount ?? 0
 
-export const usdRate = ({ currency, localPerUsd }: Wallet) => (currency === 'USD' ? 1 : localPerUsd || undefined)
-
+/**
+ * What the balance is expected to pay, oldest first. Each bill is paid only from the balance
+ * in its own currency: the server converts nothing until it has a fresh exchange rate.
+ */
 export function forecast(wallet: Wallet, sites: Site[], projects: Project[], now = today()): Bill[] {
-  const rate = usdRate(wallet)
   const hosting = sites.flatMap((site) => {
     const running = site.monitor?.current
-    if (!running || !rate || site.currency !== wallet.currency) return []
+    if (!running) return []
     const { owed, waiting, payable } = months(site, now)
     const auto = wallet.autoPay.hosting
+    const currency = site.currency
     const overdue = owed
       .filter((invoice) => auto && !waiting(invoice.period))
       .map((invoice) => ({
@@ -36,42 +38,52 @@ export function forecast(wallet: Wallet, sites: Site[], projects: Project[], now
         kind: 'hosting' as const,
         target: site.pid,
         period: invoice.period,
+        currency,
         on: lastGraceDay(invoice.period, 1),
         need: payable(invoice),
         auto,
       }))
-    const next = { key: site.pid, kind: 'hosting' as const, target: site.pid, period: running.period }
+    const next = { key: site.pid, kind: 'hosting' as const, target: site.pid, period: running.period, currency }
     return [...overdue, { ...next, on: lastGraceDay(running.period, 1), need: payable(running), auto }]
   })
 
   const instalments = projects.flatMap((project) => {
-    const local = (amount: number) => {
-      if (project.currency === wallet.currency) return amount
-      if (project.currency !== 'USD' || !rate) return undefined
-      return toLocal(amount / 10 ** currencyDigits('USD'), { currency: wallet.currency, localPerUsd: rate })
-    }
-    const onHold = project.status === 'onHold'
+    const onHold = project.status === 'on_hold'
     const auto = wallet.autoPay.projects && !onHold
     return totals(project).dues.flatMap((due) => {
-      const amount = local(due.open)
-      if (!amount || (due.dueOn < now && !auto)) return []
-      const need = amount + taxOn(amount, project.taxBasisPoints)
-      return [{ key: due.pid, kind: 'projects' as const, target: due.pid, on: due.dueOn, need, auto, onHold }]
+      // An undated or held bill is never collected by auto-pay.
+      if (!due.dueOn || !due.open || (due.dueOn < now && !auto)) return []
+      const need = due.open + taxOn(due.open, project.taxBasisPoints)
+      const collected = auto && !due.held
+      return [
+        {
+          key: due.pid,
+          kind: 'projects' as const,
+          target: due.pid,
+          currency: project.currency,
+          on: due.dueOn,
+          need,
+          auto: collected,
+          onHold,
+        },
+      ]
     })
   })
 
-  let left = available(wallet, wallet.currency)
+  const left = new Map(wallet.balances.map((balance) => [balance.currency, balance.amount]))
   const all: Omit<Bill, 'covered'>[] = [...hosting, ...instalments]
   return all
     .filter((bill) => bill.need > 0)
     .sort((a, b) => a.on.localeCompare(b.on))
     .map((bill) => {
-      const covered = bill.auto ? Math.max(0, Math.min(left, bill.need)) : 0
-      left -= covered
+      const money = left.get(bill.currency) ?? 0
+      const covered = bill.auto ? Math.max(0, Math.min(money, bill.need)) : 0
+      left.set(bill.currency, money - covered)
       return { ...bill, covered }
     })
 }
 
+/** Bills that turning auto-pay on would pay at once: the server collects what is due today or earlier. */
 export function overdueBills(
   wallet: Wallet,
   kind: keyof AutoPay,
@@ -81,25 +93,33 @@ export function overdueBills(
 ) {
   const only = { hosting: kind === 'hosting', projects: kind === 'projects' }
   return forecast({ ...wallet, autoPay: only }, sites, projects, now).filter(
-    (bill) => bill.kind === kind && bill.auto && bill.on < now,
+    (bill) => bill.kind === kind && bill.auto && bill.on <= now,
   )
+}
+
+/** Sums amounts per currency, in the order each currency first appears. */
+export function byCurrency(items: Money[]): Money[] {
+  const sums = new Map<string, number>()
+  for (const { currency, amount } of items) sums.set(currency, (sums.get(currency) ?? 0) + amount)
+  return [...sums].map(([currency, amount]) => ({ currency, amount }))
 }
 
 export function shortfall(bills: Bill[], now = today()) {
   const first = bills.find((bill) => bill.auto && bill.covered < bill.need)
   if (!first) return undefined
   const amount = bills
-    .filter((bill) => bill.auto && bill.on <= first.on)
+    .filter((bill) => bill.auto && bill.currency === first.currency && bill.on <= first.on)
     .reduce((total, bill) => total + bill.need - bill.covered, 0)
-  return { on: first.on, amount, overdue: first.on < now }
+  return { on: first.on, amount, currency: first.currency, overdue: first.on < now }
 }
 
 export function nextBill(bills: Bill[], now = today()) {
   const first = bills.find((bill) => bill.on >= now)
   if (!first) return undefined
-  const same = bills.filter((bill) => bill.on === first.on)
+  const same = bills.filter((bill) => bill.on === first.on && bill.currency === first.currency)
   return {
     on: first.on,
+    currency: first.currency,
     amount: same.reduce((total, bill) => total + bill.need, 0),
     auto: same.every((bill) => bill.auto),
     onHold: same.every((bill) => bill.onHold),

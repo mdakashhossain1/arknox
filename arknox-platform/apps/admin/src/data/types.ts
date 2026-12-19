@@ -65,6 +65,9 @@ export const auditActions = [
   'mark_paid_retried',
   'balance_refunded',
   'balance_adjusted',
+  'auto_pay_changed',
+  'balance_deducted',
+  'payment_reversed',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -199,6 +202,11 @@ export const errorCodes = [
   'already_accepted',
   'proof_required',
   'over_schedule',
+  'invalid_currency',
+  'client_exists',
+  'reference_used',
+  'idempotency_mismatch',
+  'already_reversed',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
@@ -242,7 +250,8 @@ export type PaymentMethod = (typeof paymentMethods)[number]
 export const recordableMethods = paymentMethods.filter((method) => method !== 'balance')
 
 export type Client = { pid: string; name: string; email: string; customer: boolean }
-export type Instalment = { pid: string; title: string; amount: number; due?: string }
+/** `held`: kept from auto-pay after a reversal, until it is paid or staff release it. */
+export type Instalment = { pid: string; title: string; amount: number; due?: string; held?: boolean }
 export type Payment = {
   pid: string
   number: string
@@ -255,6 +264,11 @@ export type Payment = {
   by: string
   charged?: { amount: number; currency: string; rate: number }
   extra?: Money
+  /** On a reversal: the receipt number of the payment it undoes. Its amounts are negative. */
+  reverses?: string
+  /** On a reversed payment: the receipt number of its reversal. */
+  reversedBy?: string
+  reason?: string
 }
 export type Application = { paymentPid: string; instalmentPid: string; amount: number }
 export type AmountChange = { pid: string; at: string; by: string; delta: number; reason: string }
@@ -262,7 +276,7 @@ export type ProjectMessage = {
   pid: string
   at: string
   channel: 'email' | 'notification'
-  kind: 'payment_received' | 'amount_changed' | 'reminder'
+  kind: 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder'
   to: string
   status: 'delivered' | 'failed'
 }
@@ -310,6 +324,8 @@ export type PaymentInput = {
   instalmentPid?: string
   title?: string
   charged?: { amount: number; currency: string }
+  /** Authenticator code, needed when the payment adds extra money to the client's balance. */
+  code?: string
 }
 export type InstalmentInput = { pid?: string; title: string; amount: number; due?: string }
 export type NewProjectInput = {
@@ -317,7 +333,7 @@ export type NewProjectInput = {
   name: string
   currency: string
   amount: number
-  advance?: { amount: number; method: PaymentMethod; title: string }
+  advance?: { amount: number; method: PaymentMethod; title: string; reference?: string }
   instalments?: Omit<InstalmentInput, 'pid'>[]
   taxRate?: number
   quotation?: { pid: string; number: string }
@@ -356,6 +372,13 @@ export type Gateway = {
 }
 export type GatewayInput = Pick<Gateway, 'on' | 'mode' | 'international'> & { secrets: Record<string, string> }
 
+/** Methods whose money must be traceable to one bank record, so a reference is required. */
+export const referencedMethods: readonly PaymentMethod[] = ['bank_transfer', 'upi', 'cheque']
+
+/**
+ * Calls that create money records or schedule lines take `key`, one random id per opened
+ * form: sending the same form twice then records it once.
+ */
 export interface ProjectApi {
   billing(): Promise<BillingOverview>
   decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
@@ -363,14 +386,15 @@ export interface ProjectApi {
   projects(query: ProjectQuery): Promise<ProjectPage>
   project(pid: string): Promise<Project>
   clients(): Promise<Client[]>
-  createProject(input: NewProjectInput): Promise<string>
+  createProject(input: NewProjectInput, key: string): Promise<string>
   setProjectStatus(pid: string, status: ProjectStatus): Promise<void>
   saveProjectDetails(pid: string, input: { name: string; description: string }): Promise<void>
-  changeAmount(pid: string, delta: number, reason: string): Promise<void>
-  saveInstalment(pid: string, input: InstalmentInput): Promise<void>
-  splitInstalment(pid: string, instalmentPid: string, part: { title: string; amount: number; due?: string }): Promise<void>
+  changeAmount(pid: string, delta: number, reason: string, key: string): Promise<void>
+  saveInstalment(pid: string, input: InstalmentInput, key: string): Promise<void>
+  splitInstalment(pid: string, instalmentPid: string, part: { title: string; amount: number; due?: string }, key: string): Promise<void>
   removeInstalment(pid: string, instalmentPid: string): Promise<void>
-  recordPayment(pid: string, input: PaymentInput): Promise<void>
+  releaseInstalment(pid: string, instalmentPid: string): Promise<void>
+  recordPayment(pid: string, input: PaymentInput, key: string): Promise<void>
   remindInstalment(pid: string, instalmentPid: string): Promise<void>
   resendMessage(pid: string, messagePid: string): Promise<void>
 }

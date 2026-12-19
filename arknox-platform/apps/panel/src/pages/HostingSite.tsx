@@ -7,7 +7,7 @@ import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent } from
 import type { Line } from '../hosting/ledger'
 import { useForecast } from '../balance/useForecast'
 import { months, periodKey, toLocal, toMinor } from '../hosting/months'
-import { hostingSource } from '../hosting/sample'
+import { hostingSource, sampleBankAccount } from '../hosting/sample'
 import type { HostingPayment, InvoiceSummary, Monitor, Period, Site } from '../hosting/types'
 import { m } from '../paraglide/messages'
 import { SampleNotice } from '../projects/SampleMarker'
@@ -63,7 +63,7 @@ export function HostingSite() {
 }
 
 function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload: () => void }) {
-  const { bills } = useForecast()
+  const { bills } = useForecast({ hosting: true })
   const { past, amount, payable, usd, pending, waiting, confirming, overdue, unsent, received, line } = months(site)
   const current = site.monitor?.current
   const rows = current ? [current, ...past] : past
@@ -113,7 +113,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
                         <PartPaid site={site} invoice={invoice} line={entry} payable={payable} />
                       </span>
                       {running && (
-                        <BalanceWill bill={bills?.find((bill) => bill.key === site.pid)} currency={site.currency} />
+                        <BalanceWill bill={bills?.find((bill) => bill.key === site.pid)} />
                       )}
                       {!!entry?.byBalance && (
                         <span className="text-sm text-success-foreground">
@@ -215,6 +215,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
                 })
               }
               onSubmitted={submitted}
+              bankAccount={sampleBankAccount}
             />
           )
         }
