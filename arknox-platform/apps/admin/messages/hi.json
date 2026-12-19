@@ -910,7 +910,7 @@
   "client_open": "क्लाइंट खोलें",
   "client_copy_email": "ईमेल कॉपी करें",
   "client_no_projects": "अभी कोई प्रोजेक्ट नहीं",
-  "client_no_projects_hint": "कोटेशन स्वीकार होने पर प्रोजेक्ट बनता है।",
+  "client_no_projects_hint": "इस क्लाइंट के लिए बने प्रोजेक्ट यहाँ दिखते हैं।",
   "clients_description": "{count} क्लाइंट, खाते वाले और बिना खाते वाले।",
   "clients_search": "नाम, ईमेल या कुंजी प्रीफ़िक्स खोजें",
   "clients_empty": "अभी कोई क्लाइंट नहीं",

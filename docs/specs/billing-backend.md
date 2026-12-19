@@ -587,6 +587,12 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
   instalments carry `overdue`; the panel's `Wallet.billingDay` dates the forecast, the next bill
   and what auto-pay would pay at once. The hosting pages are still sample data and use the
   browser's date.
+- Client page tabs (after sales-core made clients real): `GET /api/v1/admin/clients/{pid}/projects`
+  (Billing permission) lists every project of that client, running first, then on hold, then
+  completed, newest first within each. The client page's projects tab reads it, and its balance
+  tab shows again for staff with Billing, with or without a customer account. Balance and project
+  links open the client page (`/clients/{pid}?tab=balance`, `/clients/{pid}`) again;
+  `/billing/balances/{pid}` stays as a direct address.
 ## As built (step 10): exchange rates and converted auto-pay
 
 Built on 2026-12-19. Where it differs from "Different currency" above, this is what the API

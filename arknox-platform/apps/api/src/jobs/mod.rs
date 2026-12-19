@@ -27,9 +27,10 @@ pub const MAX_ATTEMPTS: i32 = 5;
 const SWEEP_QUIET_MINUTES: i32 = 60;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
-/// Days a `done` job is kept before the daily clean-up deletes it. Failed jobs stay
-/// until staff deal with them. A `unique_key` guards against a repeat only while its
-/// row exists, so keys must not come round again after this long (date them).
+/// Days a `done` job is kept before the daily clean-up deletes it.
+///
+/// Failed jobs stay until staff deal with them. A `unique_key` guards against a repeat
+/// only while its row exists, so keys must not come round again after this long (date them).
 pub const KEEP_DONE_DAYS: i32 = 90;
 /// Most rows one clean-up deletes; the rest go on the next days.
 const CLEANUP_LIMIT: u64 = 10_000;

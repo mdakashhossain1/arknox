@@ -910,7 +910,7 @@
   "client_open": "فتح العميل",
   "client_copy_email": "نسخ البريد",
   "client_no_projects": "لا توجد مشاريع بعد",
-  "client_no_projects_hint": "يُنشأ المشروع عند قبول عرض السعر.",
+  "client_no_projects_hint": "تظهر هنا المشاريع التي أُنشئت لهذا العميل.",
   "clients_description": "{count} عميلًا، مع حساب ومن دونه.",
   "clients_search": "ابحث بالاسم أو البريد أو بادئة المفتاح",
   "clients_empty": "لا يوجد عملاء بعد",

@@ -135,8 +135,7 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
     { id: 'members', label: m.column_members(), icon: UserGroupIcon, show: !!organization, count: organization?.people.length },
     { id: 'keys', label: m.column_keys(), icon: Key01Icon, show: !!organization, count: organization?.keys.length },
     { id: 'activity', label: m.tab_activity(), icon: Activity01Icon, show: !!organization },
-    // Balances are real and these clients are still sample data; their balance opens from Billing.
-    { id: 'balance', label: m.balance_title(), icon: Wallet01Icon, show: false },
+    { id: 'balance', label: m.balance_title(), icon: Wallet01Icon, show: billing },
   ].filter((item) => item.show)
   const tab = tabs.find((item) => item.id === params.get('tab'))?.id ?? 'overview'
   const tabBar = useTabInView(tab)
@@ -244,12 +243,12 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
             <TabsPanel value="activity">
               <Activity pid={client.pid} />
             </TabsPanel>
-            {billing && (
-              <TabsPanel value="balance">
-                <ClientBalancePanel pid={client.pid} />
-              </TabsPanel>
-            )}
           </>
+        )}
+        {billing && (
+          <TabsPanel value="balance">
+            <ClientBalancePanel pid={client.pid} />
+          </TabsPanel>
         )}
       </Tabs>
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={reload} />

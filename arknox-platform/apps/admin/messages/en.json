@@ -910,7 +910,7 @@
   "client_open": "Open client",
   "client_copy_email": "Copy email",
   "client_no_projects": "No projects yet",
-  "client_no_projects_hint": "A project is created when a quotation is accepted.",
+  "client_no_projects_hint": "Projects made for this client appear here.",
   "clients_description": "{count} clients, with and without an account.",
   "clients_search": "Search name, email or key prefix",
   "clients_empty": "No clients yet",
