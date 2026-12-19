@@ -50,6 +50,49 @@ pub fn major(amount: i64, currency: &str) -> String {
     Decimal::new(amount, digits).to_string()
 }
 
+/// The amount with its digit groups, as printed on documents: Indian grouping for INR
+/// (`2,40,000.00`), thousands otherwise (`240,000.00`). Western digits in every language.
+#[must_use]
+pub fn grouped(amount: i64, currency: &str) -> String {
+    let digits = minor_digits(currency).unwrap_or(2);
+    let unit = 10_u64.pow(digits);
+    let absolute = amount.unsigned_abs();
+    let whole = (absolute / unit).to_string();
+    let mut groups: Vec<&str> = Vec::new();
+    let mut rest = whole.as_str();
+    let first = if rest.len() > 3 { rest.len() - 3 } else { 0 };
+    groups.push(&rest[first..]);
+    rest = &rest[..first];
+    let size = if currency == "INR" { 2 } else { 3 };
+    while !rest.is_empty() {
+        let at = rest.len().saturating_sub(size);
+        groups.push(&rest[at..]);
+        rest = &rest[..at];
+    }
+    groups.reverse();
+    let sign = if amount < 0 { "-" } else { "" };
+    let mut out = format!("{sign}{}", groups.join(","));
+    if digits > 0 {
+        let fraction = absolute % unit;
+        let width = usize::try_from(digits).unwrap_or(2);
+        out.push_str(&format!(".{fraction:0width$}"));
+    }
+    out
+}
+
+/// The sign printed next to a total, where the currency has a common one.
+#[must_use]
+pub fn symbol(currency: &str) -> Option<&'static str> {
+    match currency {
+        "INR" => Some("₹"),
+        "USD" => Some("$"),
+        "EUR" => Some("€"),
+        "GBP" => Some("£"),
+        "JPY" => Some("¥"),
+        _ => None,
+    }
+}
+
 const fn half_up(numerator: i128, denominator: i128) -> i128 {
     (numerator + denominator / 2) / denominator
 }
@@ -150,5 +193,21 @@ impl Rate {
             i128::from(local_minor) * MICROS * USD_UNIT
                 / (i128::from(self.0) * 10_i128.pow(local_digits)),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn groups_digits_by_currency() {
+        assert_eq!(grouped(24_000_000, "INR"), "2,40,000.00");
+        assert_eq!(grouped(123_456_789_012, "INR"), "1,23,45,67,890.12");
+        assert_eq!(grouped(24_000_000, "USD"), "240,000.00");
+        assert_eq!(grouped(5, "INR"), "0.05");
+        assert_eq!(grouped(-123_456, "EUR"), "-1,234.56");
+        assert_eq!(grouped(1_500_000, "JPY"), "1,500,000");
+        assert_eq!(grouped(99_900, "INR"), "999.00");
     }
 }
