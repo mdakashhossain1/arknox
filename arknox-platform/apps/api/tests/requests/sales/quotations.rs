@@ -1,0 +1,391 @@
+use arknox_api::{app::App, staff_access::Role};
+use loco_rs::testing::prelude::*;
+use sea_orm::ConnectionTrait;
+use serde_json::{json, Value};
+use serial_test::serial;
+
+use crate::requests::{
+    admin::support::{environment, sql, Browser},
+    billing::support::{admin, audits, day, number, ok, owner, staff},
+};
+
+async fn company(ctx: &loco_rs::app::AppContext) {
+    sql(
+        ctx,
+        "UPDATE company_profile SET legal_name = 'Arknox Technology', trade_name = 'Arknox', \
+         address = 'Agartala', city = 'Agartala', region = '16', postal_code = '799001', \
+         country = 'IN', email = 'hello@arknox.example.org'",
+    )
+    .await;
+}
+
+async fn client(server: &loco_rs::TestServer, staff: &mut Browser, state: &str) -> String {
+    let created = ok(staff
+        .post(
+            server,
+            &admin("clients"),
+            json!({
+                "legalName": "Meher Works",
+                "contactName": "Meher Das",
+                "email": format!("meher{state}@example.org"),
+                "phone": "+91 90000 00000",
+                "country": "IN",
+                "state": state,
+                "taxId": "",
+                "address": "Agartala",
+            }),
+        )
+        .await);
+    created["pid"].as_str().unwrap().to_owned()
+}
+
+fn document(client: &str, valid_until: &str) -> Value {
+    json!({
+        "clientPid": client,
+        "title": "School ERP",
+        "currency": "INR",
+        "validUntil": valid_until,
+        "language": "en",
+        "lines": [
+            { "pid": "a", "name": "Build", "sac": "998314", "quantity": 1.5, "unit": "hour",
+              "rate": 33_333, "details": "Design \\input{/etc/passwd} & build" },
+            { "pid": "b", "name": "Hosting", "quantity": 12, "unit": "month", "rate": 100_000 },
+        ],
+        "discount": 0,
+        "tax": "auto",
+        "stages": [
+            { "pid": "s1", "title": "Advance", "basis": "percent", "percent": 40, "due": "acceptance" },
+            { "pid": "s2", "title": "Delivery", "basis": "percent", "percent": 60, "due": "milestone" },
+        ],
+        "sections": [{ "pid": "x", "heading": "Scope", "body": "<p>All <strong>modules</strong></p>" }],
+        "terms": "<ol><li>Valid for 30 days</li></ol>",
+        "show": { "company": true, "certificates": true, "bank": true, "signature": true },
+    })
+}
+
+fn path(pid: &str, rest: &str) -> String {
+    admin(&format!("quotations/{pid}{rest}"))
+}
+
+#[tokio::test]
+#[serial]
+async fn staff_draft_save_and_issue_a_quotation() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        company(&ctx).await;
+        let client = client(&server, &mut owner, "16").await;
+        let until = day(&ctx, 30).await;
+
+        let created = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &until) }),
+            )
+            .await);
+        let pid = created["pid"].as_str().unwrap().to_owned();
+        assert_eq!(created["status"], json!("draft"));
+        assert_eq!(created["revision"], json!(1));
+        assert!(created.get("number").is_none());
+        // 1.5 x 333.33 = 500.00 (half up), plus 12 x 1,000.00.
+        assert_eq!(created["totals"]["subtotal"], json!(1_250_000));
+        assert_eq!(created["totals"]["tax"], json!(225_000));
+        assert_eq!(created["totals"]["taxes"][0]["kind"], json!("cgst"));
+        assert_eq!(created["totals"]["sampleTax"], json!(true));
+        assert_eq!(created["draft"]["lines"][0]["quantity"], json!(1.5));
+
+        // Test 6: a stale revision is refused.
+        let mut changed = document(&client, &until);
+        changed["title"] = json!("School ERP, phase 1");
+        let saved = ok(owner
+            .put(
+                &server,
+                &path(&pid, "/draft"),
+                json!({ "revision": 1, "document": changed }),
+            )
+            .await);
+        assert_eq!(saved["revision"], json!(2));
+        owner
+            .put(
+                &server,
+                &path(&pid, "/draft"),
+                json!({ "revision": 1, "document": changed }),
+            )
+            .await
+            .refused(409, "stale");
+
+        let mut bad = document(&client, &until);
+        bad["tax"] = json!("none");
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(400, "invalid_request");
+        let mut bad = document(&client, &until);
+        bad["discount"] = json!(1_250_000);
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(400, "invalid_amount");
+        let mut bad = document(&client, &until);
+        bad["stages"][1]["percent"] = json!(70);
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(409, "over_total");
+        let mut bad = document(&client, &until);
+        bad["lines"][0]["quantity"] = json!(1.555);
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(400, "invalid_amount");
+        let mut bad = document(&client, &until);
+        bad["currency"] = json!("XYZ");
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(400, "invalid_currency");
+
+        let preview = owner
+            .post(&server, &path(&pid, "/preview"), json!({}))
+            .await;
+        assert_eq!(preview.status, 200);
+        assert_eq!(preview.headers["content-type"], "application/pdf");
+
+        let issued_before = audits(&ctx, "quotation_issued").await;
+        let issued = ok(owner.post(&server, &path(&pid, "/issue"), json!({})).await);
+        assert_eq!(issued["number"], json!("Q-0001"));
+        assert_eq!(issued["status"], json!("sent"));
+        assert_eq!(issued["revision"], json!(0));
+        assert_eq!(issued["versions"].as_array().unwrap().len(), 1);
+        assert_eq!(issued["activity"][0]["kind"], json!("numbered"));
+        assert_eq!(audits(&ctx, "quotation_issued").await, issued_before + 1);
+
+        let url = issued["versions"][0]["pdfUrl"].as_str().unwrap().to_owned();
+        let (status, headers, bytes) = owner.download(&server, &url).await;
+        assert_eq!(status, 200);
+        assert_eq!(headers["content-type"], "application/pdf");
+        let source = String::from_utf8_lossy(&bytes);
+        assert!(source.starts_with("%PDF"));
+        assert!(source.contains("Q-0001"));
+        assert!(source.contains("\\textbackslash{}input\\{/etc/passwd\\} \\& build"));
+        assert!(!source.contains("\\input{/etc/passwd}"));
+        assert!(source.contains("CGST 9\\% (sample)"));
+        assert!(source.contains("logo.png"));
+        assert!(!source.contains("ArknoxStamp{Draft}"));
+        // Without a draft, the preview is the stored PDF.
+        let stored = owner.post(&server, &path(&pid, "/preview"), json!({})).await;
+        assert_eq!(stored.status, 200);
+
+        // Issued: nothing to save until a new version is made.
+        owner
+            .put(
+                &server,
+                &path(&pid, "/draft"),
+                json!({ "revision": 2, "document": changed }),
+            )
+            .await
+            .refused(409, "locked");
+        owner
+            .delete(&server, &path(&pid, ""))
+            .await
+            .refused(409, "locked");
+        let next = ok(owner
+            .post(&server, &path(&pid, "/versions"), json!({}))
+            .await);
+        assert_eq!(next["revision"], json!(1));
+        owner
+            .post(&server, &path(&pid, "/versions"), json!({}))
+            .await
+            .refused(409, "locked");
+        let again = ok(owner.post(&server, &path(&pid, "/issue"), json!({})).await);
+        assert_eq!(again["number"], json!("Q-0001"));
+        assert_eq!(again["versions"].as_array().unwrap().len(), 2);
+
+        // Test 5: an issued version cannot change, even by SQL.
+        let changed = ctx
+            .db
+            .execute_unprepared(
+                "UPDATE quotation_versions SET title = 'x' WHERE issued_at IS NOT NULL",
+            )
+            .await;
+        assert!(changed.is_err());
+
+        let copy = ok(owner
+            .post(&server, &path(&pid, "/duplicate"), json!({}))
+            .await);
+        let copy = copy["pid"].as_str().unwrap().to_owned();
+        let shown = ok(owner.get(&server, &path(&copy, "")).await);
+        assert_eq!(shown["status"], json!("draft"));
+        assert!(shown.get("number").is_none());
+        ok(owner.delete(&server, &path(&copy, "")).await);
+
+        let withdrawn_before = audits(&ctx, "quotation_withdrawn").await;
+        ok(owner
+            .post(&server, &path(&pid, "/withdraw"), json!({}))
+            .await);
+        assert_eq!(
+            audits(&ctx, "quotation_withdrawn").await,
+            withdrawn_before + 1
+        );
+        owner
+            .post(&server, &path(&pid, "/withdraw"), json!({}))
+            .await
+            .refused(409, "locked");
+        let list = ok(owner.get(&server, &admin("quotations?view=closed")).await);
+        assert_eq!(list["total"], json!(1));
+        assert_eq!(list["items"][0]["status"], json!("withdrawn"));
+        assert_eq!(list["items"][0]["number"], json!("Q-0001"));
+        let found = ok(owner.get(&server, &admin("quotations?q=Q-0001")).await);
+        assert_eq!(found["total"], json!(1));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let client = client(&server, &mut owner, "19").await;
+        let until = day(&ctx, 30).await;
+        let first = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &until) }),
+            )
+            .await);
+        let first = first["pid"].as_str().unwrap().to_owned();
+
+        // No company details yet: nothing is numbered.
+        let answer = owner
+            .post(&server, &path(&first, "/issue"), json!({}))
+            .await;
+        answer.refused(409, "incomplete");
+        assert_eq!(answer.body["errors"]["missing"], json!(["company"]));
+        assert_eq!(
+            number(&ctx, "SELECT last::bigint FROM quotation_counter").await,
+            0
+        );
+
+        company(&ctx).await;
+        let mut empty = document(&client, &until);
+        empty["lines"] = json!([]);
+        empty["stages"] = json!([]);
+        empty["title"] = json!("");
+        let second = ok(owner
+            .post(&server, &admin("quotations"), json!({ "document": empty }))
+            .await);
+        let second = second["pid"].as_str().unwrap().to_owned();
+        let answer = owner
+            .post(&server, &path(&second, "/issue"), json!({}))
+            .await;
+        answer.refused(409, "incomplete");
+        assert_eq!(answer.body["errors"]["missing"], json!(["title", "items"]));
+
+        // Test 4: a failed issue uses no number; deleting drafts leaves no gap.
+        ok(owner.delete(&server, &path(&second, "")).await);
+        let issued = ok(owner
+            .post(&server, &path(&first, "/issue"), json!({}))
+            .await);
+        assert_eq!(issued["number"], json!("Q-0001"));
+        // Another state: IGST.
+        assert_eq!(
+            issued["versions"][0]["totals"]["taxes"][0]["kind"],
+            json!("igst")
+        );
+        let third = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &until) }),
+            )
+            .await);
+        let third = third["pid"].as_str().unwrap().to_owned();
+        let issued = ok(owner
+            .post(&server, &path(&third, "/issue"), json!({}))
+            .await);
+        assert_eq!(issued["number"], json!("Q-0002"));
+
+        let past = day(&ctx, -1).await;
+        let late = ok(owner
+            .post(
+                &server,
+                &admin("quotations"),
+                json!({ "document": document(&client, &past) }),
+            )
+            .await);
+        let late = late["pid"].as_str().unwrap().to_owned();
+        let answer = owner.post(&server, &path(&late, "/issue"), json!({})).await;
+        assert_eq!(answer.body["errors"]["missing"], json!(["valid_until"]));
+        assert_eq!(
+            number(&ctx, "SELECT last::bigint FROM quotation_counter").await,
+            2
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn twenty_parallel_issues_take_consecutive_numbers() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        company(&ctx).await;
+        let client = client(&server, &mut owner, "16").await;
+        let until = day(&ctx, 30).await;
+        let mut pids = Vec::new();
+        for _ in 0..20 {
+            let created = ok(owner
+                .post(
+                    &server,
+                    &admin("quotations"),
+                    json!({ "document": document(&client, &until) }),
+                )
+                .await);
+            pids.push(created["pid"].as_str().unwrap().to_owned());
+        }
+        let calls = pids.iter().map(|pid| {
+            let mut browser = owner.clone();
+            let server = &server;
+            let pid = pid.clone();
+            async move { browser.post(server, &path(&pid, "/issue"), json!({})).await }
+        });
+        let answers = futures_util::future::join_all(calls).await;
+        let mut numbers: Vec<String> = answers
+            .into_iter()
+            .map(|answer| answer.ok()["number"].as_str().unwrap().to_owned())
+            .collect();
+        numbers.sort();
+        let expected: Vec<String> = (1..=20).map(|n| format!("Q-{n:04}")).collect();
+        assert_eq!(numbers, expected);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn quotations_are_for_billing_staff_only() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut support = staff(&server, &ctx, "support@example.org", Role::Support).await;
+        support
+            .get(&server, &admin("quotations"))
+            .await
+            .refused(404, "not_found");
+        let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
+        ok(finance.get(&server, &admin("quotations")).await);
+        finance
+            .get(&server, &admin("quotations?view=archived"))
+            .await
+            .refused(400, "invalid_request");
+        finance
+            .get(&server, &path("00000000-0000-4000-8000-000000000000", ""))
+            .await
+            .refused(404, "not_found");
+    })
+    .await;
+}

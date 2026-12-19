@@ -114,6 +114,10 @@ settings:
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
     old_id: "<%= get_env(name="STAFF_SECRET_KEY_OLD_ID", default="") %>"
     old_key: "<%= get_env(name="STAFF_SECRET_KEY_OLD", default="") %>"
+  # A stand-in for Tectonic that copies the LaTeX source into the "PDF", and empty fonts.
+  pdf:
+    tectonic: tests/fixtures/fake-tectonic
+    fonts_dir: tests/fixtures/fonts
   # Off in tests; the Razorpay tests turn it on with fake keys and a local stand-in.
   razorpay:
     enabled: false

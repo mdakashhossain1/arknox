@@ -25,5 +25,17 @@
   "registrations": "पंजीकरण",
   "signatory": "अधिकृत हस्ताक्षरकर्ता",
   "for": "की ओर से",
-  "languagePreview": "भाषा का पूर्वावलोकन"
+  "languagePreview": "भाषा का पूर्वावलोकन",
+  "unit": "इकाई",
+  "unitFixed": "निश्चित",
+  "unitHour": "घंटा",
+  "unitDay": "दिन",
+  "unitMonth": "महीना",
+  "sac": "SAC",
+  "tax": "कर",
+  "due": "देय",
+  "dueAcceptance": "स्वीकृति पर",
+  "dueMilestone": "चरण पूरा होने पर",
+  "accountNumber": "खाता संख्या",
+  "stageTaxNote": "हर चरण का कर अलग से पूर्णांकित होता है, इसलिए उनका जोड़ कुल कर से थोड़ा अलग हो सकता है।"
 }

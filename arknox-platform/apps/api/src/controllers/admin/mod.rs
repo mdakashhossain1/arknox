@@ -13,6 +13,7 @@ pub mod exchange_rates;
 pub mod leads;
 pub mod overview;
 pub mod projects;
+pub mod quotations;
 pub mod staff;
 
 use std::{
@@ -186,6 +187,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             accounts::routes(ctx),
             company::routes(ctx),
             leads::routes(ctx),
+            quotations::routes(ctx),
             overview::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))

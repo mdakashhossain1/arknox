@@ -25,5 +25,17 @@
   "registrations": "Registrations",
   "signatory": "Authorised signatory",
   "for": "For",
-  "languagePreview": "Language preview"
+  "languagePreview": "Language preview",
+  "unit": "Unit",
+  "unitFixed": "Fixed",
+  "unitHour": "Hour",
+  "unitDay": "Day",
+  "unitMonth": "Month",
+  "sac": "SAC",
+  "tax": "Tax",
+  "due": "Due",
+  "dueAcceptance": "On acceptance",
+  "dueMilestone": "On milestone",
+  "accountNumber": "Account number",
+  "stageTaxNote": "Each stage's tax is rounded on its own, so together they can differ from the total tax by a small amount."
 }

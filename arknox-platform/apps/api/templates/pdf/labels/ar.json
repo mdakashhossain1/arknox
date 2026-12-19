@@ -25,5 +25,17 @@
   "registrations": "التسجيلات",
   "signatory": "المفوض بالتوقيع",
   "for": "عن",
-  "languagePreview": "معاينة اللغة"
+  "languagePreview": "معاينة اللغة",
+  "unit": "الوحدة",
+  "unitFixed": "ثابت",
+  "unitHour": "ساعة",
+  "unitDay": "يوم",
+  "unitMonth": "شهر",
+  "sac": "SAC",
+  "tax": "الضريبة",
+  "due": "الاستحقاق",
+  "dueAcceptance": "عند القبول",
+  "dueMilestone": "عند إنجاز المرحلة",
+  "accountNumber": "رقم الحساب",
+  "stageTaxNote": "تُقرَّب ضريبة كل مرحلة على حدة، لذا قد يختلف مجموعها عن إجمالي الضريبة بمقدار ضئيل."
 }
