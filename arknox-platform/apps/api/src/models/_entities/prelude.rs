@@ -7,6 +7,7 @@ pub use super::bank_references::Entity as BankReferences;
 pub use super::billing_profiles::Entity as BillingProfiles;
 pub use super::billing_settings::Entity as BillingSettings;
 pub use super::instalments::Entity as Instalments;
+pub use super::jobs::Entity as Jobs;
 pub use super::memberships::Entity as Memberships;
 pub use super::organizations::Entity as Organizations;
 pub use super::payment_allocations::Entity as PaymentAllocations;

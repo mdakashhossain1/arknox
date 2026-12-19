@@ -1,6 +1,6 @@
 # Background jobs
 
-Approved by the user, 2026-12-13. Not built yet.
+Approved by the user, 2026-12-13. Interface built 2026-12-19; nothing deployed.
 
 ## Why
 
@@ -39,3 +39,41 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
 - Current prices and free limits of Cloud Tasks, Cloud Scheduler, Cloud Run and Neon.
 - That production runs no queue worker.
 - If hosting moves to a fixed-price server, Loco's queue can stay and this design is not needed.
+
+## Built
+
+- `jobs` table is the outbox. `jobs::enqueue` writes a row inside the caller's transaction;
+  `jobs::dispatch` hands it over after commit. A `unique_key` makes a repeated run write
+  nothing new (the daily run uses `billing.autopay:<date>`).
+- Delivery is chosen by `settings.jobs.delivery`: `loco` (default, all environments) or
+  `cloud_tasks`. With `loco` the internal endpoints always answer 404.
+- Each delivery runs through `jobs::run`: it takes the row (`queued`, or `running` and
+  silent for 15 minutes), runs the handler, and marks it `done`, `queued` again with the
+  error, or `failed` after 5 attempts. A finished job does nothing when called again.
+- Cloud Tasks: one task per delivery, named `<job pid>-<send number>`, calling
+  `POST /internal/jobs/<pid>` with a Google OIDC token. `204` ends it, `503` asks for a retry.
+- Timed runs: `POST /internal/schedules/{daily|monthly|sweep}`. Daily starts auto-pay;
+  monthly starts nothing until invoices are built; the sweep resends queued jobs not sent for
+  an hour and running jobs silent for 15 minutes.
+- Tokens are checked against Google's published keys: RS256 signature, issuer Google,
+  our service account with a verified email, the time window, and the endpoint's own
+  audience: `CLOUD_TASKS_AUDIENCE` + `/jobs` for tasks, + `/schedules` for Cloud Scheduler.
+  A token for one cannot open the other.
+- Only the delivery that holds a job's claim can finish it. A delivery that died without an
+  answer still uses an attempt, so a job that keeps crashing ends `failed` (`abandoned`).
+- Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
+  `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
+
+Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`,
+`CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_SERVICE_ACCOUNT`,
+`CLOUD_TASKS_AUDIENCE`, `API_URL`. The app refuses to start when one is missing.
+
+## Not built yet
+
+- Staff screen to see and retry failed jobs (needs the admin Operations wireframe). Until
+  then: `cargo loco task jobs retry:<job pid>`.
+- Staff mail and Loco's own mailer still use Loco's queue directly. They must move to this
+  interface before production runs without a queue worker (the email backend work).
+- The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
+  service account, audience ending in `/schedules`) are created at deploy time.
+- Finished rows are kept; a clean-up of old `done` rows can join the daily run later.

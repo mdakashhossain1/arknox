@@ -95,6 +95,44 @@ fn production_refuses_to_start_without_staff_settings() {
 }
 
 #[test]
+fn cloud_tasks_delivery_needs_all_its_settings() {
+    let cloud = |change: fn(&mut Value)| {
+        settings(|v| {
+            v["jobs"] = json!({
+                "delivery": "cloud_tasks",
+                "cloud_tasks": {
+                    "project": "arknox-prod",
+                    "location": "asia-south1",
+                    "queue": "jobs",
+                    "service_account": "jobs@arknox-prod.iam.gserviceaccount.com",
+                    "audience": "https://api.example.org/internal",
+                    "api_url": "https://api.example.org"
+                }
+            });
+            change(v);
+        })
+    };
+    let complete = cloud(|_| {});
+    assert!(complete.check(&Environment::Test).is_ok());
+    assert!(complete.jobs.cloud_tasks().is_some());
+    assert!(
+        settings(|_| {}).jobs.cloud_tasks().is_none(),
+        "Loco is the default"
+    );
+    for broken in [
+        cloud(|v| v["jobs"]["cloud_tasks"] = Value::Null),
+        cloud(|v| v["jobs"]["cloud_tasks"]["audience"] = json!("")),
+        cloud(|v| v["jobs"]["cloud_tasks"]["service_account"] = json!(" ")),
+        cloud(|v| v["jobs"]["cloud_tasks"]["queue"] = json!("jobs/../x")),
+        cloud(|v| v["jobs"]["cloud_tasks"]["api_url"] = json!("http://api.example.org")),
+        cloud(|v| v["jobs"]["cloud_tasks"]["api_url"] = json!("https://api.example.org/")),
+    ] {
+        assert!(broken.check(&Environment::Test).is_err());
+        assert!(broken.jobs.cloud_tasks().is_none());
+    }
+}
+
+#[test]
 fn settings_debug_output_hides_the_secrets() {
     let settings: Settings = from_value(json!({
         "panel_url": "https://panel.example.org",
