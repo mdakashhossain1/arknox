@@ -74,6 +74,7 @@ pub struct Labels {
     pub stage: String,
     pub terms: String,
     pub bank: String,
+    pub account_number: String,
     pub registrations: String,
     pub signatory: String,
     #[serde(rename = "for")]

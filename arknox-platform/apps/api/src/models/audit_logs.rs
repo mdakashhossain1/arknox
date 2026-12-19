@@ -89,6 +89,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "lead_created",
     "lead_updated",
     "lead_file_changed",
+    "quotation_issued",
+    "quotation_withdrawn",
 ];
 
 #[must_use]

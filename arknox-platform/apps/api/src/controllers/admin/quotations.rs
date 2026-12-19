@@ -1,0 +1,242 @@
+use std::result::Result as StdResult;
+
+use axum::{
+    body::Body as ResponseBody,
+    extract::{rejection::QueryRejection, Query},
+    http::header,
+};
+use loco_rs::prelude::*;
+use sea_orm::TransactionTrait;
+use serde_json::json;
+use uuid::Uuid;
+
+use super::{actor, invalid_request, path_pid, Body};
+use crate::{
+    dtos::sales::{CreatedResponse, QuotationQuery, QuotationSave},
+    files,
+    sales::{
+        content,
+        quotations::{self, ListQuery, VIEWS},
+    },
+    staff_access::{gate, gate_with_limit, not_found, CurrentStaff, Gate, Permission},
+};
+
+const PAGE_SIZE: u32 = 20;
+const LARGEST_PAGE: u32 = 100;
+const SEARCH_LIMIT: usize = 200;
+/// A quotation carries rich text for its sections and terms.
+const SAVE_LIMIT: usize = 512 * 1024;
+
+#[debug_handler(state = AppContext)]
+async fn list(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    query: StdResult<Query<QuotationQuery>, QueryRejection>,
+) -> Result<Response> {
+    let Query(params) = query.map_err(|_| invalid_request())?;
+    let view = params.view.as_deref().filter(|view| !view.is_empty());
+    let search = params.q.as_deref().unwrap_or_default();
+    let page = params.page.unwrap_or(1);
+    let size = params.page_size.unwrap_or(PAGE_SIZE);
+    let client = match params.client.as_deref().filter(|pid| !pid.is_empty()) {
+        Some(pid) => Some(Uuid::parse_str(pid).map_err(|_| invalid_request())?),
+        None => None,
+    };
+    let usable = view.is_none_or(|view| VIEWS.contains(&view))
+        && page > 0
+        && (1..=LARGEST_PAGE).contains(&size)
+        && search.chars().count() <= SEARCH_LIMIT;
+    if !usable {
+        return Err(invalid_request());
+    }
+    let query = ListQuery {
+        view,
+        search,
+        client,
+        lead: None,
+        page,
+        size,
+    };
+    format::json(quotations::list(&ctx.db, query).await?)
+}
+
+#[debug_handler(state = AppContext)]
+async fn show(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    format::json(quotations::show(&ctx.db, path_pid(&pid)?).await?)
+}
+
+#[debug_handler]
+async fn create(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<QuotationSave>,
+) -> Result<Response> {
+    let checked = content::check(&input.document)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let pid =
+        quotations::create(&txn, actor(&current), input.lead_pid.as_deref(), &checked).await?;
+    txn.commit().await?;
+    format::json(quotations::show(&ctx.db, pid).await?)
+}
+
+#[debug_handler]
+async fn save_draft(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+    Body(input): Body<QuotationSave>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let revision = input.revision.ok_or_else(invalid_request)?;
+    let checked = content::check(&input.document)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    quotations::save_draft(&txn, actor(&current), &quotation, revision, &checked).await?;
+    txn.commit().await?;
+    format::json(quotations::show(&ctx.db, pid).await?)
+}
+
+#[debug_handler]
+async fn remove(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    quotations::delete(&txn, quotation).await?;
+    txn.commit().await?;
+    format::json(json!({}))
+}
+
+fn pdf(bytes: Vec<u8>, name: &str) -> Result<Response> {
+    Response::builder()
+        .header(header::CONTENT_TYPE, "application/pdf")
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{name}\""),
+        )
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; sandbox",
+        )
+        .body(ResponseBody::from(bytes))
+        .map_err(|err| Error::Message(err.to_string()))
+}
+
+#[debug_handler(state = AppContext)]
+async fn preview(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let bytes = quotations::preview(&ctx, path_pid(&pid)?).await?;
+    pdf(bytes, "preview.pdf")
+}
+
+#[debug_handler]
+async fn issue(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    quotations::issue(&ctx, &txn, actor(&current), quotation).await?;
+    txn.commit().await?;
+    format::json(quotations::show(&ctx.db, pid).await?)
+}
+
+#[debug_handler]
+async fn new_version(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    quotations::new_version(&txn, actor(&current), &quotation).await?;
+    txn.commit().await?;
+    format::json(quotations::show(&ctx.db, pid).await?)
+}
+
+#[debug_handler]
+async fn duplicate(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    let copy = quotations::duplicate(&txn, actor(&current), &quotation).await?;
+    txn.commit().await?;
+    format::json(CreatedResponse {
+        pid: copy.to_string(),
+    })
+}
+
+#[debug_handler]
+async fn withdraw(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let quotation = quotations::locked(&txn, pid).await?;
+    quotations::withdraw(&txn, actor(&current), quotation).await?;
+    txn.commit().await?;
+    format::json(json!({}))
+}
+
+#[debug_handler(state = AppContext)]
+async fn version_pdf(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path((pid, n)): Path<(String, String)>,
+) -> Result<Response> {
+    let n: i32 = n.parse().map_err(|_| not_found())?;
+    let file = quotations::version_file(&ctx.db, path_pid(&pid)?, n).await?;
+    files::download(&ctx, &file).await
+}
+
+#[must_use]
+pub fn routes(ctx: &AppContext) -> Routes {
+    let billing = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
+    let long =
+        |limit, route| gate_with_limit(ctx, Gate::Allowed(Permission::Billing), limit, route);
+    Routes::new()
+        .prefix("/api/v1/admin/quotations")
+        .add(
+            "/",
+            long((SAVE_LIMIT, "invalid_request"), get(list).post(create)),
+        )
+        .add("/{pid}", billing(get(show).delete(remove)))
+        .add(
+            "/{pid}/draft",
+            long((SAVE_LIMIT, "invalid_request"), put(save_draft)),
+        )
+        .add("/{pid}/preview", billing(post(preview)))
+        .add("/{pid}/issue", billing(post(issue)))
+        .add("/{pid}/versions", billing(post(new_version)))
+        .add("/{pid}/versions/{n}/pdf", billing(get(version_pdf)))
+        .add("/{pid}/duplicate", billing(post(duplicate)))
+        .add("/{pid}/withdraw", billing(post(withdraw)))
+}

@@ -424,7 +424,7 @@ pub async fn show<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<LeadResponse>
         client,
         requirements: lead.requirements_html,
         files,
-        quotations: Vec::new(),
+        quotations: super::quotations::for_lead(db, lead.id).await?,
         updated_at: lead.updated_at.to_utc().to_rfc3339(),
     })
 }

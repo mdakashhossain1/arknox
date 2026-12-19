@@ -29,7 +29,7 @@ pub const BUSINESS_TYPES: [&str; 5] = [
 
 const ADMIN: &str = "/api/v1/admin/settings";
 
-async fn profile<C: ConnectionTrait>(db: &C) -> Result<company_profile::Model> {
+pub(crate) async fn profile<C: ConnectionTrait>(db: &C) -> Result<company_profile::Model> {
     Ok(company_profile::Entity::find_by_id(1_i16)
         .one(db)
         .await?
@@ -44,7 +44,7 @@ async fn locked_profile(txn: &DatabaseTransaction) -> Result<company_profile::Mo
         .ok_or(ModelError::EntityNotFound)?)
 }
 
-async fn bank<C: ConnectionTrait>(db: &C) -> Result<bank_account::Model> {
+pub(crate) async fn bank<C: ConnectionTrait>(db: &C) -> Result<bank_account::Model> {
     Ok(bank_account::Entity::find_by_id(1_i16)
         .one(db)
         .await?

@@ -35,5 +35,6 @@
   "tax": "Tax",
   "due": "Due",
   "dueAcceptance": "On acceptance",
-  "dueMilestone": "On milestone"
+  "dueMilestone": "On milestone",
+  "accountNumber": "Account number"
 }

@@ -35,5 +35,6 @@
   "tax": "कर",
   "due": "देय",
   "dueAcceptance": "स्वीकृति पर",
-  "dueMilestone": "चरण पूरा होने पर"
+  "dueMilestone": "चरण पूरा होने पर",
+  "accountNumber": "खाता संख्या"
 }

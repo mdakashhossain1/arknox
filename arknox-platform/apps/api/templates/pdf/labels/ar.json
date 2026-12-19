@@ -35,5 +35,6 @@
   "tax": "الضريبة",
   "due": "الاستحقاق",
   "dueAcceptance": "عند القبول",
-  "dueMilestone": "عند إنجاز المرحلة"
+  "dueMilestone": "عند إنجاز المرحلة",
+  "accountNumber": "رقم الحساب"
 }

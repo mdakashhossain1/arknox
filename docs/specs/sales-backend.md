@@ -1,8 +1,7 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 2 to 6 of the build order are built (2026-12-19, see "Built so far"); step 1
-has its sample PDF waiting for the user's approval (see "Renderer sample"); the rest is
-design. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: steps 1 (sample approved) to 7 of the build order are built (2026-12-19, see "Built
+so far", "Renderer sample" and "Quotations, step 7"); the rest is design. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -540,6 +539,10 @@ Approved on 2026-12-19:
   (build step 1). Quotations from step 7 on wait for the user's approval of that sample.
 - Tax rules are not settled: the user is asking the CA about GST and tax outside India. Until
   then every tax line on a document is marked as a sample.
+- The sample is approved (2026-12-19), with one change: the company logo at the top. The PDF
+  shows the logo uploaded in Settings > Company, or else the ArKnox invoice logo of the legacy
+  app (`assets/images/invoice-logo.png` on the `arknox-legacy` branch). Quotation work from
+  step 7 on may start.
 
 
 ## Built so far (2026-12-19)
@@ -619,3 +622,34 @@ Still open in step 1:
   Ubuntu (`--bundle`). The image build must fetch the official bundle, run the warm-up and
   compile the sample again with `--only-cached`; the image size is measured then.
 - `prlimit`, marking the API not dumpable, test 13, and timing on Cloud Run.
+
+## Quotations, step 7 (2026-12-19)
+
+Built in `src/sales/content.rs` (checks and totals), `src/sales/quotations.rs` (drafts,
+versions, numbering, issue, list), `src/sales/render.rs` (snapshot and PDF) and
+`controllers/admin/quotations.rs`, with tests 1 to 6. Where the build differs from the text
+above, or settles what it left open:
+
+- The draft is the builder's `QuoteDocument` (`apps/admin/src/data/sales.ts`). Quantities are
+  stored in hundredths and stage percentages in hundredths of a percent; a value with more
+  than two decimals answers `invalid_amount`. Only `tax: "auto"` is accepted (staff cannot
+  choose the tax until the CA answers).
+- `POST /quotations` takes `{leadPid?, document}` and answers the whole `Quotation`, as do
+  `PUT /quotations/{pid}/draft` (`{revision, document}`), issue and new version. A lead
+  without a client gets the quotation's client; one with another client is refused.
+- A draft saves even when incomplete; its totals must still add up (`invalid_amount`,
+  `over_total`). Issue answers 409 `incomplete` with `errors.missing`: `title`, `items`,
+  `valid_until`, `client_name`, `client_address`, `client_country`, `client_region`,
+  `client_email`, `company`.
+- Renderer errors carry their details in `errors`: `reference` for `pdf_failed`, `characters`
+  (as `U+0000`) for `unsupported_characters`.
+- Lists: `GET /quotations?view=draft|sent|accepted|closed&q=&client=&page=&pageSize=`. Each
+  row shows the latest issued version, else the draft. `closed` holds withdrawn and expired.
+  A lead's page lists its quotations.
+- Preview compiles the draft (or the latest version) with the draft stamp; nothing is stored
+  and no number is taken. `GET /quotations/{pid}/versions/{n}/pdf` downloads an issued one.
+- Audit: `quotation_issued` and `quotation_withdrawn`. Drafts, duplicates and deletes are not
+  audited, like other drafts.
+- Not built yet: the `Idempotency-Key` on create (a double click makes two drafts, which
+  can be deleted).
+- Tests use `tests/fixtures/fake-tectonic`, which copies the LaTeX source into the "PDF".

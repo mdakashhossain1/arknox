@@ -37,6 +37,8 @@ pub enum Kind {
     Certificate,
     Lead,
     Proof,
+    /// An issued quotation's PDF, made by the server.
+    Quotation,
 }
 
 impl Kind {
@@ -48,6 +50,7 @@ impl Kind {
             Self::Certificate => "certificate",
             Self::Lead => "lead",
             Self::Proof => "proof",
+            Self::Quotation => "quotation",
         }
     }
 
@@ -55,6 +58,7 @@ impl Kind {
         match self {
             Self::Logo | Self::Signature => matches!(kind, Type::Png | Type::Jpeg),
             Self::Certificate | Self::Proof => matches!(kind, Type::Pdf | Type::Png | Type::Jpeg),
+            Self::Quotation => matches!(kind, Type::Pdf),
             Self::Lead => true,
         }
     }
@@ -297,6 +301,18 @@ pub async fn save<C: ConnectionTrait>(
     }
     .insert(db)
     .await?)
+}
+
+/// The stored bytes of a file. Call only after access has been checked.
+///
+/// # Errors
+///
+/// When the stored bytes cannot be read.
+pub async fn bytes(ctx: &AppContext, file: &files::Model) -> Result<Vec<u8>> {
+    ctx.storage
+        .download(Path::new(&file.storage_key))
+        .await
+        .map_err(|err| Error::Message(format!("could not read a stored file: {err}")))
 }
 
 /// Removes the stored bytes of a file whose row is already gone. A failure is logged and
