@@ -51,8 +51,8 @@ async fn razorpay_webhook(
         let ours = deposits::flag_reversal(&txn, RAZORPAY, &reversal).await?;
         txn.commit().await?;
         if ours {
-            // The balance keeps the money; staff see the audit row and refund or adjust.
-            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay took back money from a credited payment");
+            // The balance keeps any money it was given; staff see the audit row and decide.
+            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay took back money from a payment; marked in the audit");
         } else {
             tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay refund or dispute for an unknown payment");
         }

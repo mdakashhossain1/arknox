@@ -158,6 +158,16 @@ struct Event {
 #[derive(Deserialize)]
 struct Payload {
     payment: Option<Wrapped>,
+}
+
+#[derive(Deserialize)]
+struct TakeBackEvent {
+    event: String,
+    payload: TakeBackPayload,
+}
+
+#[derive(Deserialize)]
+struct TakeBackPayload {
     refund: Option<WrappedTakeBack>,
     dispute: Option<WrappedTakeBack>,
 }
@@ -185,14 +195,51 @@ pub struct Reversal {
     /// The refund's or dispute's own id.
     pub id: String,
     pub payment: String,
+    /// The order the payment belongs to, when the event carries the payment: it finds the
+    /// order of a payment refunded before it was captured, which no credit has named yet.
+    pub order: Option<String>,
     pub amount: i64,
     pub currency: String,
+}
+
+#[derive(Deserialize)]
+struct OrderOnly {
+    payload: OrderPayload,
+}
+
+#[derive(Deserialize)]
+struct OrderPayload {
+    payment: Option<OrderWrapped>,
+}
+
+#[derive(Deserialize)]
+struct OrderWrapped {
+    entity: OrderEntity,
+}
+
+#[derive(Deserialize)]
+struct OrderEntity {
+    id: String,
+    order_id: Option<String>,
+}
+
+/// The order of `payment` as the event's own payment entity names it. Read apart from the
+/// rest, so a payment entity with other fields missing does not hide the refund.
+fn order_of(body: &[u8], payment: &str) -> Option<String> {
+    let entity = serde_json::from_slice::<OrderOnly>(body)
+        .ok()?
+        .payload
+        .payment?
+        .entity;
+    let order = entity.order_id?;
+    (entity.id == payment && is_id(&order, "order_")).then_some(order)
 }
 
 /// The refund or dispute a webhook reports, or `None` for any other event or body.
 #[must_use]
 pub fn reversal(body: &[u8]) -> Option<Reversal> {
-    let event: Event = serde_json::from_slice(body).ok()?;
+    // Read without the payment entity, whose shape does not matter here (see `order_of`).
+    let event: TakeBackEvent = serde_json::from_slice(body).ok()?;
     if !REVERSAL_EVENTS.contains(&event.event.as_str()) {
         return None;
     }
@@ -209,7 +256,8 @@ pub fn reversal(body: &[u8]) -> Option<Reversal> {
             .currency
             .bytes()
             .all(|byte| byte.is_ascii_uppercase());
-    valid.then_some(Reversal {
+    valid.then(|| Reversal {
+        order: order_of(body, &entity.payment_id),
         event: event.event,
         id: entity.id,
         payment: entity.payment_id,
@@ -337,10 +385,23 @@ mod tests {
                 event: "refund.processed".to_owned(),
                 id: "rfnd_Abc1".to_owned(),
                 payment: "pay_Test123".to_owned(),
+                order: None,
                 amount: 20000,
                 currency: "INR".to_owned(),
             })
         );
+        // With the payment in the event, its order is read; another payment's order is not.
+        let with_payment = json!({ "event": "refund.processed", "payload": {
+            "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
+                "amount": 20000, "currency": "INR" } },
+            "payment": { "entity": { "id": "pay_Test123", "order_id": "order_Abc9" } } } });
+        let read = reversal(with_payment.to_string().as_bytes()).unwrap();
+        assert_eq!(read.order.as_deref(), Some("order_Abc9"));
+        let other = json!({ "event": "refund.processed", "payload": {
+            "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
+                "amount": 20000, "currency": "INR" } },
+            "payment": { "entity": { "id": "pay_Other1", "order_id": "order_Abc9" } } } });
+        assert_eq!(reversal(other.to_string().as_bytes()).unwrap().order, None);
         let dispute = json!({ "event": "payment.dispute.lost", "payload": {
             "dispute": { "entity": { "id": "disp_Xyz9", "payment_id": "pay_Test123",
                 "amount": 50000, "currency": "INR" } } } });

@@ -210,19 +210,42 @@ pub async fn flag_reversal(
     gateway: &str,
     reversal: &Reversal,
 ) -> Result<bool> {
-    let Some(order) = gateway_orders::Entity::find()
+    let credited = gateway_orders::Entity::find()
         .filter(gateway_orders::Column::Gateway.eq(gateway))
         .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
         // Two deliveries of one event at once write one row: the second waits here.
         .lock_exclusive()
         .one(txn)
-        .await?
-    else {
+        .await?;
+    // A payment refunded before it was captured never reached the balance, so no order names
+    // it; the order the event names still gets the mark, so staff know nothing is owed back.
+    let early = match (&credited, &reversal.order) {
+        (None, Some(order)) => {
+            gateway_orders::Entity::find()
+                .filter(gateway_orders::Column::Gateway.eq(gateway))
+                .filter(gateway_orders::Column::GatewayOrder.eq(order.as_str()))
+                .filter(gateway_orders::Column::GatewayPayment.is_null())
+                .lock_exclusive()
+                .one(txn)
+                .await?
+        }
+        _ => None,
+    };
+    let before_credit = early.is_some();
+    let Some(order) = credited.or(early) else {
         return Ok(false);
     };
     let target = format!(
-        "{gateway} {} {} of {} for order {}",
-        reversal.event, reversal.id, reversal.payment, order.gateway_order
+        "{gateway} {} {} of {} for order {}{}",
+        reversal.event,
+        reversal.id,
+        reversal.payment,
+        order.gateway_order,
+        if before_credit {
+            ", before it was credited"
+        } else {
+            ""
+        }
     );
     let action = "gateway_payment_reversed";
     if audit_logs::Model::exists(txn, action, &target).await? {

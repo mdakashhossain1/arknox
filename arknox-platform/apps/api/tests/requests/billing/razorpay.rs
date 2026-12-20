@@ -309,6 +309,45 @@ async fn a_signed_webhook_credits_the_balance_once() {
 
 #[tokio::test]
 #[serial]
+async fn a_refund_before_capture_is_marked_on_its_order() {
+    let (url, _seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        ok(open(&server, &mut client, &organization, Uuid::new_v4(), 50_000).await);
+
+        // The payment was refunded before it was captured: no credit ever named it, so only
+        // the payment in the event leads to the order.
+        let refund = |order: &str| {
+            serde_json::json!({ "event": "refund.processed", "payload": {
+                "refund": { "entity": { "id": "rfnd_Early1", "payment_id": "pay_Early1",
+                    "amount": 50_000, "currency": "INR" } },
+                "payment": { "entity": { "id": "pay_Early1", "order_id": order } } } })
+            .to_string()
+        };
+        let early = refund("order_Fake1");
+        assert_eq!(webhook(&server, &early, &sign(&early)).await, 200);
+        assert_eq!(webhook(&server, &early, &sign(&early)).await, 200);
+        let unknown = refund("order_Other9");
+        assert_eq!(webhook(&server, &unknown, &sign(&unknown)).await, 200);
+
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
+                AND target LIKE '%order_Fake1, before it was credited' AND amount = 50000 \
+                AND currency = 'INR' AND organization_id IS NOT NULL"
+            )
+            .await,
+            1
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn two_webhooks_at_once_credit_once() {
     let (url, _) = stand_in(Mode::Answers).await;
     with_razorpay(&url, |server, ctx| async move {
