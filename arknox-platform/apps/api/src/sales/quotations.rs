@@ -997,10 +997,13 @@ pub struct ListQuery<'a> {
 }
 
 /// Every quotation with the version it shows (the latest issued, else the draft) and its
-/// status and list view.
+/// status and list view. `valid_until` is the day that decides expiry, the same one the
+/// quotation page shows: the link's last day while there is a link.
 const ROWS: &str = "WITH rows AS (\
     SELECT q.pid, q.number, q.created_at, coalesce(c.legal_name, o.name) AS client, \
-    o.pid AS client_pid, lv.n AS version, lv.title, lv.total, lv.currency, lv.valid_until, \
+    o.pid AS client_pid, lv.n AS version, lv.title, lv.total, lv.currency, \
+    CASE WHEN q.current_version IS NULL THEN lv.valid_until \
+         ELSE COALESCE(q.link_expires_on, cv.valid_until) END AS valid_until, \
     CASE WHEN q.accepted_at IS NOT NULL THEN 'accepted' \
          WHEN q.withdrawn_at IS NOT NULL THEN 'withdrawn' \
          WHEN q.current_version IS NULL THEN 'draft' \

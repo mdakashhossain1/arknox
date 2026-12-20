@@ -1179,6 +1179,10 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
             .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
             .await);
         assert_eq!(page["state"], json!("expired"));
+        // The list shows the same day that made it expire, as the quotation page does.
+        let expired_on = day(&ctx, -2).await;
+        let list = ok(owner.get(&server, &admin("quotations?view=closed")).await);
+        assert_eq!(list["items"][0]["validUntil"], json!(expired_on), "{list}");
 
         // Version 2 is issued: the same link shows it until its own valid-until date.
         ok(owner
