@@ -88,6 +88,7 @@ export function companyApi(context: Context) {
     | 'saveSignature'
     | 'saveDefaultTerms'
     | 'saveBankOnDocuments'
+    | 'bankTransfer'
   > = {
     company: read,
     saveCompanyDetails: (details, code) =>
@@ -136,6 +137,10 @@ export function companyApi(context: Context) {
         bankShown = show
         context.log('bank details on documents')
       }),
+    bankTransfer: async () => {
+      const bank = await context.bank()
+      return reply(() => ({ ...bank }), true)
+    },
   }
 
   return { api, current: () => company }

@@ -245,3 +245,44 @@ Rail -> /staff, /staff/<pid>, /staff/roles, /audit
 | 12 | Staff forgot password | A new invite from an Owner; no public reset page |
 | 13 | Ask for a 2FA code again before risky actions | Yes for staff changes (invite, role, reset, disable); a reason is enough for the others |
 
+
+## Proposed: Settings > Company > Bank account (waits on approval, 20 Dec 2026)
+
+The server already stores the bank account (`/admin/settings/bank-transfer`, owner only, saved
+with an authenticator code, audited without the numbers), and quotation PDFs print it when
+"Show on documents" is on. The only form for it sits on the hidden Billing > Bank transfer tab,
+so today nobody can enter it. Proposal: edit it where it is shown, on Settings > Company.
+
+```
+Settings › Company
+…
+┌ Bank account ─────────────────────────────────────────────────┐
+│ Printed on quotations when "Show on documents" is on.         │
+│                                                                │
+│ No bank account yet.                     [ Add bank account ]  │   ← empty
+│                                                                │
+│ HDFC Bank, account ending 4321, HDFC0001234       [ Edit ]     │   ← saved
+│ (●) Show on documents                                          │
+└────────────────────────────────────────────────────────────────┘
+
+[ Add bank account ] / [ Edit ] opens a side sheet:
+┌ Bank account ──────────────────────────────────────────── ✕ ┐
+│ Account holder *            [                             ] │
+│ Bank name                   [                             ] │
+│ Account number or IBAN *    [                             ] │
+│ IFSC (India only)           [            ]                   │
+│ SWIFT / BIC                 [            ]                   │
+│ UPI ID (India only)         [                             ] │
+│ Note under the bank details [                             ] │
+│   e.g. "Please quote the quotation number"                  │
+│                                                              │
+│ Remove bank account                   [ Cancel ]  [ Save ]  │
+└──────────────────────────────────────────────────────────────┘
+Save → "Enter your authenticator code" → saved; the audit says the bank account changed,
+never the numbers. Remove asks once, then the same code.
+```
+
+- Owner only, as today. Other staff see the summary without Edit.
+- The "clients can pay by bank transfer" switch is not on this sheet: client transfers have no
+  server side yet, so Billing > Bank transfer stays hidden until they do.
+- Only the last four digits show outside the sheet; the sheet shows the full number to the owner.

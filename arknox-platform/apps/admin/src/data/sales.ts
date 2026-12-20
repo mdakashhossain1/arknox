@@ -1,5 +1,5 @@
 import type { Money } from './balance'
-import type { AttentionFilter, OrganizationStatus, Page, ProjectSummary } from './types'
+import type { AttentionFilter, BankTransfer, OrganizationStatus, Page, ProjectSummary } from './types'
 
 export const leadSources = ['website', 'referral', 'tender', 'gem', 'other'] as const
 export type LeadSource = (typeof leadSources)[number]
@@ -312,4 +312,6 @@ export interface SalesApi {
   saveSignature(input: SignatureInput, code: string): Promise<void>
   saveDefaultTerms(terms: string): Promise<void>
   saveBankOnDocuments(show: boolean, code: string): Promise<void>
+  /** The whole bank account, numbers included, for editing it. */
+  bankTransfer(): Promise<BankTransfer>
 }

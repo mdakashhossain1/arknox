@@ -132,7 +132,7 @@ test('the bank card says when there are no bank details and links to no hidden t
   )
   expect(screen.getByText(m.company_no_bank())).toBeTruthy()
   expect(screen.queryByText(/,/)).toBeNull()
-  expect(screen.queryByRole('link', { name: m.company_edit_bank() })).toBeNull()
+  expect(screen.queryByRole('link')).toBeNull()
 })
 
 const document_ = {

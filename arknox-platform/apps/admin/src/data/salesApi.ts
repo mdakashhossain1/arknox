@@ -109,6 +109,7 @@ type SalesPart = Pick<
   | 'saveSignature'
   | 'saveDefaultTerms'
   | 'saveBankOnDocuments'
+  | 'bankTransfer'
   | 'salesDefaults'
   | 'quotations'
   | 'quotation'
@@ -259,5 +260,6 @@ export const salesApi: SalesPart = {
   },
   saveDefaultTerms: (terms) => done(request('PUT', '/settings/company/terms', { terms })),
   saveBankOnDocuments: (show, code) => done(request('PATCH', '/settings/bank-transfer', { show, code })),
+  bankTransfer: () => request('GET', '/settings/bank-transfer'),
   saveBankTransfer: (input: BankTransfer, code) => done(request('PUT', '/settings/bank-transfer', { ...input, code })),
 }

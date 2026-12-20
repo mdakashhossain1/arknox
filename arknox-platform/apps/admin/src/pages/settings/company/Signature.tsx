@@ -1,5 +1,4 @@
 import { Fragment, useState } from 'react'
-import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { CardPanel } from '@/components/ui/card'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -11,13 +10,14 @@ import { Section } from '../../../components/Section'
 import { TextField } from '../../../components/TextField'
 import { api, type Company, type Signature } from '../../../data'
 import { fileRules } from '../../../files'
-import { billingTabShown } from '../../billing/tabs'
 import { m } from '../../../paraglide/messages'
 import { useCodeSave } from '../../../useCodeSave'
 import { useDraft } from '../../../useDraft'
+import { BankSheet } from './BankSheet'
 
 export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => void }) {
   const [ask, codeDialog] = useCodeSave()
+  const [editing, setEditing] = useState(false)
   const parts = [
     bank.bankName && <bdi className="font-semibold">{bank.bankName}</bdi>,
     bank.accountEnding && m.company_account_ending({ digits: `\u2066${bank.accountEnding}\u2069` }),
@@ -27,18 +27,23 @@ export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => vo
   return (
     <Section title={m.company_bank()} description={m.company_bank_description()}>
       <CardPanel className="flex flex-col gap-4 text-sm">
-        {parts.length ? (
-          <p>
-            {parts.map((part, index) => (
-              <Fragment key={index}>
-                {index > 0 && ', '}
-                {part}
-              </Fragment>
-            ))}
-          </p>
-        ) : (
-          <p className="text-muted-foreground">{m.company_no_bank()}</p>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {parts.length ? (
+            <p>
+              {parts.map((part, index) => (
+                <Fragment key={index}>
+                  {index > 0 && ', '}
+                  {part}
+                </Fragment>
+              ))}
+            </p>
+          ) : (
+            <p className="text-muted-foreground">{m.company_no_bank()}</p>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            {parts.length ? m.edit() : m.company_bank_add()}
+          </Button>
+        </div>
         {parts.length > 0 && (
           <Field name="bank">
             <FieldLabel>
@@ -55,11 +60,7 @@ export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => vo
             </FieldLabel>
           </Field>
         )}
-        {billingTabShown('bank') && (
-          <Button variant="link" className="self-start" render={<Link to="/billing?tab=bank" />}>
-            {m.company_edit_bank()}
-          </Button>
-        )}
+        <BankSheet open={editing} onOpenChange={setEditing} onSaved={reload} />
         {codeDialog}
       </CardPanel>
     </Section>

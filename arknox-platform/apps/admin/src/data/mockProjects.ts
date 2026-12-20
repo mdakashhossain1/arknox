@@ -277,7 +277,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
     ifsc: 'SAMP0000123',
     upiId: '',
     swift: '',
-    instructions: '<p>Quote the project name as the reference.</p>',
+    instructions: 'Please quote the quotation number.',
   }
 
   const projectRef = (project: Project) => ({
