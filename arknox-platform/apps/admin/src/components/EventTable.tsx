@@ -9,6 +9,7 @@ import type { AuditEvent } from '../data'
 import { formatDateTime, formatMoney } from '../format'
 import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
+import { targetParts } from './eventTarget'
 import { ActorKind } from './eventText'
 import { Icon } from './Icon'
 
@@ -39,11 +40,18 @@ function Target({ event, showOrganization, linkOrganization }: { event: AuditEve
         ))}
       {event.amount && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_amount({ amount: formatMoney(event.amount.amount, event.amount.currency) })}</span>}
       {event.claimed && <span className="text-muted-foreground text-xs tabular-nums">{m.audit_claimed({ amount: formatMoney(event.claimed.amount, event.claimed.currency) })}</span>}
-      {event.target && (
-        <bdi dir="ltr" className="truncate font-mono text-muted-foreground text-xs rtl:text-end">
-          {event.target}
-        </bdi>
-      )}
+      {event.target &&
+        targetParts(event.target).map((part, index) =>
+          part.formatted ? (
+            <span key={index} className="text-muted-foreground text-xs">
+              {part.text}
+            </span>
+          ) : (
+            <bdi key={index} dir="ltr" className="truncate font-mono text-muted-foreground text-xs rtl:text-end">
+              {part.text}
+            </bdi>
+          ),
+        )}
     </span>
   )
 }

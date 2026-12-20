@@ -87,6 +87,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+test('each of the six code inputs has its own digit label', async () => {
+  serve({ '/view': () => [200, quote()], '/code': () => [200, { email: 'm***@example.org' }] })
+  const user = open()
+  await user.click((await screen.findAllByRole('button', { name: m.quote_accept_quotation() }))[0])
+  const dialog = await screen.findByRole('dialog')
+  for (let digit = 1; digit <= 6; digit++) {
+    expect(within(dialog).getByRole('textbox', { name: new RegExp(m.digit_of({ digit: String(digit) })) })).toBeTruthy()
+  }
+})
+
 test('the page loads the quotation with the token in the body, never in the address', async () => {
   const fetch = serve({ '/view': () => [200, quote()] })
   open()

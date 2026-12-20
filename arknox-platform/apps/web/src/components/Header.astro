@@ -44,3 +44,24 @@ const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([co
     </details>
   </div>
 </header>
+
+<script>
+  // The header menus are <details>: close an open one on Escape or on a tap outside it.
+  const openMenus = () => document.querySelectorAll<HTMLDetailsElement>('header details[open]');
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const menu of openMenus()) {
+      const focusInside = menu.contains(document.activeElement);
+      menu.open = false;
+      if (focusInside) menu.querySelector('summary')?.focus();
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    for (const menu of openMenus()) {
+      if (!(target instanceof Node) || !menu.contains(target)) menu.open = false;
+    }
+  });
+</script>

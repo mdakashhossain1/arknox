@@ -20,8 +20,9 @@ export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()
 export const formatMoney = (amount: number, currency: string, options?: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }).format(amount / minorUnits(currency))
 
-export const formatDueDate = (value: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
+/** A day without a time. `locale` formats it for a document in another language than the UI. */
+export const formatDueDate = (value: string, locale: string = getLocale()) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
 
 export const formatRate = (rate: number) =>
   new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 2 }).format(rate / 10_000)

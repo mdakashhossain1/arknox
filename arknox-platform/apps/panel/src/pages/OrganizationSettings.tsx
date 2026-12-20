@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages'
 import { NameField } from '../shell/NameField'
 import { Page, Section } from '../shell/Page'
 import { canManage, roleLabel, usePanel } from '../shell/panel'
-import { useSubmit } from '../useSubmit'
+import { normalizeName, useSubmit } from '../useSubmit'
 import { Saved } from './Saved'
 import { useRoleLost } from './useRoleLost'
 
@@ -81,7 +81,7 @@ function Rename({ organization }: { organization: Organization }) {
         }}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || name.trim() === organization.name}>
+        <Button type="submit" disabled={busy || normalizeName(name) === organization.name}>
           {busy && <Spinner aria-hidden="true" />}
           {m.save()}
         </Button>

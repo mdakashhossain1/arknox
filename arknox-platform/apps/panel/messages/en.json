@@ -407,6 +407,7 @@
   "balance_rules": "Money in your balance pays Arknox bills only. It cannot be withdrawn. With auto-pay on, money you add pays overdue bills first, oldest first.",
   "balance_available": "Available balance",
   "balance_available_list": "{amount} available",
+  "balance_none": "Nothing in your balance yet",
   "balance_converted": "Bills in US dollars are converted at the live rate on the day they are deducted.",
   "balance_auto": "Auto-pay",
   "balance_auto_hosting": "Each month on the 1st, when the bill is final.",

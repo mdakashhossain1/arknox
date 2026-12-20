@@ -118,7 +118,8 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
   if (!latest) return null
 
   const { document, totals } = latest
-  const locked = quote.status === 'accepted'
+  // The server refuses sending, links, new versions and acceptance once a quotation is closed.
+  const locked = quote.status === 'accepted' || quote.status === 'withdrawn'
   const validUntil = quote.link?.expiresAt ?? document.validUntil
   const open = quote.status === 'sent' || quote.status === 'viewed'
   const left = daysUntil(validUntil)
@@ -207,10 +208,12 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
               {m.quote_send()}
             </Button>
           )}
-          <Button variant="outline" className="md:hidden" onClick={share}>
-            <Icon icon={Share01Icon} />
-            {m.quote_share()}
-          </Button>
+          {quote.link && !locked && (
+            <Button variant="outline" className="md:hidden" onClick={share}>
+              <Icon icon={Share01Icon} />
+              {m.quote_share()}
+            </Button>
+          )}
           {open && (
             <Button variant="outline" className="max-md:hidden" onClick={() => setDialog('accept')}>
               <Icon icon={Tick02Icon} />
@@ -252,7 +255,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
                 <Icon icon={Copy01Icon} />
                 {m.quote_duplicate()}
               </MenuItem>
-              {!locked && quote.status !== 'withdrawn' && (
+              {!locked && (
                 <>
                   <MenuSeparator />
                   <MenuItem variant="destructive" onClick={withdraw}>
@@ -283,7 +286,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
           <AlertTitle>{m.quote_expires_on({ date: formatDueDate(validUntil) })}</AlertTitle>
         </Alert>
       )}
-      {quote.draft && (
+      {quote.draft && !locked && (
         <Alert variant="info">
           <Icon icon={Edit02Icon} />
           <AlertDescription>{m.quote_editing_version({ next: latest.version + 1, current: latest.version })}</AlertDescription>
@@ -556,7 +559,7 @@ function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void 
                 {item.delivery === 'failed' ? m.quote_delivery_failed() : item.delivery === 'queued' ? m.quote_delivery_queued() : m.quote_delivery_sent()}
               </span>
             )}
-            {item.delivery === 'failed' && quote.status !== 'accepted' && (
+            {item.delivery === 'failed' && quote.status !== 'accepted' && quote.status !== 'withdrawn' && (
               <Button size="sm" variant="outline" loading={sending === item.pid} onClick={() => void resend(item)}>
                 {m.quote_resend()}
               </Button>
@@ -595,10 +598,12 @@ function ViewLinkCard({ quote, reload }: { quote: Quotation; reload: () => void 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-muted-foreground">{m.quote_link_expires({ date: formatDueDate(quote.link.expiresAt) })}</span>
               <span className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={() => void copyText(quote.link!.url, m.quote_link_copied())}>
-                  <Icon icon={Copy01Icon} />
-                  {m.copy()}
-                </Button>
+                {quote.status !== 'withdrawn' && (
+                  <Button size="sm" variant="outline" onClick={() => void copyText(quote.link!.url, m.quote_link_copied())}>
+                    <Icon icon={Copy01Icon} />
+                    {m.copy()}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="destructive-outline"

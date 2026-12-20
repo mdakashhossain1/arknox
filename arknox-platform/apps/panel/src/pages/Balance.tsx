@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { nextBill, shortfall, type Bill } from '../balance/forecast'
 import type { Entry, Wallet } from '../balance/types'
 import { useForecast } from '../balance/useForecast'
-import { formatDay, formatMoney, formatMonth, formatNumber } from '../format'
+import { formatDay, formatMoney, formatMonth } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
@@ -71,7 +71,7 @@ export function Balance() {
         </p>
       )}
       <div className="grid gap-7 md:grid-cols-2">
-        <Available wallet={data} />
+        <Available wallet={data} currency={addCurrency} />
         <div className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
           <AutoPaySwitches
             wallet={data}
@@ -115,7 +115,8 @@ export function Balance() {
   )
 }
 
-function Available({ wallet }: { wallet: Wallet }) {
+/** `currency` is shown with a zero when nothing is held, so no number appears without one. */
+function Available({ wallet, currency }: { wallet: Wallet; currency?: string }) {
   const shown = wallet.balances.filter((balance) => balance.amount > 0)
 
   return (
@@ -126,7 +127,14 @@ function Available({ wallet }: { wallet: Wallet }) {
           <bdi>{formatMoney(amount, currency)}</bdi>
         </dd>
       ))}
-      {!shown.length && <dd className="text-4xl font-bold text-muted-foreground">{formatNumber(0)}</dd>}
+      {!shown.length &&
+        (currency ? (
+          <dd className="text-4xl font-bold tabular-nums text-muted-foreground wrap-anywhere">
+            <bdi>{formatMoney(0, currency)}</bdi>
+          </dd>
+        ) : (
+          <dd className="text-lg font-semibold text-muted-foreground">{m.balance_none()}</dd>
+        ))}
       {wallet.localPerUsd !== undefined && <dd className="text-sm text-muted-foreground">{m.balance_converted()}</dd>}
     </dl>
   )

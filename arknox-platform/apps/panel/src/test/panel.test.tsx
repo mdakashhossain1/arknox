@@ -133,6 +133,18 @@ test('the organization can be renamed', async () => {
   expect(screen.getByRole('button', { name: m.organization_switch({ name: 'New Studio' }) })).toBeTruthy()
 })
 
+test('a name is sent with inner spaces collapsed and its ends trimmed', async () => {
+  const fetch = serve({ 'PATCH /organizations/o1': () => [200, { ...studio, name: 'New Studio' }] })
+  const user = open('/o/o1/settings')
+  const name = await screen.findByLabelText(m.field_name())
+  await user.clear(name)
+  await user.type(name, '  New   Studio ')
+  await user.click(screen.getByRole('button', { name: m.save() }))
+  expect(await screen.findByText(m.saved())).toBeTruthy()
+  const [, init] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!
+  expect(JSON.parse(String(init?.body))).toEqual({ name: 'New Studio' })
+})
+
 test.each([
   ['invalid_current_password', 400, m.password_wrong_current],
   ['too_many_attempts', 429, m.error_try_later],

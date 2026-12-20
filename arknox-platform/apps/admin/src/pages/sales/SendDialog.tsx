@@ -29,7 +29,7 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
   const [input, setInput] = useState<SendInput>(() => {
     const validUntil = quote.link?.expiresAt && !quote.draft ? quote.link.expiresAt : document.validUntil
     const greeting = m.quote_mail_greeting({ name: escape(quote.client.contactName) }, { locale })
-    const body = m.quote_mail_body({ title: escape(document.title), date: formatDueDate(validUntil) }, { locale })
+    const body = m.quote_mail_body({ title: escape(document.title), date: formatDueDate(validUntil, locale) }, { locale })
     return {
       to: quote.client.email,
       copyTo: '',

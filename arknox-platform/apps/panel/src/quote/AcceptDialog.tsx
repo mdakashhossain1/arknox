@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { ApiError, errorText } from '../api'
 import type { PublicQuote } from '../data/sales'
 import { formatNumber } from '../format'
+import { normalizeName } from '../useSubmit'
 import { m } from '../paraglide/messages'
 import { quoteSource } from './source'
 
@@ -146,11 +147,11 @@ function AcceptForm({
     try {
       await quoteSource.accept(token, {
         version: quote.version,
-        name: name.trim(),
-        designation: designation.trim(),
+        name: normalizeName(name),
+        designation: normalizeName(designation),
         code,
       })
-      onAccepted(name.trim())
+      onAccepted(normalizeName(name))
       close()
     } catch (cause) {
       refused(cause)
@@ -218,7 +219,13 @@ function AcceptForm({
                 m.quote_code_not_sent()
               )}
             </p>
-            <Label htmlFor={`${id}-code`}>{m.quote_code()}</Label>
+            <Label id={`${id}-code-label`} htmlFor={`${id}-code`}>
+              {m.quote_code()}
+            </Label>
+            {/* The OTP field ignores aria-label on its first input, so digit 1 is named through a hidden span. */}
+            <span id={`${id}-digit-1`} className="sr-only">
+              {m.digit_of({ digit: formatNumber(1) })}
+            </span>
             <OTPField
               id={`${id}-code`}
               className="gap-1.5"
@@ -237,7 +244,8 @@ function AcceptForm({
                   <OTPFieldInput
                     aria-invalid={codeError ? true : undefined}
                     aria-describedby={codeError ? `${id}-error` : `${id}-sent`}
-                    aria-label={m.digit_of({ digit: String(index + 1) })}
+                    aria-label={index ? m.digit_of({ digit: formatNumber(index + 1) }) : undefined}
+                    aria-labelledby={index ? undefined : `${id}-code-label ${id}-digit-1`}
                   />
                 </span>
               ))}

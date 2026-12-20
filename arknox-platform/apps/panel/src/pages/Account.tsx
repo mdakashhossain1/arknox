@@ -23,7 +23,7 @@ import { m } from '../paraglide/messages'
 import { NameField } from '../shell/NameField'
 import { Page, Section } from '../shell/Page'
 import { usePanel } from '../shell/panel'
-import { useSubmit } from '../useSubmit'
+import { normalizeName, useSubmit } from '../useSubmit'
 import { Saved } from './Saved'
 
 export function Account() {
@@ -103,7 +103,7 @@ function Profile() {
         <FieldDescription>{m.email_fixed()}</FieldDescription>
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || name.trim() === user.name}>
+        <Button type="submit" disabled={busy || normalizeName(name) === user.name}>
           {busy && <Spinner aria-hidden="true" />}
           {m.save()}
         </Button>

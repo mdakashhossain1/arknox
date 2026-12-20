@@ -17,11 +17,10 @@ import { Balances } from './Balances'
 import { Due } from './Due'
 import { History } from './History'
 import { RateHolds } from './RateHolds'
+import { billingTabs as tabs } from './tabs'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
 
-// Bank transfer has no server side yet, so its settings tab stays hidden.
-const tabs = ['due', 'approvals', 'balances', 'history'] as const
 const tabLabel = { due: m.billing_due, approvals: m.billing_approvals, balances: m.billing_balances, history: m.billing_history }
 
 export function Billing() {

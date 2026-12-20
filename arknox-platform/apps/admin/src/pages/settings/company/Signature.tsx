@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { CardPanel } from '@/components/ui/card'
@@ -11,40 +11,55 @@ import { Section } from '../../../components/Section'
 import { TextField } from '../../../components/TextField'
 import { api, type Company, type Signature } from '../../../data'
 import { fileRules } from '../../../files'
+import { billingTabShown } from '../../billing/tabs'
 import { m } from '../../../paraglide/messages'
 import { useCodeSave } from '../../../useCodeSave'
 import { useDraft } from '../../../useDraft'
 
 export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => void }) {
   const [ask, codeDialog] = useCodeSave()
+  const parts = [
+    bank.bankName && <bdi className="font-semibold">{bank.bankName}</bdi>,
+    bank.accountEnding && m.company_account_ending({ digits: `\u2066${bank.accountEnding}\u2069` }),
+    bank.code && <bdi dir="ltr">{bank.code}</bdi>,
+  ].filter(Boolean)
 
   return (
     <Section title={m.company_bank()} description={m.company_bank_description()}>
       <CardPanel className="flex flex-col gap-4 text-sm">
-        <p>
-          <bdi className="font-semibold">{bank.bankName}</bdi>
-          {', '}
-          {m.company_account_ending({ digits: `⁦${bank.accountEnding}⁩` })}
-          {', '}
-          <bdi dir="ltr">{bank.code}</bdi>
-        </p>
-        <Field name="bank">
-          <FieldLabel>
-            <Switch
-              checked={bank.show}
-              onCheckedChange={(show) =>
-                void ask(async (code) => {
-                  await api.saveBankOnDocuments(show, code)
-                  reload()
-                })
-              }
-            />
-            {m.company_show_on_documents()}
-          </FieldLabel>
-        </Field>
-        <Button variant="link" className="self-start" render={<Link to="/billing?tab=bank" />}>
-          {m.company_edit_bank()}
-        </Button>
+        {parts.length ? (
+          <p>
+            {parts.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && ', '}
+                {part}
+              </Fragment>
+            ))}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">{m.company_no_bank()}</p>
+        )}
+        {parts.length > 0 && (
+          <Field name="bank">
+            <FieldLabel>
+              <Switch
+                checked={bank.show}
+                onCheckedChange={(show) =>
+                  void ask(async (code) => {
+                    await api.saveBankOnDocuments(show, code)
+                    reload()
+                  })
+                }
+              />
+              {m.company_show_on_documents()}
+            </FieldLabel>
+          </Field>
+        )}
+        {billingTabShown('bank') && (
+          <Button variant="link" className="self-start" render={<Link to="/billing?tab=bank" />}>
+            {m.company_edit_bank()}
+          </Button>
+        )}
         {codeDialog}
       </CardPanel>
     </Section>

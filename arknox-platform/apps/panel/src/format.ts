@@ -13,13 +13,22 @@ export function initial(name: string) {
 export const currencyDigits = (currency: string) =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
 
+/**
+ * Wraps text in Unicode first-strong isolates, the plain-text form of `<bdi>`: an amount or a
+ * rate printed inside a sentence keeps its own order in right-to-left languages.
+ */
+export const isolate = (text: string) => `\u2068${text}\u2069`
+
+/** Money is always isolated, so it reads the same alone or inside a message, in any direction. */
 export const formatMoney = (minor: number, currency: string, signDisplay: 'auto' | 'always' = 'auto') =>
-  new Intl.NumberFormat(getLocale(), {
-    style: 'currency',
-    currency,
-    signDisplay,
-    trailingZeroDisplay: 'stripIfInteger',
-  }).format(minor / 10 ** currencyDigits(currency))
+  isolate(
+    new Intl.NumberFormat(getLocale(), {
+      style: 'currency',
+      currency,
+      signDisplay,
+      trailingZeroDisplay: 'stripIfInteger',
+    }).format(minor / 10 ** currencyDigits(currency)),
+  )
 
 export const formatDay = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: value.length === 10 ? 'UTC' : undefined }).format(

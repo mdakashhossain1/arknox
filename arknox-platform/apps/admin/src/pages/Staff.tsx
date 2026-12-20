@@ -89,7 +89,13 @@ function choicesFor(person: Person, lastOwner: boolean, self: boolean): Choice[]
   ]
 }
 
+// Only roles that may manage staff load the list: for the others the API answers not found.
 export function Staff() {
+  const me = useStaff()
+  return can(me.role, 'manage_staff') ? <StaffPage /> : <Navigate to="/" replace />
+}
+
+function StaffPage() {
   usePageTitle(m.nav_staff())
   const me = useStaff()
   const { pid } = useParams()
@@ -99,8 +105,6 @@ export function Staff() {
   const [action, setAction] = useState<Action>()
   const [inviting, setInviting] = useState(params.has('invite'))
   if (params.has('invite') && !inviting) setInviting(true)
-
-  if (!can(me.role, 'manage_staff')) return <Navigate to="/" replace />
 
   const owners = data?.filter((person) => person.role === 'owner' && person.status === 'active').length ?? 0
   const isLastOwner = (person: Person) => person.role === 'owner' && person.status === 'active' && owners < 2

@@ -205,3 +205,13 @@ test('money paid from the balance is not shown as waiting for approval', async (
   expect(screen.queryByText(m.payment_waiting_part({ amount: formatMoney(500_000, 'INR') }))).toBeNull()
   expect(screen.queryByText(m.payment_paid_so_far({ amount: formatMoney(500_000, 'INR') }))).toBeNull()
 })
+
+test('an empty balance never shows a number without a currency', async () => {
+  const empty = { ...sampleWallet(), balances: [], entries: [] }
+  open(path, 'owner', { wallet: empty })
+  const label = await screen.findByText(m.balance_available())
+  const list = label.closest('dl')!
+  const amount = within(list).getAllByRole('definition')[0]
+  expect(amount.textContent).not.toBe('0')
+  expect([formatMoney(0, 'INR'), m.balance_none()]).toContain(amount.textContent)
+})

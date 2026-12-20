@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useForecast } from '../balance/useForecast'
-import { formatDay, formatMoney, formatNumber, formatPercent } from '../format'
+import { formatDay, formatMoney, formatNumber, formatPercent, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import { isOverdue, taxOn, totals } from '../projects/totals'
@@ -184,7 +184,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
       credited: money(item.amount),
     })
     if (!exchangeRate) return amounts
-    const rate = m.payment_rate({ from: project.currency, rate: formatNumber(exchangeRate), to: charged.currency })
+    const rate = isolate(m.payment_rate({ from: project.currency, rate: formatNumber(exchangeRate), to: charged.currency }))
     return `${amounts} · ${rate}`
   }
 
