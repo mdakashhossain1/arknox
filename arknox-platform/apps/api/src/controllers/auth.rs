@@ -56,6 +56,20 @@ fn check_password(password: &str) -> Result<()> {
     }
 }
 
+/// The same strength rule staff passwords follow: long enough and not easy to guess from
+/// common passwords, the person's name or address.
+async fn check_strength(password: &str, name: &str, email: &str) -> Result<()> {
+    check_password(password)?;
+    if crate::models::staff::is_weak_password(password, name, email).await? {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "weak_password",
+            "this password is too easy to guess",
+        ));
+    }
+    Ok(())
+}
+
 fn check_name(name: &str) -> Result<String> {
     clean_name(name).map_or_else(
         || bad_request("name must be 2 to 100 characters without < or >"),
@@ -71,6 +85,7 @@ async fn register(
     check_password(&params.password)?;
     params.email = normalize_email(&params.email);
     params.name = check_name(&params.name)?;
+    check_strength(&params.password, &params.name, &params.email).await?;
 
     let user = match users::Model::create_with_password(&ctx.db, &params).await {
         Ok(user) => user,
@@ -173,7 +188,8 @@ async fn reset(
     ClientAddress(ip): ClientAddress,
     Json(params): Json<ResetParams>,
 ) -> Result<Response> {
-    check_password(&params.password)?;
+    // The person is known only from the token, so common passwords are what is checked here.
+    check_strength(&params.password, "", "").await?;
     let Some(user) = users::Model::reset_password_with_token(
         &ctx.db,
         &params.token,
@@ -282,7 +298,7 @@ async fn change_password(
             ));
         }
     }
-    check_password(&params.password)?;
+    check_strength(&params.password, &user.name, &user.email).await?;
     let pid = user.pid.to_string();
     let user_id = user.id;
     user.into_active_model()

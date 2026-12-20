@@ -93,6 +93,48 @@ async fn short_passwords_are_refused() {
 
 #[tokio::test]
 #[serial]
+async fn easy_passwords_are_refused_like_staff_ones() {
+    request::<App, _, _>(|request, ctx| async move {
+        for password in ["password123", "Test User 2026", "person@example.org"] {
+            let response = request
+                .post("/api/v1/auth/register")
+                .expect_failure()
+                .json(&json!({ "name": "Test User", "email": EMAIL, "password": password }))
+                .await;
+            response.assert_status_bad_request();
+            assert_eq!(
+                response.json::<Value>()["error"],
+                "weak_password",
+                "{password}"
+            );
+        }
+        assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_err());
+        request
+            .post("/api/v1/auth/reset")
+            .expect_failure()
+            .json(&json!({ "token": "unknown", "password": "password123" }))
+            .await
+            .assert_status_bad_request();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn mail_subjects_have_no_line_break() {
+    for subject in [
+        include_str!("../../src/mailers/auth/welcome/subject.t"),
+        include_str!("../../src/mailers/auth/forgot/subject.t"),
+        include_str!("../../src/mailers/email/test/subject.t"),
+        include_str!("../../src/mailers/staff/code_locked/subject.t"),
+        include_str!("../../src/mailers/staff/link/subject.t"),
+    ] {
+        assert!(!subject.contains('\n'), "{subject:?}");
+    }
+}
+
+#[tokio::test]
+#[serial]
 async fn logout_ends_the_session_on_the_server() {
     request::<App, _, _>(|mut request, ctx| async move {
         sign_in(&mut request, &ctx, EMAIL).await;

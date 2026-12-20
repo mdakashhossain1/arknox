@@ -24,6 +24,7 @@ export function errorText(cause: unknown) {
 function errorMessage(path: string, status: number, code?: string) {
   if (code === 'too_many_attempts') return m.error_try_later()
   if (code === 'organization_suspended') return m.error_suspended()
+  if (code === 'weak_password') return m.error_weak_password()
   if (status === 400 || status === 422) {
     if (path === '/auth/register') return m.error_register()
     if (path === '/auth/reset' || path === '/auth/password') return m.error_password()

@@ -30,6 +30,7 @@
   "error_generic": "Something went wrong. Please try again.",
   "error_register": "Use a name of 2 to 100 characters without < or >, and a password of 10 to 128 characters.",
   "error_password": "Use a password of 10 to 128 characters.",
+  "error_weak_password": "That password is too easy to guess. Use a longer phrase that is not your name or email.",
   "loading": "Loading",
   "retry": "Try again",
   "auth_forgot_link": "Forgot password?",
