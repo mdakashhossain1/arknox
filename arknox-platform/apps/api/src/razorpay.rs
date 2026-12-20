@@ -26,6 +26,14 @@ const MOST_ID_LENGTH: usize = 64;
 /// may come for the same payment.
 const CAPTURED_EVENTS: &[&str] = &["payment.captured", "order.paid"];
 
+/// Events that take back money a captured payment brought in: a refund made in Razorpay's
+/// dashboard, or a chargeback the bank opened or decided against us.
+const REVERSAL_EVENTS: &[&str] = &[
+    "refund.processed",
+    "payment.dispute.created",
+    "payment.dispute.lost",
+];
+
 /// `gateway_unavailable` (503): Razorpay could not be reached or refused the order. The
 /// details go to the log, never to the client.
 #[must_use]
@@ -150,6 +158,64 @@ struct Event {
 #[derive(Deserialize)]
 struct Payload {
     payment: Option<Wrapped>,
+    refund: Option<WrappedTakeBack>,
+    dispute: Option<WrappedTakeBack>,
+}
+
+#[derive(Deserialize)]
+struct WrappedTakeBack {
+    entity: TakeBack,
+}
+
+/// A refund or a dispute: both name the payment and the money they concern.
+#[derive(Deserialize)]
+struct TakeBack {
+    id: String,
+    payment_id: String,
+    amount: i64,
+    currency: String,
+}
+
+/// Money a refund or a dispute takes back from a payment. Nothing is debited for it: staff
+/// see it in the audit log and decide.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reversal {
+    /// The event's name, such as `refund.processed`.
+    pub event: String,
+    /// The refund's or dispute's own id.
+    pub id: String,
+    pub payment: String,
+    pub amount: i64,
+    pub currency: String,
+}
+
+/// The refund or dispute a webhook reports, or `None` for any other event or body.
+#[must_use]
+pub fn reversal(body: &[u8]) -> Option<Reversal> {
+    let event: Event = serde_json::from_slice(body).ok()?;
+    if !REVERSAL_EVENTS.contains(&event.event.as_str()) {
+        return None;
+    }
+    let (entity, prefix) = if event.event.starts_with("refund.") {
+        (event.payload.refund?.entity, "rfnd_")
+    } else {
+        (event.payload.dispute?.entity, "disp_")
+    };
+    let valid = is_id(&entity.id, prefix)
+        && is_id(&entity.payment_id, "pay_")
+        && entity.amount > 0
+        && entity.currency.len() == 3
+        && entity
+            .currency
+            .bytes()
+            .all(|byte| byte.is_ascii_uppercase());
+    valid.then_some(Reversal {
+        event: event.event,
+        id: entity.id,
+        payment: entity.payment_id,
+        amount: entity.amount,
+        currency: entity.currency,
+    })
 }
 
 #[derive(Deserialize)]
@@ -258,6 +324,36 @@ mod tests {
             "id": "pay_Test123", "amount": 50000, "currency": "INR", "status": "captured",
             "order_id": null } } } });
         assert_eq!(captured(no_order.to_string().as_bytes()), None);
+    }
+
+    #[test]
+    fn refunds_and_disputes_are_read_and_nothing_else() {
+        let refund = json!({ "event": "refund.processed", "payload": {
+            "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
+                "amount": 20000, "currency": "INR" } } } });
+        assert_eq!(
+            reversal(refund.to_string().as_bytes()),
+            Some(Reversal {
+                event: "refund.processed".to_owned(),
+                id: "rfnd_Abc1".to_owned(),
+                payment: "pay_Test123".to_owned(),
+                amount: 20000,
+                currency: "INR".to_owned(),
+            })
+        );
+        let dispute = json!({ "event": "payment.dispute.lost", "payload": {
+            "dispute": { "entity": { "id": "disp_Xyz9", "payment_id": "pay_Test123",
+                "amount": 50000, "currency": "INR" } } } });
+        assert!(reversal(dispute.to_string().as_bytes()).is_some());
+        let created = json!({ "event": "refund.created", "payload": {
+            "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
+                "amount": 20000, "currency": "INR" } } } });
+        assert_eq!(reversal(created.to_string().as_bytes()), None);
+        let odd = json!({ "event": "refund.processed", "payload": {
+            "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay/../x",
+                "amount": 20000, "currency": "INR" } } } });
+        assert_eq!(reversal(odd.to_string().as_bytes()), None);
+        assert_eq!(reversal(&event("payment.captured", "captured")), None);
     }
 
     #[test]

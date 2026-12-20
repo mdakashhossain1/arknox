@@ -59,6 +59,11 @@ route answers 404 and the panel offers no Razorpay.
   `(gateway, gateway_payment)` on the order.
 - A second, different payment on an already paid order is not credited; it is logged and
   audited as `gateway_payment_uncredited` too.
+- Refunds and chargebacks (decided by the user, 2026-12-20): `refund.processed`,
+  `payment.dispute.created` and `payment.dispute.lost` for one of our payments take nothing
+  from the balance. They add one `gateway_payment_reversed` audit row (actor: the system) per
+  event and refund or dispute id, with the amount and currency, naming the payment and order,
+  so staff decide whether to adjust the balance. For a payment we do not know, only a log line.
 - Audit `balance_deposited` (new, actor: the system) with amount, currency and the balance
   before and after; target `razorpay <payment id>`.
 - The credit is committed on its own; auto-pay then runs in a second transaction. If auto-pay

@@ -265,6 +265,24 @@ async fn a_signed_webhook_credits_the_balance_once() {
             1
         );
 
+        // A refund made in Razorpay takes nothing from the balance by itself: staff see it once.
+        let refund = serde_json::json!({ "event": "refund.processed", "payload": { "refund": {
+            "entity": { "id": "rfnd_Fake1", "payment_id": "pay_Fake1", "amount": 20_000,
+                "currency": "INR" } } } })
+        .to_string();
+        assert_eq!(webhook(&server, &refund, &sign(&refund)).await, 200);
+        assert_eq!(webhook(&server, &refund, &sign(&refund)).await, 200);
+        let stranger = refund.replace("pay_Fake1", "pay_Unknown9");
+        assert_eq!(webhook(&server, &stranger, &sign(&stranger)).await, 200);
+        assert_eq!(webhook(&server, &refund, "").await, 400);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        assert_eq!(
+            number(&ctx, "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
+                AND amount = 20000 AND currency = 'INR' AND organization_id IS NOT NULL").await,
+            1
+        );
+
         let status = ok(client
             .get(&server, &org(&organization, &format!("balance/gateway-orders/{pid}")))
             .await);

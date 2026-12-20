@@ -11,7 +11,7 @@ use uuid::Uuid;
 use super::{conflict, post, with_balances, Actor, Posting};
 use crate::{
     models::{audit_logs, billing_profiles, gateway_orders},
-    razorpay::Captured,
+    razorpay::{Captured, Reversal},
 };
 
 pub const RAZORPAY: &str = "razorpay";
@@ -195,4 +195,43 @@ async fn uncredited(
     event.target = Some(target);
     audit_logs::Model::record_staff(txn, event).await?;
     Ok(())
+}
+
+/// Records a refund or dispute the gateway reports for one of our payments, once each.
+///
+/// Nothing is debited: staff decide what to do with the balance. Answers whether the
+/// payment was ours.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn flag_reversal(
+    txn: &DatabaseTransaction,
+    gateway: &str,
+    reversal: &Reversal,
+) -> Result<bool> {
+    let Some(order) = gateway_orders::Entity::find()
+        .filter(gateway_orders::Column::Gateway.eq(gateway))
+        .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
+        .one(txn)
+        .await?
+    else {
+        return Ok(false);
+    };
+    let target = format!(
+        "{gateway} {} {} of {} for order {}",
+        reversal.event, reversal.id, reversal.payment, order.gateway_order
+    );
+    let action = "gateway_payment_reversed";
+    if audit_logs::Model::exists(txn, action, &target).await? {
+        return Ok(true);
+    }
+    let mut event = Actor::default().event(action, Some(order.organization_id));
+    if crate::money::minor_digits(&reversal.currency).is_some() {
+        event.amount = Some(reversal.amount);
+        event.currency = Some(reversal.currency.clone());
+    }
+    event.target = Some(target);
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(true)
 }

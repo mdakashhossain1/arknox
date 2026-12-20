@@ -79,6 +79,7 @@ const STAFF_ACTIONS: &[&str] = &[
     "balance_deducted",
     "balance_deposited",
     "gateway_payment_uncredited",
+    "gateway_payment_reversed",
     "payment_reversed",
     "invite_accepted",
     "two_factor_enrolled",

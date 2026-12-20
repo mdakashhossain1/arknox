@@ -46,6 +46,18 @@ async fn razorpay_webhook(
             "invalid_signature",
         ));
     }
+    if let Some(reversal) = razorpay::reversal(&body) {
+        let txn = ctx.db.begin().await?;
+        let ours = deposits::flag_reversal(&txn, RAZORPAY, &reversal).await?;
+        txn.commit().await?;
+        if ours {
+            // The balance keeps the money; staff see the audit row and refund or adjust.
+            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay took back money from a credited payment");
+        } else {
+            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay refund or dispute for an unknown payment");
+        }
+        return format::json(json!({}));
+    }
     let Some(payment) = razorpay::captured(&body) else {
         return format::json(json!({}));
     };
