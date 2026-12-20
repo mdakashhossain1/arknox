@@ -43,7 +43,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-sidebar-foreground/55">{m.nav_group_manage()}</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sidebar-foreground/75">{m.nav_group_manage()}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {pages(staff.role).map((page) => (
@@ -63,13 +63,13 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel className="text-sidebar-foreground/55">{m.nav_group_planned()}</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-sidebar-foreground/75">{m.nav_group_planned()}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {planned.map((page) => (
                 <SidebarMenuItem key={page.label()}>
                   <SidebarMenuButton
-                    className="h-8 cursor-default gap-3 text-sidebar-foreground/50 aria-disabled:opacity-100 hover:bg-transparent hover:text-sidebar-foreground/50 active:bg-transparent active:text-sidebar-foreground/50"
+                    className="h-8 cursor-default gap-3 text-sidebar-foreground/70 aria-disabled:opacity-100 hover:bg-transparent hover:text-sidebar-foreground/70 active:bg-transparent active:text-sidebar-foreground/70"
                     tooltip={`${page.label()} · ${m.nav_group_planned()}`}
                     render={<span aria-disabled="true" />}
                   >
@@ -83,7 +83,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="group-data-[collapsible=icon]:hidden">
-        <p className="flex items-center gap-2 px-2 py-1 text-sidebar-foreground/60 text-xs">
+        <p className="flex items-center gap-2 px-2 py-1 text-sidebar-foreground/75 text-xs">
           <Icon icon={SecurityCheckIcon} className="size-4 shrink-0" />
           {m.staff_only_note()}
         </p>

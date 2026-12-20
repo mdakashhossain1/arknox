@@ -29,7 +29,7 @@ const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([co
       <ul class="absolute end-0 mt-2 grid w-40 rounded-lg border border-line bg-page p-2 shadow-lg">
         {languages.map((item) => (
           <li>
-            <a href={localePath(target, item.code)} hreflang={item.code} lang={item.code} aria-current={locale === item.code ? 'true' : undefined} class="block rounded-lg px-3 py-2 hover:bg-surface aria-[current=true]:text-accent">
+            <a href={localePath(target, item.code)} hreflang={item.code} lang={item.code} aria-current={locale === item.code ? 'true' : undefined} class:list={['block rounded-lg px-3 py-2 hover:bg-surface aria-[current=true]:text-accent', locale !== item.code && 'font-system']}>
               {item.name}
             </a>
           </li>

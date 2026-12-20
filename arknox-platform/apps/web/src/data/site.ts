@@ -20,7 +20,9 @@ export const site = {
   ],
 } as const;
 
-export const isolatedPhone = `\u2066${site.phone.replaceAll('-', '\u2011')}\u2069`;
+// A plain hyphen: a non-breaking hyphen (U+2011) is missing from the Latin font, so the browser
+// fell back to the Arabic font and downloaded it on every page.
+export const isolatedPhone = `\u2066${site.phone}\u2069`;
 
 export const nav = [
   { href: '/about', label: m.nav_about },

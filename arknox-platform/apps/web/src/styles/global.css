@@ -114,3 +114,9 @@
 @keyframes rise {
   from { opacity: 0; transform: translateY(1.5rem); }
 }
+
+/* Another language's name in the language menu is drawn in the system font, so a page does
+   not download a whole web font for one word it shows in another script. */
+.font-system {
+  font-family: system-ui, sans-serif;
+}
