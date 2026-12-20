@@ -799,7 +799,7 @@ pub async fn deliver_confirmation(ctx: &AppContext, pid: Uuid, to_company: bool)
         &[
             ("number", &number),
             ("version", &n.to_string()),
-            ("date", &on.to_string()),
+            ("date", &language(&version.language).mail_date(on)),
             ("name", &name),
         ],
     );

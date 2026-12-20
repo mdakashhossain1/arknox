@@ -20,6 +20,24 @@ impl Language {
         matches!(self, Self::Ar)
     }
 
+    /// A date as mail in this language writes it, such as "19 दिसंबर 2026".
+    #[must_use]
+    pub fn mail_date(self, day: chrono::NaiveDate) -> String {
+        use chrono::Datelike;
+        let labels = self.labels();
+        let month = usize::try_from(day.month0())
+            .ok()
+            .and_then(|index| labels.months.get(index))
+            .map_or_else(|| day.month().to_string(), Clone::clone);
+        // Placeholders are written as `{name}` in the label files.
+        let placeholder = |name: &str| format!("{{{name}}}");
+        labels
+            .mail_date
+            .replace(&placeholder("day"), &day.day().to_string())
+            .replace(&placeholder("month"), &month)
+            .replace(&placeholder("year"), &day.year().to_string())
+    }
+
     /// # Panics
     ///
     /// When a label file built into the binary is not valid; a test reads all of them.
@@ -82,6 +100,10 @@ pub struct Labels {
     /// `{name}` are filled in.
     pub mail_accepted_subject: String,
     pub mail_accepted: String,
+    /// A date in mail, with `{day}`, `{month}` and `{year}`.
+    pub mail_date: String,
+    /// The twelve month names, January first.
+    pub months: Vec<String>,
     pub stage: String,
     pub terms: String,
     pub bank: String,
@@ -102,6 +124,15 @@ mod tests {
         for language in Language::ALL {
             let labels = language.labels();
             assert!(!labels.quotation.is_empty() && !labels.language_preview.is_empty());
+            assert_eq!(labels.months.len(), 12);
         }
+    }
+
+    #[test]
+    fn mail_dates_follow_the_document_language() {
+        let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 19).unwrap();
+        assert_eq!(Language::En.mail_date(day), "19 December 2026");
+        assert_eq!(Language::Hi.mail_date(day), "19 दिसंबर 2026");
+        assert_eq!(Language::Ar.mail_date(day), "19 ديسمبر 2026");
     }
 }

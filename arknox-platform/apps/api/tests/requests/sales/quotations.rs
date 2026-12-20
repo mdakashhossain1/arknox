@@ -1016,6 +1016,9 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
         let outbox = arknox_api::email::test_outbox().await;
         assert_eq!(outbox.len(), before + 2);
         assert!(outbox[before].contains("To: meher16@example.org"));
+        // The date is written out in the document language, not as 2026-12-19.
+        let today = day(&ctx, 0).await;
+        assert!(!outbox[before].contains(&today), "{}", outbox[before]);
         assert!(outbox[before + 1].contains("To: hello@arknox.example.org"));
 
         let page = ok(visitor
