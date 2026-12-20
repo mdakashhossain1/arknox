@@ -4,12 +4,34 @@
 use loco_rs::prelude::*;
 use serde_json::{json, Value};
 
-use crate::{email::Purpose, settings::Settings};
+use crate::{email::Purpose, pdf::labels::Language, settings::Settings};
 
-static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
-static forgot: Dir<'_> = include_dir!("src/mailers/auth/forgot");
+static welcome_en: Dir<'_> = include_dir!("src/mailers/auth/welcome/en");
+static welcome_hi: Dir<'_> = include_dir!("src/mailers/auth/welcome/hi");
+static welcome_ar: Dir<'_> = include_dir!("src/mailers/auth/welcome/ar");
+static forgot_en: Dir<'_> = include_dir!("src/mailers/auth/forgot/en");
+static forgot_hi: Dir<'_> = include_dir!("src/mailers/auth/forgot/hi");
+static forgot_ar: Dir<'_> = include_dir!("src/mailers/auth/forgot/ar");
 
-/// Customer account mail. It is queued as a job (`NewJob::account_verify`,
+/// The welcome mail in the account's language.
+const fn welcome(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &welcome_en,
+        Language::Hi => &welcome_hi,
+        Language::Ar => &welcome_ar,
+    }
+}
+
+/// The password reset mail in the account's language.
+const fn forgot(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &forgot_en,
+        Language::Hi => &forgot_hi,
+        Language::Ar => &forgot_ar,
+    }
+}
+
+/// Customer account mail, written in the account's language. It is queued as a job (`NewJob::account_verify`,
 /// `NewJob::account_reset`); these functions send at once and are called by the job.
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
@@ -19,12 +41,17 @@ impl AuthMailer {
     /// # Errors
     ///
     /// When the mail cannot be sent.
-    pub async fn send_welcome(ctx: &AppContext, email: &str, token: &str) -> Result<()> {
+    pub async fn send_welcome(
+        ctx: &AppContext,
+        email: &str,
+        token: &str,
+        language: Language,
+    ) -> Result<()> {
         let locals = json!({
           "verifyToken": token,
           "panelUrl": Settings::load(&ctx.config)?.panel_url
         });
-        Self::send(ctx, &welcome, email, locals).await
+        Self::send(ctx, welcome(language), email, locals).await
     }
 
     /// Sends the password reset mail. `name` is shown only for a checked address.
@@ -37,13 +64,14 @@ impl AuthMailer {
         email: &str,
         name: Option<&str>,
         token: &str,
+        language: Language,
     ) -> Result<()> {
         let locals = json!({
           "name": name,
           "resetToken": token,
           "panelUrl": Settings::load(&ctx.config)?.panel_url
         });
-        Self::send(ctx, &forgot, email, locals).await
+        Self::send(ctx, forgot(language), email, locals).await
     }
 
     async fn send(ctx: &AppContext, template: &Dir<'_>, email: &str, locals: Value) -> Result<()> {

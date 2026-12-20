@@ -21,6 +21,7 @@ use crate::{
         audit_logs,
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
+    pdf::labels::Language,
     views::auth::CurrentResponse,
 };
 
@@ -40,6 +41,11 @@ pub struct ResetParams {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ProfileParams {
     pub name: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct LanguageParams {
+    pub language: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -269,6 +275,28 @@ async fn update_current(
     format::json(CurrentResponse::new(&user))
 }
 
+/// Sets the language the account's mail is written in; the panel sends it when the person
+/// picks a language.
+#[debug_handler]
+async fn update_language(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Json(params): Json<LanguageParams>,
+) -> Result<Response> {
+    let Some(language) = Language::from_code(&params.language) else {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_language",
+            "language must be en, hi or ar",
+        ));
+    };
+    let user = user
+        .into_active_model()
+        .set_language(&ctx.db, language)
+        .await?;
+    format::json(CurrentResponse::new(&user))
+}
+
 #[debug_handler]
 async fn change_password(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -335,6 +363,7 @@ pub fn routes() -> Routes {
         .prefix("/api/v1/auth")
         .add("/verify/{token}", get(verify))
         .add("/current", get(current).patch(update_current))
+        .add("/language", put(update_language))
         .add("/logout", post(logout))
         .add("/logout-all", post(logout_all))
 }

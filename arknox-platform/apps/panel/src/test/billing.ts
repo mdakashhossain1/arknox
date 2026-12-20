@@ -196,7 +196,7 @@ export function serve(role = 'owner', data: Partial<Data> = {}) {
     const path = url.replace(/^\/api\/v1/, '')
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     calls.push({ method, path, body })
-    if (path === '/auth/current') return reply({ pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true })
+    if (path === '/auth/current') return reply({ pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en' })
     if (path === '/organizations') return reply([{ pid: 'o1', name: 'Asha Studio', role }])
     if (path === '/organizations/o1/projects') return reply(state.projects)
     if (path === '/organizations/o1/notifications') return reply(state.notifications)

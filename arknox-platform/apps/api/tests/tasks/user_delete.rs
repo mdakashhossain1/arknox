@@ -15,6 +15,7 @@ async fn can_run_user_delete_by_pid() {
             email: "test@example.com".to_string(),
             password: "securepassword".to_string(),
             name: "Test User".to_string(),
+            language: None,
         },
     )
     .await

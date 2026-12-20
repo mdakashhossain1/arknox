@@ -31,6 +31,7 @@ impl Task for UserCreate {
             email: email.to_owned(),
             password: password.to_owned(),
             name: name.to_owned(),
+            language: None,
         };
 
         // Create user with password using the same logic as register controller

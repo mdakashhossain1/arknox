@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api, ApiError, errorText, type ApiKey, type Organization, type User } from '../api'
 import { m } from '../paraglide/messages'
+import { getLocale } from '../paraglide/runtime'
 import { Find } from './Find'
 import { NewOrganization } from './NewOrganization'
 import { LoadFailure } from './Page'
@@ -85,6 +86,14 @@ export function AppShell({ user, setUser, signOut }: Props) {
   const guardFind = useCallback((ask: (() => void) | null) => {
     leaveGuard.current = ask
   }, [])
+
+  // Account mail follows the language the person uses the panel in. A failed update is
+  // tried again on the next visit; nothing on screen depends on it.
+  useEffect(() => {
+    const language = getLocale()
+    if (user.language === language) return
+    void api<User>('/auth/language', 'PUT', { language }).then(setUser, () => {})
+  }, [user.language, setUser])
 
   useEffect(() => {
     if (user.email_verified) return

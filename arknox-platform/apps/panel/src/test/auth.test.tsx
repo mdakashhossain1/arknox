@@ -53,13 +53,16 @@ test('wrong credentials show an error and the password can be revealed', async (
 })
 
 test('registering ends on the neutral check-your-email state', async () => {
-  serve({ '/auth/register': 200 })
+  const fetch = serve({ '/auth/register': 200 })
   const user = open('/register')
   await user.type(await screen.findByLabelText(m.field_name()), 'Asha')
   await user.type(screen.getByLabelText(m.field_email()), 'a@example.com')
   await user.type(screen.getByLabelText(m.field_password()), 'long-enough-password')
   await user.click(screen.getByRole('button', { name: m.auth_register() }))
   expect(await screen.findByText(m.auth_registered())).toBeTruthy()
+  // The welcome mail is written in the language the person signed up in.
+  const sent = fetch.mock.calls.find(([url]) => String(url).endsWith('/auth/register'))
+  expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ name: 'Asha', email: 'a@example.com', language: 'en' })
 })
 
 test('a reset link without a token is reported as not valid', async () => {

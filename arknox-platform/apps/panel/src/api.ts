@@ -1,6 +1,6 @@
 import { m } from './paraglide/messages'
 
-export type User = { pid: string; name: string; email: string; email_verified: boolean }
+export type User = { pid: string; name: string; email: string; email_verified: boolean; language: string }
 export type Organization = { pid: string; name: string; role: 'owner' | 'admin' | 'member'; suspended?: boolean }
 export type ApiKey = { pid: string; name: string; prefix: string; last_used_at: string | null }
 export type IssuedKey = { key: string; details: ApiKey }

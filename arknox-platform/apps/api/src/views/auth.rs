@@ -8,6 +8,7 @@ pub struct CurrentResponse {
     pub name: String,
     pub email: String,
     pub email_verified: bool,
+    pub language: String,
 }
 
 impl CurrentResponse {
@@ -18,6 +19,7 @@ impl CurrentResponse {
             name: user.name.clone(),
             email: user.email.clone(),
             email_verified: user.email_verified_at.is_some(),
+            language: user.language.clone(),
         }
     }
 }

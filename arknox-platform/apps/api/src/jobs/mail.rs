@@ -79,7 +79,7 @@ pub(super) async fn account_verify(ctx: &AppContext, args: &Value) -> Result<()>
     let Some(token) = user.email_verification_token.as_deref() else {
         return Ok(());
     };
-    without_detail(AuthMailer::send_welcome(ctx, &user.email, token).await)
+    without_detail(AuthMailer::send_welcome(ctx, &user.email, token, user.mail_language()).await)
 }
 
 pub(super) async fn account_reset(ctx: &AppContext, args: &Value) -> Result<()> {
@@ -90,7 +90,9 @@ pub(super) async fn account_reset(ctx: &AppContext, args: &Value) -> Result<()> 
         return Ok(());
     };
     let name = user.email_verified_at.map(|_| user.name.as_str());
-    without_detail(AuthMailer::send_reset(ctx, &user.email, name, token).await)
+    without_detail(
+        AuthMailer::send_reset(ctx, &user.email, name, token, user.mail_language()).await,
+    )
 }
 
 /// Issues the link only when the mail is written: a waiting job holds no secret.

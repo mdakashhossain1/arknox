@@ -15,6 +15,26 @@ pub enum Language {
 impl Language {
     pub const ALL: [Self; 3] = [Self::En, Self::Hi, Self::Ar];
 
+    /// The language with this code (`en`, `hi` or `ar`), if it is one Arknox writes in.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "en" => Some(Self::En),
+            "hi" => Some(Self::Hi),
+            "ar" => Some(Self::Ar),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Hi => "hi",
+            Self::Ar => "ar",
+        }
+    }
+
     #[must_use]
     pub const fn rtl(self) -> bool {
         matches!(self, Self::Ar)

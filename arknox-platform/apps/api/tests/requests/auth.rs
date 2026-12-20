@@ -123,8 +123,12 @@ async fn easy_passwords_are_refused_like_staff_ones() {
 #[serial]
 async fn mail_subjects_have_no_line_break() {
     for subject in [
-        include_str!("../../src/mailers/auth/welcome/subject.t"),
-        include_str!("../../src/mailers/auth/forgot/subject.t"),
+        include_str!("../../src/mailers/auth/welcome/en/subject.t"),
+        include_str!("../../src/mailers/auth/welcome/hi/subject.t"),
+        include_str!("../../src/mailers/auth/welcome/ar/subject.t"),
+        include_str!("../../src/mailers/auth/forgot/en/subject.t"),
+        include_str!("../../src/mailers/auth/forgot/hi/subject.t"),
+        include_str!("../../src/mailers/auth/forgot/ar/subject.t"),
         include_str!("../../src/mailers/email/test/subject.t"),
         include_str!("../../src/mailers/staff/code_locked/subject.t"),
         include_str!("../../src/mailers/staff/link/subject.t"),
@@ -567,6 +571,57 @@ fn mails(ctx: &AppContext) -> Vec<String> {
         .collect()
 }
 
+/// The last mail sent, with its quoted-printable and base64 parts decoded, so text in any
+/// language can be read.
+fn last_mail_text(ctx: &AppContext) -> String {
+    let raw = ctx
+        .mailer
+        .as_ref()
+        .unwrap()
+        .deliveries()
+        .messages
+        .last()
+        .unwrap()
+        .replace("=\r\n", "");
+    let mut bytes = Vec::new();
+    let source = raw.as_bytes();
+    let mut index = 0;
+    while index < source.len() {
+        let hex = source
+            .get(index + 1..index + 3)
+            .and_then(|pair| std::str::from_utf8(pair).ok())
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match (source[index], hex) {
+            (b'=', Some(byte)) => {
+                bytes.push(byte);
+                index += 3;
+            }
+            (byte, _) => {
+                bytes.push(byte);
+                index += 1;
+            }
+        }
+    }
+    let mut text = String::from_utf8_lossy(&bytes).into_owned();
+    let mut run = String::new();
+    for line in raw.lines().chain(std::iter::once("")) {
+        let line = line.trim();
+        if line.len() >= 16
+            && line
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+        {
+            run.push_str(line);
+        } else if !run.is_empty() {
+            if let Ok(decoded) = STANDARD.decode(&run) {
+                text.push_str(&String::from_utf8_lossy(&decoded));
+            }
+            run.clear();
+        }
+    }
+    text
+}
+
 async fn user_by_email(ctx: &AppContext) -> users::Model {
     users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap()
 }
@@ -864,6 +919,7 @@ async fn registering_a_taken_email_still_hashes_the_password() {
             email: EMAIL.to_owned(),
             password: PASSWORD.to_owned(),
             name: "Test User".to_owned(),
+            language: None,
         };
         let started = Instant::now();
         assert!(users::Model::create_with_password(&ctx.db, &params)
@@ -923,6 +979,87 @@ async fn customer_audit_rows_record_the_client_address() {
         assert!(logins
             .iter()
             .all(|row| row.ip.as_deref() == Some("203.0.113.7")));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn account_mail_is_written_in_the_language_the_person_chose() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        request.save_cookies();
+        // Signing up from the Hindi panel: the welcome mail is in Hindi.
+        request
+            .post("/api/v1/auth/register")
+            .json(&json!({ "name": "Test User", "email": EMAIL, "password": PASSWORD, "language": "hi" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(user_by_email(&ctx).await.language, "hi");
+        let welcome = last_mail_text(&ctx);
+        assert!(welcome.contains("Arknox में आपका स्वागत है"), "{welcome}");
+        assert!(welcome.contains(r#"<html lang="hi""#), "{welcome}");
+
+        // Picking Arabic in the panel later: the reset mail is in Arabic, right to left.
+        request
+            .post("/api/v1/auth/login")
+            .json(&json!({ "email": EMAIL, "password": PASSWORD }))
+            .await
+            .assert_status_ok();
+        let current = request
+            .put("/api/v1/auth/language")
+            .json(&json!({ "language": "ar" }))
+            .await;
+        current.assert_status_ok();
+        assert_eq!(current.json::<Value>()["language"], "ar");
+        assert_eq!(
+            request.get("/api/v1/auth/current").await.json::<Value>()["language"],
+            "ar"
+        );
+        requested_reset_token(&request, &ctx).await;
+        let reset = last_mail_text(&ctx);
+        assert!(reset.contains("أعد تعيين كلمة مرور Arknox"), "{reset}");
+        assert!(reset.contains(r#"<html lang="ar" dir="rtl""#), "{reset}");
+
+        // Only the languages Arknox writes in are taken.
+        let refused = request
+            .put("/api/v1/auth/language")
+            .json(&json!({ "language": "fr" }))
+            .expect_failure()
+            .await;
+        refused.assert_status_bad_request();
+        assert_eq!(refused.json::<Value>()["error"], "invalid_language");
+        assert_eq!(user_by_email(&ctx).await.language, "ar");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn signing_up_without_a_known_language_writes_mail_in_english() {
+    request::<App, _, _>(|request, ctx| async move {
+        request
+            .post("/api/v1/auth/register")
+            .json(&json!({ "name": "Test User", "email": EMAIL, "password": PASSWORD, "language": "fr" }))
+            .await
+            .assert_status_ok();
+        assert_eq!(user_by_email(&ctx).await.language, "en");
+        let welcome = last_mail_text(&ctx);
+        assert!(welcome.contains("Welcome to Arknox."), "{welcome}");
+        assert!(welcome.contains(r#"<html lang="en""#), "{welcome}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn only_a_signed_in_person_can_set_a_language() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let response = request
+            .put("/api/v1/auth/language")
+            .json(&json!({ "language": "hi" }))
+            .expect_failure()
+            .await;
+        assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
     })
     .await;
 }

@@ -9,7 +9,7 @@ import hi from '../../messages/hi.json'
 import App from '../App'
 import { m } from '../paraglide/messages'
 
-const asha: User = { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true }
+const asha: User = { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en' }
 const studio: Organization = { pid: 'o1', name: 'Asha Studio', role: 'owner' }
 const other: Organization = { pid: 'o2', name: 'Other Co', role: 'member' }
 const siteKey: ApiKey = { pid: 'k1', name: 'Website', prefix: 'ak_7f2c', last_used_at: null }
@@ -411,4 +411,19 @@ test('a suspended workspace says so and cannot make new keys', async () => {
   const create = screen.getByRole('button', { name: m.keys_create() })
   expect((create as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByText(m.suspended_create_hint())).toBeTruthy()
+})
+
+test('account mail follows the language the panel is used in', async () => {
+  const fetch = serve({ 'GET /auth/current': () => [200, { ...asha, language: 'hi' }], 'PUT /auth/language': () => [200, asha] })
+  open('/')
+  await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith('/auth/language') && init?.method === 'PUT')).toBe(true))
+  const sent = fetch.mock.calls.find(([url]) => String(url).endsWith('/auth/language'))
+  expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ language: 'en' })
+})
+
+test('no language update is sent when it already matches', async () => {
+  const fetch = serve()
+  open('/')
+  expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+  expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/auth/language'))).toBe(false)
 })

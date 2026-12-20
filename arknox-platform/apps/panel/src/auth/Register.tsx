@@ -5,6 +5,7 @@ import { Form } from '@/components/ui/form'
 import { api } from '../api'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
+import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
 import { EmailField, PasswordField, TextInput } from './fields'
 import { AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
@@ -12,7 +13,8 @@ import { AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
 export function Register() {
   const [done, setDone] = useState(false)
   const { busy, error, onSubmit } = useSubmit(async (fields) => {
-    await api('/auth/register', 'POST', fields)
+    // Account mail is written in the language the person signs up in.
+    await api('/auth/register', 'POST', { ...fields, language: getLocale() })
     setDone(true)
   })
 

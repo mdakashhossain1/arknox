@@ -1,3 +1,4 @@
+use crate::pdf::labels::Language;
 use async_trait::async_trait;
 use chrono::{offset::Local, Duration, Utc};
 use loco_rs::{auth::session::SessionUser, hash, prelude::*};
@@ -34,6 +35,10 @@ pub struct RegisterParams {
     pub email: String,
     pub password: String,
     pub name: String,
+    /// The panel's language when the person signed up; account mail is written in it. Any
+    /// other value, or none, means English.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Validate, Deserialize)]
@@ -322,6 +327,15 @@ impl Model {
             email: ActiveValue::set(params.email.clone()),
             password: ActiveValue::set(password_hash),
             name: ActiveValue::set(params.name.clone()),
+            language: ActiveValue::set(
+                params
+                    .language
+                    .as_deref()
+                    .and_then(Language::from_code)
+                    .unwrap_or(Language::En)
+                    .code()
+                    .to_owned(),
+            ),
             ..Default::default()
         }
         .insert(&txn)
@@ -332,6 +346,14 @@ impl Model {
         txn.commit().await?;
 
         Ok(user)
+    }
+}
+
+impl Model {
+    /// The language the account's mail is written in.
+    #[must_use]
+    pub fn mail_language(&self) -> Language {
+        Language::from_code(&self.language).unwrap_or(Language::En)
     }
 }
 
@@ -380,6 +402,20 @@ impl ActiveModel {
     /// When the name fails validation or the row cannot be written.
     pub async fn rename(mut self, db: &DatabaseConnection, name: String) -> ModelResult<Model> {
         self.name = ActiveValue::Set(name);
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// Sets the language the account's mail is written in.
+    ///
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn set_language(
+        mut self,
+        db: &DatabaseConnection,
+        language: Language,
+    ) -> ModelResult<Model> {
+        self.language = ActiveValue::Set(language.code().to_owned());
         self.update(db).await.map_err(ModelError::from)
     }
 

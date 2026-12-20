@@ -102,3 +102,17 @@ Receiving mail (automatic replies, reading job or project enquiries) and finding
 separate modules. The connection list leaves room for incoming-mail settings. Unrequested
 mail to people who did not opt in is restricted by law in many countries, so outreach needs
 its own rules before it is built.
+
+## Language of client account mail (decided 20 Dec 2026)
+
+The owner decided that client account mail (the welcome mail with the email check link, and the
+password reset mail) is written in the client's language.
+
+- `users.language` holds `en`, `hi` or `ar` (default `en`, which older accounts get).
+- Sign up sends the panel's language; any other value, or none, is stored as English.
+- `PUT /api/v1/auth/language {language}` (signed in) sets it; `invalid_language` for any other
+  value. The panel sends it whenever the language it is used in differs from the stored one, so
+  the mail follows the last language the person used.
+- `GET /api/v1/auth/current` returns `language`.
+- Templates are in `src/mailers/auth/{welcome,forgot}/{en,hi,ar}`; the Arabic ones are right to
+  left. Staff mail (invite link, 2FA lock) stays English.
