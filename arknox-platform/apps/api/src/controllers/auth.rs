@@ -82,7 +82,6 @@ async fn register(
     State(ctx): State<AppContext>,
     Json(mut params): Json<RegisterParams>,
 ) -> Result<Response> {
-    check_password(&params.password)?;
     params.email = normalize_email(&params.email);
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;

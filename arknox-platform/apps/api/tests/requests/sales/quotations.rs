@@ -869,11 +869,12 @@ async fn ask_code(
         .await
 }
 
-fn accepting(token: &str, version: i32, code: &str) -> Value {
+fn accepting(token: &str, version: i32, code: &str, ticket: &str) -> Value {
     json!({
         "token": token,
         "version": version,
         "code": code,
+        "ticket": ticket,
         "name": "Meher Das",
         "designation": "Principal",
         "agreed": true,
@@ -948,26 +949,26 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, "123456"),
+                accepting(&token, 1, "123456", ""),
             )
             .await
             .refused(400, "invalid_code");
 
         let asked = ok(ask_code(&server, &token).await);
         assert_eq!(asked["email"], json!("m***@example.org"));
+        let ticket = asked["ticket"].as_str().unwrap().to_owned();
+        assert_eq!(ticket.len(), 43);
         let code = mailed_code().await;
         assert_eq!(code.len(), 6);
-        // Asking again while that code is untried keeps it and mails nothing.
-        let mailed_before = arknox_api::email::test_outbox().await.len();
-        let again = ok(ask_code(&server, &token).await);
-        assert_eq!(again["email"], json!("m***@example.org"));
-        assert_eq!(arknox_api::email::test_outbox().await.len(), mailed_before);
+        ask_code(&server, &token)
+            .await
+            .refused(429, "too_many_attempts");
 
         visitor
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 2, &code),
+                accepting(&token, 2, &code, &ticket),
             )
             .await
             .refused(409, "version_changed");
@@ -976,12 +977,21 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, wrong),
+                accepting(&token, 1, wrong, &ticket),
+            )
+            .await
+            .refused(400, "invalid_code");
+        // The right code without this browser's ticket counts for nothing.
+        Browser::default()
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &code, "another-ticket"),
             )
             .await
             .refused(400, "invalid_code");
         for name in ["<b>", "Meher \u{202e}saD"] {
-            let mut unnamed = accepting(&token, 1, &code);
+            let mut unnamed = accepting(&token, 1, &code, &ticket);
             unnamed["name"] = json!(name);
             visitor
                 .post(&server, &format!("{LINK}/accept"), unnamed)
@@ -994,7 +1004,7 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, &code),
+                accepting(&token, 1, &code, &ticket),
             )
             .await);
         assert_eq!(count(&ctx, "projects").await, 1);
@@ -1030,7 +1040,7 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, &code),
+                accepting(&token, 1, &code, &ticket),
             )
             .await
             .refused(409, "already_accepted");
@@ -1048,7 +1058,10 @@ async fn codes_allow_five_tries_and_links_end() {
     request::<App, _, _>(|server, ctx| async move {
         let mut owner = owner(&server, &ctx).await;
         let (pid, token) = mailed(&server, &ctx, &mut owner, "19").await;
-        ok(ask_code(&server, &token).await);
+        let first_ticket = ok(ask_code(&server, &token).await)["ticket"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         let first = mailed_code().await;
         // Sending again ends the code mailed before.
         let until = day(&ctx, 30).await;
@@ -1064,7 +1077,7 @@ async fn codes_allow_five_tries_and_links_end() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, &first),
+                accepting(&token, 1, &first, &first_ticket),
             )
             .await
             .refused(400, "invalid_code");
@@ -1073,14 +1086,17 @@ async fn codes_allow_five_tries_and_links_end() {
             "UPDATE quotation_codes SET created_at = created_at - interval '2 minutes'",
         )
         .await;
-        ok(ask_code(&server, &token).await);
+        let ticket = ok(ask_code(&server, &token).await)["ticket"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         let code = mailed_code().await;
         let wrong = if code == "000000" { "000001" } else { "000000" };
 
         // Test 10: twenty parallel guesses use at most the five tries.
         let calls = (0..20).map(|_| {
             let server = &server;
-            let body = accepting(&token, 1, wrong);
+            let body = accepting(&token, 1, wrong, &ticket);
             async move {
                 Browser::default()
                     .post(server, &format!("{LINK}/accept"), body)
@@ -1099,7 +1115,7 @@ async fn codes_allow_five_tries_and_links_end() {
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, &code),
+                accepting(&token, 1, &code, &ticket),
             )
             .await
             .refused(429, "too_many_attempts");
@@ -1187,7 +1203,10 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
         assert_ne!(shown["status"], json!("expired"));
 
         // A suspended client's link still opens, but accepts nothing.
-        ok(ask_code(&server, &token).await);
+        let ticket = ok(ask_code(&server, &token).await)["ticket"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         let code = mailed_code().await;
         sql(
             &ctx,
@@ -1199,7 +1218,7 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 2, &code),
+                accepting(&token, 2, &code, &ticket),
             )
             .await
             .refused(404, "link_unavailable");
@@ -1254,24 +1273,50 @@ async fn ask_code_from(server: &loco_rs::TestServer, token: &str, ip: &str) -> (
 
 #[tokio::test]
 #[serial]
-async fn another_holder_of_the_link_cannot_end_the_clients_code() {
+async fn another_holder_of_the_link_cannot_end_or_use_up_the_clients_code() {
     environment();
     request::<App, _, _>(|server, ctx| async move {
         let mut owner = owner(&server, &ctx).await;
         let (_, token) = mailed(&server, &ctx, &mut owner, "21").await;
-        assert_eq!(ask_code_from(&server, &token, "10.20.0.1").await.0, 200);
+        let (status, asked) = ask_code_from(&server, &token, "10.20.0.1").await;
+        assert_eq!(status, 200);
+        let ticket = asked["ticket"].as_str().unwrap().to_owned();
         let code = mailed_code().await;
+        let wrong = if code == "000000" { "000001" } else { "000000" };
 
-        // Someone with a forwarded link asks again and again: the client's code stays.
-        for _ in 0..4 {
-            assert_eq!(ask_code_from(&server, &token, "10.20.0.2").await.0, 200);
+        // A minute later someone with a forwarded link asks for a code of their own and
+        // tries it again and again: the client's code is neither ended nor tried.
+        sql(
+            &ctx,
+            "UPDATE quotation_codes SET created_at = created_at - interval '2 minutes'",
+        )
+        .await;
+        let (status, theirs) = ask_code_from(&server, &token, "10.20.0.2").await;
+        assert_eq!(status, 200);
+        let their_ticket = theirs["ticket"].as_str().unwrap().to_owned();
+        assert_ne!(their_ticket, ticket);
+        for _ in 0..6 {
+            Browser::default()
+                .post(
+                    &server,
+                    &format!("{LINK}/accept"),
+                    accepting(&token, 1, wrong, &their_ticket),
+                )
+                .await;
         }
-        assert_eq!(count(&ctx, "quotation_codes").await, 1);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT attempts::bigint FROM quotation_codes WHERE requested_from = '10.20.0.1'"
+            )
+            .await,
+            0
+        );
         ok(Browser::default()
             .post(
                 &server,
                 &format!("{LINK}/accept"),
-                accepting(&token, 1, &code),
+                accepting(&token, 1, &code, &ticket),
             )
             .await);
         assert_eq!(count(&ctx, "projects").await, 1);

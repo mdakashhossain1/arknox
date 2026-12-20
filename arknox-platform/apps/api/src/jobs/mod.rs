@@ -315,6 +315,13 @@ pub async fn sweep(ctx: &AppContext) -> Result<usize> {
 pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
     let deleted = jobs::Model::prune_done(&ctx.db, KEEP_DONE_DAYS, CLEANUP_LIMIT).await?;
     tracing::info!(deleted, "old finished jobs deleted");
+    // A quotation code's address counts for an hour and is kept a day at most.
+    ctx.db
+        .execute_unprepared(
+            "UPDATE quotation_codes SET requested_from = NULL \
+             WHERE requested_from IS NOT NULL AND created_at < now() - interval '1 day'",
+        )
+        .await?;
     Ok(deleted)
 }
 

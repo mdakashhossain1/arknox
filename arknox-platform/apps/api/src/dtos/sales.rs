@@ -780,6 +780,9 @@ pub struct QuotationLinkAccept {
     /// The version on screen.
     pub version: i32,
     pub code: String,
+    /// The ticket `/code` answered to this browser.
+    #[serde(default)]
+    pub ticket: String,
     pub name: String,
     #[serde(default)]
     pub designation: String,

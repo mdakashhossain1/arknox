@@ -23,8 +23,9 @@ import { normalizeName } from '../useSubmit'
 import { m } from '../paraglide/messages'
 import { quoteSource } from './source'
 
-/** The last code mailed in this visit: where it went and when. */
-export type SentCode = { email: string; at: number }
+/** The last code mailed in this visit: where it went, when, for which version, and the ticket
+ * that lets this browser try it. */
+export type SentCode = { email: string; at: number; version: number; ticket: string }
 
 type Props = {
   token: string
@@ -56,7 +57,8 @@ const codeLife = 10 * 60_000
 const nameLimit = 100
 
 const secondsSince = (at: number) => Math.floor((Date.now() - at) / 1000)
-const fresh = (sent: SentCode | undefined): sent is SentCode => !!sent && Date.now() - sent.at < codeLife
+const fresh = (sent: SentCode | undefined, version: number): sent is SentCode =>
+  !!sent && sent.version === version && Date.now() - sent.at < codeLife
 
 function AcceptForm({
   token,
@@ -83,10 +85,12 @@ function AcceptForm({
   const [blocked, setBlocked] = useState(false)
   const [failure, setFailure] = useState<string>()
   // A code mailed earlier in this visit still works, so reopening the form does not mail another.
-  const [sending, setSending] = useState<'busy' | 'sent' | 'failed' | 'limited'>(fresh(sent) ? 'sent' : 'busy')
-  const [email, setEmail] = useState(fresh(sent) ? sent.email : '')
-  const [wait, setWait] = useState(fresh(sent) ? Math.max(0, resendSeconds - secondsSince(sent.at)) : 0)
-  const requested = useRef(fresh(sent))
+  const live = fresh(sent, quote.version) ? sent : undefined
+  const [sending, setSending] = useState<'busy' | 'sent' | 'failed' | 'limited'>(live ? 'sent' : 'busy')
+  const [email, setEmail] = useState(live?.email ?? '')
+  const [ticket, setTicket] = useState(live?.ticket ?? '')
+  const [wait, setWait] = useState(live ? Math.max(0, resendSeconds - secondsSince(live.at)) : 0)
+  const requested = useRef(!!live)
   const id = useId()
 
   const refused = useCallback(
@@ -112,8 +116,9 @@ function AcceptForm({
       (answer) => {
         setSending('sent')
         setEmail(answer.email)
+        setTicket(answer.ticket)
         setWait(resendSeconds)
-        onSent({ email: answer.email, at: Date.now() })
+        onSent({ email: answer.email, at: Date.now(), version: quote.version, ticket: answer.ticket })
       },
       (cause) => {
         if (cause instanceof ApiError && cause.code === 'too_many_attempts') {
@@ -124,7 +129,7 @@ function AcceptForm({
         refused(cause)
       },
     )
-  }, [token, refused, onSent])
+  }, [token, refused, onSent, quote.version])
 
   useEffect(() => {
     if (requested.current) return
@@ -150,6 +155,7 @@ function AcceptForm({
         name: normalizeName(name),
         designation: normalizeName(designation),
         code,
+        ticket,
       })
       onAccepted(normalizeName(name))
       close()

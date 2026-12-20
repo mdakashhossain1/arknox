@@ -775,13 +775,17 @@ wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `
   one `opened` activity row an hour at most.
 - `/pdf` serves the stored PDF of the current version and never compiles; `expired` for an open
   quotation past its link's last day.
-- `/code` answers the masked address (`h***@domain`). The code goes to the address last mailed
-  (`sent_to`), else the client's; never to copies. A new code ends the old ones; at most one a
-  minute and five a day (`too_many_attempts`). The row is written in the request; the job
+- `/code` answers the masked address (`h***@domain`) and a `ticket` for the asking browser only.
+  The code goes to the address last mailed (`sent_to`), else the client's; never to copies. Tries
+  count only against the code whose ticket `/accept` sends, so whoever else holds the link can
+  neither try nor use up the client's code. A new code ends only the codes the same address asked
+  for; other askers' codes stay live (decided by the user, 2026-12-20). At most one a minute and
+  five a day per quotation, and three an hour per address (IPv4 address or IPv6 /64) across all
+  quotations (`too_many_attempts`). The address is kept on the code row for a day. The row is written in the request; the job
   `mail.quotation_code` makes the 6 digits, keeps only `key_id:keyed hash`, sets 10 minutes and
   mails it, so no code waits in the queue.
-- `/accept` takes `token`, `version`, `code`, `name` (2 to 100), `designation` (up to 100) and
-  `agreed`. The newest live code's try is counted in its own statement before the code is
+- `/accept` takes `token`, `version`, `code`, `ticket`, `name` (2 to 100), `designation` (up to
+  100) and `agreed`. The newest live code's try is counted in its own statement before the code is
   compared (5 tries, then `too_many_attempts`); then, under the quotation row lock, the code is
   used once and `sales::acceptance::by_client` creates the project with no staff actor (audit
   reason names the signer, IP recorded). The project takes the quotation's title, or its number
@@ -797,7 +801,7 @@ wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `
   mails a new one.
 - Signer name and designation refuse control characters and direction overrides.
 - A suspended client's link still opens and shows the quotation, but accepting answers
-  `link_unavailable` and no project is made (default chosen 2026-12-19, open for the user).
+  `link_unavailable` and no project is made (confirmed by the user, 2026-12-20).
 - Expiry: while a quotation has a link, the link's last day decides (staff may set it past the
   valid-until date in the send popup); without a link, the version's valid-until date. Issuing
   a new version restarts an existing link's last day from that version's valid-until date, so

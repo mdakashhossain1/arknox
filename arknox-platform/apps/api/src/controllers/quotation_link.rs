@@ -82,12 +82,12 @@ async fn code(
         .and_then(|ip| ip.parse::<IpAddr>().ok())
         .map(|ip| bucket(ip).to_string());
     let txn = ctx.db.begin().await?;
-    let (email, job) = link::ask_code(&txn, &input.token, from.as_deref()).await?;
+    let asked = link::ask_code(&txn, &input.token, from.as_deref()).await?;
     txn.commit().await?;
-    if let Some(job) = job {
-        jobs::dispatch_or_log(&ctx, job).await;
-    }
-    Ok(private(format::json(json!({ "email": email }))?))
+    jobs::dispatch_or_log(&ctx, asked.job).await;
+    Ok(private(format::json(
+        json!({ "email": asked.email, "ticket": asked.ticket }),
+    )?))
 }
 
 #[debug_handler]
@@ -102,6 +102,7 @@ async fn accept(
             token: &input.token,
             version: input.version,
             code: &input.code,
+            ticket: &input.ticket,
             name: &input.name,
             designation: &input.designation,
             agreed: input.agreed,

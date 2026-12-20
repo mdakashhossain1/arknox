@@ -88,7 +88,7 @@ afterEach(() => {
 })
 
 test('each of the six code inputs has its own digit label', async () => {
-  serve({ '/view': () => [200, quote()], '/code': () => [200, { email: 'm***@example.org' }] })
+  serve({ '/view': () => [200, quote()], '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }] })
   const user = open()
   await user.click((await screen.findAllByRole('button', { name: m.quote_accept_quotation() }))[0])
   const dialog = await screen.findByRole('dialog')
@@ -145,7 +145,7 @@ test('accepting sends the code, name and version, then shows the accepted page',
   let accepted = false
   const fetch = serve({
     '/view': () => [200, accepted ? quote({ state: 'accepted', accepted: { on: '2026-12-20', name: 'Meera Rao' } }) : quote()],
-    '/code': () => [200, { email: 'm***@example.org' }],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
     '/accept': () => {
       accepted = true
       return [200, {}]
@@ -158,14 +158,14 @@ test('accepting sends the code, name and version, then shows the accepted page',
   expect(screen.queryByRole('button', { name: m.quote_accept_quotation() })).toBeNull()
   expect(bodies(fetch, '/code')).toEqual([{ token }])
   expect(bodies(fetch, '/accept')).toEqual([
-    { token, version: 2, code: '482913', name: 'Meera Rao', designation: 'Director', agreed: true },
+    { token, version: 2, code: '482913', ticket: 'tkt-1', name: 'Meera Rao', designation: 'Director', agreed: true },
   ])
 })
 
 test('a wrong code stays in the form with the input kept', async () => {
   serve({
     '/view': () => [200, quote()],
-    '/code': () => [200, { email: 'm***@example.org' }],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
     '/accept': () => [422, { error: 'invalid_code' }],
   })
   const user = open()
@@ -177,7 +177,7 @@ test('a wrong code stays in the form with the input kept', async () => {
 test('a network error keeps the input', async () => {
   serve({
     '/view': () => [200, quote()],
-    '/code': () => [200, { email: 'm***@example.org' }],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
     '/accept': () => Promise.reject(new TypeError('offline')),
   })
   const user = open()
@@ -188,9 +188,9 @@ test('a network error keeps the input', async () => {
 
 test('a newer version closes the form and asks for a review', async () => {
   let version = 2
-  serve({
+  const fetch = serve({
     '/view': () => [200, quote({ version })],
-    '/code': () => [200, { email: 'm***@example.org' }],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
     '/accept': () => {
       version = 3
       return [409, { error: 'version_changed' }]
@@ -201,10 +201,14 @@ test('a newer version closes the form and asks for a review', async () => {
   expect(await screen.findByText(m.quote_updated())).toBeTruthy()
   expect(screen.getByRole('heading', { name: m.quote_heading({ number: 'Q-0012', version: '3' }) })).toBeTruthy()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  // The code mailed for version 2 ended with it: reopening asks for a new one.
+  await user.click(screen.getAllByRole('button', { name: m.quote_accept_quotation() })[0])
+  await within(await screen.findByRole('dialog')).findByText(m.quote_code_sent({ email: 'm***@example.org' }))
+  expect(bodies(fetch, '/code')).toHaveLength(2)
 })
 
 test('reopening the form does not mail a second code', async () => {
-  const fetch = serve({ '/view': () => [200, quote()], '/code': () => [200, { email: 'm***@example.org' }] })
+  const fetch = serve({ '/view': () => [200, quote()], '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }] })
   const user = open()
   await user.click((await screen.findAllByRole('button', { name: m.quote_accept_quotation() }))[0])
   const dialog = await screen.findByRole('dialog')

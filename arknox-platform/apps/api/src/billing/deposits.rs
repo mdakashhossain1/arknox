@@ -213,6 +213,8 @@ pub async fn flag_reversal(
     let Some(order) = gateway_orders::Entity::find()
         .filter(gateway_orders::Column::Gateway.eq(gateway))
         .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
+        // Two deliveries of one event at once write one row: the second waits here.
+        .lock_exclusive()
         .one(txn)
         .await?
     else {

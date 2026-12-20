@@ -61,7 +61,13 @@ function Quote({ token }: { token: string }) {
       loadedAt.current = Date.now()
       return quoteSource.view(token).then(
         (next) => {
-          if (shown.current !== undefined && shown.current !== next.version) setUpdated(true)
+          if (shown.current !== undefined && shown.current !== next.version) {
+            // A new version ends the codes mailed for the old one, and the client should read
+            // it before accepting, so the form closes and starts over.
+            setUpdated(true)
+            setSent(undefined)
+            setAccepting(false)
+          }
           shown.current = next.version
           setQuote(next)
           setFailure(undefined)

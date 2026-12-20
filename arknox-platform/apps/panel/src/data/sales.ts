@@ -40,7 +40,8 @@ export type PublicQuote = {
   accepted?: { on: string; name: string }
 }
 
-export type AcceptanceInput = { version: number; code: string; name: string; designation: string }
+/** `ticket` is what `/code` handed this browser; only its code can be tried with it. */
+export type AcceptanceInput = { version: number; code: string; ticket: string; name: string; designation: string }
 
 export type QuoteErrorCode =
   | 'link_unavailable'
@@ -56,7 +57,7 @@ export type PublicQuoteSource = {
   view: (token: string) => Promise<PublicQuote>
   /** The PDF of the current version. */
   pdf: (token: string) => Promise<Blob>
-  /** Mails a new code and answers the masked address it went to. */
-  sendCode: (token: string) => Promise<{ email: string }>
+  /** Mails a new code and answers the masked address it went to and this browser's ticket. */
+  sendCode: (token: string) => Promise<{ email: string; ticket: string }>
   accept: (token: string, input: AcceptanceInput) => Promise<void>
 }

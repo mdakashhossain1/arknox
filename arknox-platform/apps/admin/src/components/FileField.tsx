@@ -37,6 +37,7 @@ export function FileField({ name, label, rule, onValueChange, progress, current,
           id={`${id}-button`}
           aria-labelledby={`${id}-label ${id}-button`}
           aria-describedby={`${id}-chosen ${id}-hint${problem ? ` ${id}-problem` : ''}`}
+          aria-invalid={problem ? true : undefined}
           onClick={() => input.current?.click()}
         >
           <Icon icon={Upload01Icon} />

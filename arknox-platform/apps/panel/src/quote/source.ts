@@ -20,7 +20,7 @@ export const quoteSource: PublicQuoteSource = {
     }
     return response.blob()
   },
-  sendCode: (token) => api<{ email: string }>(`${base}/code`, 'POST', { token }),
+  sendCode: (token) => api<{ email: string; ticket: string }>(`${base}/code`, 'POST', { token }),
   accept: async (token, input) => {
     await api(`${base}/accept`, 'POST', { token, ...input, agreed: true })
   },

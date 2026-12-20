@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
-use rand::Rng;
+use rand::{Rng, RngCore};
 use sea_orm::{
     sea_query::Expr, ActiveValue::Set, DatabaseTransaction, FromQueryResult, Statement,
     TransactionTrait,
@@ -326,39 +326,6 @@ async fn codes_since(
     Ok(row.map_or(0, |row| row.count.unsigned_abs()))
 }
 
-/// A code that is still on its way or mailed and not tried yet: asking again keeps it, so a
-/// request from whoever else holds the link cannot end the code the client is about to type.
-async fn untried_code(
-    txn: &DatabaseTransaction,
-    quotation: &quotations::Model,
-) -> Result<Option<quotation_codes::Model>> {
-    let now = Utc::now();
-    Ok(quotation_codes::Entity::find()
-        .filter(quotation_codes::Column::QuotationId.eq(quotation.id))
-        .filter(quotation_codes::Column::UsedAt.is_null())
-        .filter(quotation_codes::Column::Attempts.eq(0))
-        .filter(
-            Condition::any()
-                .add(
-                    Condition::all()
-                        .add(quotation_codes::Column::CodeHash.is_not_null())
-                        .add(quotation_codes::Column::ExpiresAt.gt(now)),
-                )
-                .add(
-                    Condition::all()
-                        .add(quotation_codes::Column::CodeHash.is_null())
-                        .add(quotation_codes::Column::ExpiresAt.is_null())
-                        .add(
-                            quotation_codes::Column::CreatedAt
-                                .gt(now - Duration::minutes(CODE_MINUTES)),
-                        ),
-                ),
-        )
-        .order_by_desc(quotation_codes::Column::Id)
-        .one(txn)
-        .await?)
-}
-
 async fn codes_from(txn: &DatabaseTransaction, from: &str) -> Result<u64> {
     let row = Count::find_by_statement(Statement::from_sql_and_values(
         txn.get_database_backend(),
@@ -371,8 +338,20 @@ async fn codes_from(txn: &DatabaseTransaction, from: &str) -> Result<u64> {
     Ok(row.map_or(0, |row| row.count.unsigned_abs()))
 }
 
-/// Asks for a code. Answers the masked address it goes to and, when a new code was made, the
-/// job to dispatch. While an untried code is live, asking again keeps it and mails nothing.
+/// A new code asked for by one browser.
+pub struct AskedCode {
+    /// The masked address the code goes to.
+    pub email: String,
+    /// Handed to the asking browser only; tries count against this code only with it.
+    pub ticket: String,
+    /// The job that makes and mails the code.
+    pub job: Uuid,
+}
+
+/// Asks for a code, tied to a ticket that only the asking browser gets.
+///
+/// Whoever else holds the link can neither try that code nor end it. A new code ends only the
+/// codes this address asked for before; codes other askers hold stay live.
 ///
 /// `from` is the asker's address, already reduced to the counted bucket.
 ///
@@ -384,7 +363,7 @@ pub async fn ask_code(
     txn: &DatabaseTransaction,
     token: &str,
     from: Option<&str>,
-) -> Result<(String, Option<Uuid>)> {
+) -> Result<AskedCode> {
     let quotation = locked(txn, token).await?;
     if quotation.accepted_at.is_some() {
         return Err(conflict("already_accepted"));
@@ -392,9 +371,6 @@ pub async fn ask_code(
     let today = billing_settings::Model::today(txn).await?;
     if expired(&quotation, today) {
         return Err(conflict("expired"));
-    }
-    if let Some(live) = untried_code(txn, &quotation).await? {
-        return Ok((masked(&live.email), None));
     }
     if let Some(from) = from {
         if codes_from(txn, from).await? >= CODES_AN_HOUR_PER_ADDRESS {
@@ -407,19 +383,27 @@ pub async fn ask_code(
         return Err(too_many());
     }
     let email = code_address(txn, &quotation).await?;
-    // A new code ends the old ones.
-    end_codes(txn, quotation.id).await?;
+    // A new code ends the ones this address asked for before, never another asker's.
+    end_codes_from(txn, quotation.id, from).await?;
+    let mut bytes = [0_u8; 32];
+    rand::rng().fill_bytes(&mut bytes);
+    let ticket = URL_SAFE_NO_PAD.encode(bytes);
     let code = quotation_codes::ActiveModel {
         pid: Set(Uuid::new_v4()),
         quotation_id: Set(quotation.id),
         email: Set(email.clone()),
         requested_from: Set(from.map(str::to_owned)),
+        ticket_hash: Set(Some(token_hash(&ticket))),
         ..Default::default()
     }
     .insert(txn)
     .await?;
     let job = jobs::enqueue(txn, NewJob::quotation_code(code.pid)).await?;
-    Ok((masked(&email), Some(job)))
+    Ok(AskedCode {
+        email: masked(&email),
+        ticket,
+        job,
+    })
 }
 
 fn sealed_hash(key_id: &str, hash: &[u8]) -> String {
@@ -533,6 +517,29 @@ async fn end_code<C: ConnectionTrait>(db: &C, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// Ends the unused codes one address asked for (every unused code when the address is not
+/// known).
+async fn end_codes_from(
+    txn: &DatabaseTransaction,
+    quotation_id: i64,
+    from: Option<&str>,
+) -> Result<()> {
+    let Some(from) = from else {
+        return end_codes(txn, quotation_id).await;
+    };
+    quotation_codes::Entity::update_many()
+        .col_expr(
+            quotation_codes::Column::ExpiresAt,
+            Expr::current_timestamp(),
+        )
+        .filter(quotation_codes::Column::QuotationId.eq(quotation_id))
+        .filter(quotation_codes::Column::RequestedFrom.eq(from))
+        .filter(quotation_codes::Column::UsedAt.is_null())
+        .exec(txn)
+        .await?;
+    Ok(())
+}
+
 /// Ends every unused code of a quotation: called when its link, address, version or state
 /// changes, so a code mailed before cannot accept what came after.
 ///
@@ -595,26 +602,35 @@ async fn try_code(
     ctx: &AppContext,
     quotation: &quotations::Model,
     code: &str,
+    ticket: &str,
 ) -> Result<quotation_codes::Model> {
     let code = code.trim();
-    if code.len() != 6 || !code.bytes().all(|byte| byte.is_ascii_digit()) {
+    if code.len() != 6 || !code.bytes().all(|byte| byte.is_ascii_digit()) || ticket.is_empty() {
         return Err(invalid("invalid_code"));
     }
-    // The newest live code only; the attempt is counted before the code is compared.
+    let ticket = token_hash(ticket);
+    // The live code this browser asked for, only; the attempt is counted before the code is
+    // compared, so another holder of the link cannot use up the client's tries.
     let tried = Tried::find_by_statement(Statement::from_sql_and_values(
         ctx.db.get_database_backend(),
         "UPDATE quotation_codes SET attempts = attempts + 1 \
          WHERE id = (SELECT id FROM quotation_codes WHERE quotation_id = $1 \
+             AND ticket_hash = $3 \
              AND used_at IS NULL AND code_hash IS NOT NULL AND expires_at > now() \
              ORDER BY created_at DESC, id DESC LIMIT 1) \
          AND attempts < $2 RETURNING id, code_hash",
-        [quotation.id.into(), CODE_TRIES.into()],
+        [
+            quotation.id.into(),
+            CODE_TRIES.into(),
+            ticket.clone().into(),
+        ],
     ))
     .one(&ctx.db)
     .await?;
     let Some(tried) = tried else {
         let live = quotation_codes::Entity::find()
             .filter(quotation_codes::Column::QuotationId.eq(quotation.id))
+            .filter(quotation_codes::Column::TicketHash.eq(ticket))
             .filter(quotation_codes::Column::UsedAt.is_null())
             .filter(quotation_codes::Column::CodeHash.is_not_null())
             .filter(quotation_codes::Column::ExpiresAt.gt(Utc::now()))
@@ -644,6 +660,8 @@ pub struct AcceptInput<'a> {
     pub token: &'a str,
     pub version: i32,
     pub code: &'a str,
+    /// The ticket `/code` handed this browser.
+    pub ticket: &'a str,
     pub name: &'a str,
     pub designation: &'a str,
     pub agreed: bool,
@@ -674,7 +692,7 @@ pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
     }
     let quotation = find(&ctx.db, input.token).await?;
     check_open(ctx, &quotation, input.version).await?;
-    let code = try_code(ctx, &quotation, input.code).await?;
+    let code = try_code(ctx, &quotation, input.code, input.ticket).await?;
 
     let txn = ctx.db.begin().await?;
     let quotation = locked(&txn, input.token).await?;

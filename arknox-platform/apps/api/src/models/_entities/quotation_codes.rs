@@ -18,6 +18,7 @@ pub struct Model {
     pub expires_at: Option<DateTimeWithTimeZone>,
     pub used_at: Option<DateTimeWithTimeZone>,
     pub requested_from: Option<String>,
+    pub ticket_hash: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
