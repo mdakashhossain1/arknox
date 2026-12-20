@@ -235,22 +235,19 @@ pub async fn flag_reversal(
     let Some(order) = credited.or(early) else {
         return Ok(false);
     };
-    let target = format!(
-        "{gateway} {} {} of {} for order {}{}",
-        reversal.event,
-        reversal.id,
-        reversal.payment,
-        order.gateway_order,
-        if before_credit {
-            ", before it was credited"
-        } else {
-            ""
-        }
+    let base = format!(
+        "{gateway} {} {} of {} for order {}",
+        reversal.event, reversal.id, reversal.payment, order.gateway_order
     );
+    let early = format!("{base}, before it was credited");
     let action = "gateway_payment_reversed";
-    if audit_logs::Model::exists(txn, action, &target).await? {
-        return Ok(true);
+    // One row per event and id, whichever way it was found the first time.
+    for seen in [&base, &early] {
+        if audit_logs::Model::exists(txn, action, seen).await? {
+            return Ok(true);
+        }
     }
+    let target = if before_credit { early } else { base };
     let mut event = Actor::default().event(action, Some(order.organization_id));
     if crate::money::minor_digits(&reversal.currency).is_some() {
         event.amount = Some(reversal.amount);

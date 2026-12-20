@@ -221,10 +221,14 @@ struct OrderWrapped {
 struct OrderEntity {
     id: String,
     order_id: Option<String>,
+    captured: Option<bool>,
 }
 
-/// The order of `payment` as the event's own payment entity names it. Read apart from the
-/// rest, so a payment entity with other fields missing does not hide the refund.
+/// The order of `payment` as the event's own payment entity names it, only while that entity
+/// says the payment was never captured: events can arrive out of order, so a refund of a
+/// captured payment may come before its capture and must not read as before the credit.
+/// Read apart from the rest, so a payment entity with other fields missing does not hide the
+/// refund.
 fn order_of(body: &[u8], payment: &str) -> Option<String> {
     let entity = serde_json::from_slice::<OrderOnly>(body)
         .ok()?
@@ -232,7 +236,8 @@ fn order_of(body: &[u8], payment: &str) -> Option<String> {
         .payment?
         .entity;
     let order = entity.order_id?;
-    (entity.id == payment && is_id(&order, "order_")).then_some(order)
+    (entity.id == payment && entity.captured == Some(false) && is_id(&order, "order_"))
+        .then_some(order)
 }
 
 /// The refund or dispute a webhook reports, or `None` for any other event or body.
@@ -394,14 +399,25 @@ mod tests {
         let with_payment = json!({ "event": "refund.processed", "payload": {
             "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
                 "amount": 20000, "currency": "INR" } },
-            "payment": { "entity": { "id": "pay_Test123", "order_id": "order_Abc9" } } } });
+            "payment": { "entity": { "id": "pay_Test123", "order_id": "order_Abc9",
+                "captured": false } } } });
         let read = reversal(with_payment.to_string().as_bytes()).unwrap();
         assert_eq!(read.order.as_deref(), Some("order_Abc9"));
         let other = json!({ "event": "refund.processed", "payload": {
             "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
                 "amount": 20000, "currency": "INR" } },
-            "payment": { "entity": { "id": "pay_Other1", "order_id": "order_Abc9" } } } });
+            "payment": { "entity": { "id": "pay_Other1", "order_id": "order_Abc9",
+                "captured": false } } } });
         assert_eq!(reversal(other.to_string().as_bytes()).unwrap().order, None);
+        // A captured payment, or one that does not say, is not read as refunded before capture.
+        for captured in [json!(true), json!(null)] {
+            let late = json!({ "event": "refund.processed", "payload": {
+                "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
+                    "amount": 20000, "currency": "INR" } },
+                "payment": { "entity": { "id": "pay_Test123", "order_id": "order_Abc9",
+                    "captured": captured } } } });
+            assert_eq!(reversal(late.to_string().as_bytes()).unwrap().order, None);
+        }
         let dispute = json!({ "event": "payment.dispute.lost", "payload": {
             "dispute": { "entity": { "id": "disp_Xyz9", "payment_id": "pay_Test123",
                 "amount": 50000, "currency": "INR" } } } });

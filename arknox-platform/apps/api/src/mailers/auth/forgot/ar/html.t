@@ -1,7 +1,7 @@
 <html lang="ar" dir="rtl">
 
 <body dir="rtl">
-  <p>مرحبًا{% if name %} {{name}}{% endif %}،</p>
+  <p>مرحبًا{% if name %} {{name | escape}}{% endif %}،</p>
   <p>أعد تعيين كلمة مرور Arknox من الرابط أدناه:</p>
   <p><a href="{{panelUrl}}/reset-password#{{resetToken}}">إعادة تعيين كلمة المرور</a></p>
   <p>إذا لم تطلب ذلك، فتجاهل هذه الرسالة ولن تتغيّر كلمة مرورك.</p>

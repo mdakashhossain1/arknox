@@ -321,7 +321,8 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             serde_json::json!({ "event": "refund.processed", "payload": {
                 "refund": { "entity": { "id": "rfnd_Early1", "payment_id": "pay_Early1",
                     "amount": 50_000, "currency": "INR" } },
-                "payment": { "entity": { "id": "pay_Early1", "order_id": order } } } })
+                "payment": { "entity": { "id": "pay_Early1", "order_id": order,
+                    "captured": false } } } })
             .to_string()
         };
         let early = refund("order_Fake1");
@@ -342,6 +343,38 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             .await,
             1
         );
+
+        // A refund of a captured payment that arrives before its capture is not marked as
+        // before the credit; the capture still credits, and the refund is then found by payment.
+        let late = early
+            .replace("rfnd_Early1", "rfnd_Late1")
+            .replace("pay_Early1", "pay_Fake1")
+            .replace(r#""captured":false"#, r#""captured":true"#);
+        assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        let body = captured(
+            "payment.captured",
+            "pay_Fake1",
+            "order_Fake1",
+            50_000,
+            "INR",
+        );
+        assert_eq!(webhook(&server, &body, &sign(&body)).await, 200);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
+        assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 2);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
+                AND target LIKE '%rfnd_Late1%' AND target NOT LIKE '%before it was credited'"
+            )
+            .await,
+            1
+        );
+        // The early refund delivered again after the order was paid adds nothing.
+        assert_eq!(webhook(&server, &early, &sign(&early)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 2);
     })
     .await;
 }
