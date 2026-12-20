@@ -17,17 +17,23 @@ import { Label } from '@/components/ui/label'
 import { OTPField, OTPFieldInput, OTPFieldSeparator } from '@/components/ui/otp-field'
 import { Spinner } from '@/components/ui/spinner'
 import { ApiError, errorText } from '../api'
-import { quoteApi } from '../data/mockSales'
 import type { PublicQuote } from '../data/sales'
 import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
+import { quoteSource } from './source'
+
+/** The last code mailed in this visit: where it went and when. */
+export type SentCode = { email: string; at: number }
 
 type Props = {
   token: string
   quote: PublicQuote
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAccepted: (quote: PublicQuote) => void
+  sent: SentCode | undefined
+  onSent: (sent: SentCode) => void
+  /** The signer's name, once the server has accepted. */
+  onAccepted: (name: string) => void
   onStale: () => void
   finalFocus: () => RefObject<HTMLElement | null>['current'] | true
 }
@@ -43,17 +49,25 @@ export function AcceptDialog({ open, onOpenChange, finalFocus, ...props }: Props
   )
 }
 
-const resendSeconds = 30
+/** The server mails at most one code a minute, and a code works for ten minutes. */
+const resendSeconds = 60
+const codeLife = 10 * 60_000
+const nameLimit = 100
+
+const secondsSince = (at: number) => Math.floor((Date.now() - at) / 1000)
+const fresh = (sent: SentCode | undefined): sent is SentCode => !!sent && Date.now() - sent.at < codeLife
 
 function AcceptForm({
   token,
   quote,
+  sent,
+  onSent,
   onAccepted,
   onStale,
   busy,
   setBusy,
   close,
-}: Pick<Props, 'token' | 'quote' | 'onAccepted' | 'onStale'> & {
+}: Pick<Props, 'token' | 'quote' | 'sent' | 'onSent' | 'onAccepted' | 'onStale'> & {
   busy: boolean
   setBusy: (busy: boolean) => void
   close: () => void
@@ -64,22 +78,28 @@ function AcceptForm({
   const [agreed, setAgreed] = useState(false)
   const [tried, setTried] = useState(false)
   const [wrongCode, setWrongCode] = useState(false)
+  const [wrongName, setWrongName] = useState(false)
   const [blocked, setBlocked] = useState(false)
   const [failure, setFailure] = useState<string>()
-  const [sending, setSending] = useState<'busy' | 'sent' | 'failed'>('busy')
-  const [wait, setWait] = useState(0)
-  const requested = useRef(false)
+  // A code mailed earlier in this visit still works, so reopening the form does not mail another.
+  const [sending, setSending] = useState<'busy' | 'sent' | 'failed' | 'limited'>(fresh(sent) ? 'sent' : 'busy')
+  const [email, setEmail] = useState(fresh(sent) ? sent.email : '')
+  const [wait, setWait] = useState(fresh(sent) ? Math.max(0, resendSeconds - secondsSince(sent.at)) : 0)
+  const requested = useRef(fresh(sent))
   const id = useId()
 
   const refused = useCallback(
     (cause: unknown) => {
       const reason = cause instanceof ApiError ? cause.code : undefined
       if (reason === 'invalid_code') setWrongCode(true)
+      else if (reason === 'invalid_name') setWrongName(true)
       else if (reason === 'too_many_attempts') setBlocked(true)
-      else if (reason) {
+      else if (reason === 'invalid_request' || !reason) setFailure(errorText(cause))
+      else {
+        // Expired, accepted, withdrawn or a newer version: the page reloads and shows which.
         close()
         onStale()
-      } else setFailure(errorText(cause))
+      }
     },
     [close, onStale],
   )
@@ -87,17 +107,23 @@ function AcceptForm({
   const send = useCallback(() => {
     setSending('busy')
     setFailure(undefined)
-    quoteApi.sendCode(token, quote.version).then(
-      () => {
+    quoteSource.sendCode(token).then(
+      (answer) => {
         setSending('sent')
+        setEmail(answer.email)
         setWait(resendSeconds)
+        onSent({ email: answer.email, at: Date.now() })
       },
       (cause) => {
+        if (cause instanceof ApiError && cause.code === 'too_many_attempts') {
+          setSending('limited')
+          return
+        }
         setSending('failed')
         refused(cause)
       },
     )
-  }, [token, quote.version, refused])
+  }, [token, refused, onSent])
 
   useEffect(() => {
     if (requested.current) return
@@ -115,16 +141,16 @@ function AcceptForm({
     event.preventDefault()
     setTried(true)
     setFailure(undefined)
-    if (!name.trim() || !designation.trim() || code.length < 6 || !agreed) return
+    if (nameProblem(name) || designationProblem(designation) || code.length < 6 || !agreed) return
     setBusy(true)
     try {
-      const accepted = await quoteApi.accept(token, {
+      await quoteSource.accept(token, {
         version: quote.version,
         name: name.trim(),
         designation: designation.trim(),
         code,
       })
-      onAccepted(accepted)
+      onAccepted(name.trim())
       close()
     } catch (cause) {
       refused(cause)
@@ -133,8 +159,8 @@ function AcceptForm({
     }
   }
 
-  const nameError = tried && !name.trim()
-  const designationError = tried && !designation.trim()
+  const nameError = wrongName ? m.quote_name_invalid() : tried ? nameProblem(name) : undefined
+  const designationError = tried ? designationProblem(designation) : undefined
   const codeError = wrongCode ? m.quote_code_wrong() : tried && code.length < 6 ? m.quote_code_required() : undefined
   const agreeError = tried && !agreed
 
@@ -156,29 +182,41 @@ function AcceptForm({
         )}
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-4">
-            <Field invalid={nameError}>
+            <Field invalid={!!nameError}>
               <FieldLabel>{m.quote_your_name()}</FieldLabel>
-              <Input autoComplete="name" maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
-              {nameError && <FieldError match>{m.quote_name_required()}</FieldError>}
+              <Input
+                autoComplete="name"
+                maxLength={nameLimit}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setWrongName(false)
+                }}
+              />
+              {nameError && <FieldError match>{nameError}</FieldError>}
             </Field>
-            <Field invalid={designationError}>
+            <Field invalid={!!designationError}>
               <FieldLabel>{m.quote_designation()}</FieldLabel>
               <Input
                 autoComplete="organization-title"
-                maxLength={120}
+                maxLength={nameLimit}
                 value={designation}
                 onChange={(event) => setDesignation(event.target.value)}
               />
-              {designationError && <FieldError match>{m.quote_designation_required()}</FieldError>}
+              {designationError && <FieldError match>{designationError}</FieldError>}
             </Field>
           </div>
           <div className="flex flex-col gap-2">
             <p id={`${id}-sent`} className="text-muted-foreground text-sm" role="status">
-              {sending === 'busy'
-                ? m.quote_code_sending({ email: quote.emailHint })
-                : sending === 'sent'
-                  ? m.quote_code_sent({ email: quote.emailHint })
-                  : m.quote_code_not_sent()}
+              {sending === 'busy' ? (
+                m.quote_code_sending()
+              ) : sending === 'sent' ? (
+                m.quote_code_sent({ email })
+              ) : sending === 'limited' ? (
+                m.quote_code_limit()
+              ) : (
+                m.quote_code_not_sent()
+              )}
             </p>
             <Label htmlFor={`${id}-code`}>{m.quote_code()}</Label>
             <OTPField
@@ -213,7 +251,7 @@ function AcceptForm({
               type="button"
               variant="link"
               className="self-start px-0"
-              disabled={sending === 'busy' || wait > 0 || blocked}
+              disabled={sending === 'busy' || sending === 'limited' || wait > 0 || blocked}
               onClick={send}
             >
               {wait > 0 ? m.quote_send_again_in({ seconds: formatNumber(wait) }) : m.quote_send_again()}
@@ -243,4 +281,17 @@ function AcceptForm({
       </DialogFooter>
     </form>
   )
+}
+
+function nameProblem(name: string) {
+  const value = name.trim()
+  if (!value) return m.quote_name_required()
+  if ([...value].length < 2) return m.quote_name_invalid()
+}
+
+function designationProblem(designation: string) {
+  const value = designation.trim()
+  if (!value) return m.quote_designation_required()
+  // The server refuses angle brackets in a designation.
+  if (/[<>]/.test(value)) return m.quote_designation_invalid()
 }

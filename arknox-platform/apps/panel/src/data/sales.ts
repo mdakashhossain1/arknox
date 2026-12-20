@@ -1,43 +1,62 @@
+// The client's quotation page, as `/api/v1/sales/quotation-link/view` answers it
+// (`PublicQuotationResponse` in `apps/api/src/dtos/sales.rs`). No ids: the link token is the only key.
+
 export type QuoteUnit = 'fixed' | 'hour' | 'day' | 'month'
 export type DueKind = 'acceptance' | 'milestone' | 'date'
 export type TaxKind = 'cgst' | 'sgst' | 'igst'
-export type PublicQuoteStatus = 'open' | 'expired' | 'accepted'
+export type PublicQuoteState = 'open' | 'expired' | 'accepted'
 
 export type PublicQuote = {
+  state: PublicQuoteState
   number: string
   version: number
-  status: PublicQuoteStatus
-  language: string
-  clientName: string
-  company: { name: string; legalName: string; address: string; email: string; gstin?: string; logoUrl?: string }
   title: string
+  /** The document language: `en`, `hi` or `ar`. */
+  language: string
   currency: string
+  /** `YYYY-MM-DD`. */
   validUntil: string
-  sections: { pid: string; heading: string; body: string }[]
-  lines: { pid: string; name: string; details: string; quantity: number; unit: QuoteUnit; rate: number; amount: number }[]
-  subtotal: number
-  discount: number
-  taxes: { kind: TaxKind; rate: number; amount: number }[]
-  tax: number
-  total: number
-  stages: { pid: string; title: string; amount: number; due: DueKind; date?: string }[]
+  /** The last day the link opens, `YYYY-MM-DD`. */
+  linkExpiresOn: string
+  company: { name: string; lines: string[]; taxId: string; email: string }
+  client: string
+  /** Money is in minor units of `currency`; text fields marked rich are sanitized HTML. */
+  lines: { name: string; details: string; quantity: number; unit: QuoteUnit; rate: number; amount: number }[]
+  stages: { title: string; amount: number; due: DueKind; date?: string }[]
+  sections: { heading: string; body: string }[]
   terms: string
-  emailHint: string
-  acceptance?: { name: string; at: string }
+  totals: {
+    subtotal: number
+    discount: number
+    taxable: number
+    /** `rate` is in basis points. */
+    taxes: { kind: TaxKind; rate: number; amount: number }[]
+    tax: number
+    total: number
+    /** The tax rules are not settled yet, so the tax figures are a sample. */
+    sampleTax: boolean
+  }
+  /** `name` is empty when staff recorded the acceptance. */
+  accepted?: { on: string; name: string }
 }
 
-export type AcceptanceInput = { version: number; name: string; designation: string; code: string }
+export type AcceptanceInput = { version: number; code: string; name: string; designation: string }
 
 export type QuoteErrorCode =
   | 'link_unavailable'
-  | 'too_many_attempts'
-  | 'invalid_code'
-  | 'version_changed'
-  | 'already_accepted'
   | 'expired'
+  | 'already_accepted'
+  | 'too_many_attempts'
+  | 'version_changed'
+  | 'invalid_code'
+  | 'invalid_name'
+  | 'invalid_request'
 
-export type PublicQuoteApi = {
-  quote: (token: string) => Promise<PublicQuote>
-  sendCode: (token: string, version: number) => Promise<void>
-  accept: (token: string, input: AcceptanceInput) => Promise<PublicQuote>
+export type PublicQuoteSource = {
+  view: (token: string) => Promise<PublicQuote>
+  /** The PDF of the current version. */
+  pdf: (token: string) => Promise<Blob>
+  /** Mails a new code and answers the masked address it went to. */
+  sendCode: (token: string) => Promise<{ email: string }>
+  accept: (token: string, input: AcceptanceInput) => Promise<void>
 }

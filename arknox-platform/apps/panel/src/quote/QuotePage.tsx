@@ -6,16 +6,17 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardPanel } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, errorText } from '../api'
-import { quoteApi } from '../data/mockSales'
 import type { PublicQuote } from '../data/sales'
 import { formatDay, formatMoney, formatNumber, formatPercent } from '../format'
 import { LanguageSelect } from '../LanguageSelect'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { richText } from '../richText'
-import { AcceptDialog } from './AcceptDialog'
+import { AcceptDialog, type SentCode } from './AcceptDialog'
+import { quoteSource } from './source'
 
 type Line = PublicQuote['lines'][number]
 
@@ -24,9 +25,20 @@ const quantityText = ({ quantity, unit }: Line) =>
     ? formatNumber(quantity)
     : new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'short' }).format(quantity)
 
-const taxLabel = { cgst: m.quote_tax_cgst, sgst: m.quote_tax_sgst, igst: m.quote_tax_igst }
+/** A kind the page does not know yet shows its code rather than breaking the page. */
+const taxLabel: Partial<Record<string, (inputs: { rate: string }) => string>> = {
+  cgst: m.quote_tax_cgst,
+  sgst: m.quote_tax_sgst,
+  igst: m.quote_tax_igst,
+}
 
 const gone = (cause: unknown) => cause instanceof ApiError && cause.code === 'link_unavailable'
+
+/** Coming back to the tab checks for a newer version, but each view is counted, so not more often than this. */
+const recheckAfter = 5 * 60_000
+
+/** A file name from the quotation number, without characters that file systems refuse. */
+const pdfName = (number: string) => `${number.replace(/[\\/:*?"<>|\s]+/g, '-') || 'quotation'}.pdf`
 
 export function QuotePage() {
   const token = useLocation().hash.slice(1)
@@ -39,12 +51,15 @@ function Quote({ token }: { token: string }) {
   const [updated, setUpdated] = useState(false)
   const [justAccepted, setJustAccepted] = useState(false)
   const [accepting, setAccepting] = useState(false)
+  const [sent, setSent] = useState<SentCode>()
   const shown = useRef<number>(undefined)
+  const loadedAt = useRef(0)
   const notice = useRef<HTMLDivElement>(null)
 
   const load = useCallback(
     (quiet = false) => {
-      quoteApi.quote(token).then(
+      loadedAt.current = Date.now()
+      return quoteSource.view(token).then(
         (next) => {
           if (shown.current !== undefined && shown.current !== next.version) setUpdated(true)
           shown.current = next.version
@@ -61,10 +76,13 @@ function Quote({ token }: { token: string }) {
     [token],
   )
 
-  useEffect(() => load(), [load])
+  useEffect(() => {
+    load()
+  }, [load])
   useEffect(() => {
     const check = () => {
-      if (document.visibilityState === 'visible' && shown.current !== undefined) load(true)
+      if (document.visibilityState !== 'visible' || shown.current === undefined) return
+      if (Date.now() - loadedAt.current >= recheckAfter) load(true)
     }
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
@@ -74,7 +92,24 @@ function Quote({ token }: { token: string }) {
     document.title = quote ? `${m.quote_document({ number: quote.number })} · ${quote.company.name}` : m.quote_word()
   }, [quote])
 
-  const stale = useCallback(() => load(true), [load])
+  const stale = useCallback(() => {
+    load(true)
+  }, [load])
+
+  const accepted = useCallback(
+    (name: string) => {
+      setJustAccepted(true)
+      // The page is reloaded from the server; if that fails the acceptance still stands, so show it.
+      load(true).then(() => {
+        setQuote((current) =>
+          current && current.state !== 'accepted'
+            ? { ...current, state: 'accepted', accepted: { on: new Date().toISOString().slice(0, 10), name } }
+            : current,
+        )
+      })
+    },
+    [load],
+  )
 
   return (
     <div className="flex min-h-svh flex-col bg-stage">
@@ -83,7 +118,6 @@ function Quote({ token }: { token: string }) {
       <header className="border-b bg-card">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            {quote?.company.logoUrl && <img src={quote.company.logoUrl} alt="" className="size-8" />}
             {quote && (
               <span className="truncate font-bold text-lg" dir="auto">
                 {quote.company.name}
@@ -120,10 +154,10 @@ function Quote({ token }: { token: string }) {
                 <h1 className="font-extrabold text-2xl">
                   {m.quote_heading({ number: quote.number, version: formatNumber(quote.version) })}
                 </h1>
-                <p className="text-muted-foreground">{m.quote_for({ name: quote.clientName })}</p>
+                <p className="text-muted-foreground">{m.quote_for({ name: quote.client })}</p>
               </div>
-              {quote.status === 'open' && (
-                <p className="text-sm">{m.quote_valid_until({ date: formatDay(quote.validUntil) })}</p>
+              {quote.state === 'open' && (
+                <p className="text-sm">{m.quote_valid_until({ date: formatDay(quote.linkExpiresOn) })}</p>
               )}
             </div>
 
@@ -132,17 +166,21 @@ function Quote({ token }: { token: string }) {
                 <AlertDescription>{m.quote_updated()}</AlertDescription>
               </Alert>
             )}
-            {quote.status === 'expired' && (
+            {quote.state === 'expired' && (
               <Alert variant="warning">
-                <AlertTitle>{m.quote_expired({ date: formatDay(quote.validUntil) })}</AlertTitle>
+                <AlertTitle>{m.quote_expired({ date: formatDay(quote.linkExpiresOn) })}</AlertTitle>
                 <AlertDescription>
-                  <a className="underline" href={mail(quote)}>
-                    {m.quote_expired_ask()}
-                  </a>
+                  {quote.company.email ? (
+                    <a className="underline" href={mail(quote)}>
+                      {m.quote_expired_ask()}
+                    </a>
+                  ) : (
+                    m.quote_expired_ask()
+                  )}
                 </AlertDescription>
               </Alert>
             )}
-            {quote.status === 'accepted' && quote.acceptance && (
+            {quote.state === 'accepted' && quote.accepted && (
               <Alert
                 variant="success"
                 className="outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -152,35 +190,35 @@ function Quote({ token }: { token: string }) {
               >
                 <AlertTitle>{justAccepted ? m.quote_thanks() : m.quote_already()}</AlertTitle>
                 <AlertDescription>
-                  {m.quote_accepted_by({ name: quote.acceptance.name, date: formatDay(quote.acceptance.at) })}
+                  {quote.accepted.name
+                    ? m.quote_accepted_by({ name: quote.accepted.name, date: formatDay(quote.accepted.on) })
+                    : m.quote_accepted_on({ date: formatDay(quote.accepted.on) })}
                 </AlertDescription>
               </Alert>
             )}
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <Details quote={quote} />
-              <Summary quote={quote} onAccept={() => setAccepting(true)} />
+              <Summary token={token} quote={quote} onAccept={() => setAccepting(true)} onStale={stale} />
             </div>
           </main>
 
           <footer className="mx-auto w-full max-w-5xl px-4 pb-6 text-muted-foreground text-sm">
-            <p>
-              <bdi>
-                {quote.company.legalName}, {quote.company.address}
-              </bdi>
+            <p dir="auto">
+              <bdi>{[quote.company.name, ...quote.company.lines].filter(Boolean).join(', ')}</bdi>
             </p>
-            {quote.company.gstin && (
+            {quote.company.taxId && (
               <p>
-                {m.quote_gstin()} <bdi>{quote.company.gstin}</bdi>
+                {m.quote_tax_id()} <bdi>{quote.company.taxId}</bdi>
               </p>
             )}
           </footer>
 
-          {quote.status === 'open' && (
+          {quote.state === 'open' && (
             <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
               <div className="min-w-0">
                 <p className="text-muted-foreground text-xs">{m.quote_total()}</p>
-                <p className="truncate font-extrabold text-lg tabular-nums">{formatMoney(quote.total, quote.currency)}</p>
+                <p className="truncate font-extrabold text-lg tabular-nums">{formatMoney(quote.totals.total, quote.currency)}</p>
               </div>
               <Button size="lg" onClick={() => setAccepting(true)}>
                 {m.quote_accept_quotation()}
@@ -193,11 +231,10 @@ function Quote({ token }: { token: string }) {
             quote={quote}
             open={accepting}
             onOpenChange={setAccepting}
+            sent={sent}
+            onSent={setSent}
             onStale={stale}
-            onAccepted={(next) => {
-              setJustAccepted(true)
-              setQuote(next)
-            }}
+            onAccepted={accepted}
             finalFocus={() => notice.current ?? true}
           />
         </>
@@ -262,8 +299,8 @@ function Details({ quote }: { quote: PublicQuote }) {
         <p className="font-semibold text-lg" dir="auto">
           {quote.title}
         </p>
-        {quote.sections.map((section) => (
-          <section key={section.pid} className="flex flex-col gap-2">
+        {quote.sections.map((section, index) => (
+          <section key={index} className="flex flex-col gap-2">
             <Heading>{section.heading}</Heading>
             <Html html={section.body} lang={quote.language} />
           </section>
@@ -282,8 +319,8 @@ function Details({ quote }: { quote: PublicQuote }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {quote.lines.map((line) => (
-                  <TableRow key={line.pid}>
+                {quote.lines.map((line, index) => (
+                  <TableRow key={index}>
                     <TableCell className="whitespace-normal align-top">
                       <p className="font-medium" dir="auto">
                         {line.name}
@@ -299,8 +336,8 @@ function Details({ quote }: { quote: PublicQuote }) {
             </Table>
           </div>
           <ul className="flex flex-col gap-2 sm:hidden">
-            {quote.lines.map((line) => (
-              <li key={line.pid} className="rounded-xl border p-3">
+            {quote.lines.map((line, index) => (
+              <li key={index} className="rounded-xl border p-3">
                 <p className="font-medium" dir="auto">
                   {line.name}
                 </p>
@@ -320,8 +357,8 @@ function Details({ quote }: { quote: PublicQuote }) {
           <section className="flex flex-col gap-2">
             <Heading>{m.quote_schedule()}</Heading>
             <ul className="divide-y">
-              {quote.stages.map((stage) => (
-                <li key={stage.pid} className="flex items-start justify-between gap-3 py-2">
+              {quote.stages.map((stage, index) => (
+                <li key={index} className="flex items-start justify-between gap-3 py-2">
                   <div className="min-w-0">
                     <p className="font-medium" dir="auto">
                       {stage.title}
@@ -358,47 +395,90 @@ function Details({ quote }: { quote: PublicQuote }) {
   )
 }
 
-function Summary({ quote, onAccept }: { quote: PublicQuote; onAccept: () => void }) {
-  const [noPdf, setNoPdf] = useState(false)
+function Summary({
+  token,
+  quote,
+  onAccept,
+  onStale,
+}: {
+  token: string
+  quote: PublicQuote
+  onAccept: () => void
+  onStale: () => void
+}) {
+  const [pdf, setPdf] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const { totals } = quote
   const money = (amount: number) => formatMoney(amount, quote.currency)
   const rows: [string, string][] = [
-    [m.quote_subtotal(), money(quote.subtotal)],
-    ...(quote.discount ? [[m.quote_discount(), money(-quote.discount)] as [string, string]] : []),
-    ...quote.taxes.map(
-      (tax) => [taxLabel[tax.kind]({ rate: formatPercent(tax.rate / 10_000) }), money(tax.amount)] as [string, string],
+    [m.quote_subtotal(), money(totals.subtotal)],
+    ...(totals.discount ? [[m.quote_discount(), money(-totals.discount)] as [string, string]] : []),
+    ...totals.taxes.map(
+      (tax) =>
+        [taxLabel[tax.kind]?.({ rate: formatPercent(tax.rate / 10_000) }) ?? tax.kind, money(tax.amount)] as [
+          string,
+          string,
+        ],
     ),
   ]
+
+  async function download() {
+    setPdf('busy')
+    try {
+      const url = URL.createObjectURL(await quoteSource.pdf(token))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = pdfName(quote.number)
+      document.body.append(link)
+      link.click()
+      link.remove()
+      // Revoking at once can cancel the download in some browsers.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      setPdf('idle')
+    } catch (cause) {
+      // A link that closed or expired meanwhile: the page reloads and shows why.
+      if (cause instanceof ApiError && (cause.code === 'link_unavailable' || cause.code === 'expired')) {
+        setPdf('idle')
+        onStale()
+      } else setPdf('failed')
+    }
+  }
+
   return (
     <Card className="lg:sticky lg:top-4">
       <CardPanel className="flex flex-col gap-3">
         <dl className="flex flex-col gap-1.5 text-sm">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3">
+          {rows.map(([label, value], index) => (
+            <div key={index} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{label}</dt>
               <dd className="tabular-nums">{value}</dd>
             </div>
           ))}
           <div className="mt-2 flex items-baseline justify-between gap-3 border-t pt-3">
             <dt className="font-bold text-base">{m.quote_total()}</dt>
-            <dd className="font-extrabold text-2xl tabular-nums">{money(quote.total)}</dd>
+            <dd className="font-extrabold text-2xl tabular-nums">{money(totals.total)}</dd>
           </div>
         </dl>
-        {quote.status === 'open' && (
+        {totals.sampleTax && <p className="text-muted-foreground text-xs">{m.quote_sample_tax()}</p>}
+        {quote.state === 'open' && (
           <Button size="lg" className="max-lg:hidden" onClick={onAccept}>
             {m.quote_accept_quotation()}
           </Button>
         )}
-        <Button size="lg" variant="outline" onClick={() => setNoPdf(true)}>
-          <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />
-          {m.quote_download()}
-        </Button>
-        <p className="text-muted-foreground text-xs empty:hidden" role="status">
-          {noPdf ? m.quote_no_pdf() : ''}
+        {quote.state !== 'expired' && (
+          <Button size="lg" variant="outline" disabled={pdf === 'busy'} onClick={download}>
+            {pdf === 'busy' ? <Spinner aria-hidden="true" /> : <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />}
+            {m.quote_download()}
+          </Button>
+        )}
+        <p className="text-destructive-foreground text-xs empty:hidden" role="status">
+          {pdf === 'failed' ? m.quote_pdf_failed() : ''}
         </p>
-        <Button size="lg" variant="ghost" render={<a href={mail(quote)} />}>
-          <HugeiconsIcon icon={Mail01Icon} aria-hidden="true" />
-          {m.quote_questions()}
-        </Button>
+        {quote.company.email && (
+          <Button size="lg" variant="ghost" render={<a href={mail(quote)} />}>
+            <HugeiconsIcon icon={Mail01Icon} aria-hidden="true" />
+            {m.quote_questions()}
+          </Button>
+        )}
       </CardPanel>
     </Card>
   )
