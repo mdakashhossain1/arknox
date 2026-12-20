@@ -957,9 +957,11 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
         assert_eq!(asked["email"], json!("m***@example.org"));
         let code = mailed_code().await;
         assert_eq!(code.len(), 6);
-        ask_code(&server, &token)
-            .await
-            .refused(429, "too_many_attempts");
+        // Asking again while that code is untried keeps it and mails nothing.
+        let mailed_before = arknox_api::email::test_outbox().await.len();
+        let again = ok(ask_code(&server, &token).await);
+        assert_eq!(again["email"], json!("m***@example.org"));
+        assert_eq!(arknox_api::email::test_outbox().await.len(), mailed_before);
 
         visitor
             .post(
@@ -1230,6 +1232,83 @@ async fn the_builder_defaults_carry_the_billing_day_and_company() {
             .get(&server, &admin("quotations/defaults"))
             .await
             .refused(404, "not_found");
+    })
+    .await;
+}
+
+/// Asks for a code from one fixed address.
+async fn ask_code_from(server: &loco_rs::TestServer, token: &str, ip: &str) -> (u16, Value) {
+    let response = server
+        .post(&format!("{LINK}/code"))
+        .add_header("x-test-client-ip", ip)
+        .json(&json!({ "token": token }))
+        .await;
+    (
+        response.status_code().as_u16(),
+        serde_json::from_str(&response.text()).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+#[serial]
+async fn another_holder_of_the_link_cannot_end_the_clients_code() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (_, token) = mailed(&server, &ctx, &mut owner, "21").await;
+        assert_eq!(ask_code_from(&server, &token, "10.20.0.1").await.0, 200);
+        let code = mailed_code().await;
+
+        // Someone with a forwarded link asks again and again: the client's code stays.
+        for _ in 0..4 {
+            assert_eq!(ask_code_from(&server, &token, "10.20.0.2").await.0, 200);
+        }
+        assert_eq!(count(&ctx, "quotation_codes").await, 1);
+        ok(Browser::default()
+            .post(
+                &server,
+                &format!("{LINK}/accept"),
+                accepting(&token, 1, &code),
+            )
+            .await);
+        assert_eq!(count(&ctx, "projects").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_address_may_ask_for_three_codes_an_hour() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (_, token) = mailed(&server, &ctx, &mut owner, "22").await;
+        // Each code is tried once and a minute old, so neither the kept-code rule nor the
+        // one-a-minute rule decides; only the address limit does.
+        let age = "UPDATE quotation_codes SET attempts = 1, \
+                   created_at = created_at - interval '2 minutes'";
+        for _ in 0..3 {
+            assert_eq!(
+                ask_code_from(&server, &token, "2001:db8:1:2::5").await.0,
+                200
+            );
+            sql(&ctx, age).await;
+        }
+        // Another address in the same IPv6 /64 counts as the same client.
+        let (status, body) = ask_code_from(&server, &token, "2001:db8:1:2::99").await;
+        assert_eq!(
+            (status, body["error"].clone()),
+            (429, json!("too_many_attempts"))
+        );
+        assert_eq!(ask_code_from(&server, &token, "10.30.0.1").await.0, 200);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotation_codes WHERE requested_from = '2001:db8:1:2::'"
+            )
+            .await,
+            3
+        );
     })
     .await;
 }

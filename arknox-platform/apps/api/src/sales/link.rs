@@ -50,6 +50,9 @@ const CODE_MINUTES: i64 = 10;
 /// Tries a code allows.
 const CODE_TRIES: i32 = 5;
 const CODES_A_DAY: u64 = 5;
+/// Codes one address (an IPv4 address or an IPv6 /64) may ask for in an hour, across all
+/// quotations, so whoever holds a forwarded link cannot use up the client's daily codes.
+const CODES_AN_HOUR_PER_ADDRESS: u64 = 3;
 const DESIGNATION_LIMIT: usize = 100;
 
 fn unavailable() -> Error {
@@ -323,13 +326,65 @@ async fn codes_since(
     Ok(row.map_or(0, |row| row.count.unsigned_abs()))
 }
 
-/// Asks for a code. Answers the masked address it goes to and the job to dispatch.
+/// A code that is still on its way or mailed and not tried yet: asking again keeps it, so a
+/// request from whoever else holds the link cannot end the code the client is about to type.
+async fn untried_code(
+    txn: &DatabaseTransaction,
+    quotation: &quotations::Model,
+) -> Result<Option<quotation_codes::Model>> {
+    let now = Utc::now();
+    Ok(quotation_codes::Entity::find()
+        .filter(quotation_codes::Column::QuotationId.eq(quotation.id))
+        .filter(quotation_codes::Column::UsedAt.is_null())
+        .filter(quotation_codes::Column::Attempts.eq(0))
+        .filter(
+            Condition::any()
+                .add(
+                    Condition::all()
+                        .add(quotation_codes::Column::CodeHash.is_not_null())
+                        .add(quotation_codes::Column::ExpiresAt.gt(now)),
+                )
+                .add(
+                    Condition::all()
+                        .add(quotation_codes::Column::CodeHash.is_null())
+                        .add(quotation_codes::Column::ExpiresAt.is_null())
+                        .add(
+                            quotation_codes::Column::CreatedAt
+                                .gt(now - Duration::minutes(CODE_MINUTES)),
+                        ),
+                ),
+        )
+        .order_by_desc(quotation_codes::Column::Id)
+        .one(txn)
+        .await?)
+}
+
+async fn codes_from(txn: &DatabaseTransaction, from: &str) -> Result<u64> {
+    let row = Count::find_by_statement(Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        "SELECT count(*) AS count FROM quotation_codes \
+         WHERE requested_from = $1 AND created_at > now() - interval '1 hour'",
+        [from.into()],
+    ))
+    .one(txn)
+    .await?;
+    Ok(row.map_or(0, |row| row.count.unsigned_abs()))
+}
+
+/// Asks for a code. Answers the masked address it goes to and, when a new code was made, the
+/// job to dispatch. While an untried code is live, asking again keeps it and mails nothing.
+///
+/// `from` is the asker's address, already reduced to the counted bucket.
 ///
 /// # Errors
 ///
 /// `link_unavailable`, `expired`, `already_accepted`, or `too_many_attempts` within a minute
-/// of the last code or after five codes in a day.
-pub async fn ask_code(txn: &DatabaseTransaction, token: &str) -> Result<(String, Uuid)> {
+/// of the last code, after five codes in a day, or after three codes in an hour from `from`.
+pub async fn ask_code(
+    txn: &DatabaseTransaction,
+    token: &str,
+    from: Option<&str>,
+) -> Result<(String, Option<Uuid>)> {
     let quotation = locked(txn, token).await?;
     if quotation.accepted_at.is_some() {
         return Err(conflict("already_accepted"));
@@ -337,6 +392,14 @@ pub async fn ask_code(txn: &DatabaseTransaction, token: &str) -> Result<(String,
     let today = billing_settings::Model::today(txn).await?;
     if expired(&quotation, today) {
         return Err(conflict("expired"));
+    }
+    if let Some(live) = untried_code(txn, &quotation).await? {
+        return Ok((masked(&live.email), None));
+    }
+    if let Some(from) = from {
+        if codes_from(txn, from).await? >= CODES_AN_HOUR_PER_ADDRESS {
+            return Err(too_many());
+        }
     }
     if codes_since(txn, &quotation, Duration::minutes(1)).await? > 0
         || codes_since(txn, &quotation, Duration::days(1)).await? >= CODES_A_DAY
@@ -350,12 +413,13 @@ pub async fn ask_code(txn: &DatabaseTransaction, token: &str) -> Result<(String,
         pid: Set(Uuid::new_v4()),
         quotation_id: Set(quotation.id),
         email: Set(email.clone()),
+        requested_from: Set(from.map(str::to_owned)),
         ..Default::default()
     }
     .insert(txn)
     .await?;
     let job = jobs::enqueue(txn, NewJob::quotation_code(code.pid)).await?;
-    Ok((masked(&email), job))
+    Ok((masked(&email), Some(job)))
 }
 
 fn sealed_hash(key_id: &str, hash: &[u8]) -> String {

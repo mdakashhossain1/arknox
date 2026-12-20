@@ -9,11 +9,12 @@ use axum::{
 };
 use loco_rs::prelude::*;
 use serde_json::json;
+use std::net::IpAddr;
 
 use super::admin::Body;
 use crate::{
     dtos::sales::{QuotationLinkAccept, QuotationLinkToken},
-    initializers::rate_limit::ClientAddress,
+    initializers::rate_limit::{bucket, ClientAddress},
     jobs,
     sales::link::{self, AcceptInput},
 };
@@ -72,12 +73,20 @@ async fn pdf(
 #[debug_handler]
 async fn code(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
     Body(input): Body<QuotationLinkToken>,
 ) -> Result<Response> {
+    // Counted per IPv4 address or IPv6 /64, as the rate limit counts clients.
+    let from = ip
+        .as_deref()
+        .and_then(|ip| ip.parse::<IpAddr>().ok())
+        .map(|ip| bucket(ip).to_string());
     let txn = ctx.db.begin().await?;
-    let (email, job) = link::ask_code(&txn, &input.token).await?;
+    let (email, job) = link::ask_code(&txn, &input.token, from.as_deref()).await?;
     txn.commit().await?;
-    jobs::dispatch_or_log(&ctx, job).await;
+    if let Some(job) = job {
+        jobs::dispatch_or_log(&ctx, job).await;
+    }
     Ok(private(format::json(json!({ "email": email }))?))
 }
 

@@ -113,7 +113,8 @@ pub fn recorded_address(ctx: &AppContext, parts: &Parts) -> Result<Option<String
 }
 
 /// One IPv6 subscriber usually holds a whole /64, so that is counted as one client.
-const fn bucket(address: IpAddr) -> IpAddr {
+#[must_use]
+pub const fn bucket(address: IpAddr) -> IpAddr {
     match address.to_canonical() {
         IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() & (u128::MAX << 64))),
         v4 @ IpAddr::V4(_) => v4,
