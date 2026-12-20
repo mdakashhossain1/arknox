@@ -1169,10 +1169,11 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
     request::<App, _, _>(|server, ctx| async move {
         let mut owner = owner(&server, &ctx).await;
         let (pid, token) = mailed(&server, &ctx, &mut owner, "20").await;
-        // The link sent with version 1 has run out.
+        // The link sent with version 1 has run out, two days ago on the company's calendar.
+        let expired_on = day(&ctx, -2).await;
         sql(
             &ctx,
-            "UPDATE quotations SET link_expires_on = current_date - 2",
+            &format!("UPDATE quotations SET link_expires_on = '{expired_on}'"),
         )
         .await;
         let page = ok(Browser::default()
@@ -1180,7 +1181,6 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
             .await);
         assert_eq!(page["state"], json!("expired"));
         // The list shows the same day that made it expire, as the quotation page does.
-        let expired_on = day(&ctx, -2).await;
         let list = ok(owner.get(&server, &admin("quotations?view=closed")).await);
         assert_eq!(list["items"][0]["validUntil"], json!(expired_on), "{list}");
 
