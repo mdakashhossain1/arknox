@@ -776,6 +776,7 @@
   "action_balance_deposited": "Money added to balance",
   "action_gateway_payment_uncredited": "Gateway payment not credited",
   "action_gateway_payment_reversed": "Gateway payment refunded or disputed",
+  "action_gateway_project_unpaid": "Gateway payment kept in balance, project not paid",
   "action_exchange_rate_held": "Held a new exchange rate",
   "action_exchange_rate_confirmed": "Confirmed an exchange rate",
   "action_exchange_rate_rejected": "Rejected an exchange rate",

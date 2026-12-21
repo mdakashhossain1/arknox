@@ -79,6 +79,7 @@ export const auditActions = [
   'balance_deposited',
   'gateway_payment_uncredited',
   'gateway_payment_reversed',
+  'gateway_project_unpaid',
   'payment_reversed',
   'exchange_rate_held',
   'exchange_rate_confirmed',

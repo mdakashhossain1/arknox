@@ -776,6 +776,7 @@
   "action_balance_deposited": "बैलेंस में पैसे जोड़े गए",
   "action_gateway_payment_uncredited": "गेटवे का भुगतान बैलेंस में नहीं जुड़ा",
   "action_gateway_payment_reversed": "गेटवे के भुगतान पर refund या विवाद",
+  "action_gateway_project_unpaid": "गेटवे का भुगतान बैलेंस में रखा, प्रोजेक्ट का भुगतान नहीं हुआ",
   "action_exchange_rate_held": "नई विनिमय दर रोकी",
   "action_exchange_rate_confirmed": "विनिमय दर की पुष्टि की",
   "action_exchange_rate_rejected": "विनिमय दर अस्वीकार की",
