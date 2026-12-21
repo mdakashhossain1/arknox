@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import type { BankTransfer, Company } from '../data'
 import { Bank } from '../pages/settings/company/Signature'
+import { joinParts } from '../format'
 import { m } from '../paraglide/messages'
+import { getLocale, overwriteGetLocale } from '../paraglide/runtime'
 
 type Call = { method: string; path: string; body?: unknown }
 
@@ -157,4 +159,21 @@ test('the switch that shows the account to clients needs the code and says where
 test('with no bank account there is nothing to show to clients', () => {
   render(<Bank bank={summary(emptyBank)} reload={() => {}} />)
   expect(screen.queryByRole('switch', { name: m.company_show_to_clients() })).toBeNull()
+})
+
+test('the summary joins its parts with the language own separator, "، " in Arabic', () => {
+  render(<Bank bank={summary(saved)} reload={() => {}} />)
+  expect(screen.getByText('HDFC Bank').closest('p')?.textContent).toBe(
+    `HDFC Bank, ${m.company_account_ending({ digits: '\u20664321\u2069' })}, HDFC0001234`,
+  )
+  cleanup()
+  const before = getLocale
+  overwriteGetLocale(() => 'ar')
+  try {
+    const parts = joinParts(['A', 'B', 'C'])
+    expect(parts.filter((part) => part !== 'A' && part !== 'B' && part !== 'C').every((part) => part.startsWith('،'))).toBe(true)
+    expect(parts.filter((part) => ['A', 'B', 'C'].includes(part))).toEqual(['A', 'B', 'C'])
+  } finally {
+    overwriteGetLocale(before)
+  }
 })

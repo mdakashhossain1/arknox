@@ -10,6 +10,7 @@ import { Section } from '../../../components/Section'
 import { TextField } from '../../../components/TextField'
 import { api, type Company, type Signature } from '../../../data'
 import { fileRules } from '../../../files'
+import { joinParts } from '../../../format'
 import { m } from '../../../paraglide/messages'
 import { useCodeSave } from '../../../useCodeSave'
 import { useDraft } from '../../../useDraft'
@@ -30,11 +31,8 @@ export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => vo
         <div className="flex flex-wrap items-center justify-between gap-3">
           {parts.length ? (
             <p>
-              {parts.map((part, index) => (
-                <Fragment key={index}>
-                  {index > 0 && ', '}
-                  {part}
-                </Fragment>
+              {joinParts(parts).map((part, index) => (
+                <Fragment key={index}>{part}</Fragment>
               ))}
             </p>
           ) : (
