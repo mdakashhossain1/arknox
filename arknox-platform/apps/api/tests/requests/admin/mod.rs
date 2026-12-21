@@ -7,6 +7,7 @@ mod guard;
 mod hardening;
 mod invite;
 mod overview;
+mod revenue;
 mod sign_in;
 mod staff;
 pub mod support;

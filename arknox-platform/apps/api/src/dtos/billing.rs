@@ -251,6 +251,51 @@ pub struct DueItemResponse {
     pub overdue: bool,
 }
 
+/// Money received on projects and still to collect, for the admin home page.
+///
+/// Each currency stands alone: amounts are never added across currencies.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RevenueResponse {
+    /// Currencies with a payment in the last 12 months, the one with most money moved first.
+    pub currencies: Vec<CurrencyRevenueResponse>,
+    /// Currencies with money still due on running projects.
+    pub due: Vec<DueTotalResponse>,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrencyRevenueResponse {
+    pub currency: String,
+    /// One point per UTC month, oldest first; a month without payments is 0.
+    pub months: Vec<MonthNetResponse>,
+    #[ts(type = "number")]
+    pub this_month: i64,
+    #[ts(type = "number")]
+    pub last_month: i64,
+}
+
+/// Payments received in one month before tax, less reversals, in minor units.
+#[derive(Serialize, TS)]
+pub struct MonthNetResponse {
+    /// `YYYY-MM`.
+    pub month: String,
+    #[ts(type = "number")]
+    pub net: i64,
+}
+
+/// What dated instalments of running projects still need, before tax, in minor units.
+#[derive(Serialize, TS)]
+pub struct DueTotalResponse {
+    pub currency: String,
+    /// Everything due, the late part included.
+    #[ts(type = "number")]
+    pub due: i64,
+    /// The part whose due day has passed.
+    #[ts(type = "number")]
+    pub overdue: i64,
+}
+
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItemResponse {

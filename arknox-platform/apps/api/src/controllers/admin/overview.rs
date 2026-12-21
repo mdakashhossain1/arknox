@@ -1,15 +1,21 @@
 //! The staff home page: totals, the last 24 hours, sign-ups, what needs attention and the
-//! latest staff actions.
+//! latest staff actions. Money received and still to collect has its own route, for those who
+//! may see billing.
 
+use std::result::Result as StdResult;
+
+use axum::extract::{rejection::QueryRejection, Query};
 use loco_rs::prelude::*;
 use sea_orm::{FromQueryResult, Statement};
+use serde::Deserialize;
 
-use super::audit::events;
+use super::{audit::events, invalid_request};
 use crate::{
     clients::{FAILING_MEMBER, UNVERIFIED_MEMBER},
     dtos::staff::{DayCount, OverviewAttention, OverviewLastDay, OverviewResponse, OverviewTotals},
     models::audit_logs::{self, ActorFilter, Search},
     staff_access::{gate, grant, CurrentStaff, Gate, Grant, Permission},
+    views::billing as billing_view,
 };
 
 /// How many staff actions the home page lists.
@@ -113,10 +119,37 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
     })
 }
 
+#[derive(Deserialize)]
+struct RevenueParams {
+    months: Option<u32>,
+}
+
+/// Payments received per currency and month, and what is still due. Support never sees it.
+#[debug_handler]
+async fn revenue(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    query: StdResult<Query<RevenueParams>, QueryRejection>,
+) -> Result<Response> {
+    let Query(params) = query.map_err(|_| invalid_request())?;
+    let months = match params.months {
+        None => 6,
+        Some(months @ (6 | 12)) => months,
+        Some(_) => return Err(invalid_request()),
+    };
+    format::json(billing_view::revenue(&ctx.db, months).await?)
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
-    Routes::new().prefix("/api/v1/admin").add(
-        "/overview",
-        gate(ctx, Gate::Allowed(Permission::ViewCustomers), get(show)),
-    )
+    Routes::new()
+        .prefix("/api/v1/admin")
+        .add(
+            "/overview",
+            gate(ctx, Gate::Allowed(Permission::ViewCustomers), get(show)),
+        )
+        .add(
+            "/overview/revenue",
+            gate(ctx, Gate::Allowed(Permission::Billing), get(revenue)),
+        )
 }

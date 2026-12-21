@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::NaiveDate;
+use chrono::{Datelike, Months, NaiveDate, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{FromQueryResult, QueryOrder, Statement, Value};
 use uuid::Uuid;
@@ -12,10 +12,11 @@ use crate::{
         billing::{
             ApplicationResponse, AutoPay, BalanceLineResponse, BalanceSummaryResponse,
             BankTransferResponse, BillingOverviewResponse, ChangeResponse, ChargedResponse,
-            ClientBalanceResponse, ClientResponse, DueItemResponse, FromBalanceResponse,
-            HistoryItemResponse, InstalmentResponse, MessageResponse, NotificationResponse,
-            PaidResponse, PanelChangeResponse, PanelInstalmentResponse, PanelProjectResponse,
-            PaymentResponse, ProjectPageResponse, ProjectResponse, ProjectSummaryResponse,
+            ClientBalanceResponse, ClientResponse, CurrencyRevenueResponse, DueItemResponse,
+            DueTotalResponse, FromBalanceResponse, HistoryItemResponse, InstalmentResponse,
+            MessageResponse, MonthNetResponse, NotificationResponse, PaidResponse,
+            PanelChangeResponse, PanelInstalmentResponse, PanelProjectResponse, PaymentResponse,
+            ProjectPageResponse, ProjectResponse, ProjectSummaryResponse, RevenueResponse,
             StatusCounts, WalletResponse,
         },
         staff::{timestamp, MoneyResponse},
@@ -303,6 +304,22 @@ impl Records {
                 .filter(|row| row.instalment_id == instalment_id),
         )
         .amount
+    }
+
+    /// Each dated instalment of a running project with money still to pay, with what is
+    /// left before tax. This is the Billing > Due list.
+    fn open_dated<'a>(
+        &'a self,
+        projects: &'a HashMap<i64, &'a projects::Model>,
+    ) -> impl Iterator<Item = (&'a projects::Model, &'a instalments::Model, NaiveDate, i64)> + 'a
+    {
+        self.instalments.iter().filter_map(move |instalment| {
+            let project = *projects.get(&instalment.project_id)?;
+            let day = instalment.due_on?;
+            let remaining = instalment.amount - self.covered(instalment.id);
+            (project.status == "ongoing" && remaining > 0)
+                .then_some((project, instalment, day, remaining))
+        })
     }
 
     fn held(&self, instalment: &instalments::Model) -> bool {
@@ -730,6 +747,105 @@ pub async fn client_projects<C: ConnectionTrait>(
     Ok(rows.into_iter().map(SummaryRow::response).collect())
 }
 
+#[derive(FromQueryResult)]
+struct MonthNet {
+    currency: String,
+    month: String,
+    net: i64,
+}
+
+/// Payments received per currency and UTC month for the last `months` months (6 or 12), and
+/// what is still due per currency.
+///
+/// Revenue is every project payment of any method, a balance payment included, before tax
+/// and less reversals, by the month of its payment day. Money put on a balance is not
+/// revenue until it pays a bill, so balance entries are not read.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn revenue<C: ConnectionTrait>(db: &C, months: u32) -> Result<RevenueResponse> {
+    // Currencies are listed from a fixed 12 months, so the tabs stay the same at 6 or 12.
+    let this_month = Utc::now().date_naive().with_day(1).unwrap_or_default();
+    let window: Vec<NaiveDate> = (0..12)
+        .rev()
+        .filter_map(|back| this_month.checked_sub_months(Months::new(back)))
+        .collect();
+    let start = window.first().copied().unwrap_or(this_month);
+    let rows = MonthNet::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        "SELECT currency, to_char(paid_on, 'YYYY-MM') AS month, sum(amount)::bigint AS net \
+         FROM project_payments WHERE paid_on >= $1 GROUP BY currency, month",
+        [start.into()],
+    ))
+    .all(db)
+    .await?;
+
+    let key = |day: &NaiveDate| day.format("%Y-%m").to_string();
+    let mut by_currency: BTreeMap<String, HashMap<String, i64>> = BTreeMap::new();
+    for row in rows {
+        by_currency
+            .entry(row.currency)
+            .or_default()
+            .insert(row.month, row.net);
+    }
+    let shown = window.len().saturating_sub(months as usize);
+    let mut currencies: Vec<(i64, CurrencyRevenueResponse)> = by_currency
+        .into_iter()
+        .map(|(currency, nets)| {
+            let net = |day: &NaiveDate| nets.get(&key(day)).copied().unwrap_or(0);
+            let year: i64 = nets.values().map(|value| value.abs()).sum();
+            let last = window.len().saturating_sub(2);
+            let response = CurrencyRevenueResponse {
+                months: window[shown..]
+                    .iter()
+                    .map(|day| MonthNetResponse {
+                        month: key(day),
+                        net: net(day),
+                    })
+                    .collect(),
+                this_month: window.last().map_or(0, net),
+                last_month: window.get(last).map_or(0, net),
+                currency,
+            };
+            (year, response)
+        })
+        .collect();
+    currencies.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.currency.cmp(&b.1.currency)));
+
+    Ok(RevenueResponse {
+        currencies: currencies.into_iter().map(|(_, item)| item).collect(),
+        due: due_totals(db).await?,
+    })
+}
+
+/// The Billing > Due list summed per currency.
+async fn due_totals<C: ConnectionTrait>(db: &C) -> Result<Vec<DueTotalResponse>> {
+    let running = projects::Entity::find()
+        .filter(projects::Column::Status.eq("ongoing"))
+        .all(db)
+        .await?;
+    let records = Records::load(db, &running).await?;
+    let today = billing_settings::Model::today(db).await?;
+    let projects: HashMap<i64, &projects::Model> = running.iter().map(|p| (p.id, p)).collect();
+    let mut totals: BTreeMap<String, (i64, i64)> = BTreeMap::new();
+    for (project, _, day, remaining) in records.open_dated(&projects) {
+        let total = totals.entry(project.currency.clone()).or_default();
+        total.0 += remaining;
+        if day < today {
+            total.1 += remaining;
+        }
+    }
+    Ok(totals
+        .into_iter()
+        .map(|(currency, (due, overdue))| DueTotalResponse {
+            currency,
+            due,
+            overdue,
+        })
+        .collect())
+}
+
 /// What is due on running projects and everything paid so far.
 ///
 /// # Errors
@@ -752,23 +868,17 @@ pub async fn overview<C: ConnectionTrait>(
     };
 
     let mut due: Vec<DueItemResponse> = records
-        .instalments
-        .iter()
-        .filter_map(|instalment| {
-            let project = projects.get(&instalment.project_id)?;
-            let day = instalment.due_on?;
-            let remaining = instalment.amount - records.covered(instalment.id);
-            (project.status == "ongoing" && remaining > 0).then(|| DueItemResponse {
-                project_pid: project.pid.to_string(),
-                project: project.name.clone(),
-                client: client_name(project),
-                currency: project.currency.clone(),
-                instalment_pid: instalment.pid.to_string(),
-                title: instalment.title.clone(),
-                due: day.to_string(),
-                remaining,
-                overdue: day < today,
-            })
+        .open_dated(&projects)
+        .map(|(project, instalment, day, remaining)| DueItemResponse {
+            project_pid: project.pid.to_string(),
+            project: project.name.clone(),
+            client: client_name(project),
+            currency: project.currency.clone(),
+            instalment_pid: instalment.pid.to_string(),
+            title: instalment.title.clone(),
+            due: day.to_string(),
+            remaining,
+            overdue: day < today,
         })
         .collect();
     due.sort_by(|a, b| a.due.cmp(&b.due));
