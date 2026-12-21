@@ -35,6 +35,7 @@ export function transferItems(projects: Transfer[], hosting: HostingTransferRow[
       client: deposit.client.email,
       href: balanceHref(deposit.client),
       detail: m.balance_deposit_detail(),
+      codeAlways: true,
       openFile: deposit.file ? () => api.transferFile(deposit.pid) : undefined,
       approveHint: (amount: string) => m.balance_deposit_approve_hint({ amount, client: deposit.client.name }),
       decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>

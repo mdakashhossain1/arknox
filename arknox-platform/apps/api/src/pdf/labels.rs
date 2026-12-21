@@ -133,6 +133,19 @@ pub struct Labels {
     #[serde(rename = "for")]
     pub for_company: String,
     pub language_preview: String,
+    pub receipt: String,
+    pub received_from: String,
+    pub project: String,
+    pub paid_on: String,
+    pub method: String,
+    pub reference: String,
+    pub amount_before_tax: String,
+    pub received: String,
+    pub added_to_balance: String,
+    pub charged: String,
+    /// `{date}` is filled in.
+    pub reversed_on: String,
+    pub receipt_note: String,
 }
 
 #[cfg(test)]

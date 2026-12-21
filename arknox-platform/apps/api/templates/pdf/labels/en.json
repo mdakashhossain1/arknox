@@ -58,5 +58,17 @@
     "October",
     "November",
     "December"
-  ]
+  ],
+  "receipt": "Payment receipt",
+  "receivedFrom": "Received from",
+  "project": "Project",
+  "paidOn": "Paid on",
+  "method": "Paid by",
+  "reference": "Reference",
+  "amountBeforeTax": "Amount before tax",
+  "received": "Amount received",
+  "addedToBalance": "Added to your balance",
+  "charged": "Charged",
+  "reversedOn": "This payment was reversed on {date}.",
+  "receiptNote": "This is a receipt for money received. It is not a tax invoice."
 }

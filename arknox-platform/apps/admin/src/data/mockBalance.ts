@@ -127,6 +127,8 @@ export function balanceApi(context: Context): BalanceApi {
         const item = deposits.find((entry) => entry.pid === pid)
         if (!item) throw new ApiError('not_found')
         if (item.status !== 'pending') throw new ApiError('not_pending')
+        // Money only for the balance needs a code, as on the server.
+        if (decision === 'approved') context.checkCode(code ?? '')
         const amount = decision === 'approved' ? context.approvedAmount(item.amount, received, code) : undefined
         if (amount) book.post(item.client.pid, { kind: 'deposit', currency: item.currency, amount, subject: item.reference, by: context.actor() })
         Object.assign(item, { status: decision, received: amount, reason, decidedBy: context.actor(), decidedAt: new Date().toISOString() })

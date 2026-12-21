@@ -78,7 +78,8 @@ pub fn client_party(client: &ClientResponse) -> SnapshotParty {
     }
 }
 
-fn company_party(row: &company_profile::Model) -> SnapshotParty {
+#[must_use]
+pub fn company_party(row: &company_profile::Model) -> SnapshotParty {
     let name = if row.trade_name.is_empty() {
         row.legal_name.clone()
     } else {
@@ -374,7 +375,7 @@ pub fn busy() -> Error {
     pdf_error(&PdfError::Busy)
 }
 
-fn pdf_error(err: &PdfError) -> Error {
+pub(crate) fn pdf_error(err: &PdfError) -> Error {
     use axum::http::StatusCode;
     let status = match *err {
         PdfError::Unsupported(_) => StatusCode::BAD_REQUEST,

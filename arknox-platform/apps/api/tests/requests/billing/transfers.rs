@@ -354,6 +354,11 @@ async fn approval_pays_the_project_once_and_mails_the_client() {
         assert_eq!(decided[0]["received"], json!(2_360_000));
         let projects = ok(client.get(&server, &org(&organization, "projects")).await);
         assert_eq!(projects[0]["transfers"], json!([]));
+        // The report shows the project payment once, not also as money added.
+        let report = ok(client.get(&server, &org(&organization, "payments")).await);
+        assert_eq!(report.as_array().unwrap().len(), 1, "{report}");
+        assert_eq!(report[0]["method"], json!("bank_transfer"));
+        assert_eq!(report[0]["amount"], json!(2_360_000));
         // The reference is used for good; recording it again is refused.
         assert_eq!(
             number(
@@ -558,14 +563,20 @@ async fn money_for_the_balance_is_credited_on_approval() {
         let deposits = ok(owner.get(&server, &admin("bank-transfers/deposits")).await);
         assert_eq!(deposits[0]["client"]["pid"], json!(organization));
 
-        let before = sent(&ctx);
-        ok(approve(
+        // Money only for the balance credits it, so it needs a code, Finance included.
+        let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
+        approve(
             &server,
-            &mut owner,
+            &mut finance,
             &transfer,
             json!({ "received": 400_000 }),
         )
-        .await);
+        .await
+        .refused(400, "invalid_code");
+        let before = sent(&ctx);
+        let code = fresh_code(&ctx).await;
+        let body = json!({ "received": 400_000, "code": code });
+        ok(approve(&server, &mut finance, &transfer, body).await);
         assert_eq!(balance(&ctx, &organization, "INR").await, 400_000);
         let mails = mail_texts(&ctx, before);
         assert_eq!(mails.len(), 1, "{mails:?}");
@@ -573,6 +584,10 @@ async fn money_for_the_balance_is_credited_on_approval() {
         let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
         assert_eq!(wallet["deposits"], json!([]));
         assert_eq!(wallet["entries"][0]["method"], json!("bank_transfer"));
+        let report = ok(client.get(&server, &org(&organization, "payments")).await);
+        assert_eq!(report[0]["kind"], json!("deposit"));
+        assert_eq!(report[0]["amount"], json!(400_000));
+        assert_eq!(report[0]["method"], json!("bank_transfer"));
     })
     .await;
 }

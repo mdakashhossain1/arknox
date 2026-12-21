@@ -1,0 +1,45 @@
+import { api } from '../api'
+
+/** One row of the payment report; `amount` includes tax and is negative for a reversal. */
+export type PaymentRow = {
+  kind: 'payment' | 'reversal' | 'deposit'
+  pid: string
+  date: string
+  projectPid?: string
+  project?: string
+  /** The receipt number, such as RCT-00042; a reversal and money added have none. */
+  receipt?: string
+  method: string
+  reference?: string
+  amount: number
+  tax: number
+  currency: string
+  reversed: boolean
+}
+
+export type ReportFilter = { from?: string; to?: string; project?: string }
+
+const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
+
+export const paymentsSource = {
+  report: (orgPid: string, filter: ReportFilter = {}) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value)
+    const query = params.size ? `?${params}` : ''
+    return api<PaymentRow[]>(`${base(orgPid)}/payments${query}`)
+  },
+  /** Where a receipt PDF is downloaded; the server checks the person may read it. */
+  receiptUrl: (orgPid: string, projectPid: string, paymentPid: string) =>
+    `/api/v1${base(orgPid)}/projects/${encodeURIComponent(projectPid)}/payments/${encodeURIComponent(paymentPid)}/receipt`,
+}
+
+/** One CSV field: quoted, with quotes doubled, and a leading formula sign neutralised. */
+function field(value: string) {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return `"${safe.replaceAll('"', '""')}"`
+}
+
+/** The report as CSV, with a byte order mark so spreadsheets read non-Latin text. */
+export function toCsv(header: string[], rows: string[][]) {
+  return `\uFEFF${[header, ...rows].map((row) => row.map(field).join(',')).join('\r\n')}\r\n`
+}

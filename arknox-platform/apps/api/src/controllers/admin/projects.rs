@@ -13,13 +13,14 @@ use crate::{
         notices,
         payments::{self, Charged, PaymentEntry},
         projects::{self as commands, Advance, ClientRef, NewProject, Terms, STATUSES},
-        reminders,
+        receipts, reminders,
     },
     dtos::billing::{
         AmountChangeInput, ClientInput, CreatedResponse, DetailsInput, NewProjectInput,
-        PaymentInput, ProjectQuery, ReversalInput, StatusInput, TermsInput,
+        PaymentInput, ProjectQuery, ReceiptQuery, ReversalInput, StatusInput, TermsInput,
     },
     models::projects,
+    pdf::labels::Language,
     staff_access::{
         claim_code, gate, not_found, refuse_code, spend_code, step_up, CurrentStaff, Gate,
         Permission,
@@ -373,6 +374,27 @@ async fn reverse_payment(
     .await
 }
 
+/// A payment's receipt as a PDF, in `lang` (`en`, `hi` or `ar`; English when left out).
+#[debug_handler(state = AppContext)]
+async fn receipt(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path((pid, payment)): Path<(String, String)>,
+    query: StdResult<Query<ReceiptQuery>, QueryRejection>,
+) -> Result<Response> {
+    let Query(query) = query.map_err(|_| invalid_request())?;
+    let language = match query.lang.as_deref() {
+        None => Language::En,
+        Some(code) => Language::from_code(code).ok_or_else(invalid_request)?,
+    };
+    let project = projects::Model::find_by_pid(&ctx.db, path_pid(&pid)?)
+        .await?
+        .ok_or_else(not_found)?;
+    let (payment, row) = receipts::find(&ctx.db, &project, path_pid(&payment)?).await?;
+    let (name, bytes) = receipts::pdf(&ctx, &project, &payment, &row, language).await?;
+    crate::files::pdf_download(&name, bytes)
+}
+
 /// Mails the client's owners and admins a reminder listing every bill still to pay.
 #[debug_handler]
 async fn remind(
@@ -444,6 +466,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
             billing(post(remind)),
         )
         .add("/{pid}/messages/{message}/resend", billing(post(resend)))
+        .add("/{pid}/payments/{payment}/receipt", billing(get(receipt)))
         .add(
             "/{pid}/payments/{payment}/reversal",
             owner(post(reverse_payment)),

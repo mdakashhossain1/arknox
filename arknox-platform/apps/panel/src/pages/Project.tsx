@@ -1,6 +1,6 @@
 import { CheckmarkCircle02Icon, Clock01Icon, HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,8 @@ import { usePanel } from '../shell/panel'
 import { BalanceWill } from './BalanceWill'
 import { PayDialog, type PayTarget } from './PayDialog'
 import { MethodName } from './MethodName'
+import { PaymentTable } from './Payments'
+import { paymentsSource } from '../payments/source'
 
 const statusBadge = {
   ongoing: { variant: 'info', label: m.project_status_ongoing },
@@ -74,6 +76,7 @@ export function Project() {
         <Payments project={project} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
         <AmountChanges project={project} />
       </div>
+      <Receipts project={project} />
       {sent && (
         <p
           ref={sentNote}
@@ -95,6 +98,27 @@ export function Project() {
         onClose={() => setPaying(undefined)}
       />
     </Page>
+  )
+}
+
+/** The project's payments with their receipts to download; read again whenever the project changes. */
+function Receipts({ project }: { project: ProjectData }) {
+  const { current } = usePanel()
+  // A new loader for every new copy of the project, so a payment just made shows up.
+  const load = useCallback((orgPid: string) => paymentsSource.report(orgPid, { project: project.pid }), [project])
+  const { data, failed, reload } = useSource(current?.pid, load)
+  if (data && data.length === 0) return null
+
+  return (
+    <Section title={m.payments_receipts_title()} description={m.payments_receipts_text()}>
+      {failed ? (
+        <LoadFailure message={m.error_generic()} onRetry={reload} />
+      ) : !data ? (
+        <Skeleton className="h-24 rounded-xl motion-reduce:animate-none" />
+      ) : (
+        <PaymentTable rows={data} />
+      )}
+    </Section>
   )
 }
 

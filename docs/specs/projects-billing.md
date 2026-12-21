@@ -213,9 +213,11 @@ Turning it on or off asks for the authenticator code (Owner only).
 - **Money waiting is reserved.** The bills a waiting transfer would pay are skipped by auto-pay
   (`settle`), and the project's online pay limit (gateway orders) is lowered by the money it
   claims. The panel subtracts it from what can be paid and shows the waiting row.
-- **Approval** records the money that actually arrived. Up to the claim needs `Billing`; more
-  than claimed needs an Owner (`AdjustBalance`) and an authenticator code (`owner_only` 403,
-  `invalid_code`), as the old sample did. In one transaction under the money lock: the reference
+- **Approval** records the money that actually arrived. For a project, up to the claim needs
+  `Billing`. Money for the balance only credits it, so its approval always needs an
+  authenticator code (Finance included), as recording a payment that credits the balance does
+  (billing-backend decision 1). More than claimed needs an Owner (`AdjustBalance`) and a code
+  (`owner_only` 403, `invalid_code`), as the old sample did. In one transaction under the money lock: the reference
   goes into `bank_references` (refused with `reference_used` if any payment or transfer already
   used it), the money is credited to the balance as a `deposit` (`source_key`
   `bank_transfer:<transfer pid>`, unique), and for a project the same money then pays it at once
@@ -250,7 +252,7 @@ Turning it on or off asks for the authenticator code (Owner only).
 | POST `/api/v1/organizations/{org}/balance/transfers` | Owner, Admin | multipart `amount`, `currency`, `reference`, `file?`; `Idempotency-Key` | as above, `invalid_currency` |
 | GET `/api/v1/admin/billing` | Billing | `transfers`: every waiting project transfer, then the 50 newest decided | |
 | GET `/api/v1/admin/bank-transfers/deposits` | Billing | the same for balance transfers | |
-| POST `/api/v1/admin/bank-transfers/{pid}/approve` | Billing | `{received, code?}` | `owner_only`, `invalid_code`, `too_many_attempts`, `already_decided`, `reference_used`, `invalid_amount` |
+| POST `/api/v1/admin/bank-transfers/{pid}/approve` | Billing | `{received, code?}` (code for the balance and above the claim) | `owner_only`, `invalid_code`, `too_many_attempts`, `already_decided`, `reference_used`, `invalid_amount` |
 | POST `/api/v1/admin/bank-transfers/{pid}/reject` | Billing | `{reason}` | `invalid_request`, `already_decided` |
 | GET `/api/v1/admin/bank-transfers/{pid}/file` | Billing | download | `not_found` |
 | PUT `/api/v1/admin/bank-transfers/switch` | Owner | `{on, code}` | `invalid_code`, `too_many_attempts` |
@@ -261,8 +263,10 @@ none is deleted.
 
 ### Decisions the owner can change
 
-1. More than claimed needs an Owner and a code; less than claimed needs neither (the old sample's
-   rule).
+1. More than claimed needs an Owner and a code; less than claimed needs no code for a project
+   (the old sample's rule). Approving money for the balance always needs a code. A project
+   transfer approved after the project was paid by other means leaves the money in the balance
+   without a code (the claim was capped by what was owed when it was reported).
 2. The rejection reason is shown to the client.
 3. One waiting transfer per project and one for the balance at a time.
 4. A transfer may be reported for a completed project (it may still owe money); online payment
@@ -357,6 +361,82 @@ Billing > Settings
 5. Bills with no due day are not reminded automatically.
 6. Only the balance in the bill's own currency counts when leaving bills out (a converted
    balance may still pay a US dollar bill; the client then gets a reminder anyway).
+
+## Receipts and the payment report (built 21 Dec 2026 without approval, owner reviews later)
+
+Old rule kept: the client gets a receipt for each payment (legacy mailed a receipt PDF). It is a
+receipt for money received, **not a tax invoice**; the tax lines are printed as a marked sample
+until the CA decides (see "To confirm before invoices are built").
+
+### Screens
+
+```
+Panel > Payments                                              [ Download CSV ]
+┌ Show ──────────────────────────────────────────────────────────────────────┐
+│ From [ 2026-12-01 ]   To [ 2026-12-31 ]   Project [ All projects and ... v]│
+└────────────────────────────────────────────────────────────────────────────┘
+┌ Payments ──────────────────────────────────────────────────────────────────┐
+│ Date     For                         Receipt         Amount with tax        │
+│ 20 Dec   Shop website                ⤓ RCT-00007     ₹11,800                │
+│          Bank transfer · UTR 55                                             │
+│ 18 Dec   Added to your balance       —               ₹500                   │
+│          Razorpay                                                           │
+└────────────────────────────────────────────────────────────────────────────┘
+
+Panel > Projects > Shop website (under Payments and Amount changes)
+┌ Receipts ── A PDF receipt for each payment. It is not a tax invoice. ┐
+│ (the same table, for this project only)                              │
+└──────────────────────────────────────────────────────────────────────┘
+
+Admin > Project > Payments > Receipt (dialog)   ... [ Close ] [ Download PDF ]
+```
+
+- The Payments page is in the organization menu and the finder, for Owners and Admins only
+  (members never see money).
+
+### Rules as built
+
+- **Receipt numbers**: every payment received (not a reversal) gets `RCT-00001`, `RCT-00002`, ...
+  from one counter for the company, given by a database trigger when the payment is written, in
+  the payment's transaction. A payment that rolls back takes no number, so numbers have no gaps
+  and are never reused. Existing payments were numbered in the order they were made (migration
+  `m20261221_000030_receipts`; tables `receipts`, append only, and `receipt_counter`). The
+  counter row is locked until each payment commits, so payments are written one at a time; at
+  our volume that is fine.
+- **The PDF** is drawn from the records each time it is asked for, in the house style of the
+  quotation (Settings > Company logo, or the legacy logo; company name, address and tax id; the
+  client's details as on quotations): number, paid day, project, method in the document's
+  language, the reference, one line per bill the payment covered (before tax and its tax), the
+  totals, money that went to the balance, what was charged in another currency, "This payment was
+  reversed on ..." when it was, and the note that it is not a tax invoice and the tax lines are a
+  sample. Every tax label says "(sample)". English, Hindi or Arabic (right to left).
+- Panel: `GET /api/v1/organizations/{org}/projects/{pid}/payments/{payment}/receipt`, Owner and
+  Admin of that organization only, in the person's language, behind the rate limit (making a PDF
+  is costly). Admin: `GET /api/v1/admin/projects/{pid}/payments/{payment}/receipt?lang=en|hi|ar`,
+  Billing permission. Both answer the PDF as an attachment (`RCT-00042.pdf`, no-store, no
+  script); a reversal or another organization's payment is `not_found`; `pdf_busy` when another
+  document is being made.
+- **The report**: `GET /api/v1/organizations/{org}/payments?from=YYYY-MM-DD&to=YYYY-MM-DD&project=<pid>`
+  (Owner, Admin). Every payment of the organization's projects (reversals as negative rows, a
+  reversed payment marked) and the money it added to its balance (gateway and bank transfer
+  deposits), newest first. A deposit that paid a project at once shows as that project payment;
+  only what it left in the balance shows as "Added to your balance". Staff adjustments and
+  refunds are not listed. A project filter leaves money added out. Days are the payment day
+  (billing time zone) for payments and the UTC day for money added.
+- **CSV** is made in the browser from what the page shows: date, what for, receipt, method,
+  reference, currency, amount with tax and tax as plain numbers in major units, headers in the
+  person's language, with a byte order mark; every field is quoted and a field starting with
+  `= + - @` is prefixed with `'` so a spreadsheet does not run it.
+
+### Decisions the owner can change
+
+1. Receipt numbers are `RCT-` and five digits, one series for the whole company, from the first
+   payment ever made.
+2. Only project payments get receipts; money added to the balance does not (a receipt voucher
+   for advances waits for the CA).
+3. Receipts are made on demand, not stored or mailed; the payment-received mail points to the
+   panel.
+4. Staff download a receipt in the admin's own language; the client in their own.
 
 ## To confirm before invoices are built
 

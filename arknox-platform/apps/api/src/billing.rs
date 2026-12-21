@@ -7,6 +7,7 @@ pub mod deposits;
 pub mod notices;
 pub mod payments;
 pub mod projects;
+pub mod receipts;
 pub mod reminders;
 pub mod transfers;
 

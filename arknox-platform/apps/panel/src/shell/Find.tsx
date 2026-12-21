@@ -3,6 +3,7 @@ import {
   Building06Icon,
   CloudServerIcon,
   Home01Icon,
+  Invoice01Icon,
   KanbanIcon,
   Key01Icon,
   LockPasswordIcon,
@@ -64,6 +65,7 @@ function Results({ onDone }: { onDone: () => void }) {
     pages.push({ value: 'projects', label: m.menu_projects(), icon: KanbanIcon, run: go(`${home}/projects`) })
     pages.push({ value: 'hosting', label: m.menu_hosting(), icon: CloudServerIcon, run: go(`${home}/hosting`) })
     pages.push({ value: 'balance', label: m.menu_balance(), icon: Wallet01Icon, run: go(`${home}/balance`) })
+    pages.push({ value: 'payments', label: m.menu_payments(), icon: Invoice01Icon, run: go(`${home}/payments`) })
   }
   if (current) {
     pages.push({ value: 'settings', label: m.organization_settings(), icon: Settings01Icon, run: go(`${home}/settings`) })

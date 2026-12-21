@@ -14,6 +14,7 @@ import { VerifyEmail } from './auth/VerifyEmail'
 import { Account } from './pages/Account'
 import { Home } from './pages/Home'
 import { Balance } from './pages/Balance'
+import { Payments } from './pages/Payments'
 import { Hosting } from './pages/Hosting'
 import { HostingSite } from './pages/HostingSite'
 import { Keys } from './pages/Keys'
@@ -130,6 +131,7 @@ function Screens() {
             <Route path="hosting" element={<Hosting />} />
             <Route path="hosting/:site" element={<HostingSite />} />
             <Route path="balance" element={<Balance />} />
+            <Route path="payments" element={<Payments />} />
           </Route>
           <Route path="settings" element={<OrganizationSettings />} />
         </Route>

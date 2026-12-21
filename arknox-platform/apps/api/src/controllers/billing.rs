@@ -11,12 +11,13 @@ use crate::{
     billing::{
         self,
         deposits::{self, ForProject, NewOrder, RAZORPAY},
+        receipts::{self, ReportQuery},
         transfers::{self, Report},
     },
     dtos::{
         billing::{
-            AutoPay, CreatedResponse, GatewayOrderInput, GatewayOrderResponse,
-            ProjectGatewayOrderInput, ReadInput,
+            AutoPay, CreatedResponse, GatewayOrderInput, GatewayOrderResponse, PaymentReportQuery,
+            PaymentReportRow, ProjectGatewayOrderInput, ReadInput,
         },
         staff::timestamp,
     },
@@ -406,6 +407,82 @@ async fn report_deposit_transfer(
     reported(&ctx, &user, ip.as_deref(), &report, form.file.clone()).await
 }
 
+fn report_day(value: Option<&str>) -> Result<Option<chrono::NaiveDate>> {
+    value
+        .filter(|text| !text.is_empty())
+        .map(|text| {
+            chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").map_err(|_| invalid_request())
+        })
+        .transpose()
+}
+
+/// Every payment of the organization's projects and the money added to its balance, newest
+/// first; `from` and `to` (days, both included) and `project` narrow it.
+#[debug_handler]
+async fn payments(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+    query: Result<
+        axum::extract::Query<PaymentReportQuery>,
+        axum::extract::rejection::QueryRejection,
+    >,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let axum::extract::Query(query) = query.map_err(|_| invalid_request())?;
+    let project = match query.project.as_deref().filter(|text| !text.is_empty()) {
+        Some(pid) => Some(
+            projects::Model::find_by_pid(&ctx.db, path_pid(pid)?)
+                .await?
+                .filter(|project| project.organization_id == organization.id)
+                .ok_or_else(not_found)?
+                .id,
+        ),
+        None => None,
+    };
+    let report = ReportQuery {
+        from: report_day(query.from.as_deref())?,
+        to: report_day(query.to.as_deref())?,
+        project,
+    };
+    let rows = receipts::report(&ctx.db, organization.id, report).await?;
+    format::json(
+        rows.into_iter()
+            .map(|row| PaymentReportRow {
+                kind: row.kind.to_owned(),
+                pid: row.pid.to_string(),
+                date: row.date.to_string(),
+                project_pid: row.project.as_ref().map(|(pid, _)| pid.to_string()),
+                project: row.project.map(|(_, name)| name),
+                receipt: row.receipt,
+                method: row.method,
+                reference: row.reference,
+                amount: row.amount,
+                tax: row.tax,
+                currency: row.currency,
+                reversed: row.reversed,
+            })
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The receipt of one of the organization's payments as a PDF, in the person's language.
+#[debug_handler]
+async fn receipt(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path((pid, project, payment)): Path<(String, String, String)>,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let project = projects::Model::find_by_pid(&ctx.db, path_pid(&project)?)
+        .await?
+        .filter(|project| project.organization_id == organization.id)
+        .ok_or_else(not_found)?;
+    let (payment, row) = receipts::find(&ctx.db, &project, path_pid(&payment)?).await?;
+    let (name, bytes) = receipts::pdf(&ctx, &project, &payment, &row, user.mail_language()).await?;
+    crate::files::pdf_download(&name, bytes)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
@@ -413,6 +490,7 @@ pub fn routes() -> Routes {
         .add("/{pid}/balance", get(balance))
         .add("/{pid}/bank-account", get(bank_account))
         .add("/{pid}/notifications", get(notifications))
+        .add("/{pid}/payments", get(payments))
         .add("/{pid}/balance/gateway-orders/{order}", get(order_status))
 }
 
@@ -429,6 +507,11 @@ pub fn guarded_routes() -> Routes {
         .add(
             "/{pid}/projects/{project}/transfers",
             post(report_project_transfer).layer(DefaultBodyLimit::max(UPLOAD_LIMIT)),
+        )
+        // Making a PDF is costly, so the receipt is behind the rate limit too.
+        .add(
+            "/{pid}/projects/{project}/payments/{payment}/receipt",
+            get(receipt),
         )
         .add(
             "/{pid}/balance/transfers",

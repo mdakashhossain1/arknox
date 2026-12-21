@@ -547,6 +547,26 @@ pub async fn inline(ctx: &AppContext, file: &files::Model) -> Result<Response> {
     respond(ctx, file, HeaderValue::from_static("inline")).await
 }
 
+/// A PDF the server made, such as a receipt, as a download named `name`. Call only after
+/// access has been checked.
+///
+/// # Errors
+///
+/// When the response cannot be built.
+pub fn pdf_download(name: &str, bytes: Vec<u8>) -> Result<Response> {
+    Response::builder()
+        .header(header::CONTENT_TYPE, Type::Pdf.content_type())
+        .header(header::CONTENT_DISPOSITION, disposition(name))
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; sandbox",
+        )
+        .body(Body::from(bytes))
+        .map_err(|err| Error::Message(err.to_string()))
+}
+
 async fn respond(ctx: &AppContext, file: &files::Model, shown: HeaderValue) -> Result<Response> {
     let bytes = bytes(ctx, file).await?;
     Response::builder()

@@ -22,8 +22,8 @@ async fn deposits(_current: CurrentStaff, State(ctx): State<AppContext>) -> Resu
     format::json(views::deposit_transfers(&ctx.db).await?)
 }
 
-/// Approves with the money that arrived. More than the client claimed needs an Owner and
-/// an authenticator code; less needs neither.
+/// Approves with the money that arrived. Money for the balance needs an authenticator
+/// code; more than the client claimed needs an Owner and a code.
 #[debug_handler]
 async fn approve(
     current: CurrentStaff,
@@ -34,7 +34,9 @@ async fn approve(
     notices::sending(&ctx, async {
         let pid = path_pid(&pid)?;
         let transfer = transfers::find(&ctx.db, pid).await?;
-        let above = input.received > transfer.claimed() && transfer.status == transfers::PENDING;
+        let pending = transfer.status == transfers::PENDING;
+        let above = pending && input.received > transfer.claimed();
+        let needs_code = pending && (above || transfer.project_id.is_none());
         if above {
             let owner = current
                 .staff
@@ -47,11 +49,17 @@ async fn approve(
                     "owner_only",
                 ));
             }
+        }
+        if needs_code {
             step_up(&ctx, &current, input.code.as_deref().unwrap_or_default()).await?;
         }
+        let confirmed = transfers::Confirmed {
+            code: needs_code,
+            above_claim: above,
+        };
         let txn = ctx.db.begin().await?;
         let current = current.lock(&txn).await?;
-        transfers::approve(&txn, actor(&current), pid, input.received, above).await?;
+        transfers::approve(&txn, actor(&current), pid, input.received, confirmed).await?;
         txn.commit().await?;
         format::json(json!({}))
     })

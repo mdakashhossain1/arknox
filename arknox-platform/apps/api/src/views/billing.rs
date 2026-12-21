@@ -25,6 +25,7 @@ use crate::{
         _entities::{memberships, project_changes, project_notices, users},
         balance_entries, bank_transfers, billing_profiles, billing_settings, instalments,
         organizations, payment_allocations, payment_reminders, project_payments, projects,
+        receipts,
     },
     settings::Razorpay,
 };
@@ -266,6 +267,8 @@ struct Records {
     allocations: Vec<payment_allocations::Model>,
     entries: HashMap<i64, balance_entries::Model>,
     changes: Vec<project_changes::Model>,
+    /// Receipt numbers by payment id.
+    receipts: HashMap<i64, receipts::Model>,
 }
 
 impl Records {
@@ -281,7 +284,11 @@ impl Records {
             .into_iter()
             .filter_map(|entry| Some((entry.payment_id?, entry)))
             .collect();
+        let receipts =
+            receipts::Model::of_payments(db, payments.iter().map(|payment| payment.id).collect())
+                .await?;
         Ok(Self {
+            receipts,
             instalments: instalments::Model::live_of(db, ids.clone()).await?,
             allocations: payment_allocations::Entity::find()
                 .filter(payment_allocations::Column::ProjectId.is_in(ids.clone()))
@@ -379,6 +386,7 @@ impl Records {
                 .reversal_of(payment.id)
                 .map(|reversal| reversal.pid.to_string()),
             reason: payment.reason.clone(),
+            receipt: self.receipts.get(&payment.id).map(receipts::Model::label),
         }
     }
 

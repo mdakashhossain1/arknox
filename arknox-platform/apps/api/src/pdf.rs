@@ -9,6 +9,7 @@
 pub mod labels;
 pub mod latex;
 pub mod quotation;
+pub mod receipt;
 pub mod rich;
 
 use std::{

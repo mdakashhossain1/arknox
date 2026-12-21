@@ -142,6 +142,10 @@ pub struct ChargedResponse {
 #[serde(rename_all = "camelCase")]
 pub struct PaymentResponse {
     pub pid: String,
+    /// The receipt number, such as `RCT-00042`; a reversal has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<String>,
     pub number: String,
     pub date: String,
     #[ts(type = "number")]
@@ -774,4 +778,46 @@ pub struct ReminderSettingsDto {
     pub on: bool,
     pub every_days: i32,
     pub days_before: i32,
+}
+
+/// One row of the client's payment report: a project payment (or its reversal), or money
+/// added to the balance. `amount` includes tax and is negative for a reversal.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentReportRow {
+    /// `payment`, `reversal` or `deposit`.
+    pub kind: String,
+    pub pid: String,
+    pub date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_pid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<String>,
+    pub method: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub tax: i64,
+    pub currency: String,
+    pub reversed: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaymentReportQuery {
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ReceiptQuery {
+    pub lang: Option<String>,
 }

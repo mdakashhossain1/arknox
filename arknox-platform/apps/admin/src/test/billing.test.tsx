@@ -41,7 +41,7 @@ const project = (): Project => ({
   payments: [
     { pid: 'p1', number: 'PAY-7', date: '2026-11-20', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'upi', reference: 'UPI1', by: 'Asha Rao', reversedBy: 'PAY-9' },
     { pid: 'p2', number: 'PAY-9', date: '2026-11-25', amount: -1_000_000, tax: -180_000, taxRate: 1800, method: 'upi', by: 'Asha Rao', reverses: 'PAY-7', reason: 'Wrong project' },
-    { pid: 'p3', number: 'PAY-10', date: '2026-11-26', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'cash', by: 'Asha Rao' },
+    { pid: 'p3', number: 'PAY-10', receipt: 'RCT-00002', date: '2026-11-26', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'cash', by: 'Asha Rao' },
   ],
   applications: [
     { paymentPid: 'p1', instalmentPid: design, amount: 1_000_000 },
@@ -298,4 +298,45 @@ test('an Owner lets clients report transfers from the billing settings with a co
   await user.click(dialog.getByRole('button', { name: m.client_transfers_turn_on() }))
   await waitFor(() => expect(sent('PUT', '/bank-transfers/switch')).toHaveLength(1))
   expect(sent('PUT', '/bank-transfers/switch')[0]!.body).toEqual({ on: true, code: '123456' })
+})
+
+test('a receipt is downloaded as a PDF in the staff member\'s language', async () => {
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:receipt', revokeObjectURL: () => {} }))
+  const api = serve({ [`GET /projects/${projectPid}`]: { body: project() }, [`GET /projects/${projectPid}/payments/p3/receipt`]: { body: {} } })
+  const user = open(`/projects/${projectPid}`)
+  const buttons = await screen.findAllByRole('button', { name: m.payment_receipt() })
+  await user.click(buttons.at(-1)!)
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText('RCT-00002')).toBeTruthy()
+  await user.click(dialog.getByRole('button', { name: m.receipt_download() }))
+  await waitFor(() => expect(api.calls.some((call) => call.path === `/projects/${projectPid}/payments/p3/receipt` && call.query === 'lang=en')).toBe(true))
+})
+
+test('money for a balance is approved with the authenticator code', async () => {
+  const deposit = {
+    pid: '4d1c2b3a-0000-4000-8000-0000000000d1',
+    client: { pid: clientPid, name: 'Meera Traders', email: 'accounts@example.com', customer: true },
+    amount: 500_000,
+    currency: 'INR',
+    reference: 'NEFT 88',
+    submittedAt: '2026-12-20T10:00:00Z',
+    status: 'pending',
+    duplicate: false,
+  }
+  const api = serve({
+    'GET /billing': { body: { due: [], transfers: [], history: [], bankTransfer: emptyBank } },
+    'GET /bank-transfers/deposits': { body: [deposit] },
+    [`POST /bank-transfers/${deposit.pid}/approve`]: { body: {} },
+  })
+  const user = open('/billing?tab=approvals')
+  const card = within((await screen.findByText('NEFT 88')).closest('li')!)
+  await user.click(card.getByRole('button', { name: m.transfer_approve() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText(m.transfer_code_hint())).toBeTruthy()
+  await user.type(dialog.getByLabelText(m.hosting_amount_received()), '5000')
+  await user.click(dialog.getAllByLabelText(m.your_code()).at(-1)!)
+  await user.keyboard('123456')
+  await user.click(dialog.getByRole('button', { name: m.transfer_approve() }))
+  await waitFor(() => expect(api.sent('POST', `/bank-transfers/${deposit.pid}/approve`)).toHaveLength(1))
+  expect(api.sent('POST', `/bank-transfers/${deposit.pid}/approve`)[0]!.body).toEqual({ received: 500_000, code: '123456' })
 })

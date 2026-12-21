@@ -76,6 +76,8 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 
   recordPayment: (pid, input, key) => done(request('POST', `${project(pid)}/payments`, input, key)),
   remindInstalment: (pid, instalmentPid) => done(request('POST', `${instalment(pid, instalmentPid)}/remind`)),
   resendMessage: (pid, messagePid) => done(request('POST', `${project(pid)}/messages/${enc(messagePid)}/resend`)),
+  receiptPdf: (pid, paymentPid, language) =>
+    file(`${project(pid)}/payments/${enc(paymentPid)}/receipt?lang=${enc(language)}`),
   reminderSettings: () => request<ReminderSettings>('GET', '/billing/reminders'),
   saveReminderSettings: (settings) => done(request('PUT', '/billing/reminders', settings)),
   decideTransfer: decide,

@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowDown01Icon, CloudServerIcon, KanbanIcon, Settings01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowDown01Icon, CloudServerIcon, Invoice01Icon, KanbanIcon, Settings01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useNavigate } from 'react-router'
 import {
@@ -62,6 +62,12 @@ export function OrganizationSwitcher() {
           <MenuItem onClick={() => navigate(`/o/${current.pid}/balance`)}>
             <HugeiconsIcon icon={Wallet01Icon} aria-hidden="true" />
             {m.menu_balance()}
+          </MenuItem>
+        )}
+        {current && canManage(current) && (
+          <MenuItem onClick={() => navigate(`/o/${current.pid}/payments`)}>
+            <HugeiconsIcon icon={Invoice01Icon} aria-hidden="true" />
+            {m.menu_payments()}
           </MenuItem>
         )}
         {current && (

@@ -380,23 +380,33 @@ async fn subject_of<C: ConnectionTrait>(
     }
 }
 
+/// How an approval was confirmed by the person who made it.
+#[derive(Clone, Copy, Default)]
+pub struct Confirmed {
+    /// An authenticator code was accepted.
+    pub code: bool,
+    /// The approver may credit more than the claim (an Owner), with a code.
+    pub above_claim: bool,
+}
+
 /// Approves a waiting transfer with the money that actually arrived.
 ///
 /// The money is credited to the balance as a `deposit`, then pays the transfer's project
 /// as described in the module notes, and auto-pay runs. Approving again with the same
-/// amount changes nothing. More than was claimed needs `above_claim` (an Owner who gave
-/// an authenticator code); the caller checks that.
+/// amount changes nothing. Money for the balance only credits it, so it needs an
+/// authenticator code, as recording a payment that credits the balance does; more than was
+/// claimed needs an Owner with a code. The caller checks the code and the role.
 ///
 /// # Errors
 ///
 /// `not_found`, `invalid_amount`, `already_decided`, `reference_used`, or `invalid_code`
-/// when more than the claim arrives without `above_claim`.
+/// when a code was needed and not given.
 pub async fn approve(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
     pid: Uuid,
     received: i64,
-    above_claim: bool,
+    confirmed: Confirmed,
 ) -> Result<()> {
     if !is_amount(received) {
         return Err(invalid("invalid_amount"));
@@ -407,7 +417,8 @@ pub async fn approve(
         APPROVED if row.received == Some(received) => return Ok(()),
         _ => return Err(conflict("already_decided")),
     }
-    if received > row.claimed() && !above_claim {
+    let needs_code = row.project_id.is_none() || received > row.claimed();
+    if (needs_code && !confirmed.code) || (received > row.claimed() && !confirmed.above_claim) {
         return Err(invalid("invalid_code"));
     }
     keep_reference(txn, &row.reference_key).await?;

@@ -301,6 +301,8 @@ export type Instalment = {
 export type Payment = {
   pid: string
   number: string
+  /** The receipt number, such as RCT-00042, with a PDF to download; a reversal has none. */
+  receipt?: string
   date: string
   amount: number
   tax: number
@@ -453,6 +455,8 @@ export interface ProjectApi {
   recordPayment(pid: string, input: PaymentInput, key: string): Promise<void>
   remindInstalment(pid: string, instalmentPid: string): Promise<void>
   resendMessage(pid: string, messagePid: string): Promise<void>
+  /** A payment's receipt PDF in `language`, as an object URL. */
+  receiptPdf(pid: string, paymentPid: string, language: string): Promise<string>
   reminderSettings(): Promise<ReminderSettings>
   saveReminderSettings(settings: ReminderSettings): Promise<void>
 }

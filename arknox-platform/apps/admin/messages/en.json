@@ -1349,5 +1349,7 @@
   "reminders_every_hint": "From 1 to 60. A client gets at most one reminder in this time.",
   "reminders_before": "Days before the due date",
   "reminders_before_hint": "From 0 to 30. Overdue bills are always listed.",
-  "error_no_recipient": "Nobody at this client has a checked email address to send to yet."
+  "error_no_recipient": "Nobody at this client has a checked email address to send to yet.",
+  "receipt_download": "Download PDF",
+  "transfer_code_hint": "This money only adds to the client's balance, so approving it needs your authenticator code."
 }

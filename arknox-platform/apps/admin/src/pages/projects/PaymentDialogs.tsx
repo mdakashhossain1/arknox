@@ -15,6 +15,7 @@ import { api, recordableMethods, referencedMethods, type Payment, type PaymentMe
 import { ledger, minorUnits, taxOf, today, type InstalmentLine } from '../../data/projectMath'
 import { formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
 import { m } from '../../paraglide/messages'
+import { getLocale } from '../../paraglide/runtime'
 
 export type PaymentTask =
   | { kind: 'record'; line?: InstalmentLine }
@@ -267,13 +268,33 @@ function RemoveInstalment({ project, line, onClose, onDone }: Props & { line: In
 
 function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
   const money = (value: number) => formatMoney(value, project.currency)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  // The receipt in the staff member's language, saved under its number.
+  async function download(number: string) {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const url = await api.receiptPdf(project.pid, payment.pid, getLocale())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${number}.pdf`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {m.payment_receipt()} <bdi dir="ltr">{payment.number}</bdi>
+            {m.payment_receipt()} <bdi dir="ltr">{payment.receipt ?? payment.number}</bdi>
           </DialogTitle>
           <DialogDescription>
             {project.client.name} · {project.name}
@@ -303,7 +324,13 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
           {payment.by && <p className="text-muted-foreground text-xs">{m.payment_recorded_by({ name: payment.by })}</p>}
         </DialogPanel>
         <DialogFooter>
+          {failed && <p className="me-auto self-center text-destructive-foreground text-sm">{m.error_network()}</p>}
           <DialogClose render={<Button variant="outline" />}>{m.close()}</DialogClose>
+          {payment.receipt && (
+            <Button loading={busy} onClick={() => void download(payment.receipt!)}>
+              {m.receipt_download()}
+            </Button>
+          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

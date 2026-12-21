@@ -33,6 +33,8 @@ export type TransferItem = {
   decidedAt?: string
   received?: number
   duplicate?: boolean
+  /** Approving credits only the client's balance, so it always asks for the authenticator code. */
+  codeAlways?: boolean
   /** Opens the screenshot or PDF the client sent; missing when none was sent. */
   openFile?: () => Promise<string>
   approveHint?: (amount: string) => string
@@ -186,6 +188,7 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
   const rejecting = decision === 'rejected'
   const above = !rejecting && !!entered && entered > transfer.total
   const forbidden = above && role !== 'owner'
+  const needsCode = !rejecting && (above || !!transfer.codeAlways)
   const money = (value: number) => formatMoney(value, transfer.currency)
   const hint = () => {
     if (!entered) return m.transfer_received_hint()
@@ -199,10 +202,10 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
       submitLabel={rejecting ? m.transfer_reject() : m.transfer_approve()}
       done={rejecting ? m.transfer_rejected() : m.transfer_approved()}
       destructive={rejecting}
-      blocked={rejecting ? !reason.trim() : !entered || forbidden || (above && code.length < 6)}
+      blocked={rejecting ? !reason.trim() : !entered || forbidden || (needsCode && code.length < 6)}
       onClose={onClose}
       onSubmit={async () => {
-        await transfer.decide(decision, reason.trim() || undefined, rejecting ? undefined : entered!, above ? code : undefined)
+        await transfer.decide(decision, reason.trim() || undefined, rejecting ? undefined : entered!, needsCode ? code : undefined)
         onDone()
       }}
     >
@@ -227,7 +230,8 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
           error={forbidden ? m.error_owner_only() : undefined}
         />
       )}
-      {above && !forbidden && <CodeInput label={m.your_code()} value={code} onChange={setCode} />}
+      {needsCode && !above && <p className="text-muted-foreground text-sm">{m.transfer_code_hint()}</p>}
+      {needsCode && !forbidden && <CodeInput label={m.your_code()} value={code} onChange={setCode} />}
       {rejecting && (
         <Field name="reason">
           <FieldLabel>{m.reason()}</FieldLabel>

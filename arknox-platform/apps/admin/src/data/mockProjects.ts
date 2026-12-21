@@ -661,6 +661,12 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         log(project, 'message_resent')
       }),
 
+    receiptPdf: (pid, paymentPid) =>
+      reply(() => {
+        if (!find(pid).payments.some((payment) => payment.pid === paymentPid)) throw new ApiError('not_found')
+        return URL.createObjectURL(new Blob(['Sample receipt'], { type: 'text/plain' }))
+      }),
+
     reminderSettings: () => reply(() => ({ ...reminders })),
 
     saveReminderSettings: (settings) =>

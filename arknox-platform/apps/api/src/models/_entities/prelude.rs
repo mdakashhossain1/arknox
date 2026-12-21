@@ -35,6 +35,7 @@ pub use super::quotation_codes::Entity as QuotationCodes;
 pub use super::quotation_counter::Entity as QuotationCounter;
 pub use super::quotation_versions::Entity as QuotationVersions;
 pub use super::quotations::Entity as Quotations;
+pub use super::receipts::Entity as Receipts;
 pub use super::staff::Entity as Staff;
 pub use super::staff_backup_codes::Entity as StaffBackupCodes;
 pub use super::staff_sessions::Entity as StaffSessions;
