@@ -274,3 +274,9 @@ row now freezes both columns too.
 - For an instalment already partly paid, the panel's tax on the open part can differ by a cent
   from the server's (which tops the recorded tax up to the tax of the whole). If the panel's
   total is a cent short, the instalment stays a cent open; a cent over goes to the balance.
+
+## Check status (2026-12-21)
+
+Every Razorpay flow above passes against the local Razorpay stand-in in `cargo test`. The real
+Razorpay test window was not opened: the build computer's network does not reach Razorpay. The
+user chose to check the real test window in their own browser later, so it is not marked passed.
