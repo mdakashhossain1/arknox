@@ -422,22 +422,28 @@ pub fn guarded_routes() -> Routes {
         .add("/verification", post(send_verification))
 }
 
-/// Changes to the person's own profile; rate limited with their own counters, answering
-/// `too_many_attempts`.
+/// Changes to the person's own profile; rate limited, answering `too_many_attempts`. The
+/// profile details and the photo keep separate counters, so trying a few photos does not
+/// block saving a name or phone, and the other way round.
 #[must_use]
-pub fn account_routes(ctx: &AppContext) -> Routes {
-    rate_limit::apply_coded(
-        ctx,
-        Routes::new()
-            .prefix("/api/v1/auth")
-            .add("/current", patch(update_current))
-            .add(
+pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {
+    vec![
+        rate_limit::apply_coded(
+            ctx,
+            Routes::new()
+                .prefix("/api/v1/auth")
+                .add("/current", patch(update_current)),
+        ),
+        rate_limit::apply_coded(
+            ctx,
+            Routes::new().prefix("/api/v1/auth").add(
                 "/current/avatar",
                 put(save_avatar)
                     .delete(remove_avatar)
                     .layer(DefaultBodyLimit::max(AVATAR_UPLOAD_LIMIT)),
             ),
-    )
+        ),
+    ]
 }
 
 pub fn routes() -> Routes {

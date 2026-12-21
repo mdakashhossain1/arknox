@@ -181,6 +181,25 @@ async fn profile_writes_are_rate_limited() {
         let last = save().expect_failure().await;
         last.assert_status(axum::http::StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(last.json::<Value>()["error"], "too_many_attempts");
+
+        // The photo keeps its own counter: saving the details used none of it.
+        let photo_write = |put: bool| {
+            let path = "/api/v1/auth/current/avatar";
+            let write = if put {
+                request
+                    .put(path)
+                    .multipart(upload("me.jpg", photo(400, 300)))
+            } else {
+                request.delete(path)
+            };
+            write.add_header("x-test-client-ip", "198.51.100.40")
+        };
+        for turn in 0..10 {
+            photo_write(turn % 2 == 0).await.assert_status_ok();
+        }
+        let last = photo_write(true).expect_failure().await;
+        last.assert_status(axum::http::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(last.json::<Value>()["error"], "too_many_attempts");
     })
     .await;
 }

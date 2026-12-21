@@ -207,7 +207,8 @@ Decisions:
   inside right-to-left pages.
 - The server refuses a number that is not `+` and 8 to 15 digits under the country's calling
   code (`phone_invalid`) or has no known country (`phone_country`). Profile writes are rate
-  limited with their own counters (`too_many_attempts`).
+  limited with their own counters (`too_many_attempts`): one for `PATCH /current` and another
+  for the photo's `PUT` and `DELETE`, so one never uses up the other.
 - No birth date.
 
 API: `PATCH /api/v1/auth/current {name, phone?, phone_country?}` (phone left out stays as it
