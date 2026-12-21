@@ -1298,7 +1298,25 @@
   "quote_link_unavailable": "روابط العرض غير متاحة بعد.",
   "company_show_to_clients": "إظهار للعملاء",
   "company_show_to_clients_hint": "يرى العملاء هذا الحساب في نوافذ الدفع وفي صفحة رصيدهم.",
-  "attention_failed_jobs": "مهام خلفية فاشلة",
+  "attention_failed_jobs": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "مهام خلفية فاشلة",
+        "countPlural=one": "مهمة خلفية فاشلة",
+        "countPlural=two": "مهمتان خلفيتان فاشلتان",
+        "countPlural=few": "مهام خلفية فاشلة",
+        "countPlural=many": "مهمة خلفية فاشلة",
+        "countPlural=other": "مهمة خلفية فاشلة"
+      }
+    }
+  ],
   "payments_razorpay_hint": "المدفوعات الإلكترونية التي يدفعها العملاء من لوحتهم.",
   "payments_off_badge": "متوقف",
   "payments_on_test": "مفعّل · وضع الاختبار",
@@ -1319,8 +1337,44 @@
   "payments_none_yet": "لا يوجد بعد",
   "payments_off_title": "Razorpay متوقف",
   "payments_off_body": "لا يستطيع العملاء الدفع إلكترونيًا حتى يُفعَّل بمفاتيحه على خادم API.",
-  "payments_uncredited": "{count} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-  "payments_project_unpaid": "{count} دفعة مشروع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فاتورتها",
+  "payments_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=one": "دفعة واحدة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=two": "دفعتان خلال آخر 30 يومًا أُخذتا ولم تُضافا إلى رصيد",
+        "countPlural=few": "{count: number} دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=many": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=other": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد"
+      }
+    }
+  ],
+  "payments_project_unpaid": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد دفعات مشاريع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=one": "دفعة مشروع واحدة خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فاتورتها",
+        "countPlural=two": "دفعتا مشروع خلال آخر 30 يومًا بقيتا في الرصيد بدل سداد فاتورتيهما",
+        "countPlural=few": "{count: number} دفعات مشاريع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=many": "{count: number} دفعة مشروع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=other": "{count: number} دفعة مشروع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها"
+      }
+    }
+  ],
   "payments_open_audit": "افتح في سجل التدقيق",
   "payments_keys_note": "تُغيَّر المفاتيح على خادم API، لا هنا.",
   "payments_keys_note_body": "لا يُرسل أي سر إلى هذه الشاشة أبدًا. بعد أي تغيير، أعد تشغيل API وتحقق من هذه الصفحة مجددًا.",
@@ -1328,6 +1382,8 @@
   "operations_description": "المهام الخلفية والتشغيلات المجدولة التي تبدؤها.",
   "operations_no_daily": "لا يوجد تشغيل يومي خلال آخر 26 ساعة",
   "operations_no_daily_body": "يبدأ الدفع التلقائي والتنظيف من التشغيل اليومي. تحقق من المجدول على خادم API.",
+  "operations_no_daily_never": "لم يُسجَّل أي تشغيل يومي بعد",
+  "operations_no_daily_never_body": "تحقق من إعداد المجدول على خادم API. يبدأ الدفع التلقائي والتنظيف من التشغيل اليومي.",
   "operations_runs_title": "التشغيلات المجدولة",
   "operations_runs_description": "آخر مرة بدأ فيها كل تشغيل مهامه.",
   "operations_jobs_title": "المهام الخلفية",
@@ -1342,7 +1398,25 @@
   "schedule_outcome_ok": "انتهى",
   "schedule_outcome_failed": "فشل",
   "schedule_outcome_running": "قيد التشغيل",
-  "schedule_jobs_started": "بدأت {count} مهام",
+  "schedule_jobs_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لم تبدأ أي مهمة",
+        "countPlural=one": "بدأت مهمة واحدة",
+        "countPlural=two": "بدأت مهمتان",
+        "countPlural=few": "بدأت {count: number} مهام",
+        "countPlural=many": "بدأت {count: number} مهمة",
+        "countPlural=other": "بدأت {count: number} مهمة"
+      }
+    }
+  ],
   "job_status_failed": "فاشلة",
   "job_status_queued": "في الانتظار",
   "job_status_running": "قيد التشغيل",
@@ -1364,6 +1438,14 @@
   "job_created": "الإنشاء",
   "job_reference": "المرجع",
   "job_last_error": "آخر خطأ",
+  "job_error_abandoned": "أُوقفت بعد أن توقفت في منتصفها مرارًا.",
+  "job_error_unknown_kind": "لا يعرف هذا الإصدار من Arknox هذا النوع من المهام.",
+  "job_error_superseded": "حلّت محلها مهمة أحدث للأمر نفسه.",
+  "job_error_mail_send_failed": "لم يقبل خادم البريد الرسالة. تحقق من إعدادات البريد.",
+  "job_error_mail_payload_invalid": "تعذّرت قراءة الرسالة المحفوظة، فلم تُرسَل.",
+  "job_error_job_args_invalid": "لا تذكر المهمة ما هي له، فلا يمكن تشغيلها.",
+  "job_error_job_failed": "واجهت المهمة خطأً. التفاصيل في سجل خادم API.",
+  "job_error_detail": "تفاصيل تقنية",
   "job_retry_later": "إعادة المحاولة من هذه الشاشة تأتي لاحقًا. حتى ذلك الحين يمكن لمهندس إعادة تشغيلها على خادم API بهذا المرجع.",
   "job_kind_billing_autopay": "الدفع التلقائي للفواتير المستحقة",
   "job_kind_jobs_cleanup": "تنظيف المهام القديمة",
@@ -1375,5 +1457,6 @@
   "job_kind_mail_quotation_code": "رمز قبول عرض السعر",
   "job_kind_mail_quotation_accepted": "بريد قبول عرض السعر",
   "job_kind_mail_project_notice": "بريد إشعار المشروع",
-  "job_kind_other": "مهمة أخرى"
+  "job_kind_other": "مهمة أخرى",
+  "list_separator": "، "
 }

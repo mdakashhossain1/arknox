@@ -1,6 +1,6 @@
-import { Alert02Icon, CheckmarkCircle02Icon, Copy01Icon, ServerStack01Icon } from '@hugeicons/core-free-icons'
+import { Alert02Icon, CheckmarkCircle02Icon, Copy01Icon, InformationCircleIcon, ServerStack01Icon } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -19,7 +19,7 @@ import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
-import { useLoad } from '../useLoad'
+import { errorCode, useLoad } from '../useLoad'
 import { usePageTitle } from '../usePageTitle'
 import { copyText } from './sales/shared'
 import { NotFound } from './NotFound'
@@ -52,6 +52,20 @@ const emptyTitle: Record<JobStatus, () => string> = {
   running: m.jobs_empty_running,
   done: m.jobs_empty_done,
 }
+/** The fixed codes the API stores as a job's last error, said in words. Anything else is shown as it came, under a
+ * "Technical detail" label. */
+const jobErrorText: Record<string, () => string> = {
+  abandoned: m.job_error_abandoned,
+  unknown_kind: m.job_error_unknown_kind,
+  superseded: m.job_error_superseded,
+  mail_send_failed: m.job_error_mail_send_failed,
+  mail_payload_invalid: m.job_error_mail_payload_invalid,
+  job_args_invalid: m.job_error_job_args_invalid,
+  job_failed: m.job_error_job_failed,
+}
+/** The API answers `invalid_request` past this page. */
+const MAX_PAGE = 10_000
+
 const scheduleLabel: Record<ScheduleName, () => string> = { daily: m.schedule_daily, monthly: m.schedule_monthly, sweep: m.schedule_sweep }
 const scheduleCadence: Record<ScheduleName, () => string> = {
   daily: m.schedule_daily_cadence,
@@ -87,7 +101,7 @@ function Screen() {
   const [params, setParams] = useSearchParams()
   const status = jobStatuses.find((value) => value === params.get('status')) ?? 'failed'
   const kind = params.get('kind') ?? ''
-  const page = Math.max(1, Number(params.get('page')) || 1)
+  const page = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(params.get('page'))) || 1))
   const job = params.get('job')
   const query = { status, kind: kind || undefined, page }
   const summary = useLoad(api.jobsSummary, 'jobs-summary')
@@ -107,6 +121,24 @@ function Screen() {
     )
   }
 
+  // A page past the end (an old link, rows that went) moves to the last page; a page the API refuses, to the first.
+  const lastPage = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : undefined
+  const refused = page > 1 && !!list.error && errorCode(list.error) === 'invalid_request'
+  const movePageTo = refused ? 1 : lastPage !== undefined && page > lastPage ? lastPage : undefined
+  useEffect(() => {
+    if (movePageTo === undefined) return
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (movePageTo > 1) next.set('page', String(movePageTo))
+        else next.delete('page')
+        return next
+      },
+      { replace: true },
+    )
+  }, [movePageTo, setParams])
+
+  const neverRanDaily = !!summary.data && !summary.data.runs.some((run) => run.name === 'daily')
   const kinds = summary.data?.kinds ?? []
   const kindItems = [{ value: '', label: m.jobs_all_kinds() }, ...kinds.map((value) => ({ value, label: jobKindLabel(value) }))]
   const open = list.data?.items.find((item) => item.pid === job)
@@ -122,13 +154,20 @@ function Screen() {
   return (
     <>
       <PageHeader title={m.nav_operations()} description={m.operations_description()} />
-      {summary.data?.noDailyRun26h && (
-        <Alert variant="warning">
-          <Icon icon={Alert02Icon} />
-          <AlertTitle>{m.operations_no_daily()}</AlertTitle>
-          <AlertDescription>{m.operations_no_daily_body()}</AlertDescription>
-        </Alert>
-      )}
+      {summary.data?.noDailyRun26h &&
+        (neverRanDaily ? (
+          <Alert variant="info">
+            <Icon icon={InformationCircleIcon} />
+            <AlertTitle>{m.operations_no_daily_never()}</AlertTitle>
+            <AlertDescription>{m.operations_no_daily_never_body()}</AlertDescription>
+          </Alert>
+        ) : (
+          <Alert variant="warning">
+            <Icon icon={Alert02Icon} />
+            <AlertTitle>{m.operations_no_daily()}</AlertTitle>
+            <AlertDescription>{m.operations_no_daily_body()}</AlertDescription>
+          </Alert>
+        ))}
       <Card>
         <CardHeader>
           <CardTitle className="text-base" render={<h2 />}>
@@ -246,7 +285,7 @@ function RunTile({ run }: { run?: ScheduleRun }) {
           {label[outcome]()}
         </Badge>
       </div>
-      <span className="text-muted-foreground text-xs">{m.schedule_jobs_started({ count: formatNumber(run.jobsStarted) })}</span>
+      <span className="text-muted-foreground text-xs">{m.schedule_jobs_started({ count: run.jobsStarted })}</span>
     </div>
   )
 }
@@ -262,6 +301,25 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function Moment({ at }: { at?: string }) {
   return at ? <time dateTime={at}>{formatDateTime(at)}</time> : <span className="text-muted-foreground">—</span>
+}
+
+function LastError({ error }: { error: string }) {
+  const known = jobErrorText[error]
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="font-medium text-sm">{m.job_last_error()}</h3>
+      {known ? (
+        <p className="text-sm">{known()}</p>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-xs">{m.job_error_detail()}</p>
+          <pre dir="ltr" className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-start font-mono text-xs">
+            {error}
+          </pre>
+        </>
+      )}
+    </div>
+  )
 }
 
 function JobDetail({ job }: { job: Job }) {
@@ -299,14 +357,7 @@ function JobDetail({ job }: { job: Job }) {
             </span>
           </Fact>
         </dl>
-        {job.lastError && (
-          <div className="flex flex-col gap-1.5">
-            <h3 className="font-medium text-sm">{m.job_last_error()}</h3>
-            <pre dir="ltr" className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-start font-mono text-xs">
-              {job.lastError}
-            </pre>
-          </div>
-        )}
+        {job.lastError && <LastError error={job.lastError} />}
         {job.status === 'failed' && <p className="text-muted-foreground text-sm">{m.job_retry_later()}</p>}
       </SheetPanel>
     </>

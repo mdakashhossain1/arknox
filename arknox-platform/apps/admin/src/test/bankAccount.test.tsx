@@ -161,7 +161,7 @@ test('with no bank account there is nothing to show to clients', () => {
   expect(screen.queryByRole('switch', { name: m.company_show_to_clients() })).toBeNull()
 })
 
-test('the summary joins its parts with the language own separator, "، " in Arabic', () => {
+test('the summary joins its parts with the language own separator, "، " in Arabic, with no "and"', () => {
   render(<Bank bank={summary(saved)} reload={() => {}} />)
   expect(screen.getByText('HDFC Bank').closest('p')?.textContent).toBe(
     `HDFC Bank, ${m.company_account_ending({ digits: '\u20664321\u2069' })}, HDFC0001234`,
@@ -170,9 +170,13 @@ test('the summary joins its parts with the language own separator, "، " in Arab
   const before = getLocale
   overwriteGetLocale(() => 'ar')
   try {
-    const parts = joinParts(['A', 'B', 'C'])
-    expect(parts.filter((part) => part !== 'A' && part !== 'B' && part !== 'C').every((part) => part.startsWith('،'))).toBe(true)
-    expect(parts.filter((part) => ['A', 'B', 'C'].includes(part))).toEqual(['A', 'B', 'C'])
+    expect(joinParts(['HDFC Bank', 'B', 'HDFC0001234'])).toEqual(['HDFC Bank', '، ', 'B', '، ', 'HDFC0001234'])
+    render(<Bank bank={summary(saved)} reload={() => {}} />)
+    const text = screen.getByText('HDFC Bank').closest('p')?.textContent ?? ''
+    expect(text).not.toContain('و')
+    expect(text.endsWith('، HDFC0001234')).toBe(true)
+    // Each Latin value keeps its own direction.
+    expect(screen.getByText('HDFC0001234').closest('bdi')?.getAttribute('dir')).toBe('ltr')
   } finally {
     overwriteGetLocale(before)
   }

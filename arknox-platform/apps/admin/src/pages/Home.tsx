@@ -104,7 +104,7 @@ function Stat({ icon, label, value, note }: { icon: IconSvgElement; label: strin
 
 function Attention({ attention, failedJobs }: { attention: Overview['attention']; failedJobs: number }) {
   const items = [
-    { count: failedJobs, label: m.attention_failed_jobs(), icon: ServerStack01Icon, to: '/operations', tone: 'bg-destructive/10 text-destructive-foreground' },
+    { count: failedJobs, label: m.attention_failed_jobs({ count: failedJobs }), icon: ServerStack01Icon, to: '/operations', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/clients?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.unverified, label: m.attention_unverified(), icon: MailValidation01Icon, to: '/clients?attention=unverified', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.suspended, label: m.attention_suspended(), icon: UnavailableIcon, to: '/clients?status=suspended', tone: 'bg-muted text-foreground' },

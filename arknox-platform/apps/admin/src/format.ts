@@ -57,12 +57,12 @@ export function initials(name: string) {
 export const formatList = (items: readonly string[]) => new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(items)
 
 /**
- * Joins parts that are not plain text, such as elements, with the locale's own list separators
- * (`، ` in Arabic): each item comes back in place, between the separator texts.
+ * Joins the separate fields of a summary, which may be elements, with the language's own separator (`، ` in Arabic)
+ * and no "and": `Intl.ListFormat` puts Arabic "و" before every item, even in its unit style, where it sticks to a
+ * Latin code. Isolate each Latin value (`<bdi>`) so it keeps its own direction.
  */
 export function joinParts<T>(items: readonly T[]): (T | string)[] {
-  const parts = new Intl.ListFormat(getLocale(), { type: 'unit', style: 'short' }).formatToParts(items.map((_, index) => `${index}`))
-  return parts.map((part) => (part.type === 'element' ? items[Number(part.value)]! : part.value))
+  return items.flatMap((item, index) => (index ? [m.list_separator(), item] : [item]))
 }
 
 export const formatCountry = (code: string) => new Intl.DisplayNames(getLocale(), { type: 'region' }).of(code) ?? code

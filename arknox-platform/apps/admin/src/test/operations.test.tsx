@@ -77,10 +77,16 @@ test('Settings › Payments shows what the API host has set, read only, with no 
   expect(screen.getByText('refund.processed')).toBeDefined()
   expect(screen.getByText(formatMoney(50_000_000, 'INR'))).toBeDefined()
   expect(screen.getByText(m.payments_live_blocked())).toBeDefined()
-  const warning = screen.getByText(m.payments_uncredited({ count: '2' })).closest('[role=alert]') as HTMLElement
+  const warning = screen.getByText(m.payments_uncredited({ count: 2 })).closest('[role=alert]') as HTMLElement
   const link = within(warning).getByRole('link', { name: m.payments_open_audit() })
-  expect(link.getAttribute('href')).toMatch(/^\/audit\?action=gateway_payment_uncredited&from=\d{4}-\d{2}-\d{2}$/)
-  expect(screen.queryByText(m.payments_project_unpaid({ count: '0' }))).toBeNull()
+  // Both ends: the Audit page reads a lone `from` as that one day.
+  const href = new URL(link.getAttribute('href')!, 'http://admin.test')
+  expect(href.pathname).toBe('/audit')
+  expect(href.searchParams.get('action')).toBe('gateway_payment_uncredited')
+  const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  expect(href.searchParams.get('to')).toBe(day(new Date()))
+  expect(href.searchParams.get('from')).toBe(day(new Date(Date.now() - 30 * 86_400_000)))
+  expect(screen.queryByText(m.payments_project_unpaid({ count: 0 }))).toBeNull()
   // Nothing on this screen can change a key, and Cashfree is not listed.
   expect(document.querySelector('input')).toBeNull()
   expect(screen.queryByRole('switch')).toBeNull()
@@ -126,7 +132,7 @@ test('an Owner opens Operations from the rail and reads a failed job in its shee
   const user = open('/operations')
   expect(await screen.findByText(m.operations_no_daily(), {}, { timeout: 5000 })).toBeDefined()
   expect(screen.getAllByRole('link', { name: m.nav_operations() }).length).toBeGreaterThan(0)
-  expect(screen.getByText(m.schedule_jobs_started({ count: '2' }))).toBeDefined()
+  expect(screen.getByText(m.schedule_jobs_started({ count: 2 }))).toBeDefined()
   expect(screen.getAllByText(m.schedule_never())).toHaveLength(2)
   const rows = await screen.findAllByText(m.job_kind_mail_quotation())
   expect(screen.queryByText('mail.quotation')).toBeNull()
@@ -134,6 +140,8 @@ test('an Owner opens Operations from the rail and reads a failed job in its shee
 
   await user.click(rows[0]!)
   const sheet = await screen.findByRole('dialog')
+  // Not one of the API's codes: shown as it came, under a "Technical detail" label.
+  expect(within(sheet).getByText(m.job_error_detail())).toBeDefined()
   expect(within(sheet).getByText('smtp refused the message')).toBeDefined()
   expect(within(sheet).getByText(failed.pid)).toBeDefined()
   expect(within(sheet).getByText(m.job_retry_later())).toBeDefined()
@@ -166,7 +174,71 @@ test('Home shows failed background jobs to an Owner', async () => {
     'GET /jobs/summary': { body: { ...summary, counts: { ...summary.counts, failed: 4 } } },
   })
   open('/')
-  const line = (await screen.findByText(m.attention_failed_jobs(), {}, { timeout: 5000 })).closest('a') as HTMLElement
+  const line = (await screen.findByText(m.attention_failed_jobs({ count: 4 }), {}, { timeout: 5000 })).closest('a') as HTMLElement
   expect(line.getAttribute('href')).toBe('/operations')
   expect(within(line).getByText('4')).toBeDefined()
+})
+
+test('a known error code reads as words, never as its code', async () => {
+  serve('owner', {
+    'GET /jobs/summary': { body: summary },
+    'GET /jobs': { body: { items: [{ ...failed, lastError: 'mail_send_failed' }], total: 1, page: 1, pageSize: 25 } },
+  })
+  const user = open('/operations')
+  const rows = await screen.findAllByText(m.job_kind_mail_quotation(), {}, { timeout: 5000 })
+  await user.click(rows[0]!)
+  const sheet = await screen.findByRole('dialog')
+  expect(within(sheet).getByText(m.job_error_mail_send_failed())).toBeDefined()
+  expect(within(sheet).queryByText('mail_send_failed')).toBeNull()
+  expect(within(sheet).queryByText(m.job_error_detail())).toBeNull()
+})
+
+test('with no daily run ever recorded, Operations says so plainly instead of warning about 26 hours', async () => {
+  serve('owner', {
+    'GET /jobs/summary': { body: { ...summary, runs: [] } },
+    'GET /jobs': { body: { items: [], total: 0, page: 1, pageSize: 25 } },
+  })
+  open('/operations')
+  expect(await screen.findByText(m.operations_no_daily_never(), {}, { timeout: 5000 })).toBeDefined()
+  expect(screen.queryByText(m.operations_no_daily())).toBeNull()
+})
+
+test('a page number past the end moves to the last page, and a refused one to the first', async () => {
+  const asked = serve('owner', {
+    'GET /jobs/summary': { body: summary },
+    'GET /jobs': (query) => {
+      const page = Number(query.get('page'))
+      if (page > 10_000) return { status: 400, body: { error: 'invalid_request' } }
+      return { body: { items: page <= 2 ? [failed] : [], total: 30, page, pageSize: 25 } }
+    },
+  })
+  open('/operations?page=99')
+  await waitFor(() => expect(asked).toContain('/jobs?page=2&status=failed'), { timeout: 5000 })
+  expect(new URLSearchParams(window.location.search).get('page')).toBe('2')
+  cleanup()
+  const capped = serve('owner', {
+    'GET /jobs/summary': { body: summary },
+    'GET /jobs': (query) => ({ body: { items: [], total: 30, page: Number(query.get('page')), pageSize: 25 } }),
+  })
+  open('/operations?page=999999999')
+  await waitFor(() => expect(capped).toContain('/jobs?page=2&status=failed'), { timeout: 5000 })
+  expect(capped.some((call) => call.includes('page=999999999'))).toBe(false)
+})
+
+test('counts in the new screens follow each language\'s plural forms', () => {
+  expect(m.payments_uncredited({ count: 1 }, { locale: 'en' })).toBe('1 payment in the last 30 days was taken but not credited to a balance')
+  expect(m.payments_uncredited({ count: 3 }, { locale: 'en' })).toMatch(/^3 payments .* were taken/)
+  expect(m.payments_project_unpaid({ count: 1 }, { locale: 'en' })).toMatch(/^1 project payment .* stayed in the balance instead of paying its bill$/)
+  expect(m.schedule_jobs_started({ count: 1 }, { locale: 'en' })).toBe('1 job started')
+  expect(m.schedule_jobs_started({ count: 2 }, { locale: 'en' })).toBe('2 jobs started')
+  expect(m.attention_failed_jobs({ count: 1 }, { locale: 'en' })).toBe('Failed background job')
+  expect(m.payments_uncredited({ count: 1 }, { locale: 'hi' })).toContain('1 भुगतान लिया गया')
+  expect(m.payments_uncredited({ count: 5 }, { locale: 'hi' })).toContain('5 भुगतान लिए गए')
+  expect(m.schedule_jobs_started({ count: 1 }, { locale: 'hi' })).toBe('1 जॉब शुरू हुआ')
+  // Arabic: one, two, a few (3–10), many (11–99) and the rest each read differently.
+  const ar = [1, 2, 3, 11, 100].map((count) => m.schedule_jobs_started({ count }, { locale: 'ar' }))
+  expect(ar).toEqual(['بدأت مهمة واحدة', 'بدأت مهمتان', 'بدأت 3 مهام', 'بدأت 11 مهمة', 'بدأت 100 مهمة'])
+  expect(m.payments_uncredited({ count: 2 }, { locale: 'ar' })).toMatch(/^دفعتان /)
+  expect(m.payments_project_unpaid({ count: 4 }, { locale: 'ar' })).toMatch(/^4 دفعات مشاريع /)
+  expect(m.attention_failed_jobs({ count: 2 }, { locale: 'ar' })).toBe('مهمتان خلفيتان فاشلتان')
 })

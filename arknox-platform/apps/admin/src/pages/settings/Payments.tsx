@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Icon } from '../../components/Icon'
 import { LoadFailure } from '../../components/states'
 import { api, type RazorpayStatus } from '../../data'
-import { formatDateTime, formatList, formatMoney, formatNumber, formatRelative } from '../../format'
+import { formatDateTime, formatList, formatMoney, formatRelative } from '../../format'
 import { gateways } from '../../gateways'
 import { m } from '../../paraglide/messages'
 import { useLoad } from '../../useLoad'
@@ -17,11 +17,14 @@ import { copyText } from '../sales/shared'
 
 const razorpay = gateways.find((gateway) => gateway.id === 'razorpay')!
 
-/** The audit log filtered to one action over the last 30 days. */
-function auditLink(action: string) {
-  const from = new Date(Date.now() - 30 * 86_400_000)
-  const day = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`
-  return `/audit?${new URLSearchParams({ action, from: day })}`
+const localDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+/** The audit log filtered to one action over the last 30 days, today included. The Audit page reads a lone `from`
+ * as that one day, so the link names both ends. */
+function auditLink(action: string, now = new Date()) {
+  const from = new Date(now.getTime() - 30 * 86_400_000)
+  return `/audit?${new URLSearchParams({ action, from: localDay(from), to: localDay(now) })}`
 }
 
 /** Read-only status of the payment gateway the API host has set up. Keys live in the host's environment, so
@@ -75,12 +78,12 @@ function Code({ children }: { children: ReactNode }) {
   )
 }
 
-function Warning({ count, text, action }: { count: number; text: (count: string) => string; action: string }) {
+function Warning({ count, text, action }: { count: number; text: (count: number) => string; action: string }) {
   if (!count) return null
   return (
     <Alert variant="warning">
       <Icon icon={Alert02Icon} />
-      <AlertTitle>{text(formatNumber(count))}</AlertTitle>
+      <AlertTitle>{text(count)}</AlertTitle>
       <AlertDescription>
         <Link to={auditLink(action)} className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
           {m.payments_open_audit()}

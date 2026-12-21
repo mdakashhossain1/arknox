@@ -1298,7 +1298,21 @@
   "quote_link_unavailable": "देखने के लिंक अभी उपलब्ध नहीं हैं।",
   "company_show_to_clients": "क्लाइंट को दिखाएँ",
   "company_show_to_clients_hint": "क्लाइंट यह खाता अपनी भुगतान विंडो और बैलेंस पेज पर देखते हैं।",
-  "attention_failed_jobs": "विफल बैकग्राउंड जॉब",
+  "attention_failed_jobs": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "विफल बैकग्राउंड जॉब",
+        "countPlural=other": "विफल बैकग्राउंड जॉब"
+      }
+    }
+  ],
   "payments_razorpay_hint": "क्लाइंट अपने पैनल से जो ऑनलाइन भुगतान करते हैं।",
   "payments_off_badge": "बंद",
   "payments_on_test": "चालू · टेस्ट मोड",
@@ -1319,8 +1333,36 @@
   "payments_none_yet": "अभी तक कोई नहीं",
   "payments_off_title": "Razorpay बंद है",
   "payments_off_body": "जब तक API होस्ट पर इसकी कीज़ के साथ इसे चालू नहीं किया जाता, क्लाइंट ऑनलाइन भुगतान नहीं कर सकते।",
-  "payments_uncredited": "पिछले 30 दिनों में {count} भुगतान लिए गए पर बैलेंस में जमा नहीं हुए",
-  "payments_project_unpaid": "पिछले 30 दिनों में {count} प्रोजेक्ट भुगतान अपना बिल चुकाने के बजाय बैलेंस में रह गए",
+  "payments_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "पिछले 30 दिनों में {count: number} भुगतान लिया गया पर बैलेंस में जमा नहीं हुआ",
+        "countPlural=other": "पिछले 30 दिनों में {count: number} भुगतान लिए गए पर बैलेंस में जमा नहीं हुए"
+      }
+    }
+  ],
+  "payments_project_unpaid": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "पिछले 30 दिनों में {count: number} प्रोजेक्ट भुगतान अपना बिल चुकाने के बजाय बैलेंस में रह गया",
+        "countPlural=other": "पिछले 30 दिनों में {count: number} प्रोजेक्ट भुगतान अपना बिल चुकाने के बजाय बैलेंस में रह गए"
+      }
+    }
+  ],
   "payments_open_audit": "ऑडिट लॉग में खोलें",
   "payments_keys_note": "कीज़ API होस्ट पर बदली जाती हैं, यहाँ नहीं।",
   "payments_keys_note_body": "इस स्क्रीन पर कोई सीक्रेट कभी नहीं भेजा जाता। बदलाव के बाद API दोबारा शुरू करें और यह पेज फिर देखें।",
@@ -1328,6 +1370,8 @@
   "operations_description": "बैकग्राउंड जॉब और उन्हें शुरू करने वाले तय समय के रन।",
   "operations_no_daily": "पिछले 26 घंटों में कोई दैनिक रन नहीं",
   "operations_no_daily_body": "ऑटो-पे और सफ़ाई दैनिक रन से शुरू होते हैं। API होस्ट पर शेड्यूलर जाँचें।",
+  "operations_no_daily_never": "अभी तक कोई दैनिक रन दर्ज नहीं हुआ",
+  "operations_no_daily_never_body": "जाँचें कि API होस्ट पर शेड्यूलर सेट है। ऑटो-पे और सफ़ाई दैनिक रन से शुरू होते हैं।",
   "operations_runs_title": "तय समय के रन",
   "operations_runs_description": "हर रन ने पिछली बार अपने जॉब कब शुरू किए।",
   "operations_jobs_title": "बैकग्राउंड जॉब",
@@ -1342,7 +1386,21 @@
   "schedule_outcome_ok": "पूरा हुआ",
   "schedule_outcome_failed": "विफल",
   "schedule_outcome_running": "चल रहा है",
-  "schedule_jobs_started": "{count} जॉब शुरू हुए",
+  "schedule_jobs_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} जॉब शुरू हुआ",
+        "countPlural=other": "{count: number} जॉब शुरू हुए"
+      }
+    }
+  ],
   "job_status_failed": "विफल",
   "job_status_queued": "प्रतीक्षा में",
   "job_status_running": "चल रहे",
@@ -1364,6 +1422,14 @@
   "job_created": "बना",
   "job_reference": "संदर्भ",
   "job_last_error": "आख़िरी त्रुटि",
+  "job_error_abandoned": "बार-बार बीच में रुकने के बाद इसे रोक दिया गया।",
+  "job_error_unknown_kind": "Arknox का यह संस्करण इस तरह का जॉब नहीं जानता।",
+  "job_error_superseded": "उसी काम के लिए नए जॉब ने इसकी जगह ले ली।",
+  "job_error_mail_send_failed": "मेल सर्वर ने मेल नहीं लिया। मेल सेटिंग्स जाँचें।",
+  "job_error_mail_payload_invalid": "सहेजा गया मेल पढ़ा नहीं जा सका, इसलिए भेजा नहीं गया।",
+  "job_error_job_args_invalid": "जॉब में यह नहीं लिखा कि वह किसके लिए है, इसलिए वह चल नहीं सकता।",
+  "job_error_job_failed": "जॉब में त्रुटि आई। विवरण API सर्वर लॉग में है।",
+  "job_error_detail": "तकनीकी विवरण",
   "job_retry_later": "इस स्क्रीन से दोबारा कोशिश बाद में आएगी। तब तक कोई इंजीनियर इस संदर्भ से API होस्ट पर इसे दोबारा चला सकता है।",
   "job_kind_billing_autopay": "देय बिलों का ऑटो-पे",
   "job_kind_jobs_cleanup": "पुराने जॉब की सफ़ाई",
@@ -1375,5 +1441,6 @@
   "job_kind_mail_quotation_code": "कोटेशन स्वीकृति कोड",
   "job_kind_mail_quotation_accepted": "कोटेशन स्वीकृत मेल",
   "job_kind_mail_project_notice": "प्रोजेक्ट सूचना मेल",
-  "job_kind_other": "अन्य जॉब"
+  "job_kind_other": "अन्य जॉब",
+  "list_separator": ", "
 }

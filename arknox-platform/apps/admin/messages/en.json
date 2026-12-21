@@ -1298,7 +1298,21 @@
   "quote_link_unavailable": "View links are not available yet.",
   "company_show_to_clients": "Show to clients",
   "company_show_to_clients_hint": "Clients see this account in their pay dialogs and on their balance page.",
-  "attention_failed_jobs": "Failed background jobs",
+  "attention_failed_jobs": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Failed background job",
+        "countPlural=other": "Failed background jobs"
+      }
+    }
+  ],
   "payments_razorpay_hint": "Online payments clients make from their panel.",
   "payments_off_badge": "Off",
   "payments_on_test": "On · Test mode",
@@ -1319,8 +1333,36 @@
   "payments_none_yet": "None yet",
   "payments_off_title": "Razorpay is off",
   "payments_off_body": "Clients can't pay online until it is turned on with its keys on the API host.",
-  "payments_uncredited": "{count} payments in the last 30 days were taken but not credited to a balance",
-  "payments_project_unpaid": "{count} project payments in the last 30 days stayed in the balance instead of paying their bill",
+  "payments_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} payment in the last 30 days was taken but not credited to a balance",
+        "countPlural=other": "{count: number} payments in the last 30 days were taken but not credited to a balance"
+      }
+    }
+  ],
+  "payments_project_unpaid": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} project payment in the last 30 days stayed in the balance instead of paying its bill",
+        "countPlural=other": "{count: number} project payments in the last 30 days stayed in the balance instead of paying their bill"
+      }
+    }
+  ],
   "payments_open_audit": "Open in the audit log",
   "payments_keys_note": "Keys are changed on the API host, not here.",
   "payments_keys_note_body": "No secret is ever sent to this screen. After a change, restart the API and check this page again.",
@@ -1328,6 +1370,8 @@
   "operations_description": "Background jobs and the timed runs that start them.",
   "operations_no_daily": "No daily run in the last 26 hours",
   "operations_no_daily_body": "Auto-pay and the clean-up start from the daily run. Check the scheduler on the API host.",
+  "operations_no_daily_never": "No daily run recorded yet",
+  "operations_no_daily_never_body": "Check that the scheduler is set up on the API host. Auto-pay and the clean-up start from the daily run.",
   "operations_runs_title": "Scheduled runs",
   "operations_runs_description": "The last time each run started its jobs.",
   "operations_jobs_title": "Background jobs",
@@ -1342,7 +1386,21 @@
   "schedule_outcome_ok": "Finished",
   "schedule_outcome_failed": "Failed",
   "schedule_outcome_running": "Running",
-  "schedule_jobs_started": "{count} jobs started",
+  "schedule_jobs_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} job started",
+        "countPlural=other": "{count: number} jobs started"
+      }
+    }
+  ],
   "job_status_failed": "Failed",
   "job_status_queued": "Waiting",
   "job_status_running": "Running",
@@ -1364,6 +1422,14 @@
   "job_created": "Created",
   "job_reference": "Reference",
   "job_last_error": "Last error",
+  "job_error_abandoned": "Stopped after it kept stopping part-way through.",
+  "job_error_unknown_kind": "This version of Arknox does not know this kind of job.",
+  "job_error_superseded": "Replaced by a newer job for the same thing.",
+  "job_error_mail_send_failed": "The mail server did not take the mail. Check the mail settings.",
+  "job_error_mail_payload_invalid": "The saved mail could not be read, so it was not sent.",
+  "job_error_job_args_invalid": "The job does not name what it is for, so it cannot run.",
+  "job_error_job_failed": "The job hit an error. The details are in the API server log.",
+  "job_error_detail": "Technical detail",
   "job_retry_later": "Retrying from this screen comes later. Until then, an engineer can retry it on the API host with this reference.",
   "job_kind_billing_autopay": "Auto-pay of due bills",
   "job_kind_jobs_cleanup": "Clean-up of old jobs",
@@ -1375,5 +1441,6 @@
   "job_kind_mail_quotation_code": "Quotation acceptance code",
   "job_kind_mail_quotation_accepted": "Quotation accepted mail",
   "job_kind_mail_project_notice": "Project notice mail",
-  "job_kind_other": "Other job"
+  "job_kind_other": "Other job",
+  "list_separator": ", "
 }
