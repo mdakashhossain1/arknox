@@ -5,6 +5,7 @@ import {
   Key01Icon,
   LockPasswordIcon,
   MailValidation01Icon,
+  ServerStack01Icon,
   UnavailableIcon,
   UserAdd01Icon,
   UserGroupIcon,
@@ -34,6 +35,9 @@ export function Home() {
   usePageTitle(m.nav_home())
   const staff = useStaff()
   const { data, error, reload } = useLoad(api.overview, 'overview')
+  // Owners also see failed background jobs; a failure to read them only leaves the line out.
+  const owner = can(staff.role, 'manage_settings')
+  const failedJobs = useLoad(owner ? () => api.jobsSummary().then((summary) => summary.counts.failed, () => 0) : async () => 0, `failed-jobs:${owner}`)
 
   return (
     <>
@@ -49,7 +53,7 @@ export function Home() {
           <Stats overview={data} />
           <div className="grid gap-6 xl:grid-cols-3">
             <SignUpsChart data={data.signUps} className="min-w-0 max-xl:order-2 xl:col-span-2" />
-            <Attention attention={data.attention} />
+            <Attention attention={data.attention} failedJobs={failedJobs.data ?? 0} />
           </div>
           {can(staff.role, 'billing') && <MoneyCards />}
           <Recent events={data.recent} />
@@ -98,8 +102,9 @@ function Stat({ icon, label, value, note }: { icon: IconSvgElement; label: strin
   )
 }
 
-function Attention({ attention }: { attention: Overview['attention'] }) {
+function Attention({ attention, failedJobs }: { attention: Overview['attention']; failedJobs: number }) {
   const items = [
+    { count: failedJobs, label: m.attention_failed_jobs(), icon: ServerStack01Icon, to: '/operations', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/clients?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.unverified, label: m.attention_unverified(), icon: MailValidation01Icon, to: '/clients?attention=unverified', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.suspended, label: m.attention_suspended(), icon: UnavailableIcon, to: '/clients?status=suspended', tone: 'bg-muted text-foreground' },

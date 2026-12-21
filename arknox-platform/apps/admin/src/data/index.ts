@@ -2,13 +2,15 @@ import { accountsApi } from './accountsApi'
 import { billingApi } from './billingApi'
 import { mailApi } from './mailApi'
 import { mockApi } from './mock'
+import { opsApi } from './opsApi'
 import { salesApi } from './salesApi'
 import { staffApi } from './staffApi'
 import type { AdminApi } from './types'
 
-// Staff, the home page, projects, billing, balances, mail settings, clients with their projects and accounts, leads, quotations and company are real;
+// Staff, the home page, projects, billing, balances, mail settings, clients with their projects and accounts, leads, quotations, company,
+// payment settings and background jobs are real;
 // the rest is still sample data.
-export const api: AdminApi = { ...mockApi, ...billingApi, ...staffApi, ...mailApi, ...salesApi, ...accountsApi }
+export const api: AdminApi = { ...mockApi, ...billingApi, ...staffApi, ...mailApi, ...salesApi, ...accountsApi, ...opsApi }
 export { onSessionLost } from './staffApi'
 export * from './mail'
 export * from './sales'

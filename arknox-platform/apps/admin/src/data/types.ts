@@ -273,8 +273,6 @@ export type Settings = {
   google: GoogleSignIn
   botCheck: BotCheck
   taxRate: number
-  gateways: Gateway[]
-  gatewayOrder: Record<GatewayRegion, GatewayId[]>
 }
 
 export type Account = { backupCodesLeft: number; passwordChangedAt: string; authenticatorSince: string }
@@ -405,16 +403,51 @@ export type BankAccountField = (typeof bankAccountFields)[number]
 export type BankTransfer = { on: boolean; instructions: string } & Record<BankAccountField, string>
 export type BillingOverview = { due: DueItem[]; transfers: Transfer[]; history: HistoryItem[]; bankTransfer: BankTransfer }
 
-export const gatewayRegions = ['domestic', 'international'] as const
-export type GatewayRegion = (typeof gatewayRegions)[number]
-export type Gateway = {
-  id: GatewayId
+/** Settings › Payments: what the API host has set for Razorpay, read only. No secret is ever sent; the key id comes
+ * as its last four characters. `maxAmount` is in minor units of any currency. */
+export type RazorpayStatus = {
   on: boolean
-  mode: 'test' | 'live'
-  international: boolean
-  secrets: Partial<Record<string, Secret>>
+  mode?: 'test' | 'live'
+  liveAllowed: boolean
+  keyIdEnd?: string
+  webhookSecretSet: boolean
+  webhookUrl?: string
+  webhookPath: string
+  events: string[]
+  currencies: string[]
+  maxAmount?: number
+  lastCredited?: string
+  uncredited30d: number
+  projectUnpaid30d: number
 }
-export type GatewayInput = Pick<Gateway, 'on' | 'mode' | 'international'> & { secrets: Record<string, string> }
+export type PaymentSettings = { razorpay: RazorpayStatus }
+
+export const jobStatuses = ['failed', 'queued', 'running', 'done'] as const
+export type JobStatus = (typeof jobStatuses)[number]
+export const scheduleNames = ['daily', 'monthly', 'sweep'] as const
+export type ScheduleName = (typeof scheduleNames)[number]
+export type ScheduleRun = { name: ScheduleName; startedAt: string; finishedAt?: string; outcome?: 'ok' | 'failed'; jobsStarted: number }
+export type JobsSummary = { counts: Record<JobStatus, number>; runs: ScheduleRun[]; noDailyRun26h: boolean; kinds: string[] }
+/** A background job. Its arguments never reach the admin; `lastError` is cut to 300 characters. */
+export type Job = {
+  pid: string
+  kind: string
+  status: JobStatus
+  attempts: number
+  createdAt: string
+  startedAt?: string
+  finishedAt?: string
+  lastError?: string
+}
+export type JobQuery = { status?: JobStatus; kind?: string; page: number }
+export type JobPage = { items: Job[]; total: number; page: number; pageSize: number }
+
+/** Owner only: Settings › Payments and Operations. */
+export interface OpsApi {
+  paymentSettings(): Promise<PaymentSettings>
+  jobsSummary(): Promise<JobsSummary>
+  jobs(query: JobQuery): Promise<JobPage>
+}
 
 /** Methods whose money must be traceable to one bank record, so a reference is required. */
 export const referencedMethods: readonly PaymentMethod[] = ['bank_transfer', 'upi', 'cheque']
@@ -468,10 +501,8 @@ export interface RateHoldApi {
   rejectRateHold(pid: string, reason: string, code: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi {
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, OpsApi {
   saveTaxRate(rate: number): Promise<void>
-  saveGateway(id: GatewayId, input: GatewayInput, code: string): Promise<void>
-  saveGatewayOrder(region: GatewayRegion, order: GatewayId[]): Promise<void>
   settings(): Promise<Settings>
   saveMaintenance(input: Maintenance): Promise<void>
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>

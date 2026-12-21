@@ -1,4 +1,3 @@
-import { gateways } from '../gateways'
 import type { MailApi } from './mail'
 import {
   type AccountApi,
@@ -12,6 +11,7 @@ import {
   type OrganizationDetail,
   type OrganizationSummary,
   type Staff,
+  type OpsApi,
   type RateHoldApi,
   type StaffApi,
   type Secret,
@@ -202,16 +202,6 @@ const settings: Settings = {
   google: { on: false, clientId: '', clientSecret: { set: false } },
   botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) } },
   taxRate: 1800,
-  gateways: gateways.map((definition) => ({
-    id: definition.id,
-    on: definition.id === 'razorpay',
-    mode: definition.id === 'razorpay' ? ('live' as const) : ('test' as const),
-    international: definition.id === 'razorpay',
-    secrets: Object.fromEntries(
-      definition.fields.map((field) => [field.key, definition.id === 'razorpay' ? { set: true, updatedAt: ago(40 * day) } : { set: false }]),
-    ),
-  })),
-  gatewayOrder: { domestic: gateways.map((item) => item.id), international: gateways.map((item) => item.id) },
 }
 
 const replaced = (current: Secret, value?: string): Secret => (value ? { set: true, updatedAt: new Date().toISOString() } : current)
@@ -314,30 +304,11 @@ const sales = salesApi({
   mail: () => settings.mail,
 })
 
-export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi | keyof RateHoldApi> = {
+export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi | keyof RateHoldApi | keyof OpsApi> = {
   ...sales,
   ...hosting,
   ...balances,
   ...projects,
-  saveGateway: (id, { secrets, ...input }, code) =>
-    reply(() => {
-      needCode(code)
-      const gateway = settings.gateways.find((item) => item.id === id)!
-      const fields = gateways.find((item) => item.id === id)!.fields
-      const next = {
-        ...gateway,
-        ...input,
-        secrets: Object.fromEntries(fields.map(({ key }) => [key, replaced(gateway.secrets[key] ?? { set: false }, secrets[key])])),
-      }
-      if (next.on && !fields.every(({ key }) => next.secrets[key]?.set)) throw new ApiError('keys_missing')
-      Object.assign(gateway, next)
-      changed(id)
-    }),
-  saveGatewayOrder: (region, order) =>
-    reply(() => {
-      settings.gatewayOrder[region] = [...order]
-      changed('gateway order')
-    }),
   saveTaxRate: (rate) =>
     reply(() => {
       if (!Number.isInteger(rate) || rate < 0 || rate > 10_000) throw new ApiError('invalid_amount')
