@@ -479,6 +479,7 @@
   "instalments_empty": "अभी कोई किस्त नहीं",
   "instalments_empty_hint": "किस्तें तय करना ज़रूरी नहीं। इनके बिना भी भुगतान दर्ज हो सकता है।",
   "message_amount_changed": "राशि बदली",
+  "message_project_created": "प्रोजेक्ट बना",
   "message_payment_received": "भुगतान मिला",
   "message_payment_reversed": "भुगतान वापस लिया गया",
   "message_reminder": "भुगतान की याद",

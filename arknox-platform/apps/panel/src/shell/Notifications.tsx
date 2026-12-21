@@ -16,6 +16,8 @@ function sentence(item: ProjectNotification) {
   const project = item.projectName
   const money = (amount: number) => formatMoney(amount, item.currency)
   switch (item.kind) {
+    case 'projectCreated':
+      return m.notification_project_created({ project, amount: money(item.amount) })
     case 'amountChanged':
       return m.notification_amount_changed({ project, from: money(item.from), to: money(item.to) })
     case 'paymentReceived':

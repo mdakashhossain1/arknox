@@ -9,6 +9,7 @@ import { formatDateTime } from '../../format'
 import { m } from '../../paraglide/messages'
 
 const kindLabel = {
+  project_created: m.message_project_created,
   payment_received: m.message_payment_received,
   payment_reversed: m.message_payment_reversed,
   amount_changed: m.message_amount_changed,

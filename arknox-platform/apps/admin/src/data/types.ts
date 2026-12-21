@@ -313,7 +313,7 @@ export type ProjectMessage = {
   pid: string
   at: string
   channel: 'email' | 'notification'
-  kind: 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder'
+  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder'
   to: string
   status: 'delivered' | 'failed'
 }

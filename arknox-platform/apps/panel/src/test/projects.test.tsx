@@ -198,6 +198,26 @@ test('a reversed payment is explained in the bell', async () => {
   expect(await screen.findByText(text)).toBeTruthy()
 })
 
+test('a new project is announced in the bell', async () => {
+  const created = {
+    pid: '9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c10',
+    at: '2026-12-21T09:00:00Z',
+    read: false,
+    projectPid: shop,
+    projectName: 'Shop website',
+    currency: 'INR',
+    kind: 'projectCreated' as const,
+    amount: 6_000_000,
+  }
+  serve('owner', { notifications: [created] })
+  window.history.pushState(null, '', '/o/o1')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '1' }) }))
+  const text = m.notification_project_created({ project: 'Shop website', amount: formatMoney(6_000_000, 'INR') })
+  expect(await screen.findByText(text)).toBeTruthy()
+})
+
 test('a member sees no projects or money anywhere', async () => {
   const projects = vi.spyOn(projectsSource, 'projects')
   const notifications = vi.spyOn(projectsSource, 'notifications')

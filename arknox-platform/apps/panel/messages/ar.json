@@ -295,6 +295,7 @@
   "notifications_none": "لا توجد إشعارات بعد.",
   "notifications_mark_read": "وضع علامة مقروء على الكل",
   "notification_unread": "غير مقروء",
+  "notification_project_created": "أُنشئ مشروع جديد، {project}، بمبلغ {amount}.",
   "notification_amount_changed": "تغيّر مبلغ {project} من {from} إلى {to}.",
   "notification_payment_received": "استلمنا {amount} مقابل {project}.",
   "notification_payment_reversed": "أُلغيت دفعة بقيمة {amount} مقابل {project}.",

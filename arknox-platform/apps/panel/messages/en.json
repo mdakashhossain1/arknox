@@ -295,6 +295,7 @@
   "notifications_none": "No notifications yet.",
   "notifications_mark_read": "Mark all as read",
   "notification_unread": "Unread",
+  "notification_project_created": "A new project, {project}, was set up for {amount}.",
   "notification_amount_changed": "The amount for {project} changed from {from} to {to}.",
   "notification_payment_received": "We received {amount} for {project}.",
   "notification_payment_reversed": "A payment of {amount} for {project} was reversed.",

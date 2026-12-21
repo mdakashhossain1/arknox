@@ -295,6 +295,7 @@
   "notifications_none": "अभी कोई सूचना नहीं।",
   "notifications_mark_read": "सब पढ़ा हुआ मानें",
   "notification_unread": "बिना पढ़ी",
+  "notification_project_created": "नया प्रोजेक्ट {project} {amount} का बनाया गया है।",
   "notification_amount_changed": "{project} की रकम {from} से बदलकर {to} हो गई है।",
   "notification_payment_received": "{project} के लिए {amount} मिल गए हैं।",
   "notification_payment_reversed": "{project} के लिए {amount} का भुगतान वापस लिया गया।",

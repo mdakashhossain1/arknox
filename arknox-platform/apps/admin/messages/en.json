@@ -479,6 +479,7 @@
   "instalments_empty": "No instalments yet",
   "instalments_empty_hint": "A schedule is optional. Payments can be recorded without one.",
   "message_amount_changed": "Amount changed",
+  "message_project_created": "Project created",
   "message_payment_received": "Payment received",
   "message_payment_reversed": "Payment reversed",
   "message_reminder": "Payment reminder",

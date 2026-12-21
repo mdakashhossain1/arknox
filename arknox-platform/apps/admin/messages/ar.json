@@ -479,6 +479,7 @@
   "instalments_empty": "لا توجد أقساط بعد",
   "instalments_empty_hint": "الجدولة اختيارية، ويمكن تسجيل الدفعات بدونها.",
   "message_amount_changed": "تغيّر المبلغ",
+  "message_project_created": "أُنشئ المشروع",
   "message_payment_received": "تم استلام الدفعة",
   "message_payment_reversed": "أُلغيت الدفعة",
   "message_reminder": "تذكير بالدفع",

@@ -55,6 +55,7 @@ export type ProjectNotification = {
   projectName: string
   currency: string
 } & (
+  | { kind: 'projectCreated'; amount: number }
   | { kind: 'amountChanged'; from: number; to: number }
   | { kind: 'paymentReceived'; amount: number; method: PaymentMethod }
   | { kind: 'paymentReversed'; amount: number }
