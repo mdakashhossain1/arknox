@@ -24,6 +24,7 @@ mod m20261221_000004_project_gateway_orders;
 mod m20261221_000005_user_phone_avatar;
 mod m20261221_000101_account_codes;
 mod m20261221_000102_platform_settings;
+mod m20261221_000103_birthdays;
 
 pub struct Migrator;
 
@@ -54,6 +55,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000005_user_phone_avatar::Migration),
             Box::new(m20261221_000101_account_codes::Migration),
             Box::new(m20261221_000102_platform_settings::Migration),
+            Box::new(m20261221_000103_birthdays::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -2,6 +2,7 @@ pub mod account;
 pub mod account_deletion;
 pub mod app;
 pub mod billing;
+pub mod birthdays;
 pub mod clients;
 pub mod company;
 pub mod controllers;

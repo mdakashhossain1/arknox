@@ -12,7 +12,12 @@ export type User = {
   /** ISO 3166 alpha-2 country the number was entered under. */
   phone_country?: string | null
   has_avatar?: boolean
+  /** Month and day, the year only if the person gave it. */
+  birthday?: Birthday | null
+  /** Whether a wish is mailed on the birthday; on unless switched off. */
+  birthday_mail?: boolean
 }
+export type Birthday = { month: number; day: number; year?: number | null }
 export type Organization = { pid: string; name: string; role: 'owner' | 'admin' | 'member'; suspended?: boolean }
 export type ApiKey = { pid: string; name: string; prefix: string; last_used_at: string | null }
 export type IssuedKey = { key: string; details: ApiKey }

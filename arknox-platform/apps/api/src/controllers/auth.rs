@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 use super::coded_error;
 use crate::{
     account::{self, ProfileChange},
-    account_deletion, clients,
+    account_deletion,
+    birthdays::{self, Birthday},
+    clients,
     controllers::admin::read_form,
     files::{self, Kind, AVATAR_UPLOAD_LIMIT},
     identity::{clean_name, normalize_email, verify_password_or_waste},
@@ -53,6 +55,18 @@ pub struct ProfileParams {
     pub phone: Option<String>,
     #[serde(default, alias = "phoneCountry")]
     pub phone_country: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct BirthdayParams {
+    /// `null` removes the birthday.
+    pub birthday: Option<Birthday>,
+    #[serde(default = "yes")]
+    pub birthday_mail: bool,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -423,6 +437,17 @@ async fn change_password(
     Ok((session, format::json(())?).into_response())
 }
 
+/// Saves or removes the person's birthday, and whether a wish is mailed on it.
+#[debug_handler]
+async fn save_birthday(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Json(params): Json<BirthdayParams>,
+) -> Result<Response> {
+    let user = birthdays::save(&ctx.db, user, params.birthday, params.birthday_mail).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
 /// What deleting the account would need: the organizations that keep it now, if any.
 #[debug_handler]
 async fn deletion(
@@ -483,7 +508,8 @@ pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {
             ctx,
             Routes::new()
                 .prefix("/api/v1/auth")
-                .add("/current", patch(update_current)),
+                .add("/current", patch(update_current))
+                .add("/current/birthday", put(save_birthday)),
         ),
         rate_limit::apply_coded(
             ctx,

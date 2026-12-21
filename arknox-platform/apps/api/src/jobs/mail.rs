@@ -154,3 +154,7 @@ pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result
 pub(super) async fn account_code(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::account_deletion::deliver_code(ctx, named(args, "code")?).await
 }
+
+pub(super) async fn birthday(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::birthdays::deliver(ctx, named(args, USER)?).await
+}

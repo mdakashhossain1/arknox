@@ -2,6 +2,7 @@ mod account_deletion;
 pub mod admin;
 mod auth;
 pub mod billing;
+mod birthdays;
 mod internal;
 pub mod mailbox;
 mod organizations;

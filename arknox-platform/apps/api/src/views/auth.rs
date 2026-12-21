@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::_entities::users;
+use crate::{birthdays::Birthday, models::_entities::users};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
@@ -15,6 +15,10 @@ pub struct CurrentResponse {
     pub phone_country: Option<String>,
     /// Whether `GET /auth/current/avatar` has a photo to show.
     pub has_avatar: bool,
+    /// The birthday the person gave, if any: month, day and maybe the year.
+    pub birthday: Option<Birthday>,
+    /// Whether a wish is mailed on the birthday.
+    pub birthday_mail: bool,
 }
 
 impl CurrentResponse {
@@ -29,6 +33,8 @@ impl CurrentResponse {
             phone: user.phone.clone(),
             phone_country: user.phone_country.clone(),
             has_avatar: user.avatar_file_id.is_some(),
+            birthday: Birthday::of(user),
+            birthday_mail: user.birthday_mail,
         }
     }
 }

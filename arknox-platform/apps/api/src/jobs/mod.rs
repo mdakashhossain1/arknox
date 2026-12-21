@@ -63,10 +63,14 @@ pub enum Kind {
     MailProjectNotice,
     /// A one-time code a client asked for, named by its row.
     MailAccountCode,
+    /// Queues today's birthday wishes.
+    Birthdays,
+    /// One person's birthday wish.
+    MailBirthday,
 }
 
 impl Kind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -78,6 +82,8 @@ impl Kind {
         Self::MailQuotationAccepted,
         Self::MailProjectNotice,
         Self::MailAccountCode,
+        Self::Birthdays,
+        Self::MailBirthday,
     ];
 
     #[must_use]
@@ -94,6 +100,8 @@ impl Kind {
             Self::MailQuotationAccepted => "mail.quotation_accepted",
             Self::MailProjectNotice => "mail.project_notice",
             Self::MailAccountCode => "mail.account_code",
+            Self::Birthdays => "birthdays",
+            Self::MailBirthday => "mail.birthday",
         }
     }
 
@@ -116,6 +124,8 @@ impl Kind {
             Self::MailQuotationAccepted => mail::quotation_accepted(ctx, args).await,
             Self::MailProjectNotice => mail::project_notice(ctx, args).await,
             Self::MailAccountCode => mail::account_code(ctx, args).await,
+            Self::Birthdays => crate::birthdays::queue_today(ctx).await.map(drop),
+            Self::MailBirthday => mail::birthday(ctx, args).await,
         }
     }
 }
@@ -388,6 +398,7 @@ impl Schedule {
                 vec![
                     NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}")),
                     NewJob::new(Kind::JobsCleanup).unique(format!("jobs.cleanup:{today}")),
+                    NewJob::new(Kind::Birthdays).unique(format!("birthdays:{today}")),
                 ]
             }
             // Invoices on the 1st join here when they are built.

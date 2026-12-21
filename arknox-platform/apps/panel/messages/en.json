@@ -559,5 +559,13 @@
   "delete_done_text": "We sent a confirmation to your email. Thank you for using Arknox.",
   "maintenance_title": "We will be back soon",
   "maintenance_text": "Arknox is being updated. Please try again in a few minutes.",
-  "error_bot_check": "The security check did not pass. Complete it again and retry."
+  "error_bot_check": "The security check did not pass. Complete it again and retry.",
+  "birthday_label": "Birthday (optional)",
+  "birthday_month": "Month",
+  "birthday_day": "Day",
+  "birthday_year": "Year (optional)",
+  "birthday_hint": "Only used to send you a short wish on the day. The year is never needed.",
+  "birthday_wish": "Email me a birthday wish",
+  "birthday_remove": "Remove birthday",
+  "birthday_invalid": "Choose a month and a day that exist, and a past year if you give one."
 }

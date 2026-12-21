@@ -16,6 +16,7 @@ import { usePanel } from '../shell/panel'
 import { normalizeName } from '../useSubmit'
 import { Saved } from '../pages/Saved'
 import { AvatarImage } from './AvatarImage'
+import { BirthdayForm } from './BirthdayForm'
 import { AvatarError, preparePhoto, saveAvatar } from './avatar'
 import { browserCountry, callingCode, countryOptions, nationalPart, toE164 } from './phone'
 
@@ -24,6 +25,9 @@ export function Profile() {
     <div className="flex flex-col gap-6">
       <Photo />
       <Details />
+      <div className="border-t pt-6">
+        <BirthdayForm />
+      </div>
     </div>
   )
 }

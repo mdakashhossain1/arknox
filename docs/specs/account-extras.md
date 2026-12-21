@@ -153,3 +153,47 @@ key settings do.
 | POST | `/api/v1/admin/settings/social-links` | `{ platform, url, active }` → `{ pid }` |
 | PUT / DELETE | `/api/v1/admin/settings/social-links/{pid}` | |
 | PUT | `/api/v1/admin/settings/bot-check` | `{ required, siteKey, secretKey?, code }`; required needs both keys |
+
+## 3. Birthday mail
+
+Legacy: `master_cron` sent birthday wishes daily (`controllers/Cron.php:204-301`) from a
+required date of birth in the client profile.
+
+### Flow
+
+Account > Profile, below the details, a separate small form:
+
+```
+🎂 Birthday (optional)
+[ Month ▾        ] [ Day ▾ ] [ Year (optional) ]
+Only used to send you a short wish on the day. The year is never needed.
+(●) Email me a birthday wish
+[Save]  Remove birthday
+```
+
+### Rules (decisions)
+
+- Never required. Month and day together; the year is optional (1900 to this year, and the
+  date must exist, so 29 February needs a leap year when a year is given). No future dates.
+- Stored on the user row only: `birth_month`, `birth_day`, `birth_year`, and
+  `birthday_mail` (on by default, the opt-out switch). Nothing is kept about which wishes
+  were sent beyond the job rows, which go after 90 days with the usual clean-up.
+- The daily run (`POST /internal/schedules/daily`, or `cargo loco task jobs schedule:daily`)
+  starts `birthdays`, which queues one `mail.birthday` job per person whose birthday is
+  today in the company's time zone (the billing day), with a checked address and wishes on.
+  29 February birthdays are wished on 28 February in other years.
+- Once a year: each job's key is `mail.birthday:<user pid>:<year>`, so a repeated run or job
+  sends nothing more. The job checks again that the day, the address and the switch still
+  allow it.
+- The wish is in the account's language (en, hi, ar), names the person, and links to the
+  profile to turn wishes off. It goes as **general** mail, so it is sent only while a sender
+  for general mail is on (or no senders are set up, in development).
+- Deleting the account removes the birthday with it.
+
+### API
+
+| Method | Path | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| PUT | `/api/v1/auth/current/birthday` | `{ birthday: { month, day, year? } \| null, birthday_mail }` | the current user, or `invalid_birthday` |
+
+`GET /api/v1/auth/current` now also answers `birthday` and `birthday_mail`.
