@@ -19,6 +19,7 @@ use crate::{
     controllers,
     initializers::rate_limit,
     models::_entities::{exchange_rates, staff, users},
+    platform::during_maintenance,
     settings::Settings,
     tasks,
     workers::jobs::JobWorker,
@@ -69,17 +70,28 @@ impl Hooks for App {
             .add_route(controllers::auth::routes())
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
             .add_routes(controllers::auth::account_routes(ctx))
-            .add_route(controllers::organizations::routes())
-            .add_route(controllers::billing::routes())
+            .add_route(controllers::platform::routes())
+            .add_route(rate_limit::apply_coded(ctx, controllers::google::routes()))
             .add_route(rate_limit::apply_coded(
                 ctx,
-                controllers::billing::guarded_routes(),
+                controllers::google::guarded_routes(),
             ))
-            .add_route(rate_limit::apply_coded(
+            // Client routes answer `maintenance` while maintenance mode is on; sign-in,
+            // the account, staff routes and webhooks stay open.
+            .add_route(during_maintenance(
                 ctx,
-                controllers::quotation_link::routes(),
+                controllers::organizations::routes(),
             ))
-            .add_route(controllers::api_key_auth::routes())
+            .add_route(during_maintenance(ctx, controllers::billing::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_coded(ctx, controllers::billing::guarded_routes()),
+            ))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_coded(ctx, controllers::quotation_link::routes()),
+            ))
+            .add_route(during_maintenance(ctx, controllers::api_key_auth::routes()))
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())
             .add_route(controllers::webhooks::routes())

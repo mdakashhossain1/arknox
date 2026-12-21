@@ -2,8 +2,10 @@ pub mod admin;
 pub mod api_key_auth;
 pub mod auth;
 pub mod billing;
+pub mod google;
 pub mod internal;
 pub mod organizations;
+pub mod platform;
 pub mod quotation_link;
 pub mod webhooks;
 

@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Form } from '@/components/ui/form'
 import { Spinner } from '@/components/ui/spinner'
+import { DeleteAccount } from '../account/DeleteAccount'
 import { Profile } from '../account/Profile'
 import { api, ApiError, errorText } from '../api'
 import { PasswordField } from '../auth/fields'
@@ -60,6 +61,9 @@ export function Account() {
             </AlertDialogPopup>
           </AlertDialog>
         </div>
+      </Section>
+      <Section title={m.delete_account()} description={m.delete_account_text()}>
+        <DeleteAccount />
       </Section>
       </div>
     </Page>

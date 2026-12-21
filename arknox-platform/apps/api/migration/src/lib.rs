@@ -25,6 +25,11 @@ mod m20261221_000005_user_phone_avatar;
 mod m20261221_000010_bank_transfers;
 mod m20261221_000020_payment_reminders;
 mod m20261221_000030_receipts;
+mod m20261221_000101_account_codes;
+mod m20261221_000102_platform_settings;
+mod m20261221_000103_birthdays;
+mod m20261221_000104_google_sign_in;
+mod m20261221_000105_phone_verification;
 
 pub struct Migrator;
 
@@ -56,6 +61,11 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000010_bank_transfers::Migration),
             Box::new(m20261221_000020_payment_reminders::Migration),
             Box::new(m20261221_000030_receipts::Migration),
+            Box::new(m20261221_000101_account_codes::Migration),
+            Box::new(m20261221_000102_platform_settings::Migration),
+            Box::new(m20261221_000103_birthdays::Migration),
+            Box::new(m20261221_000104_google_sign_in::Migration),
+            Box::new(m20261221_000105_phone_verification::Migration),
             // inject-above (do not remove this comment)
         ]
     }

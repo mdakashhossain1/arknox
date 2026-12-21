@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use axum::{
     extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
 };
 use loco_rs::{
     auth::{
@@ -17,6 +17,8 @@ use serde::{Deserialize, Serialize};
 use super::coded_error;
 use crate::{
     account::{self, ProfileChange},
+    account_deletion,
+    birthdays::{self, Birthday},
     clients,
     controllers::admin::read_form,
     files::{self, Kind, AVATAR_UPLOAD_LIMIT},
@@ -28,7 +30,7 @@ use crate::{
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     pdf::labels::Language,
-    phone,
+    phone, phone_verification, platform,
     views::auth::CurrentResponse,
 };
 
@@ -53,6 +55,29 @@ pub struct ProfileParams {
     pub phone: Option<String>,
     #[serde(default, alias = "phoneCountry")]
     pub phone_country: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct BirthdayParams {
+    /// `null` removes the birthday.
+    pub birthday: Option<Birthday>,
+    #[serde(default = "yes")]
+    pub birthday_mail: bool,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct CodeParams {
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct DeleteAccountParams {
+    pub password: String,
+    pub code: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -98,8 +123,11 @@ fn check_name(name: &str) -> Result<String> {
 #[debug_handler]
 async fn register(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     Json(mut params): Json<RegisterParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     params.email = normalize_email(&params.email);
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;
@@ -182,8 +210,11 @@ async fn send_verification(
 #[debug_handler]
 async fn forgot(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     let email = normalize_email(&params.email);
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
         return format::json(());
@@ -232,9 +263,11 @@ async fn reset(
 async fn login(
     State(ctx): State<AppContext>,
     ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     session: Session,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     let email = normalize_email(&params.email);
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
         let _ = verify_password_or_waste(&params.password, None);
@@ -409,6 +442,75 @@ async fn change_password(
     Ok((session, format::json(())?).into_response())
 }
 
+/// Saves or removes the person's birthday, and whether a wish is mailed on it.
+#[debug_handler]
+async fn save_birthday(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Json(params): Json<BirthdayParams>,
+) -> Result<Response> {
+    let user = birthdays::save(&ctx.db, user, params.birthday, params.birthday_mail).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
+/// Texts a code that checks the profile phone number. Hidden while SMS is off.
+#[debug_handler]
+async fn phone_code(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let phone = phone_verification::request_code(&ctx, &user).await?;
+    format::json(serde_json::json!({ "phone": phone }))
+}
+
+/// Checks the texted code and marks the number checked.
+#[debug_handler]
+async fn verify_phone(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Json(params): Json<CodeParams>,
+) -> Result<Response> {
+    let user = phone_verification::verify(&ctx, user, &params.code, ip.as_deref()).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
+/// What deleting the account would need: the organizations that keep it now, if any.
+#[debug_handler]
+async fn deletion(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let blockers = account_deletion::blockers(&ctx.db, &user).await?;
+    format::json(serde_json::json!({
+        "blockers": blockers,
+        "email": account_deletion::masked(&user.email),
+    }))
+}
+
+/// Mails the code that confirms deleting the account.
+#[debug_handler]
+async fn deletion_code(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let email = account_deletion::request_code(&ctx, &user).await?;
+    format::json(serde_json::json!({ "email": email }))
+}
+
+/// Deletes the account with the password and the mailed code, and ends every session.
+#[debug_handler]
+async fn delete_account(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    session: Session,
+    Json(params): Json<DeleteAccountParams>,
+) -> Result<Response> {
+    account_deletion::delete(&ctx, user, &params.password, &params.code, ip.as_deref()).await?;
+    Ok((session.clear(), format::json(())?).into_response())
+}
+
 /// Endpoints that accept a password or send mail; these are rate limited.
 pub fn guarded_routes() -> Routes {
     Routes::new()
@@ -433,7 +535,22 @@ pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {
             ctx,
             Routes::new()
                 .prefix("/api/v1/auth")
-                .add("/current", patch(update_current)),
+                .add("/current", patch(update_current))
+                .add("/current/birthday", put(save_birthday)),
+        ),
+        rate_limit::apply_coded(
+            ctx,
+            Routes::new()
+                .prefix("/api/v1/auth/current/phone")
+                .add("/code", post(phone_code))
+                .add("/verify", post(verify_phone)),
+        ),
+        rate_limit::apply_coded(
+            ctx,
+            Routes::new()
+                .prefix("/api/v1/auth/account/deletion")
+                .add("/code", post(deletion_code))
+                .add("/confirm", post(delete_account)),
         ),
         rate_limit::apply_coded(
             ctx,
@@ -453,6 +570,7 @@ pub fn routes() -> Routes {
         .add("/verify/{token}", get(verify))
         .add("/current", get(current))
         .add("/current/avatar", get(avatar))
+        .add("/account/deletion", get(deletion))
         .add("/language", put(update_language))
         .add("/logout", post(logout))
         .add("/logout-all", post(logout_all))

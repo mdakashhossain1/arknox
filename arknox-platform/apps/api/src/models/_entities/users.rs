@@ -24,6 +24,11 @@ pub struct Model {
     pub phone: Option<String>,
     pub phone_country: Option<String>,
     pub avatar_file_id: Option<i64>,
+    pub birth_month: Option<i16>,
+    pub birth_day: Option<i16>,
+    pub birth_year: Option<i16>,
+    pub birthday_mail: bool,
+    pub phone_verified_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

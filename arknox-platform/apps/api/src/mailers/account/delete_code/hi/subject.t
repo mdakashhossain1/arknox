@@ -1,0 +1,1 @@
+Arknox account delete करने का code

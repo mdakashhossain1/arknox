@@ -85,6 +85,10 @@ export const auditActions = [
   'exchange_rate_held',
   'exchange_rate_confirmed',
   'exchange_rate_rejected',
+  'account_deleted',
+  'organization_deleted',
+  'google_linked',
+  'phone_verified',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -264,9 +268,15 @@ export const socialPlatforms = ['facebook', 'instagram', 'x', 'linkedin', 'youtu
 export type SocialPlatform = (typeof socialPlatforms)[number]
 export type SocialLink = { pid: string; platform: SocialPlatform; url: string; active: boolean }
 
-export type Maintenance = { on: boolean; title: string; message: string }
-export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret }
-export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret }
+export const textLanguages = ['en', 'hi', 'ar'] as const
+export type TextLanguage = (typeof textLanguages)[number]
+export type MaintenanceText = { title: string; message: string }
+/** English is required; Hindi and Arabic fall back to it when left out. */
+export type Maintenance = { on: boolean; texts: Partial<Record<TextLanguage, MaintenanceText>> }
+/** `configured`: on with an id and a readable secret, so clients see the Google button. */
+export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret; configured: boolean; redirectUri: string }
+/** `configured`: required with both keys readable, so the sign-in forms ask for a check now. */
+export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret; configured: boolean }
 
 export type Settings = {
   maintenance: Maintenance

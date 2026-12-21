@@ -67,10 +67,18 @@ pub enum Kind {
     BillingReminders,
     /// One payment reminder mailed to one of the client's owners or admins.
     MailPaymentReminder,
+    /// A one-time code a client asked for, named by its row.
+    MailAccountCode,
+    /// Queues today's birthday wishes.
+    Birthdays,
+    /// One person's birthday wish.
+    MailBirthday,
+    /// The SMS code that checks a profile phone number, named by its row.
+    SmsPhoneCode,
 }
 
 impl Kind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -84,6 +92,10 @@ impl Kind {
         Self::MailBankTransfer,
         Self::BillingReminders,
         Self::MailPaymentReminder,
+        Self::MailAccountCode,
+        Self::Birthdays,
+        Self::MailBirthday,
+        Self::SmsPhoneCode,
     ];
 
     #[must_use]
@@ -102,6 +114,10 @@ impl Kind {
             Self::MailBankTransfer => "mail.bank_transfer",
             Self::BillingReminders => "billing.reminders",
             Self::MailPaymentReminder => "mail.payment_reminder",
+            Self::MailAccountCode => "mail.account_code",
+            Self::Birthdays => "birthdays",
+            Self::MailBirthday => "mail.birthday",
+            Self::SmsPhoneCode => "sms.phone_code",
         }
     }
 
@@ -126,6 +142,10 @@ impl Kind {
             Self::MailBankTransfer => mail::bank_transfer(ctx, args).await,
             Self::BillingReminders => crate::billing::reminders::automatic(ctx).await,
             Self::MailPaymentReminder => mail::payment_reminder(ctx, args).await,
+            Self::MailAccountCode => mail::account_code(ctx, args).await,
+            Self::Birthdays => crate::birthdays::queue_today(ctx).await.map(drop),
+            Self::MailBirthday => mail::birthday(ctx, args).await,
+            Self::SmsPhoneCode => mail::phone_code(ctx, args).await,
         }
     }
 }
@@ -402,6 +422,7 @@ impl Schedule {
                     // when the mail is written.
                     NewJob::new(Kind::BillingReminders)
                         .unique(format!("billing.reminders:{today}")),
+                    NewJob::new(Kind::Birthdays).unique(format!("birthdays:{today}")),
                 ]
             }
             // Invoices on the 1st join here when they are built.

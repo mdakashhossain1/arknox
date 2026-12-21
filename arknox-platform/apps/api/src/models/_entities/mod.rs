@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod account_codes;
 pub mod api_keys;
 pub mod audit_logs;
 pub mod balance_entries;
@@ -17,6 +18,7 @@ pub mod exchange_rate_holds;
 pub mod exchange_rates;
 pub mod files;
 pub mod gateway_orders;
+pub mod google_identities;
 pub mod instalments;
 pub mod jobs;
 pub mod lead_files;
@@ -28,6 +30,7 @@ pub mod memberships;
 pub mod organizations;
 pub mod payment_allocations;
 pub mod payment_reminders;
+pub mod platform_settings;
 pub mod project_changes;
 pub mod project_notices;
 pub mod project_payments;
@@ -38,6 +41,7 @@ pub mod quotation_counter;
 pub mod quotation_versions;
 pub mod quotations;
 pub mod receipts;
+pub mod social_links;
 pub mod staff;
 pub mod staff_backup_codes;
 pub mod staff_sessions;

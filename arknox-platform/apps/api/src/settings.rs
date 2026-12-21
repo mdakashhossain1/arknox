@@ -33,6 +33,57 @@ pub struct Settings {
     /// Razorpay, the first payment gateway. Off unless turned on; see `razorpay()`.
     #[serde(default)]
     pub razorpay: Razorpay,
+    /// Where tokens of the bot check (Cloudflare Turnstile) are verified. Tests point it at
+    /// a local stand-in; the keys themselves are set in the admin.
+    #[serde(default = "turnstile_verify_url")]
+    pub turnstile_verify_url: String,
+    /// Google's sign-in addresses. Tests point them at a local stand-in; the client id and
+    /// secret are set in the admin.
+    #[serde(default)]
+    pub google_sign_in: GoogleSignIn,
+    /// Text messages; off unless a driver is named. See `crate::sms`.
+    #[serde(default)]
+    pub sms: crate::sms::SmsSettings,
+}
+
+/// Where Google sign-in sends the person, trades the code and finds its signing keys.
+#[derive(Debug, Clone, Deserialize)]
+pub struct GoogleSignIn {
+    #[serde(default = "google_auth_url")]
+    pub auth_url: String,
+    #[serde(default = "google_token_url")]
+    pub token_url: String,
+    #[serde(default = "google_keys_url")]
+    pub keys_url: String,
+}
+
+fn google_auth_url() -> String {
+    "https://accounts.google.com/o/oauth2/v2/auth".to_owned()
+}
+
+fn google_token_url() -> String {
+    "https://oauth2.googleapis.com/token".to_owned()
+}
+
+fn google_keys_url() -> String {
+    "https://www.googleapis.com/oauth2/v3/certs".to_owned()
+}
+
+impl Default for GoogleSignIn {
+    fn default() -> Self {
+        Self {
+            auth_url: google_auth_url(),
+            token_url: google_token_url(),
+            keys_url: google_keys_url(),
+        }
+    }
+}
+
+/// Cloudflare's own Turnstile verification endpoint.
+pub const TURNSTILE_VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+fn turnstile_verify_url() -> String {
+    TURNSTILE_VERIFY_URL.to_owned()
 }
 
 /// Razorpay keys and limits. Only test keys (`rzp_test_`) are taken unless `allow_live`
@@ -374,6 +425,7 @@ impl Settings {
                 return Err(Error::Message(problem.to_owned()));
             }
         }
+        self.sms.check(environment)?;
         if !matches!(environment, Environment::Production) {
             return Ok(());
         }
@@ -399,6 +451,17 @@ impl Settings {
             .is_some_and(|url| !url.starts_with("https://"))
         {
             "set EXCHANGE_RATE_URL to an https URL, or leave it empty"
+        } else if !self.turnstile_verify_url.starts_with("https://") {
+            "set settings.turnstile_verify_url to an https URL"
+        } else if [
+            &self.google_sign_in.auth_url,
+            &self.google_sign_in.token_url,
+            &self.google_sign_in.keys_url,
+        ]
+        .iter()
+        .any(|url| !url.starts_with("https://"))
+        {
+            "set the settings.google_sign_in URLs to https URLs"
         } else {
             return Ok(());
         };

@@ -1,5 +1,6 @@
-use crate::models::_entities::users;
+use crate::{account_deletion, models::_entities::users};
 use loco_rs::prelude::*;
+use sea_orm::{QuerySelect, TransactionTrait};
 
 pub struct UserDelete;
 #[async_trait]
@@ -55,17 +56,35 @@ impl Task for UserDelete {
         let user_name = user_to_delete.name.clone();
         let user_email = user_to_delete.email.clone();
         let user_pid = user_to_delete.pid;
-        // The photo is the person's own; it goes with the account.
-        crate::account::set_avatar(app_context, &user_to_delete, None).await?;
-
-        user_to_delete
-            .into_active_model()
-            .delete(&app_context.db)
+        // The same deletion a client makes from the panel, without the mail: memberships,
+        // organizations the person alone belonged to, the photo and every session go;
+        // payment and audit records stay.
+        let txn = app_context.db.begin().await?;
+        let locked = users::Entity::find_by_id(user_to_delete.id)
+            .lock_exclusive()
+            .one(&txn)
+            .await?
+            .ok_or_else(|| Error::string("the user is gone"))?;
+        let blockers = account_deletion::blockers(&txn, &locked).await?;
+        if !blockers.is_empty() {
+            for blocker in &blockers {
+                println!(
+                    "Organization {} ({}) keeps this account: {:?}",
+                    blocker.name, blocker.organization, blocker.reason
+                );
+            }
+            return Err(Error::string(
+                "hand the organization over or settle its balance first; nothing was deleted",
+            ));
+        }
+        let photo = account_deletion::erase_locked(&txn, &locked, None)
             .await
             .map_err(|err| {
                 tracing::error!(message = err.to_string(), "could not delete user");
                 Error::string(&format!("Failed to delete user. err: {err}"))
             })?;
+        txn.commit().await?;
+        account_deletion::after_erase(app_context, &locked, photo).await?;
         println!("User deleted successfully!");
         tracing::info!(
             pid = user_pid.to_string(),

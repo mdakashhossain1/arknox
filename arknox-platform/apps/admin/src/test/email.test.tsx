@@ -38,13 +38,25 @@ const mail: MailSettings = {
   purposes: {},
 }
 
+// The settings page reads the platform settings for every tab.
+const fallback: Record<string, { status?: number; body?: unknown }> = {
+  'GET /settings/platform': {
+    body: {
+      maintenance: { on: false, texts: { en: { title: 'Back soon', message: 'Soon.' } } },
+      links: [],
+      botCheck: { required: false, siteKey: '', secretKey: { set: false }, configured: false },
+      google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
+    },
+  },
+}
+
 function serve(routes: Record<string, { status?: number; body?: unknown }>) {
   const calls: { method: string; path: string; body?: unknown }[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const path = url.replace('/api/v1/admin', '')
     const method = init?.method ?? 'GET'
     calls.push({ method, path, body: init?.body && JSON.parse(init.body as string) })
-    const reply = routes[`${method} ${path}`] ?? { status: 404, body: { error: 'not_found' } }
+    const reply = routes[`${method} ${path}`] ?? fallback[`${method} ${path}`] ?? { status: 404, body: { error: 'not_found' } }
     return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 })
   })
   return calls

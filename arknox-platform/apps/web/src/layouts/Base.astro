@@ -3,6 +3,7 @@ import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { site } from '../data/site';
+import { socialLinks } from '../data/social';
 import { localePath, pagePath } from '../i18n';
 import { m } from '../paraglide/messages';
 import { baseLocale, getLocale, getTextDirection, locales } from '../paraglide/runtime';
@@ -27,7 +28,7 @@ const organization = {
   logo: new URL('/assets/images/log.svg', Astro.site).href,
   email: site.email,
   telephone: site.tel,
-  sameAs: site.social.map((item) => item.href),
+  sameAs: (await socialLinks()).map((item) => item.href),
 };
 ---
 

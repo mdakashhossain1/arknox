@@ -1,8 +1,11 @@
 ---
 import { footerLinks, site } from '../data/site';
+import { socialLinks } from '../data/social';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
 import Icon from './Icon.astro';
+
+const social = await socialLinks();
 ---
 
 <footer class="border-t border-line bg-surface">
@@ -15,7 +18,7 @@ import Icon from './Icon.astro';
       <p><a href={`mailto:${site.email}`} class="hover:text-accent">{site.email}</a></p>
       <p><a href={`tel:${site.tel}`} class="hover:text-accent"><bdi dir="ltr">{site.phone}</bdi></a></p>
       <ul class="flex gap-4 pt-2">
-        {site.social.map((item) => (
+        {social.map((item) => (
           <li><a href={item.href} aria-label={item.label} rel="noopener" class="text-muted hover:text-accent"><Icon name={item.icon} class="size-6" /></a></li>
         ))}
       </ul>

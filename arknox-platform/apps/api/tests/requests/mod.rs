@@ -1,9 +1,14 @@
+mod account_deletion;
 pub mod admin;
 mod auth;
 pub mod billing;
+mod birthdays;
+mod google_sign_in;
 mod internal;
 pub mod mailbox;
 mod organizations;
+mod phone_verification;
+mod platform;
 mod prepare_data;
 mod profile;
 pub mod public_ids;

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { FormCard } from '../../components/FormCard'
@@ -20,7 +21,7 @@ export function SignInMethods(props: Props) {
 }
 
 function Google({ settings, reload }: Props) {
-  const { clientSecret, ...stored } = settings.google
+  const { clientSecret, configured, redirectUri, ...stored } = settings.google
   const { draft, dirty, set, commit } = useDraft<{ on: boolean; clientId: string; clientSecret?: string }>(stored)
 
   const [ask, dialog] = useCodeSave()
@@ -33,7 +34,17 @@ function Google({ settings, reload }: Props) {
 
   return (
     <>
-      <FormCard title={m.google_title()} description={m.google_description()} dirty={dirty} onSave={save}>
+      <FormCard
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {m.google_title()}
+            <Badge variant={configured ? 'success' : 'secondary'}>{configured ? m.bot_configured() : m.bot_not_configured()}</Badge>
+          </span>
+        }
+        description={m.google_description()}
+        dirty={dirty}
+        onSave={save}
+      >
         <Field name="google">
           <FieldLabel>
             <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
@@ -46,8 +57,17 @@ function Google({ settings, reload }: Props) {
           dir="ltr"
           autoComplete="off"
           required={draft.on}
+          pattern="[A-Za-z0-9._\-]*"
           value={draft.clientId}
           onValueChange={(clientId) => set({ clientId })}
+        />
+        <TextField
+          name="redirectUri"
+          label={m.google_redirect_uri()}
+          hint={m.google_redirect_uri_hint()}
+          dir="ltr"
+          readOnly
+          value={redirectUri}
         />
         <SecretField
           name="clientSecret"
@@ -64,7 +84,7 @@ function Google({ settings, reload }: Props) {
 }
 
 function BotCheckCard({ settings, reload }: Props) {
-  const { secretKey, ...stored } = settings.botCheck
+  const { secretKey, configured, ...stored } = settings.botCheck
   const { draft, dirty, set, commit } = useDraft<{ required: boolean; siteKey: string; secretKey?: string }>(stored)
 
   const [ask, dialog] = useCodeSave()
@@ -77,7 +97,17 @@ function BotCheckCard({ settings, reload }: Props) {
 
   return (
     <>
-      <FormCard title={m.bot_title()} description={m.bot_description()} dirty={dirty} onSave={save}>
+      <FormCard
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {m.bot_title()}
+            <Badge variant={configured ? 'success' : 'secondary'}>{configured ? m.bot_configured() : m.bot_not_configured()}</Badge>
+          </span>
+        }
+        description={m.bot_description()}
+        dirty={dirty}
+        onSave={save}
+      >
         <Field name="required">
           <FieldLabel>
             <Switch checked={draft.required} onCheckedChange={(required) => set({ required })} />
@@ -90,6 +120,7 @@ function BotCheckCard({ settings, reload }: Props) {
           dir="ltr"
           autoComplete="off"
           required={draft.required}
+          pattern="[A-Za-z0-9_\-]*"
           value={draft.siteKey}
           onValueChange={(siteKey) => set({ siteKey })}
         />

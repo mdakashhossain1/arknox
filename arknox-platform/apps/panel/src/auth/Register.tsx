@@ -2,19 +2,28 @@ import { MailValidation01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
+import { BotCheck } from '../platform/BotCheck'
+import { withBotCheck } from '../platform/botCheckField'
 import { api } from '../api'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
+import { GoogleButton, GoogleNotice } from './Google'
 import { EmailField, PasswordField, TextInput } from './fields'
 import { AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
 
 export function Register() {
   const [done, setDone] = useState(false)
+  const [round, setRound] = useState(0)
   const { busy, error, onSubmit } = useSubmit(async (fields) => {
-    // Account mail is written in the language the person signs up in.
-    await api('/auth/register', 'POST', { ...fields, language: getLocale() })
+    const [body, headers] = withBotCheck(fields)
+    try {
+      // Account mail is written in the language the person signs up in.
+      await api('/auth/register', 'POST', { ...body, language: getLocale() }, headers)
+    } finally {
+      setRound((last) => last + 1)
+    }
     setDone(true)
   })
 
@@ -28,6 +37,8 @@ export function Register() {
 
   return (
     <Screen title={m.auth_register_title()}>
+      <GoogleNotice />
+      <GoogleButton intent="sign_up" />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <Field name="name">
           <FieldLabel>{m.field_name()}</FieldLabel>
@@ -37,6 +48,7 @@ export function Register() {
         </Field>
         <EmailField busy={busy} />
         <PasswordField busy={busy} label={m.field_password()} isNew />
+        <BotCheck round={round} />
         <FormError error={error} />
         <SubmitButton busy={busy} busyLabel={m.auth_creating()}>
           {m.auth_register()}
