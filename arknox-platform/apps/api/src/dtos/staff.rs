@@ -294,3 +294,74 @@ pub struct ClientKeyResponse {
     #[ts(optional)]
     pub revoked_at: Option<String>,
 }
+
+/// How many jobs have each status.
+#[derive(Debug, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct JobCounts {
+    #[ts(type = "number")]
+    pub failed: i64,
+    #[ts(type = "number")]
+    pub queued: i64,
+    #[ts(type = "number")]
+    pub running: i64,
+    #[ts(type = "number")]
+    pub done: i64,
+}
+
+/// The latest run of one schedule (`daily`, `monthly` or `sweep`).
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleRunResponse {
+    pub name: String,
+    pub started_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    /// `ok` or `failed`; missing while the run has not ended.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
+    pub jobs_started: i32,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct JobsSummaryResponse {
+    pub counts: JobCounts,
+    /// Schedules that have run at least once, in the order daily, monthly, sweep.
+    pub runs: Vec<ScheduleRunResponse>,
+    /// No daily run finished well in the last 26 hours.
+    #[serde(rename = "noDailyRun26h")]
+    pub no_daily_run_26h: bool,
+    /// Every job kind, for the filter.
+    pub kinds: Vec<String>,
+}
+
+/// One job. Its arguments and unique key never leave the server.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct JobResponse {
+    pub pid: String,
+    pub kind: String,
+    pub status: String,
+    pub attempts: i32,
+    pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    /// The last error, cut to 300 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct JobPageResponse {
+    pub items: Vec<JobResponse>,
+    #[ts(type = "number")]
+    pub total: u64,
+    #[ts(type = "number")]
+    pub page: u64,
+    #[ts(type = "number")]
+    pub page_size: u64,
+}

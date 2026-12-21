@@ -10,8 +10,10 @@ pub mod clients;
 pub mod company;
 pub mod email;
 pub mod exchange_rates;
+pub mod jobs;
 pub mod leads;
 pub mod overview;
+pub mod payments;
 pub mod projects;
 pub mod quotations;
 pub mod staff;
@@ -189,6 +191,8 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             leads::routes(ctx),
             quotations::routes(ctx),
             overview::routes(ctx),
+            payments::routes(ctx),
+            jobs::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()

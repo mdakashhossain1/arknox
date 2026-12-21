@@ -18,6 +18,7 @@ use crate::{
     models::{
         billing_settings,
         jobs::{self, Claim},
+        schedule_runs,
     },
     settings::{Delivery, Settings},
     workers::jobs::{JobArgs, JobWorker},
@@ -353,6 +354,8 @@ pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
              WHERE requested_from IS NOT NULL AND created_at < now() - interval '1 day'",
         )
         .await?;
+    let runs = schedule_runs::prune(&ctx.db).await?;
+    tracing::info!(runs, "old timed runs deleted");
     Ok(deleted)
 }
 
@@ -365,6 +368,17 @@ pub enum Schedule {
 }
 
 impl Schedule {
+    pub const ALL: [Self; 3] = [Self::Daily, Self::Monthly, Self::Sweep];
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Daily => "daily",
+            Self::Monthly => "monthly",
+            Self::Sweep => "sweep",
+        }
+    }
+
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {
@@ -391,23 +405,38 @@ impl Schedule {
     }
 }
 
-/// Runs a timed run: writes its jobs and sends them, or runs the sweep.
+/// Runs a timed run: writes its jobs and sends them, or runs the sweep. Each run is
+/// written to `schedule_runs` with its outcome, for the staff Operations screen.
 ///
 /// # Errors
 ///
 /// On a database error.
 pub async fn run_schedule(ctx: &AppContext, schedule: Schedule) -> Result<()> {
+    let run = schedule_runs::start(&ctx.db, schedule.name()).await?;
+    let outcome = run_schedule_jobs(ctx, schedule).await;
+    let (ok, started) = outcome
+        .as_ref()
+        .map_or((false, 0), |started| (true, *started));
+    if let Err(err) = schedule_runs::finish(&ctx.db, run, ok, started).await {
+        tracing::error!(error = %err, schedule = schedule.name(), "could not record the end of a timed run");
+    }
+    outcome.map(|_| ())
+}
+
+/// The work of [`run_schedule`]; answers how many jobs it handed over.
+async fn run_schedule_jobs(ctx: &AppContext, schedule: Schedule) -> Result<usize> {
     if schedule == Schedule::Sweep {
         let sent = sweep(ctx).await?;
         tracing::info!(sent, "job sweep finished");
-        return Ok(());
+        return Ok(sent);
     }
     let mut pids = Vec::new();
     for job in schedule.jobs(ctx).await? {
         pids.push(enqueue(&ctx.db, job).await?);
     }
+    let started = pids.len();
     for pid in pids {
         dispatch_or_log(ctx, pid).await;
     }
-    Ok(())
+    Ok(started)
 }

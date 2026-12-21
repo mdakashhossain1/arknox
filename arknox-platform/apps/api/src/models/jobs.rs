@@ -1,10 +1,34 @@
 //! The job outbox. Delivery and handlers live in `crate::jobs`.
 
-use sea_orm::{entity::prelude::*, FromQueryResult, Statement};
+use sea_orm::{
+    entity::prelude::*, FromQueryResult, Order, PaginatorTrait, QueryOrder, QuerySelect, Statement,
+};
 
 pub use super::_entities::jobs::{ActiveModel, Column, Entity, Model};
 
 impl ActiveModelBehavior for ActiveModel {}
+
+/// Every status a job can have, in the order the staff screen lists them.
+pub const STATUSES: [&str; 4] = ["failed", "queued", "running", "done"];
+
+/// How many jobs one page of the staff list holds.
+pub const PAGE_SIZE: u64 = 25;
+
+/// How many jobs have each status.
+#[derive(Debug, Clone, FromQueryResult)]
+pub struct StatusCount {
+    pub status: String,
+    pub count: i64,
+}
+
+const STATUS_COUNTS: &str = "SELECT status, count(*) AS count FROM jobs GROUP BY status";
+
+/// One page of the staff list, newest first.
+#[derive(Debug, Default)]
+pub struct JobList {
+    pub items: Vec<Model>,
+    pub total: u64,
+}
 
 /// How long a running job may go silent before another delivery may take it over.
 pub const STALE_RUNNING_MINUTES: i32 = 15;
@@ -323,5 +347,49 @@ impl Model {
             ))
             .await?;
         Ok(result.rows_affected())
+    }
+
+    /// How many jobs have each status.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn status_counts<C: ConnectionTrait>(db: &C) -> Result<Vec<StatusCount>, DbErr> {
+        StatusCount::find_by_statement(Statement::from_string(
+            db.get_database_backend(),
+            STATUS_COUNTS,
+        ))
+        .all(db)
+        .await
+    }
+
+    /// One page of jobs, newest first, optionally of one status and one kind. `page`
+    /// counts from 1.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn listed<C: ConnectionTrait>(
+        db: &C,
+        status: Option<&str>,
+        kind: Option<&str>,
+        page: u64,
+    ) -> Result<JobList, DbErr> {
+        let mut query = Entity::find();
+        if let Some(status) = status {
+            query = query.filter(Column::Status.eq(status));
+        }
+        if let Some(kind) = kind {
+            query = query.filter(Column::Kind.eq(kind));
+        }
+        let total = query.clone().count(db).await?;
+        let items = query
+            .order_by(Column::CreatedAt, Order::Desc)
+            .order_by(Column::Id, Order::Desc)
+            .offset(page.saturating_sub(1).saturating_mul(PAGE_SIZE))
+            .limit(PAGE_SIZE)
+            .all(db)
+            .await?;
+        Ok(JobList { items, total })
     }
 }

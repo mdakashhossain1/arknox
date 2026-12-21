@@ -37,6 +37,7 @@ pub mod quotation_codes;
 pub mod quotation_counter;
 pub mod quotation_versions;
 pub mod quotations;
+pub mod schedule_runs;
 pub mod staff;
 pub mod staff_backup_codes;
 pub mod staff_sessions;

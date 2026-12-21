@@ -6,6 +6,7 @@ mod email;
 mod guard;
 mod hardening;
 mod invite;
+mod operations;
 mod overview;
 mod revenue;
 mod sign_in;
