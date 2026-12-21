@@ -531,10 +531,11 @@ pub async fn download(ctx: &AppContext, file: &files::Model) -> Result<Response>
     respond(ctx, file, disposition(&file.name)).await
 }
 
-/// An image to show in the page, such as a profile photo, or `None` when its stored bytes
-/// cannot be read (logged as a warning), so a missing photo reads as no photo rather than a
-/// server error. Call only after access has been checked, and only for a file whose purpose
-/// takes images alone.
+/// An image to show in the page, such as a profile photo.
+///
+/// `None` when its stored bytes cannot be read (logged as a warning), so a missing photo
+/// reads as no photo rather than a server error. Call only after access has been checked,
+/// and only for a file whose purpose takes images alone.
 ///
 /// # Errors
 ///

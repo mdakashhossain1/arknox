@@ -40,6 +40,7 @@ pub const KEEP_DONE_DAYS: i32 = 90;
 const CLEANUP_LIMIT: u64 = 10_000;
 
 /// The codes a job writes to `last_error`, which the staff Operations screen translates.
+///
 /// A failure's own text can quote an address, a mail body or a storage path, so it goes to
 /// the log only; any error not named here is stored as [`JOB_FAILED`].
 pub const ERROR_CODES: [&str; 7] = [
