@@ -556,5 +556,8 @@
   "delete_send_again": "दूसरा code भेजें",
   "delete_confirm": "Account हमेशा के लिए delete करें",
   "delete_done_title": "आपका account delete हो गया",
-  "delete_done_text": "हमने आपके email पर पुष्टि भेज दी है। Arknox इस्तेमाल करने के लिए धन्यवाद।"
+  "delete_done_text": "हमने आपके email पर पुष्टि भेज दी है। Arknox इस्तेमाल करने के लिए धन्यवाद।",
+  "maintenance_title": "हम जल्द लौटेंगे",
+  "maintenance_text": "Arknox अपडेट हो रहा है। कृपया कुछ मिनट बाद फिर कोशिश करें।",
+  "error_bot_check": "सुरक्षा जाँच पूरी नहीं हुई। उसे फिर से पूरा करके दोबारा कोशिश करें।"
 }

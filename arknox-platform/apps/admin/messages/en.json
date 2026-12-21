@@ -348,7 +348,7 @@
   "google_client_id": "Client ID",
   "google_client_secret": "Client secret",
   "bot_title": "Bot check (Cloudflare Turnstile)",
-  "bot_description": "Stops automated sign-ins and sign-ups.",
+  "bot_description": "When required, sign-in, sign-up and password reset in the client panel ask for a Turnstile check. The secret key is stored encrypted and never shown again.",
   "bot_switch": "Require it on sign in and sign up",
   "bot_site_key": "Site key",
   "bot_secret_key": "Secret key",
@@ -1320,5 +1320,8 @@
   "company_show_to_clients": "Show to clients",
   "company_show_to_clients_hint": "Clients see this account in their pay dialogs and on their balance page.",
   "action_account_deleted": "Deleted their own account",
-  "action_organization_deleted": "Organization deleted with its last member"
+  "action_organization_deleted": "Organization deleted with its last member",
+  "maintenance_fallback": "Leave both empty to show the English text in this language.",
+  "bot_configured": "Configured",
+  "bot_not_configured": "Not configured"
 }

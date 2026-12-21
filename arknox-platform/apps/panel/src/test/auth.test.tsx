@@ -37,7 +37,8 @@ test('an empty sign-in form shows field errors and sends nothing', async () => {
   const user = open('/login')
   await user.click(await screen.findByRole('button', { name: m.auth_login() }))
   expect(await screen.findAllByText(m.validation_required())).toHaveLength(2)
-  expect(fetch).toHaveBeenCalledTimes(1)
+  // Only the platform status and the session were read; the form sent nothing.
+  expect(fetch.mock.calls.map(([url]) => url.split('?')[0])).toEqual(['/api/v1/platform', '/api/v1/auth/current'])
 })
 
 test('wrong credentials show an error and the password can be revealed', async () => {
@@ -74,7 +75,7 @@ test('a reset link without a token is reported as not valid', async () => {
 test('the token from the link is sent with the new password', async () => {
   const fetch = serve({ '/auth/reset': 200 })
   const user = open('/reset-password#abc123')
-  await user.type(screen.getByLabelText(m.reset_new_password()), 'long-enough-password')
+  await user.type(await screen.findByLabelText(m.reset_new_password()), 'long-enough-password')
   await user.click(screen.getByRole('button', { name: m.reset_save() }))
   expect(await screen.findByText(m.reset_done())).toBeTruthy()
   const [, init] = fetch.mock.calls.find(([url]) => url === '/api/v1/auth/reset')!

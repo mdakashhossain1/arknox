@@ -5,6 +5,7 @@ pub mod billing;
 mod internal;
 pub mod mailbox;
 mod organizations;
+mod platform;
 mod prepare_data;
 mod profile;
 pub mod public_ids;

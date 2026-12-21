@@ -1,0 +1,22 @@
+import { mockApi } from './mock'
+import { request } from './staffApi'
+import type { AdminApi, BotCheck, Maintenance, Settings, SocialLink } from './types'
+
+const done = async (call: Promise<unknown>) => void (await call)
+
+type PlatformSettings = Pick<Settings, 'maintenance' | 'links' | 'botCheck'>
+
+// Settings > General and the bot check are real; mail comes from its own API, and Google
+// sign-in, payments and tax are still sample data, read from the mock beside them.
+export const platformApi: Pick<AdminApi, 'settings' | 'saveMaintenance' | 'saveSocialLink' | 'removeSocialLink' | 'saveBotCheck'> = {
+  settings: async () => {
+    const [sample, platform] = await Promise.all([mockApi.settings(), request<PlatformSettings>('GET', '/settings/platform')])
+    return { ...sample, ...platform }
+  },
+  saveMaintenance: (input: Maintenance) => done(request('PUT', '/settings/maintenance', input)),
+  saveSocialLink: ({ pid, ...input }: Omit<SocialLink, 'pid'> & { pid?: string }) =>
+    done(pid ? request('PUT', `/settings/social-links/${encodeURIComponent(pid)}`, input) : request('POST', '/settings/social-links', input)),
+  removeSocialLink: (pid) => done(request('DELETE', `/settings/social-links/${encodeURIComponent(pid)}`)),
+  saveBotCheck: (input: Omit<BotCheck, 'secretKey' | 'configured'> & { secretKey?: string }, code: string) =>
+    done(request('PUT', '/settings/bot-check', { ...input, code })),
+}

@@ -18,6 +18,7 @@ pub mod models;
 pub mod money;
 pub mod pdf;
 pub mod phone;
+pub mod platform;
 pub mod razorpay;
 pub mod rich_text;
 pub mod sales;

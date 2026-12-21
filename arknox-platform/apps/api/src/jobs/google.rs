@@ -115,12 +115,46 @@ where
     Ok((status, body))
 }
 
-/// One request with a time limit.
-async fn call(
+/// A request body and its content type.
+pub enum Body {
+    Empty,
+    Json(Value),
+    /// `application/x-www-form-urlencoded`, encoded by [`form`].
+    Form(String),
+}
+
+/// Pairs as an `application/x-www-form-urlencoded` body.
+#[must_use]
+pub fn form(pairs: &[(&str, &str)]) -> String {
+    fn encode(value: &str) -> String {
+        value
+            .bytes()
+            .map(|byte| match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                    char::from(byte).to_string()
+                }
+                other => format!("%{other:02X}"),
+            })
+            .collect()
+    }
+    pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// One request with a time limit. Used for Google and the other few services the API
+/// calls itself (Cloudflare Turnstile); the answer body is capped.
+///
+/// # Errors
+///
+/// When the service cannot be reached in time or the URL is malformed.
+pub async fn call(
     method: Method,
     url: &str,
     headers: &[(&str, &str)],
-    body: Option<Value>,
+    body: Body,
 ) -> Result<(StatusCode, Bytes)> {
     let uri: Uri = url.parse().map_err(|_| http_error("bad url"))?;
     let authority = uri
@@ -135,10 +169,17 @@ async fn call(
     for (name, value) in headers {
         builder = builder.header(*name, *value);
     }
-    if body.is_some() {
-        builder = builder.header(header::CONTENT_TYPE, "application/json");
-    }
-    let body = body.map_or_else(Bytes::new, |value| Bytes::from(value.to_string()));
+    let body = match body {
+        Body::Empty => Bytes::new(),
+        Body::Json(value) => {
+            builder = builder.header(header::CONTENT_TYPE, "application/json");
+            Bytes::from(value.to_string())
+        }
+        Body::Form(text) => {
+            builder = builder.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+            Bytes::from(text)
+        }
+    };
     let request = builder
         .body(Full::new(body))
         .map_err(|_| http_error("bad request"))?;
@@ -168,7 +209,7 @@ async fn access_token() -> Result<String> {
         Method::GET,
         TOKEN_URL,
         &[("Metadata-Flavor", "Google")],
-        None,
+        Body::Empty,
     )
     .await?;
     if !status.is_success() {
@@ -230,7 +271,7 @@ pub async fn create_task(tasks: &CloudTasks, job: Uuid, send: i32) -> Result<()>
         Method::POST,
         &url,
         &[("Authorization", bearer.as_str())],
-        Some(task_body(tasks, job, send)),
+        Body::Json(task_body(tasks, job, send)),
     )
     .await?;
     if status.is_success() || status == StatusCode::CONFLICT {
@@ -265,7 +306,7 @@ struct KeyCache {
 }
 
 async fn fetch_keys() -> Result<Vec<Jwk>> {
-    let (status, body) = call(Method::GET, CERTS_URL, &[], None).await?;
+    let (status, body) = call(Method::GET, CERTS_URL, &[], Body::Empty).await?;
     if !status.is_success() {
         return Err(http_error(&format!("signing keys: {status}")));
     }

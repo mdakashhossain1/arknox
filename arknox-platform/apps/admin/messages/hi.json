@@ -348,7 +348,7 @@
   "google_client_id": "क्लाइंट ID",
   "google_client_secret": "क्लाइंट सीक्रेट",
   "bot_title": "बॉट जाँच (Cloudflare Turnstile)",
-  "bot_description": "स्वचालित साइन इन और साइन अप रोकता है।",
+  "bot_description": "चालू होने पर client panel में sign in, sign up और password reset पर Turnstile जाँच माँगी जाती है। Secret key encrypt करके रखी जाती है और फिर कभी नहीं दिखती।",
   "bot_switch": "साइन इन और साइन अप पर ज़रूरी करें",
   "bot_site_key": "साइट की",
   "bot_secret_key": "सीक्रेट की",
@@ -1320,5 +1320,8 @@
   "company_show_to_clients": "क्लाइंट को दिखाएँ",
   "company_show_to_clients_hint": "क्लाइंट यह खाता अपनी भुगतान विंडो और बैलेंस पेज पर देखते हैं।",
   "action_account_deleted": "अपना account delete किया",
-  "action_organization_deleted": "आखिरी सदस्य के साथ organization delete हुई"
+  "action_organization_deleted": "आखिरी सदस्य के साथ organization delete हुई",
+  "maintenance_fallback": "इस भाषा में English text दिखाने के लिए दोनों खाली छोड़ें।",
+  "bot_configured": "चालू है",
+  "bot_not_configured": "चालू नहीं"
 }

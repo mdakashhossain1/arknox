@@ -1,4 +1,5 @@
 import { m } from './paraglide/messages'
+import { maintenanceEvent } from './platform/status'
 
 export type User = {
   pid: string
@@ -36,6 +37,8 @@ function errorMessage(path: string, status: number, code?: string) {
   if (code === 'too_many_attempts') return m.error_try_later()
   if (code === 'organization_suspended') return m.error_suspended()
   if (code === 'weak_password') return m.error_weak_password()
+  if (code === 'bot_check_failed') return m.error_bot_check()
+  if (code === 'maintenance') return m.maintenance_text()
   if (status === 400 || status === 422) {
     if (path === '/auth/register') return m.error_register()
     if (path === '/auth/reset' || path === '/auth/password') return m.error_password()
@@ -61,6 +64,8 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, extra
     // An ended session: reloading shows the sign-in screen instead of a dead dashboard.
     if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.location.reload()
     const code = typeof data?.error === 'string' ? data.error : undefined
+    // Maintenance started while the panel was open: the gate reads the status again.
+    if (code === 'maintenance') window.dispatchEvent(new Event(maintenanceEvent))
     throw new ApiError(response.status, errorMessage(path, response.status, code), code)
   }
   return data as T

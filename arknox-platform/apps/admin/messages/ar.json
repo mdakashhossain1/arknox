@@ -348,7 +348,7 @@
   "google_client_id": "معرّف العميل",
   "google_client_secret": "سر العميل",
   "bot_title": "فحص الروبوتات (Cloudflare Turnstile)",
-  "bot_description": "يمنع عمليات الدخول والتسجيل الآلية.",
+  "bot_description": "عند التفعيل، يطلب تسجيل الدخول والتسجيل وإعادة تعيين كلمة المرور في لوحة العميل فحص Turnstile. يُحفظ المفتاح السري مشفرًا ولا يُعرض مرة أخرى.",
   "bot_switch": "إلزامه عند تسجيل الدخول والتسجيل",
   "bot_site_key": "مفتاح الموقع",
   "bot_secret_key": "المفتاح السري",
@@ -1320,5 +1320,8 @@
   "company_show_to_clients": "إظهار للعملاء",
   "company_show_to_clients_hint": "يرى العملاء هذا الحساب في نوافذ الدفع وفي صفحة رصيدهم.",
   "action_account_deleted": "حذف حسابه",
-  "action_organization_deleted": "حُذفت المؤسسة مع آخر عضو فيها"
+  "action_organization_deleted": "حُذفت المؤسسة مع آخر عضو فيها",
+  "maintenance_fallback": "اترك الحقلين فارغين لعرض النص الإنجليزي بهذه اللغة.",
+  "bot_configured": "مُفعّل",
+  "bot_not_configured": "غير مُفعّل"
 }

@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use axum::{
     extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
 };
 use loco_rs::{
     auth::{
@@ -28,7 +28,7 @@ use crate::{
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     pdf::labels::Language,
-    phone,
+    phone, platform,
     views::auth::CurrentResponse,
 };
 
@@ -104,8 +104,11 @@ fn check_name(name: &str) -> Result<String> {
 #[debug_handler]
 async fn register(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     Json(mut params): Json<RegisterParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     params.email = normalize_email(&params.email);
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;
@@ -188,8 +191,11 @@ async fn send_verification(
 #[debug_handler]
 async fn forgot(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     let email = normalize_email(&params.email);
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
         return format::json(());
@@ -238,9 +244,11 @@ async fn reset(
 async fn login(
     State(ctx): State<AppContext>,
     ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     session: Session,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     let email = normalize_email(&params.email);
     let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
         let _ = verify_password_or_waste(&params.password, None);

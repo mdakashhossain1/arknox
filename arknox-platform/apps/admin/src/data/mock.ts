@@ -192,7 +192,7 @@ events.sort((a, b) => b.at.localeCompare(a.at))
 
 
 const settings: Settings = {
-  maintenance: { on: false, title: 'We will be back shortly', message: '<p>Arknox is being updated. Please try again in a few minutes.</p>' },
+  maintenance: { on: false, texts: { en: { title: 'We will be back shortly', message: 'Arknox is being updated. Please try again in a few minutes.' } } },
   links: [
     { pid: uuid(), platform: 'linkedin', url: 'https://www.linkedin.com/company/arknox-example', active: true },
     { pid: uuid(), platform: 'x', url: 'https://x.com/arknox_example', active: true },
@@ -200,7 +200,7 @@ const settings: Settings = {
   ],
   mail: sampleMail(uuid, ago, scenario() === 'empty'),
   google: { on: false, clientId: '', clientSecret: { set: false } },
-  botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) } },
+  botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
   taxRate: 1800,
   gateways: gateways.map((definition) => ({
     id: definition.id,
@@ -372,7 +372,8 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof Acco
   saveBotCheck: ({ secretKey, ...input }, code) =>
     reply(() => {
       needCode(code)
-      settings.botCheck = { ...input, secretKey: replaced(settings.botCheck.secretKey, secretKey) }
+      const stored = replaced(settings.botCheck.secretKey, secretKey)
+      settings.botCheck = { ...input, secretKey: stored, configured: input.required && !!input.siteKey && stored.set }
       changed('bot check')
     }),
 

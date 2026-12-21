@@ -556,5 +556,8 @@
   "delete_send_again": "Send another code",
   "delete_confirm": "Delete account for good",
   "delete_done_title": "Your account was deleted",
-  "delete_done_text": "We sent a confirmation to your email. Thank you for using Arknox."
+  "delete_done_text": "We sent a confirmation to your email. Thank you for using Arknox.",
+  "maintenance_title": "We will be back soon",
+  "maintenance_text": "Arknox is being updated. Please try again in a few minutes.",
+  "error_bot_check": "The security check did not pass. Complete it again and retry."
 }

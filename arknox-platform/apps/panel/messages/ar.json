@@ -556,5 +556,8 @@
   "delete_send_again": "أرسل رمزًا آخر",
   "delete_confirm": "احذف الحساب نهائيًا",
   "delete_done_title": "تم حذف حسابك",
-  "delete_done_text": "أرسلنا تأكيدًا إلى بريدك الإلكتروني. شكرًا لاستخدامك Arknox."
+  "delete_done_text": "أرسلنا تأكيدًا إلى بريدك الإلكتروني. شكرًا لاستخدامك Arknox.",
+  "maintenance_title": "سنعود قريبًا",
+  "maintenance_text": "يجري تحديث Arknox. يرجى المحاولة مرة أخرى بعد بضع دقائق.",
+  "error_bot_check": "لم يكتمل فحص الأمان. أكمله مرة أخرى ثم أعد المحاولة."
 }

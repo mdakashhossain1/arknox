@@ -3,18 +3,20 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardPanel } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { MenuItem } from '@/components/ui/menu'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { FormCard } from '../../components/FormCard'
 import { Icon } from '../../components/Icon'
 import { RowMenu } from '../../components/RowMenu'
 import { EmptyState } from '../../components/states'
 import { Section } from '../../components/Section'
-import { RichTextEditor } from '../../components/RichTextEditor'
 import { TextField } from '../../components/TextField'
-import { api, type Settings, type SocialLink } from '../../data'
+import { api, textLanguages, type Maintenance, type Settings, type SocialLink, type TextLanguage } from '../../data'
+import { languages } from '../../languages'
 import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
 import { LinkDialog } from './LinkDialog'
@@ -26,10 +28,24 @@ export function General({ settings, reload }: Props) {
   const { draft, saved, dirty, set, commit } = useDraft(settings.maintenance)
   const [action, setAction] = useState<Action>()
   const [editing, setEditing] = useState<SocialLink | 'new'>()
+  const [language, setLanguage] = useState<TextLanguage>('en')
+  const english = draft.texts.en
+
+  const setText = (code: TextLanguage, part: 'title' | 'message', value: string) => {
+    const current = draft.texts[code] ?? { title: '', message: '' }
+    set({ texts: { ...draft.texts, [code]: { ...current, [part]: value } } })
+  }
 
   async function save() {
-    await api.saveMaintenance(draft)
-    commit(draft)
+    const texts: Maintenance['texts'] = {}
+    for (const code of textLanguages) {
+      const text = draft.texts[code]
+      const title = text?.title.trim() ?? ''
+      const message = text?.message.trim() ?? ''
+      if (code === 'en' || title || message) texts[code] = { title, message }
+    }
+    await api.saveMaintenance({ on: draft.on, texts })
+    commit({ on: draft.on, texts })
     reload()
   }
 
@@ -63,29 +79,59 @@ export function General({ settings, reload }: Props) {
 
   return (
     <>
-      <FormCard title={m.maintenance_title()} description={m.maintenance_description()} dirty={dirty && !!draft.message} onSave={submit}>
+      <FormCard
+        title={m.maintenance_title()}
+        description={m.maintenance_description()}
+        dirty={dirty && !!english?.title.trim() && !!english.message.trim()}
+        onSave={submit}
+      >
         <Field name="maintenance">
           <FieldLabel>
             <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
             {m.maintenance_switch()}
           </FieldLabel>
         </Field>
-        <TextField
-          name="title"
-          label={m.maintenance_heading()}
-          dir="auto"
-          required
-          maxLength={120}
-          value={draft.title}
-          onValueChange={(title) => set({ title })}
-        />
-        <RichTextEditor
-          label={m.maintenance_message()}
-          required
-          maxLength={500}
-          value={draft.message}
-          onValueChange={(message) => set({ message })}
-        />
+        <Tabs value={language} onValueChange={(next) => setLanguage(next as TextLanguage)}>
+          <TabsList variant="underline">
+            {textLanguages.map((code) => (
+              <TabsTab key={code} value={code}>
+                {languages.find((item) => item.value === code)?.label ?? code}
+              </TabsTab>
+            ))}
+          </TabsList>
+          {textLanguages.map((code) => {
+            const text = draft.texts[code] ?? { title: '', message: '' }
+            const needed = code === 'en' || !!text.title.trim() || !!text.message.trim()
+            return (
+              <TabsPanel key={code} value={code} keepMounted className="flex flex-col gap-4 pt-4">
+                {code !== 'en' && <p className="text-muted-foreground text-sm">{m.maintenance_fallback()}</p>}
+                <TextField
+                  name={`title-${code}`}
+                  label={m.maintenance_heading()}
+                  dir="auto"
+                  lang={code}
+                  required={needed}
+                  maxLength={120}
+                  pattern="[^<>]*"
+                  value={text.title}
+                  onValueChange={(title) => setText(code, 'title', title)}
+                />
+                <Field name={`message-${code}`}>
+                  <FieldLabel>{m.maintenance_message()}</FieldLabel>
+                  <Textarea
+                    dir="auto"
+                    lang={code}
+                    required={needed}
+                    maxLength={500}
+                    value={text.message}
+                    onChange={(event) => setText(code, 'message', event.target.value)}
+                  />
+                  <FieldError match="valueMissing">{m.field_required()}</FieldError>
+                </Field>
+              </TabsPanel>
+            )
+          })}
+        </Tabs>
       </FormCard>
 
       <Section

@@ -33,6 +33,17 @@ pub struct Settings {
     /// Razorpay, the first payment gateway. Off unless turned on; see `razorpay()`.
     #[serde(default)]
     pub razorpay: Razorpay,
+    /// Where tokens of the bot check (Cloudflare Turnstile) are verified. Tests point it at
+    /// a local stand-in; the keys themselves are set in the admin.
+    #[serde(default = "turnstile_verify_url")]
+    pub turnstile_verify_url: String,
+}
+
+/// Cloudflare's own Turnstile verification endpoint.
+pub const TURNSTILE_VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+fn turnstile_verify_url() -> String {
+    TURNSTILE_VERIFY_URL.to_owned()
 }
 
 /// Razorpay keys and limits. Only test keys (`rzp_test_`) are taken unless `allow_live`
@@ -399,6 +410,8 @@ impl Settings {
             .is_some_and(|url| !url.starts_with("https://"))
         {
             "set EXCHANGE_RATE_URL to an https URL, or leave it empty"
+        } else if !self.turnstile_verify_url.starts_with("https://") {
+            "set settings.turnstile_verify_url to an https URL"
         } else {
             return Ok(());
         };

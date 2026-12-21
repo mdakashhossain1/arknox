@@ -24,6 +24,7 @@ import { m } from './paraglide/messages'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { NotFound } from './shell/Page'
 import { canManage, usePanel } from './shell/panel'
+import { PlatformGate } from './platform/PlatformGate'
 
 const QuotePage = lazy(() => import('./quote/QuotePage').then((module) => ({ default: module.QuotePage })))
 
@@ -43,7 +44,11 @@ export default function App() {
       { path: '*', element: <Screens /> },
     ]),
   )
-  return <RouterProvider router={router} />
+  return (
+    <PlatformGate>
+      <RouterProvider router={router} />
+    </PlatformGate>
+  )
 }
 
 function Screens() {

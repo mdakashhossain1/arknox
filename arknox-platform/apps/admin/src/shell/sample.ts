@@ -1,6 +1,6 @@
 // Pages that still read sample data from data/mock.ts show the "Sample data" badge. Every other
 // page is on the real API (see data/index.ts). Remove an entry here when its page moves over.
-const sampleSettings = ['general', 'sign-in', 'payments', 'tax']
+const sampleSettings = ['sign-in', 'payments', 'tax']
 
 export function showsSampleData(pathname: string, search: string) {
   if (/^\/hosting(\/|$)/.test(pathname)) return true
