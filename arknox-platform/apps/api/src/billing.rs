@@ -489,38 +489,40 @@ pub async fn change_balance(
 ///
 /// When the settings or the due list cannot be read, or any organization failed.
 pub async fn autopay(ctx: &AppContext) -> Result<()> {
-    // Before any lock is taken. Without a fresh rate converted bills are only skipped,
-    // so a failed fetch must not stop the rest.
-    if let Some(url) = crate::settings::Settings::load(&ctx.config)?.exchange_rate_url {
-        if let Err(err) = crate::exchange_rates::refresh(&ctx.db, &url).await {
-            tracing::warn!(error = %err, "exchange rates were not refreshed");
+    notices::sending(ctx, async {
+        // Before any lock is taken. Without a fresh rate converted bills are only skipped,
+        // so a failed fetch must not stop the rest.
+        if let Some(url) = crate::settings::Settings::load(&ctx.config)?.exchange_rate_url {
+            if let Err(err) = crate::exchange_rates::refresh(&ctx.db, &url).await {
+                tracing::warn!(error = %err, "exchange rates were not refreshed");
+            }
         }
-    }
-    let today = billing_settings::Model::today(&ctx.db).await?;
-    let organizations: BTreeSet<i64> = instalments::Model::due(&ctx.db, None, today)
-        .await?
-        .into_iter()
-        .map(|due| due.organization_id)
-        .collect();
-    let mut failed = 0;
-    for organization_id in organizations {
-        let paid = async {
-            let txn = ctx.db.begin().await?;
-            settle(&txn, organization_id).await?;
-            txn.commit().await?;
-            Ok::<_, Error>(())
-        };
-        if let Err(err) = paid.await {
-            tracing::error!(error = %err, "auto-pay failed for one organization");
-            failed += 1;
+        let today = billing_settings::Model::today(&ctx.db).await?;
+        let organizations: BTreeSet<i64> = instalments::Model::due(&ctx.db, None, today)
+            .await?
+            .into_iter()
+            .map(|due| due.organization_id)
+            .collect();
+        let mut failed = 0;
+        for organization_id in organizations {
+            let paid = async {
+                let txn = ctx.db.begin().await?;
+                settle(&txn, organization_id).await?;
+                txn.commit().await?;
+                Ok::<_, Error>(())
+            };
+            if let Err(err) = paid.await {
+                tracing::error!(error = %err, "auto-pay failed for one organization");
+                failed += 1;
+            }
         }
-    }
-    notices::send_waiting(ctx).await;
-    if failed == 0 {
-        Ok(())
-    } else {
-        Err(Error::Message(format!(
-            "auto-pay failed for {failed} organization(s)"
-        )))
-    }
+        if failed == 0 {
+            Ok(())
+        } else {
+            Err(Error::Message(format!(
+                "auto-pay failed for {failed} organization(s)"
+            )))
+        }
+    })
+    .await
 }

@@ -96,36 +96,38 @@ async fn create(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<NewProjectInput>,
 ) -> Result<Response> {
-    let client = match &input.client {
-        ClientInput::Existing { pid } => ClientRef::Existing(path_pid(pid)?),
-        ClientInput::New { name, email } => ClientRef::New { name, email },
-    };
-    let new = NewProject {
-        client,
-        name: &input.name,
-        currency: &input.currency,
-        amount: input.amount,
-        advance: input.advance.as_ref().map(|advance| Advance {
-            amount: advance.amount,
-            method: &advance.method,
-            title: &advance.title,
-            reference: advance.reference.as_deref(),
-        }),
-        instalments: input
-            .instalments
-            .iter()
-            .map(terms)
-            .collect::<Result<Vec<_>>>()?,
-        tax_rate_bp: None,
-    };
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let pid = commands::create(&txn, actor(&current), new, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(CreatedResponse {
-        pid: pid.to_string(),
+    notices::sending(&ctx, async {
+        let client = match &input.client {
+            ClientInput::Existing { pid } => ClientRef::Existing(path_pid(pid)?),
+            ClientInput::New { name, email } => ClientRef::New { name, email },
+        };
+        let new = NewProject {
+            client,
+            name: &input.name,
+            currency: &input.currency,
+            amount: input.amount,
+            advance: input.advance.as_ref().map(|advance| Advance {
+                amount: advance.amount,
+                method: &advance.method,
+                title: &advance.title,
+                reference: advance.reference.as_deref(),
+            }),
+            instalments: input
+                .instalments
+                .iter()
+                .map(terms)
+                .collect::<Result<Vec<_>>>()?,
+            tax_rate_bp: None,
+        };
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let pid = commands::create(&txn, actor(&current), new, key).await?;
+        txn.commit().await?;
+        format::json(CreatedResponse {
+            pid: pid.to_string(),
+        })
     })
+    .await
 }
 
 #[debug_handler]
@@ -158,14 +160,16 @@ async fn status(
     Path(pid): Path<String>,
     Body(input): Body<StatusInput>,
 ) -> Result<Response> {
-    let pid = path_pid(&pid)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::set_status(&txn, actor(&current), project, &input.status).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let pid = path_pid(&pid)?;
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::set_status(&txn, actor(&current), project, &input.status).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -176,15 +180,17 @@ async fn change_amount(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<AmountChangeInput>,
 ) -> Result<Response> {
-    let pid = path_pid(&pid)?;
-    let reason = reason(&input.reason)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::change_amount(&txn, actor(&current), &project, input.delta, reason, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let pid = path_pid(&pid)?;
+        let reason = reason(&input.reason)?;
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::change_amount(&txn, actor(&current), &project, input.delta, reason, key).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -195,15 +201,17 @@ async fn add_instalment(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<TermsInput>,
 ) -> Result<Response> {
-    let pid = path_pid(&pid)?;
-    let terms = terms(&input)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::add_instalment(&txn, actor(&current), &project, terms, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let pid = path_pid(&pid)?;
+        let terms = terms(&input)?;
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::add_instalment(&txn, actor(&current), &project, terms, key).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -213,15 +221,17 @@ async fn edit_instalment(
     Path((pid, instalment)): Path<(String, String)>,
     Body(input): Body<TermsInput>,
 ) -> Result<Response> {
-    let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
-    let terms = terms(&input)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::edit_instalment(&txn, actor(&current), &project, instalment, terms).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
+        let terms = terms(&input)?;
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::edit_instalment(&txn, actor(&current), &project, instalment, terms).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -232,15 +242,17 @@ async fn split_instalment(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<TermsInput>,
 ) -> Result<Response> {
-    let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
-    let part = terms(&input)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::split_instalment(&txn, actor(&current), &project, instalment, part, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
+        let part = terms(&input)?;
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::split_instalment(&txn, actor(&current), &project, instalment, part, key).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -249,14 +261,16 @@ async fn remove_instalment(
     State(ctx): State<AppContext>,
     Path((pid, instalment)): Path<(String, String)>,
 ) -> Result<Response> {
-    let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::remove_instalment(&txn, actor(&current), &project, instalment).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::remove_instalment(&txn, actor(&current), &project, instalment).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -265,14 +279,16 @@ async fn release_instalment(
     State(ctx): State<AppContext>,
     Path((pid, instalment)): Path<(String, String)>,
 ) -> Result<Response> {
-    let (pid, instalment): (Uuid, Uuid) = (path_pid(&pid)?, path_pid(&instalment)?);
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    commands::release_instalment(&txn, actor(&current), &project, instalment).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+    notices::sending(&ctx, async {
+        let (pid, instalment): (Uuid, Uuid) = (path_pid(&pid)?, path_pid(&instalment)?);
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        commands::release_instalment(&txn, actor(&current), &project, instalment).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -283,52 +299,54 @@ async fn record_payment(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<PaymentInput>,
 ) -> Result<Response> {
-    let pid = path_pid(&pid)?;
-    let project = projects::Model::find_by_pid(&ctx.db, pid)
-        .await?
-        .ok_or_else(not_found)?;
-    let mut entry = PaymentEntry {
-        amount: input.amount,
-        date: date(&input.date)?,
-        method: &input.method,
-        reference: input.reference.as_deref(),
-        instalment: input.instalment_pid.as_deref().map(path_pid).transpose()?,
-        title: input.title.as_deref(),
-        charged: input.charged.as_ref().map(|charged| Charged {
-            currency: &charged.currency,
-            amount: charged.amount,
-        }),
-        request_key: Some(key),
-        verified: false,
-    };
-    entry.check(&project.currency)?;
-    // A repeat changes nothing, so it does not spend a code.
-    let code = input.code.as_deref().filter(|code| !code.is_empty());
-    let claimed = match code {
-        Some(code) if !payments::replayed(&ctx.db, &project, &entry).await? => {
-            Some((code, claim_code(&ctx, &current.staff).await?))
-        }
-        _ => None,
-    };
-
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    // Asked again under the locks: the same request sent twice at once must not be
-    // judged on a code the other one has just spent.
-    if let Some((code, attempt)) = claimed {
-        if !payments::replayed(&txn, &project, &entry).await? {
-            if !spend_code(&ctx, &txn, &current.staff, code).await? {
-                txn.rollback().await?;
-                return Err(refuse_code(&ctx, &current.staff, current.ip, attempt).await);
+    notices::sending(&ctx, async {
+        let pid = path_pid(&pid)?;
+        let project = projects::Model::find_by_pid(&ctx.db, pid)
+            .await?
+            .ok_or_else(not_found)?;
+        let mut entry = PaymentEntry {
+            amount: input.amount,
+            date: date(&input.date)?,
+            method: &input.method,
+            reference: input.reference.as_deref(),
+            instalment: input.instalment_pid.as_deref().map(path_pid).transpose()?,
+            title: input.title.as_deref(),
+            charged: input.charged.as_ref().map(|charged| Charged {
+                currency: &charged.currency,
+                amount: charged.amount,
+            }),
+            request_key: Some(key),
+            verified: false,
+        };
+        entry.check(&project.currency)?;
+        // A repeat changes nothing, so it does not spend a code.
+        let code = input.code.as_deref().filter(|code| !code.is_empty());
+        let claimed = match code {
+            Some(code) if !payments::replayed(&ctx.db, &project, &entry).await? => {
+                Some((code, claim_code(&ctx, &current.staff).await?))
             }
-            entry.verified = true;
+            _ => None,
+        };
+
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        // Asked again under the locks: the same request sent twice at once must not be
+        // judged on a code the other one has just spent.
+        if let Some((code, attempt)) = claimed {
+            if !payments::replayed(&txn, &project, &entry).await? {
+                if !spend_code(&ctx, &txn, &current.staff, code).await? {
+                    txn.rollback().await?;
+                    return Err(refuse_code(&ctx, &current.staff, current.ip, attempt).await);
+                }
+                entry.verified = true;
+            }
         }
-    }
-    payments::record(&txn, actor(&current), &project, entry).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+        payments::record(&txn, actor(&current), &project, entry).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[debug_handler]
@@ -339,17 +357,19 @@ async fn reverse_payment(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<ReversalInput>,
 ) -> Result<Response> {
-    let (pid, payment): (Uuid, Uuid) = (path_pid(&pid)?, path_pid(&payment)?);
-    let reason = reason(&input.reason)?;
-    step_up(&ctx, &current, &input.code).await?;
+    notices::sending(&ctx, async {
+        let (pid, payment): (Uuid, Uuid) = (path_pid(&pid)?, path_pid(&payment)?);
+        let reason = reason(&input.reason)?;
+        step_up(&ctx, &current, &input.code).await?;
 
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let project = commands::locked(&txn, pid).await?;
-    payments::reverse(&txn, actor(&current), &project, payment, reason, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = commands::locked(&txn, pid).await?;
+        payments::reverse(&txn, actor(&current), &project, payment, reason, key).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[must_use]

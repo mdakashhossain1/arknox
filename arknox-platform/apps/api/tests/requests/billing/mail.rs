@@ -205,8 +205,7 @@ async fn a_notice_job_run_again_sends_nothing_more() {
             .unwrap();
         let before = sent(&ctx);
         assert_eq!(jobs::run(&ctx, job).await.unwrap(), Outcome::Skipped);
-        jobs::dispatch_recent(&ctx, jobs::Kind::MailProjectNotice).await;
-        notices::send_waiting(&ctx).await;
+        jobs::dispatch_all_soon(&ctx, vec![job]).await;
         assert_eq!(sent(&ctx), before);
 
         // The same notice and person make no second job.

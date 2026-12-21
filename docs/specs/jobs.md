@@ -74,9 +74,11 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   same transaction as the new token. `JobWorker` is the only Loco worker; nothing else is
   queued on Loco directly.
 - Project mail (`mail.project_notice`) names a notice and a user by `pid`. Billing code
-  writes these jobs deep inside shared money commands, so the caller sends them after
-  commit with `jobs::dispatch_recent`, which hands over the queued jobs of that kind
-  written in the last hour and never sent; the sweep covers the rest.
+  writes these jobs deep inside shared money commands, so the caller runs its work inside
+  `notices::sending`, which collects the pids that work wrote and hands over only those
+  once it ends (in the background with Cloud Tasks, so the answer does not wait). Another
+  organization's waiting jobs are never sent by someone else's request; the sweep covers
+  any that were missed.
 - Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 

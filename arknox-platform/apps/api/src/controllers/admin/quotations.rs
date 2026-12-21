@@ -303,37 +303,39 @@ async fn accept(
     Path(pid): Path<String>,
     form: StdResult<Multipart, MultipartRejection>,
 ) -> Result<Response> {
-    let pid = path_pid(&pid)?;
-    let form = read_form(form).await?;
-    let on =
-        NaiveDate::parse_from_str(form.text("date"), "%Y-%m-%d").map_err(|_| invalid_request())?;
-    let proof = match &form.file {
-        Some((name, bytes)) => Some(files::check(Kind::Proof, name, bytes.clone())?),
-        None => None,
-    };
-    let input = StaffAcceptance {
-        on,
-        method: form.text("method"),
-        reference: form.text("reference"),
-        note: form.text("note"),
-        project_name: form.text("projectName"),
-        proof,
-    };
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let quotation = quotations::locked(&txn, pid).await?;
-    let project = acceptance::by_staff(
-        &ctx,
-        &txn,
-        actor(&current),
-        &current.staff,
-        quotation,
-        input,
-    )
-    .await?;
-    txn.commit().await?;
-    crate::billing::notices::send_waiting(&ctx).await;
-    format::json(json!({ "projectPid": project.to_string() }))
+    crate::billing::notices::sending(&ctx, async {
+        let pid = path_pid(&pid)?;
+        let form = read_form(form).await?;
+        let on = NaiveDate::parse_from_str(form.text("date"), "%Y-%m-%d")
+            .map_err(|_| invalid_request())?;
+        let proof = match &form.file {
+            Some((name, bytes)) => Some(files::check(Kind::Proof, name, bytes.clone())?),
+            None => None,
+        };
+        let input = StaffAcceptance {
+            on,
+            method: form.text("method"),
+            reference: form.text("reference"),
+            note: form.text("note"),
+            project_name: form.text("projectName"),
+            proof,
+        };
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let quotation = quotations::locked(&txn, pid).await?;
+        let project = acceptance::by_staff(
+            &ctx,
+            &txn,
+            actor(&current),
+            &current.staff,
+            quotation,
+            input,
+        )
+        .await?;
+        txn.commit().await?;
+        format::json(json!({ "projectPid": project.to_string() }))
+    })
+    .await
 }
 
 #[debug_handler(state = AppContext)]

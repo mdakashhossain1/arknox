@@ -214,25 +214,27 @@ pub async fn dispatch_soon(ctx: &AppContext, pid: Uuid) {
     }
 }
 
-/// Most jobs one [`dispatch_recent`] sends.
-const RECENT_LIMIT: u64 = 200;
-
-/// Sends the jobs of `kind` written in the last hour and never sent. Call it after commit.
-///
-/// For a caller whose transaction wrote the jobs deep inside shared code (billing
-/// notices) and so does not hold their pids. Older ones are left to the sweep; a job sent
-/// twice still runs once.
-pub async fn dispatch_recent(ctx: &AppContext, kind: Kind) {
-    let pids =
-        match jobs::Model::unsent(&ctx.db, kind.name(), SWEEP_QUIET_MINUTES, RECENT_LIMIT).await {
-            Ok(pids) => pids,
-            Err(err) => {
-                tracing::error!(error = %err, kind = kind.name(), "could not list jobs to send");
-                return;
+/// Hands over jobs a committed transaction wrote, in order, without making the caller
+/// wait on a remote call: with Cloud Tasks they go in one background task, as
+/// [`dispatch_soon`] does. A pid whose job was rolled back is skipped by the delivery; a
+/// lost hand-over is sent by the sweep.
+pub async fn dispatch_all_soon(ctx: &AppContext, pids: Vec<Uuid>) {
+    if pids.is_empty() {
+        return;
+    }
+    let remote = Settings::load(&ctx.config)
+        .is_ok_and(|settings| settings.jobs.delivery == Delivery::CloudTasks);
+    if remote {
+        let ctx = ctx.clone();
+        tokio::spawn(async move {
+            for pid in pids {
+                dispatch_or_log(&ctx, pid).await;
             }
-        };
-    for pid in pids {
-        dispatch_or_log(ctx, pid).await;
+        });
+    } else {
+        for pid in pids {
+            dispatch_or_log(ctx, pid).await;
+        }
     }
 }
 

@@ -677,72 +677,74 @@ pub struct AcceptInput<'a> {
 /// `invalid_request` without the agreement, `invalid_code`, `too_many_attempts`, and
 /// billing's errors, in which case nothing but the counted try is written.
 pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
-    let name = clean_name(input.name)
-        .filter(|name| plain(name))
-        .ok_or_else(|| invalid("invalid_name"))?;
-    let designation = input.designation.trim();
-    if designation.chars().count() > DESIGNATION_LIMIT
-        || designation.contains(['<', '>'])
-        || !plain(designation)
-    {
-        return Err(invalid("invalid_request"));
-    }
-    if !input.agreed {
-        return Err(invalid("invalid_request"));
-    }
-    let quotation = find(&ctx.db, input.token).await?;
-    check_open(ctx, &quotation, input.version).await?;
-    let code = try_code(ctx, &quotation, input.code, input.ticket).await?;
+    crate::billing::notices::sending(ctx, async {
+        let name = clean_name(input.name)
+            .filter(|name| plain(name))
+            .ok_or_else(|| invalid("invalid_name"))?;
+        let designation = input.designation.trim();
+        if designation.chars().count() > DESIGNATION_LIMIT
+            || designation.contains(['<', '>'])
+            || !plain(designation)
+        {
+            return Err(invalid("invalid_request"));
+        }
+        if !input.agreed {
+            return Err(invalid("invalid_request"));
+        }
+        let quotation = find(&ctx.db, input.token).await?;
+        check_open(ctx, &quotation, input.version).await?;
+        let code = try_code(ctx, &quotation, input.code, input.ticket).await?;
 
-    let txn = ctx.db.begin().await?;
-    let quotation = locked(&txn, input.token).await?;
-    check_open(ctx, &quotation, input.version).await?;
-    if client_suspended(&txn, &quotation).await? {
-        return Err(unavailable());
-    }
-    let used = quotation_codes::Entity::update_many()
-        .col_expr(quotation_codes::Column::UsedAt, Expr::current_timestamp())
-        .filter(quotation_codes::Column::Id.eq(code.id))
-        .filter(quotation_codes::Column::UsedAt.is_null())
-        .filter(quotation_codes::Column::ExpiresAt.gt(Utc::now()))
-        .exec(&txn)
+        let txn = ctx.db.begin().await?;
+        let quotation = locked(&txn, input.token).await?;
+        check_open(ctx, &quotation, input.version).await?;
+        if client_suspended(&txn, &quotation).await? {
+            return Err(unavailable());
+        }
+        let used = quotation_codes::Entity::update_many()
+            .col_expr(quotation_codes::Column::UsedAt, Expr::current_timestamp())
+            .filter(quotation_codes::Column::Id.eq(code.id))
+            .filter(quotation_codes::Column::UsedAt.is_null())
+            .filter(quotation_codes::Column::ExpiresAt.gt(Utc::now()))
+            .exec(&txn)
+            .await?;
+        if used.rows_affected == 0 {
+            return Err(invalid("invalid_code"));
+        }
+        let version = current_version(&txn, &quotation).await?;
+        let on = billing_settings::Model::today(&txn).await?;
+        let pid = quotation.pid;
+        let project = acceptance::by_client(
+            &txn,
+            quotation,
+            &version.title,
+            ClientAcceptance {
+                on,
+                name: &name,
+                designation: Some(designation).filter(|value| !value.is_empty()),
+                ip: input.ip,
+            },
+        )
         .await?;
-    if used.rows_affected == 0 {
-        return Err(invalid("invalid_code"));
-    }
-    let version = current_version(&txn, &quotation).await?;
-    let on = billing_settings::Model::today(&txn).await?;
-    let pid = quotation.pid;
-    let project = acceptance::by_client(
-        &txn,
-        quotation,
-        &version.title,
-        ClientAcceptance {
-            on,
-            name: &name,
-            designation: Some(designation).filter(|value| !value.is_empty()),
-            ip: input.ip,
-        },
-    )
-    .await?;
-    let mut confirmations = Vec::new();
-    for to in ["client", "company"] {
-        confirmations.push(
-            jobs::enqueue(
-                &txn,
-                NewJob::new(Kind::MailQuotationAccepted)
-                    .with_args(json!({ "quotation": pid, "to": to }))
-                    .unique(format!("quotation-accepted:{pid}:{to}")),
-            )
-            .await?,
-        );
-    }
-    txn.commit().await?;
-    for job in confirmations {
-        jobs::dispatch_or_log(ctx, job).await;
-    }
-    crate::billing::notices::send_waiting(ctx).await;
-    Ok(project)
+        let mut confirmations = Vec::new();
+        for to in ["client", "company"] {
+            confirmations.push(
+                jobs::enqueue(
+                    &txn,
+                    NewJob::new(Kind::MailQuotationAccepted)
+                        .with_args(json!({ "quotation": pid, "to": to }))
+                        .unique(format!("quotation-accepted:{pid}:{to}")),
+                )
+                .await?,
+            );
+        }
+        txn.commit().await?;
+        for job in confirmations {
+            jobs::dispatch_or_log(ctx, job).await;
+        }
+        Ok(project)
+    })
+    .await
 }
 
 /// A suspended client's link opens but accepts nothing, so no project starts for it.

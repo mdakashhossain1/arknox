@@ -45,27 +45,29 @@ async fn change(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<BalanceChangeInput>,
 ) -> Result<Response> {
-    let client = client(&ctx, &pid).await?;
-    let refund = match input.kind.as_str() {
-        "refund" => true,
-        "adjustment" => false,
-        _ => return Err(invalid_request()),
-    };
-    let reason = reason(&input.reason)?;
-    step_up(&ctx, &current, &input.code).await?;
+    notices::sending(&ctx, async {
+        let client = client(&ctx, &pid).await?;
+        let refund = match input.kind.as_str() {
+            "refund" => true,
+            "adjustment" => false,
+            _ => return Err(invalid_request()),
+        };
+        let reason = reason(&input.reason)?;
+        step_up(&ctx, &current, &input.code).await?;
 
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let change = BalanceChange {
-        refund,
-        currency: &input.currency,
-        amount: input.amount,
-        reason,
-    };
-    change_balance(&txn, actor(&current), client.id, change, key).await?;
-    txn.commit().await?;
-    notices::send_waiting(&ctx).await;
-    format::json(json!({}))
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let change = BalanceChange {
+            refund,
+            currency: &input.currency,
+            amount: input.amount,
+            reason,
+        };
+        change_balance(&txn, actor(&current), client.id, change, key).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
 }
 
 #[must_use]

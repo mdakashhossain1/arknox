@@ -28,25 +28,32 @@ const BODY_LIMIT: usize = 64 * 1024;
 
 /// Razorpay's webhook. A signed event that is not a captured payment of ours is answered
 /// 200 too, so Razorpay does not send it again; only a database failure asks for a retry.
+///
+/// The notice mail this delivery wrote (a project's receipt, a bill auto-pay paid) is
+/// handed over once the event is handled; only those jobs, never other organizations'.
 async fn razorpay_webhook(
     State(ctx): State<AppContext>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response> {
+    billing::notices::sending(&ctx, razorpay_event(&ctx, &headers, &body)).await
+}
+
+async fn razorpay_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> Result<Response> {
     let settings = Settings::load(&ctx.config)?;
     let settings = settings.razorpay(&ctx.environment).ok_or_else(not_found)?;
     let signature = headers
         .get(SIGNATURE)
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
-    if !razorpay::is_signed(settings.webhook_secret(), &body, signature) {
+    if !razorpay::is_signed(settings.webhook_secret(), body, signature) {
         return Err(coded_error(
             StatusCode::BAD_REQUEST,
             "invalid_signature",
             "invalid_signature",
         ));
     }
-    if let Some(reversal) = razorpay::reversal(&body) {
+    if let Some(reversal) = razorpay::reversal(body) {
         let txn = ctx.db.begin().await?;
         let ours = deposits::flag_reversal(&txn, RAZORPAY, &reversal).await?;
         txn.commit().await?;
@@ -58,7 +65,7 @@ async fn razorpay_webhook(
         }
         return format::json(json!({}));
     }
-    let Some(payment) = razorpay::captured(&body) else {
+    let Some(payment) = razorpay::captured(body) else {
         return format::json(json!({}));
     };
     let credited = async {
@@ -79,11 +86,9 @@ async fn razorpay_webhook(
     match credit {
         Credit::Credited => {
             // The money is kept whatever happens here; the daily auto-pay retries a bill.
-            if let Err(err) = pay_due(&ctx, &payment.order).await {
+            if let Err(err) = pay_due(ctx, &payment.order).await {
                 tracing::error!(order = %payment.order, error = %err, "auto-pay after a deposit failed");
             }
-            // The receipt for a project the order paid, and for any bill auto-pay paid.
-            billing::notices::send_waiting(&ctx).await;
         }
         Credit::Repeated => {}
         Credit::UnknownOrder => {
