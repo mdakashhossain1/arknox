@@ -286,3 +286,22 @@ never the numbers. Remove asks once, then the same code.
 - The "clients can pay by bank transfer" switch is not on this sheet: client transfers have no
   server side yet, so Billing > Bank transfer stays hidden until they do.
 - Only the last four digits show outside the sheet; the sheet shows the full number to the owner.
+
+### Added: "Show to clients" (approved 2026-12-21, built)
+
+```
+│ HDFC Bank, account ending 4321, HDFC0001234       [ Edit ]     │
+│ (●) Show on documents                                          │
+│ ( ) Show to clients                                            │
+│     Clients see this account in their pay dialogs and on their │
+│     balance page.                                              │
+```
+
+- A second switch under "Show on documents", shown once an account is saved. Owner only, with a
+  fresh authenticator code, audited as `settings_updated` with target `bank shown_to_clients`
+  or `bank hidden_from_clients`, never the numbers.
+- Stored in `bank_account.show_to_clients` (migration `m20261221_000003_bank_for_clients`, off by
+  default). `transfers_on` stays untouched for a later client-reports-a-transfer flow.
+- `PATCH /api/v1/admin/settings/bank-transfer/clients` with `{show, code}`; the company view's
+  `bank` adds `clients`. Messages `company_show_to_clients` and `company_show_to_clients_hint` in
+  en, hi and ar. The client side is in `projects-billing.md`, "Bank details for the client".

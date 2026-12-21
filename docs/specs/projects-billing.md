@@ -108,12 +108,50 @@ Decided 2026-12-13.
   admin settings. The client's bank transfer step shows the filled fields. Only an Owner can
   change them, and every change is logged.
 
+## Bank details for the client (approved 2026-12-21, built)
+
+Approved by the user on 2026-12-21. The client sees where to pay by bank transfer; reporting a
+transfer (a reference or a screenshot for staff to approve) is not built.
+
+```
+Pay "Design – 2nd instalment"                    [x]
+Amount ...          | Payment method
+                    | ( ) Razorpay  (o) Bank transfer
+                    | Account holder  Arknox Tech    [copy]
+                    | Account no.     1234…4321      [copy]
+                    | IFSC            HDFC0001234    [copy]
+                    | (i) We add the payment once it reaches us.
+                                            [ Close ]
+```
+
+- Staff turn on "Show to clients" in Settings > Company > Bank account (`admin-wireframe.md`).
+- `GET /api/v1/organizations/{org}/bank-account`, Owner and Admin of the organization only
+  (membership and role checked on every request; others `forbidden`, strangers `not_found`). It
+  answers `{on: true, holder, bankName, accountNumber, ifsc, upiId, swift, instructions}` only
+  while the switch is on and an account number is filled in; otherwise `{on: false}` with no
+  numbers. No row id is sent.
+- Both pay dialogs (a project's Pay and Balance > Add money) offer "Bank transfer" only once that
+  answer says `on: true`, never while it loads or after a failure. Choosing it shows the filled
+  fields, each with a copy button, the note "We add the payment once it reaches us." and a Close
+  button: no reference field and no submit. Staff record the money as today.
+- The Balance page shows a small "Bank details" card while the account is shown, folded until
+  "Show details" is pressed.
+- Messages `pay_transfer_reaches_us`, `balance_bank_title`, `balance_bank_text`,
+  `balance_bank_show`, `balance_bank_hide` in en, hi and ar.
+
 ## Paying any amount
 
 Approved 2026-12-13. A client may pay any part of a project's balance, chosen with a slider or
 typed. It is one charge and one receipt. It fills the oldest unpaid instalments first and any
 rest is an advance. One payment may be open per project at a time, a gateway payment id is
 recorded once, and money waiting for approval is taken off what can be paid.
+
+### As built: paying a project through Razorpay (2026-12-21)
+
+No new screen: the project's existing Pay dialog now opens Razorpay. The rule above holds: the
+money fills the chosen instalment first, then the project's oldest unpaid instalments, due or
+not, and whatever is left goes to the client's balance. Details in `payments-razorpay.md`,
+"Paying a project".
 
 ## To confirm before invoices are built
 

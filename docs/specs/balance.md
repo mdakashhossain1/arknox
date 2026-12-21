@@ -32,6 +32,12 @@ Available balance          | Auto-pay: Hosting [on]  Projects [on]
 History: date | description | amount | balance after
 ```
 
+## Bank details card (approved 2026-12-21, built)
+
+While staff show the bank account to clients, the Balance page has a small "Bank details" card,
+folded until "Show details". Add money by bank transfer only shows the account; staff add the
+money once it arrives. See `projects-billing.md`, "Bank details for the client".
+
 ## Backend requirements
 
 - A ledger of immutable entries; the balance is their sum, never edited in place.

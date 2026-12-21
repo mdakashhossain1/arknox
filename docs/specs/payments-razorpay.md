@@ -120,7 +120,7 @@ Indian default (CLAUDE.md, "Global from the start").
 - A staff screen or alert for payments that were not credited (today: the audit log, filter
   "Gateway payment not credited").
 - International payments and a second gateway.
-- Paying one bill without auto-pay; a receipt voucher for advances if the CA asks for one.
+- A receipt voucher for advances if the CA asks for one.
 
 ## Wireframe: Razorpay in "Add money" (approved 2026-12-19)
 
@@ -175,6 +175,85 @@ Approved by the user on 2026-12-19 with all four suggestions, test mode only:
   could not be reached.
 - If the panel ever gets a Content-Security-Policy, it must allow `checkout.razorpay.com`
   (script and frame) and `api.razorpay.com`.
-- Projects and hosting still show gateways as coming soon; paying one bill directly is not
-  built.
+- Hosting still shows gateways as coming soon. Projects pay through Razorpay since 2026-12-21
+  ("Paying a project" below).
 - Messages `pay_with_gateway`, `pay_gateway_*` in en, hi and ar.
+
+## Paying a project (built 2026-12-21)
+
+No new screen. It follows the approved rule in `projects-billing.md` ("Paying any amount"):
+money paid on a project fills its oldest unpaid instalments first, due or not, and the rest goes
+to the client's balance. Reusing the balance deposit would not do that (auto-pay pays only what
+is due, and only with project auto-pay on), so a project has orders of its own.
+
+### Endpoint
+
+| Method and path | Who | Request | Response | Errors |
+| :--- | :--- | :--- | :--- | :--- |
+| POST `/api/v1/organizations/{org}/projects/{pid}/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency, instalment?}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `already_paid`, `idempotency_mismatch`, `gateway_unavailable`, `too_many_attempts` |
+
+- `amount` is what Razorpay charges, tax included, in minor units. The client never sends tax;
+  the webhook works it out per instalment at the project's stored rate, as staff payments do.
+- `currency` must be the project's and one Razorpay takes. `instalment` is the public id of a
+  live instalment of this project that is not fully paid (else `not_found` or `already_paid`).
+- The amount is at least one unit of the currency (Razorpay's minimum) and at most what the
+  project still owes: the open part of every live instalment with its tax, plus the part not
+  scheduled yet with its tax (that part goes to the balance as an advance). The cap is never
+  below the tax on the whole open total worked out at once, as the panel works it out, so a
+  rounding cent does not refuse "pay everything". Nothing owed: `already_paid`. The repeat of a
+  request is answered before these checks, so "Try again" gets its order back.
+- Money waiting for staff approval would be taken off the cap; clients cannot report transfers
+  yet, so there is none. Unpaid orders are not taken off: a client who closed Razorpay's window
+  may try another amount, and anything paid twice lands in the balance.
+- The project's status does not matter: an on-hold or completed project's unpaid instalments can
+  be paid.
+- Same rate limit, idempotency rules and Razorpay call as the balance order. The order's status
+  is read at `GET .../balance/gateway-orders/{pid}` like any order of the organization.
+- `PanelProjectResponse.gateways` is `["razorpay"]` while Razorpay is on and takes the project's
+  currency, else `[]`.
+
+### Webhook
+
+- The deposit is credited exactly as for the balance (`balance_deposited`, unique `source_key`).
+  For an order with a project, the same transaction then pays the project from that deposit:
+  the chosen instalment first if it is still open, then the oldest unpaid instalments (by due
+  date, undated last), due or not, held or not (a hold only stops auto-pay). Each gets the
+  largest part the money covers, tax included.
+- One `project_payments` row covers them all: method `razorpay`, reference and `source_key` the
+  Razorpay payment (`razorpay:<payment id>`, unique, so a repeat pays nothing twice), one
+  allocation per instalment. The ledger takes its cost from the balance as a `project` entry
+  linked to it, so the balance history shows the deposit and the payment, both by Razorpay.
+- One `payment_received` notice with method `razorpay`, so the receipt mail goes to the
+  client's owners and admins after commit and says "Paid by: Razorpay". Audit
+  `payment_recorded` (actor: the system), target `<project>; razorpay <payment id>`, with the
+  balance before and after.
+- What no instalment needed stays in the balance; auto-pay then runs as after any deposit.
+- A project that no longer matches the order (another organization or currency) is skipped and
+  all the money stays in the balance, rather than refusing a payment Razorpay has taken.
+- Staff can reverse the payment as any other: the money goes back to the balance and the
+  instalments are owed again and held.
+
+### Data
+
+`gateway_orders.project_id` and `instalment_id` (migration
+`m20261221_000004_project_gateway_orders`): nullable, the instalment only with a project and
+only of that project (foreign key on `(instalment_id, project_id)`). The trigger that freezes a
+row now freezes both columns too.
+
+### Panel
+
+- `projectsSource.openGatewayOrder` posts to the project route; `payThroughGateway` in
+  `balance/razorpay.ts` is the shared checkout (open, Razorpay's window, wait) that
+  `addThroughGateway` now uses too.
+- The project Pay dialog sends the total including tax and the chosen instalment, with one
+  `Idempotency-Key` per amount in an opened dialog. Its note says "Paid to this project first;
+  anything extra goes to your balance."; paid says "... paid to this project."; slow says it will
+  show on the project shortly. The project reloads afterwards.
+- A gateway the panel has no checkout for (Cashfree) is still shown as coming soon.
+- Messages `pay_project_gateway_note`, `pay_project_paid`, `pay_project_slow` in en, hi and ar.
+
+### Open
+
+- For an instalment already partly paid, the panel's tax on the open part can differ by a cent
+  from the server's (which tops the recorded tax up to the tax of the whole). If the panel's
+  total is a cent short, the instalment stays a cent open; a cent over goes to the balance.
