@@ -1,3 +1,4 @@
+pub mod account;
 pub mod app;
 pub mod billing;
 pub mod clients;
@@ -15,6 +16,7 @@ pub mod mailers;
 pub mod models;
 pub mod money;
 pub mod pdf;
+pub mod phone;
 pub mod razorpay;
 pub mod rich_text;
 pub mod sales;

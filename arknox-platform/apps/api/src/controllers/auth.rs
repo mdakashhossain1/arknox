@@ -1,6 +1,9 @@
 use std::ops::RangeInclusive;
 
-use axum::http::StatusCode;
+use axum::{
+    extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
+    http::StatusCode,
+};
 use loco_rs::{
     auth::{
         session::{CurrentUser, Session},
@@ -13,15 +16,19 @@ use serde::{Deserialize, Serialize};
 
 use super::coded_error;
 use crate::{
+    account::{self, ProfileChange},
     clients,
+    controllers::admin::read_form,
+    files::{self, Kind, AVATAR_UPLOAD_LIMIT},
     identity::{clean_name, normalize_email, verify_password_or_waste},
-    initializers::rate_limit::ClientAddress,
+    initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
     models::{
         audit_logs,
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     pdf::labels::Language,
+    phone,
     views::auth::CurrentResponse,
 };
 
@@ -41,6 +48,11 @@ pub struct ResetParams {
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ProfileParams {
     pub name: String,
+    /// Left out, the number stays as it is; empty, it is cleared.
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default, alias = "phoneCountry")]
+    pub phone_country: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -271,7 +283,59 @@ async fn update_current(
     Json(params): Json<ProfileParams>,
 ) -> Result<Response> {
     let name = check_name(&params.name)?;
-    let user = user.into_active_model().rename(&ctx.db, name).await?;
+    let phone = params
+        .phone
+        .as_deref()
+        .map(|number| phone::normalize(number, params.phone_country.as_deref()))
+        .transpose()
+        .map_err(|refusal| coded_error(StatusCode::BAD_REQUEST, refusal.code(), refusal.code()))?;
+    let user = account::update_profile(&ctx.db, user, ProfileChange { name, phone }).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
+fn no_avatar() -> Error {
+    coded_error(StatusCode::NOT_FOUND, "not_found", "not_found")
+}
+
+/// The signed-in person's profile photo, shown in the page. Nobody else can read it.
+#[debug_handler]
+async fn avatar(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let file = account::avatar(&ctx.db, &user)
+        .await?
+        .ok_or_else(no_avatar)?;
+    files::inline(&ctx, &file).await
+}
+
+/// Replaces the profile photo with the one uploaded as `file`. Its metadata (camera, place,
+/// time) is removed before it is stored.
+#[debug_handler]
+async fn save_avatar(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    form: Result<Multipart, MultipartRejection>,
+) -> Result<Response> {
+    let form = read_form(form).await?;
+    let Some((name, bytes)) = form.file else {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_request",
+            "invalid_request",
+        ));
+    };
+    let checked = files::check(Kind::Avatar, &name, bytes)?;
+    let user = account::set_avatar(&ctx, &user, Some(checked)).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
+#[debug_handler]
+async fn remove_avatar(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let user = account::set_avatar(&ctx, &user, None).await?;
     format::json(CurrentResponse::new(&user))
 }
 
@@ -358,11 +422,30 @@ pub fn guarded_routes() -> Routes {
         .add("/verification", post(send_verification))
 }
 
+/// Changes to the person's own profile; rate limited with their own counters, answering
+/// `too_many_attempts`.
+#[must_use]
+pub fn account_routes(ctx: &AppContext) -> Routes {
+    rate_limit::apply_coded(
+        ctx,
+        Routes::new()
+            .prefix("/api/v1/auth")
+            .add("/current", patch(update_current))
+            .add(
+                "/current/avatar",
+                put(save_avatar)
+                    .delete(remove_avatar)
+                    .layer(DefaultBodyLimit::max(AVATAR_UPLOAD_LIMIT)),
+            ),
+    )
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
         .add("/verify/{token}", get(verify))
-        .add("/current", get(current).patch(update_current))
+        .add("/current", get(current))
+        .add("/current/avatar", get(avatar))
         .add("/language", put(update_language))
         .add("/logout", post(logout))
         .add("/logout-all", post(logout_all))

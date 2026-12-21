@@ -9,6 +9,12 @@ pub struct CurrentResponse {
     pub email: String,
     pub email_verified: bool,
     pub language: String,
+    /// The person's own phone number in E.164 form; not verified.
+    pub phone: Option<String>,
+    /// The ISO 3166 alpha-2 country the number was entered under.
+    pub phone_country: Option<String>,
+    /// Whether `GET /auth/current/avatar` has a photo to show.
+    pub has_avatar: bool,
 }
 
 impl CurrentResponse {
@@ -20,6 +26,9 @@ impl CurrentResponse {
             email: user.email.clone(),
             email_verified: user.email_verified_at.is_some(),
             language: user.language.clone(),
+            phone: user.phone.clone(),
+            phone_country: user.phone_country.clone(),
+            has_avatar: user.avatar_file_id.is_some(),
         }
     }
 }

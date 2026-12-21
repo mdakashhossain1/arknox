@@ -55,6 +55,8 @@ impl Task for UserDelete {
         let user_name = user_to_delete.name.clone();
         let user_email = user_to_delete.email.clone();
         let user_pid = user_to_delete.pid;
+        // The photo is the person's own; it goes with the account.
+        crate::account::set_avatar(app_context, &user_to_delete, None).await?;
 
         user_to_delete
             .into_active_model()

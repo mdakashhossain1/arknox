@@ -21,6 +21,9 @@ pub struct Model {
     pub email_verification_sent_at: Option<DateTimeWithTimeZone>,
     pub email_verified_at: Option<DateTimeWithTimeZone>,
     pub language: String,
+    pub phone: Option<String>,
+    pub phone_country: Option<String>,
+    pub avatar_file_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

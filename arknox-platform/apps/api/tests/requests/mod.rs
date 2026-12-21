@@ -5,5 +5,6 @@ mod internal;
 pub mod mailbox;
 mod organizations;
 mod prepare_data;
+mod profile;
 pub mod public_ids;
 mod sales;

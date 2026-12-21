@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use crate::{
     controllers::coded_error,
-    models::{files, staff},
+    models::{files, staff, users},
 };
 
 /// The largest file accepted.
@@ -28,8 +28,14 @@ pub const MAX_SIZE: usize = 10 * 1024 * 1024;
 pub const GENERATED_MAX_SIZE: usize = 20 * 1024 * 1024;
 /// The body limit of an upload route: the file plus its form fields.
 pub const UPLOAD_LIMIT: usize = 11 * 1024 * 1024;
+/// The largest profile photo accepted.
+pub const AVATAR_MAX_SIZE: usize = 2 * 1024 * 1024;
+/// The body limit of the profile photo route: the photo plus the form around it.
+pub const AVATAR_UPLOAD_LIMIT: usize = AVATAR_MAX_SIZE + 64 * 1024;
 /// `XeTeX` needs pixels it can place on A4; larger images are refused.
 const MAX_SIDE: u32 = 4000;
+/// A profile photo is shown small; the panel scales a larger one down before sending it.
+const AVATAR_MAX_SIDE: u32 = 1024;
 
 /// What a file is for. Each purpose accepts its own types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +47,8 @@ pub enum Kind {
     Proof,
     /// An issued quotation's PDF, made by the server.
     Quotation,
+    /// A client's profile photo, seen only by that person.
+    Avatar,
 }
 
 impl Kind {
@@ -53,15 +61,32 @@ impl Kind {
             Self::Lead => "lead",
             Self::Proof => "proof",
             Self::Quotation => "quotation",
+            Self::Avatar => "avatar",
         }
     }
 
     const fn accepts(self, kind: Type) -> bool {
         match self {
-            Self::Logo | Self::Signature => matches!(kind, Type::Png | Type::Jpeg),
+            Self::Logo | Self::Signature | Self::Avatar => matches!(kind, Type::Png | Type::Jpeg),
             Self::Certificate | Self::Proof => matches!(kind, Type::Pdf | Type::Png | Type::Jpeg),
             Self::Quotation => matches!(kind, Type::Pdf),
             Self::Lead => true,
+        }
+    }
+
+    const fn max_size(self) -> usize {
+        match self {
+            // A PDF the server made may be as large as the renderer allows.
+            Self::Quotation => GENERATED_MAX_SIZE,
+            Self::Avatar => AVATAR_MAX_SIZE,
+            _ => MAX_SIZE,
+        }
+    }
+
+    const fn max_side(self) -> u32 {
+        match self {
+            Self::Avatar => AVATAR_MAX_SIDE,
+            _ => MAX_SIDE,
         }
     }
 }
@@ -234,23 +259,106 @@ fn plain_name(name: &str) -> String {
     }
 }
 
+/// A JPEG without the segments that carry metadata: every `APPn` segment (EXIF and XMP live
+/// in APP1) except the JFIF header (APP0), an ICC colour profile (APP2) and Adobe's colour
+/// transform flag (APP14), and comments. Everything from the start of scan on is kept as it
+/// is. `None` when the markers cannot be walked.
+fn strip_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut kept = Vec::with_capacity(bytes.len());
+    kept.extend_from_slice(bytes.get(..2)?);
+    let mut at = 2;
+    loop {
+        if *bytes.get(at)? != 0xFF {
+            return None;
+        }
+        let marker = *bytes.get(at + 1)?;
+        match marker {
+            // Fill bytes before a marker.
+            0xFF => at += 1,
+            0x01 | 0xD0..=0xD7 => {
+                kept.extend_from_slice(&bytes[at..at + 2]);
+                at += 2;
+            }
+            0xD9 | 0xDA => {
+                kept.extend_from_slice(&bytes[at..]);
+                return Some(kept);
+            }
+            _ => {
+                let length = usize::try_from(be_u16(bytes, at + 2)?).ok()?;
+                if length < 2 {
+                    return None;
+                }
+                let segment = bytes.get(at..at + 2 + length)?;
+                let body = &segment[4..];
+                let keep = match marker {
+                    0xE0 => body.starts_with(b"JFIF\0") || body.starts_with(b"JFXX\0"),
+                    0xE2 => body.starts_with(b"ICC_PROFILE\0"),
+                    0xEE => body.starts_with(b"Adobe"),
+                    0xE1 | 0xE3..=0xED | 0xEF | 0xFE => false,
+                    _ => true,
+                };
+                if keep {
+                    kept.extend_from_slice(segment);
+                }
+                at += 2 + length;
+            }
+        }
+    }
+}
+
+/// A PNG without its text, EXIF and time chunks. `None` when the chunks cannot be walked
+/// or there is no end chunk.
+fn strip_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    const DROPPED: [&[u8; 4]; 5] = [b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"];
+    let mut kept = Vec::with_capacity(bytes.len());
+    kept.extend_from_slice(bytes.get(..8)?);
+    let mut at = 8;
+    loop {
+        let length = bytes.get(at..at + 4)?;
+        let length = usize::try_from(u32::from_be_bytes([
+            length[0], length[1], length[2], length[3],
+        ]))
+        .ok()?;
+        // Length, type, data and checksum.
+        let chunk = bytes.get(at..at.checked_add(12)?.checked_add(length)?)?;
+        let kind = &chunk[4..8];
+        if !DROPPED.iter().any(|dropped| kind == dropped.as_slice()) {
+            kept.extend_from_slice(chunk);
+        }
+        at += chunk.len();
+        if kind == b"IEND" {
+            return Some(kept);
+        }
+    }
+}
+
+/// The image without the metadata it carries (camera, place, time, comments), so a photo
+/// says no more than its pixels.
+fn strip_metadata(file_type: Type, bytes: &[u8]) -> Option<Vec<u8>> {
+    match file_type {
+        Type::Jpeg => strip_jpeg(bytes),
+        Type::Png => strip_png(bytes),
+        _ => Some(bytes.to_vec()),
+    }
+}
+
 /// # Errors
 ///
-/// `file_too_large` above 10 MB or 4,000 pixels a side, `file_type` for anything this
+/// `file_too_large` above the purpose's size (10 MB for most, 2 MB for a profile photo) or
+/// pixels a side (4,000, or 1,024 for a profile photo), `file_type` for anything this
 /// purpose does not take.
 pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
-    // A PDF the server made may be as large as the renderer allows.
-    let limit = if kind == Kind::Quotation {
-        GENERATED_MAX_SIZE
-    } else {
-        MAX_SIZE
-    };
-    if bytes.len() > limit {
+    if bytes.len() > kind.max_size() {
         return Err(too_large());
     }
     let file_type = sniff(&bytes)
         .filter(|file_type| kind.accepts(*file_type))
         .ok_or_else(wrong_type)?;
+    let bytes = if kind == Kind::Avatar {
+        Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
+    } else {
+        bytes
+    };
     let size = match file_type {
         Type::Png => Some(png_size(&bytes).ok_or_else(wrong_type)?),
         Type::Jpeg => Some(jpeg_size(&bytes).ok_or_else(wrong_type)?),
@@ -260,7 +368,7 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
         if width == 0 || height == 0 {
             return Err(wrong_type());
         }
-        if width > MAX_SIDE || height > MAX_SIDE {
+        if width > kind.max_side() || height > kind.max_side() {
             return Err(too_large());
         }
     }
@@ -272,6 +380,32 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
     })
 }
 
+/// Who stored a file: a staff member, or a client storing their own profile photo.
+pub trait Uploader: Sync {
+    fn uploader_pid(&self) -> Uuid;
+    fn uploader_name(&self) -> &str;
+}
+
+impl Uploader for staff::Model {
+    fn uploader_pid(&self) -> Uuid {
+        self.pid
+    }
+
+    fn uploader_name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl Uploader for users::Model {
+    fn uploader_pid(&self) -> Uuid {
+        self.pid
+    }
+
+    fn uploader_name(&self) -> &str {
+        &self.name
+    }
+}
+
 /// Stores the bytes, then writes the row. A row is never written for bytes that were not
 /// stored; bytes of a transaction that rolls back are left unreferenced.
 ///
@@ -281,7 +415,7 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
 pub async fn save<C: ConnectionTrait>(
     ctx: &AppContext,
     db: &C,
-    by: &staff::Model,
+    by: &impl Uploader,
     checked: Checked,
 ) -> Result<files::Model> {
     let key = format!("files/{}", Uuid::new_v4());
@@ -303,8 +437,8 @@ pub async fn save<C: ConnectionTrait>(
         content_type: Set(checked.file_type.content_type().to_owned()),
         size: Set(i64::try_from(checked.bytes.len()).unwrap_or(i64::MAX)),
         sha256: Set(sha256),
-        by_pid: Set(by.pid),
-        by_name: Set(by.name.clone()),
+        by_pid: Set(by.uploader_pid()),
+        by_name: Set(by.uploader_name().to_owned()),
         ..Default::default()
     }
     .insert(db)
@@ -353,14 +487,24 @@ fn disposition(name: &str) -> HeaderValue {
 ///
 /// When the stored bytes cannot be read.
 pub async fn download(ctx: &AppContext, file: &files::Model) -> Result<Response> {
-    let bytes: Vec<u8> = ctx
-        .storage
-        .download(Path::new(&file.storage_key))
-        .await
-        .map_err(|err| Error::Message(format!("could not read a stored file: {err}")))?;
+    respond(ctx, file, disposition(&file.name)).await
+}
+
+/// An image to show in the page, such as a profile photo. Call only after access has been
+/// checked, and only for a file whose purpose takes images alone.
+///
+/// # Errors
+///
+/// When the stored bytes cannot be read.
+pub async fn inline(ctx: &AppContext, file: &files::Model) -> Result<Response> {
+    respond(ctx, file, HeaderValue::from_static("inline")).await
+}
+
+async fn respond(ctx: &AppContext, file: &files::Model, shown: HeaderValue) -> Result<Response> {
+    let bytes = bytes(ctx, file).await?;
     Response::builder()
         .header(header::CONTENT_TYPE, file.content_type.as_str())
-        .header(header::CONTENT_DISPOSITION, disposition(&file.name))
+        .header(header::CONTENT_DISPOSITION, shown)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "private, no-store")
         .header(
@@ -418,6 +562,76 @@ mod tests {
         assert!(check(Kind::Logo, "a.jpg", Bytes::from(jpeg(10, 4001))).is_err());
         assert!(check(Kind::Logo, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_err());
         assert!(check(Kind::Certificate, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_ok());
+    }
+
+    fn segment(marker: u8, body: &[u8]) -> Vec<u8> {
+        let mut bytes = vec![0xFF, marker];
+        bytes.extend(u16::try_from(body.len() + 2).unwrap().to_be_bytes());
+        bytes.extend(body);
+        bytes
+    }
+
+    fn chunk(kind: [u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut bytes = u32::try_from(data.len()).unwrap().to_be_bytes().to_vec();
+        bytes.extend(kind);
+        bytes.extend(data);
+        bytes.extend([0, 0, 0, 0]);
+        bytes
+    }
+
+    #[test]
+    fn photos_lose_their_metadata() {
+        let mut photo = vec![0xFF, 0xD8];
+        photo.extend(segment(0xE0, b"JFIF\0\x01\x01"));
+        photo.extend(segment(0xE1, b"Exif\0\0GPS 28.6139N 77.2090E"));
+        photo.extend(segment(0xE1, b"http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>"));
+        photo.extend(segment(0xE2, b"ICC_PROFILE\0\x01\x01"));
+        photo.extend(segment(0xED, b"Photoshop 3.0\0IPTC"));
+        photo.extend(segment(0xFE, b"taken at home"));
+        photo.extend(segment(0xC0, &[8, 0, 20, 0, 30, 1, 1, 0x11, 0]));
+        photo.extend([0xFF, 0xDA, 0, 2, 0x12, 0x34, 0xFF, 0xD9]);
+        let checked = check(Kind::Avatar, "me.jpg", Bytes::from(photo)).unwrap();
+        let kept = checked.bytes.to_vec();
+        assert!(!contains(&kept, b"Exif"));
+        assert!(!contains(&kept, b"GPS"));
+        assert!(!contains(&kept, b"xmpmeta"));
+        assert!(!contains(&kept, b"IPTC"));
+        assert!(!contains(&kept, b"taken at home"));
+        assert!(contains(&kept, b"JFIF"));
+        assert!(contains(&kept, b"ICC_PROFILE"));
+        assert_eq!(jpeg_size(&kept), Some((30, 20)));
+        assert!(kept.ends_with(&[0xFF, 0xDA, 0, 2, 0x12, 0x34, 0xFF, 0xD9]));
+
+        let mut image = png(16, 16)[..8].to_vec();
+        image.extend(chunk(*b"IHDR", &[0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0]));
+        image.extend(chunk(*b"tEXt", b"Author\0Asha"));
+        image.extend(chunk(*b"eXIf", b"MM\0*GPS"));
+        image.extend(chunk(*b"tIME", &[7, 234, 12, 21, 10, 0, 0]));
+        image.extend(chunk(*b"IDAT", b"pixels"));
+        image.extend(chunk(*b"IEND", b""));
+        let kept = check(Kind::Avatar, "me.png", Bytes::from(image))
+            .unwrap()
+            .bytes
+            .to_vec();
+        assert!(!contains(&kept, b"Asha"));
+        assert!(!contains(&kept, b"eXIf"));
+        assert!(!contains(&kept, b"tIME"));
+        assert!(contains(&kept, b"IDAT"));
+        assert_eq!(png_size(&kept), Some((16, 16)));
+    }
+
+    #[test]
+    fn photos_are_small_images_only() {
+        assert!(check(Kind::Avatar, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_err());
+        let mut wide = png(1025, 10)[..8].to_vec();
+        wide.extend(chunk(*b"IHDR", &[0, 0, 4, 1, 0, 0, 0, 10, 8, 2, 0, 0, 0]));
+        wide.extend(chunk(*b"IEND", b""));
+        assert!(check(Kind::Avatar, "a.png", Bytes::from(wide)).is_err());
+        // Chunks that run past the end are not a PNG we take.
+        assert!(check(Kind::Avatar, "a.png", Bytes::from(png(10, 10))).is_err());
+        let mut large = vec![0u8; AVATAR_MAX_SIZE + 1];
+        large[..3].copy_from_slice(&[0xFF, 0xD8, 0xFF]);
+        assert!(check(Kind::Avatar, "a.jpg", Bytes::from(large)).is_err());
     }
 
     #[test]

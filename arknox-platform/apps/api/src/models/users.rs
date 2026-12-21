@@ -397,14 +397,6 @@ impl ActiveModel {
         self.update(db).await.map_err(ModelError::from)
     }
 
-    /// # Errors
-    ///
-    /// When the name fails validation or the row cannot be written.
-    pub async fn rename(mut self, db: &DatabaseConnection, name: String) -> ModelResult<Model> {
-        self.name = ActiveValue::Set(name);
-        self.update(db).await.map_err(ModelError::from)
-    }
-
     /// Sets the language the account's mail is written in.
     ///
     /// # Errors

@@ -68,6 +68,7 @@ impl Hooks for App {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::auth::routes())
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
+            .add_route(controllers::auth::account_routes(ctx))
             .add_route(controllers::organizations::routes())
             .add_route(controllers::billing::routes())
             .add_route(rate_limit::apply_coded(
