@@ -129,3 +129,38 @@ recorded once, and money waiting for approval is taken off what can be paid.
   reference. Changing bank details needs an authenticator code and is logged and emailed.
 - Lowering a total by refund or credit needs its own permission and audit entry.
 - The payment, webhook and rich text rules in `hosting.md` apply here too.
+
+## Project mail to the client (built 21 Dec 2026)
+
+Lead's defaults, no new screen; the user can change any of them.
+
+- Recipients: the client organization's owners and admins whose address is checked. Plain
+  members get nothing, as they see no money. A suspended client still gets money mail.
+- Mail goes for: a new project (name, total, the instalments as they stand when the mail is
+  written, the part not scheduled yet, and a line that amounts are before tax when the
+  project has a rate), an amount change (old total to new total), a payment received
+  (recorded by staff, paid from the balance by auto-pay, or a gateway deposit that auto-pay
+  spends) and a payment reversed (amount and method; the reason is not sent). Adding,
+  editing, splitting or releasing an instalment sends nothing and writes no notice (if
+  auto-pay then pays a bill from the balance, that payment is mailed as received).
+- A new project now writes a `project_created` notice too; the panel's bell shows it in
+  every language, and the admin Messages tab lists it.
+- No opt-out and no PDF attached. The mail says the details are in the panel and links to
+  the project there (`<panel URL>/o/<organization pid>/projects/<project pid>`); no row id
+  appears anywhere.
+- Each mail is in the recipient's language (`users.language`: English, Hindi or Arabic;
+  Arabic right to left), with dates written as in that language and amounts with their
+  currency sign or code and digit groups. Payment methods are named in that language;
+  Razorpay, Cashfree and UPI keep their names. Every value people typed (names, project
+  and instalment titles) is escaped in the HTML part.
+- Sent from the Billing purpose's sender. When that sender is switched off, nothing is sent
+  and the job ends as done.
+- One job per notice and person (`mail.project_notice`, key
+  `project-notice:<notice pid>:<user pid>`), written with the notice in the same
+  transaction and sent after commit. The job carries only the two public ids. When it runs
+  it checks again that the person is still an owner or admin with a checked address, so a
+  person removed or demoted in between gets nothing. A repeated run sends nothing more; a
+  missed hand-over is sent by the sweep.
+
+Still open: the admin Messages tab lists the notices, not each mail's delivery result, and
+cannot resend a mail yet (rule 9 above).

@@ -73,6 +73,10 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   checked, reset link expired, invite accepted, lock over). The job row is written in the
   same transaction as the new token. `JobWorker` is the only Loco worker; nothing else is
   queued on Loco directly.
+- Project mail (`mail.project_notice`) names a notice and a user by `pid`. Billing code
+  writes these jobs deep inside shared money commands, so the caller sends them after
+  commit with `jobs::dispatch_recent`, which hands over the queued jobs of that kind
+  written in the last hour and never sent; the sweep covers the rest.
 - Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 

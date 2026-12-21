@@ -116,3 +116,9 @@ password reset mail) is written in the client's language.
 - `GET /api/v1/auth/current` returns `language`.
 - Templates are in `src/mailers/auth/{welcome,forgot}/{en,hi,ar}`; the Arabic ones are right to
   left. Staff mail (invite link, 2FA lock) stays English.
+
+## Project mail (built 21 Dec 2026)
+
+Client project mail (new project, amount change, payment received, payment reversed) goes
+from the Billing purpose, in the recipient's language, with templates in
+`src/mailers/billing/<kind>/{en,hi,ar}`. Rules and recipients are in `projects-billing.md`.
