@@ -519,5 +519,20 @@
   "balance_bank_title": "बैंक विवरण",
   "balance_bank_text": "आप बैंक ट्रांसफ़र से भी भुगतान कर सकते हैं।",
   "balance_bank_show": "विवरण दिखाएँ",
-  "balance_bank_hide": "विवरण छिपाएँ"
+  "balance_bank_hide": "विवरण छिपाएँ",
+  "avatar_upload": "फ़ोटो अपलोड करें",
+  "avatar_remove": "हटाएँ",
+  "avatar_hint": "PNG या JPG, 2 MB तक। इसे सिर्फ़ आप देख सकते हैं।",
+  "avatar_wrong_type": "PNG या JPG इमेज चुनें।",
+  "avatar_too_large": "यह फ़ोटो बहुत बड़ी है। 2 MB तक की फ़ोटो चुनें।",
+  "avatar_uploading": "फ़ोटो अपलोड हो रही है…",
+  "avatar_saved": "फ़ोटो सहेज ली गई",
+  "avatar_removed": "फ़ोटो हटा दी गई",
+  "avatar_label": "आपकी फ़ोटो",
+  "field_phone": "फ़ोन",
+  "phone_country": "देश कोड",
+  "phone_country_placeholder": "कोड",
+  "phone_hint": "सत्यापित नहीं। सिर्फ़ आपसे संपर्क करने के लिए।",
+  "phone_invalid": "चुने गए देश का पूरा फ़ोन नंबर लिखें।",
+  "phone_country_missing": "देश कोड चुनें।"
 }

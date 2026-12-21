@@ -22,7 +22,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from '@/components/ui/menu'
-import { initial } from '../format'
+import { AvatarImage } from '../account/AvatarImage'
 import { languages } from '../languages'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
@@ -31,7 +31,7 @@ import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
 import { usePanel } from './panel'
 
 export function AccountMenu() {
-  const { user, signOut } = usePanel()
+  const { user, signOut, avatarUrl } = usePanel()
   const navigate = useNavigate()
   const theme = useTheme()
 
@@ -39,9 +39,9 @@ export function AccountMenu() {
     <Menu>
       <MenuTrigger
         aria-label={m.account_menu({ name: user.name })}
-        className="grid size-9 cursor-pointer place-items-center rounded-full border border-foreground/70 bg-accent font-bold outline-none transition-shadow hover:ring-4 hover:ring-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-4 data-popup-open:ring-accent"
+        className="grid size-9 cursor-pointer place-items-center rounded-full border border-foreground/70 outline-none transition-shadow hover:ring-4 hover:ring-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-4 data-popup-open:ring-accent"
       >
-        {initial(user.name)}
+        <AvatarImage name={user.name} url={avatarUrl} className="size-full" />
       </MenuTrigger>
       <MenuPopup align="end" className="w-64">
         <div className="flex min-w-0 flex-col px-2 py-1.5">

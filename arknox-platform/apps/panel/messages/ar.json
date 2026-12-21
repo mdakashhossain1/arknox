@@ -519,5 +519,20 @@
   "balance_bank_title": "بيانات البنك",
   "balance_bank_text": "يمكنك الدفع بالتحويل المصرفي أيضًا.",
   "balance_bank_show": "عرض التفاصيل",
-  "balance_bank_hide": "إخفاء التفاصيل"
+  "balance_bank_hide": "إخفاء التفاصيل",
+  "avatar_upload": "رفع صورة",
+  "avatar_remove": "إزالة",
+  "avatar_hint": "PNG أو JPG، بحد أقصى 2 ميغابايت. لا يراها أحد غيرك.",
+  "avatar_wrong_type": "اختر صورة بصيغة PNG أو JPG.",
+  "avatar_too_large": "هذه الصورة كبيرة جداً. اختر صورة لا تتجاوز 2 ميغابايت.",
+  "avatar_uploading": "جارٍ رفع الصورة…",
+  "avatar_saved": "تم حفظ الصورة",
+  "avatar_removed": "تمت إزالة الصورة",
+  "avatar_label": "صورتك",
+  "field_phone": "الهاتف",
+  "phone_country": "رمز الدولة",
+  "phone_country_placeholder": "الرمز",
+  "phone_hint": "غير موثّق. يُستخدم للتواصل معك فقط.",
+  "phone_invalid": "أدخل رقم هاتف كاملاً للدولة المختارة.",
+  "phone_country_missing": "اختر رمز الدولة."
 }

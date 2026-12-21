@@ -7,6 +7,10 @@ export type Keys = { org: string; data?: ApiKey[]; error?: string }
 export type Panel = {
   user: User
   setUser: (user: User) => void
+  /** The profile photo as an object URL, `null` when there is none or it is loading. */
+  avatarUrl: string | null
+  /** Loads the profile photo again, after a new one is saved. */
+  reloadAvatar: () => void
   signOut: (everywhere?: boolean) => Promise<void>
   organizations: Organization[]
   setOrganizations: (organizations: Organization[]) => void

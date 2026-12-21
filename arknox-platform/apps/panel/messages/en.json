@@ -519,5 +519,20 @@
   "balance_bank_title": "Bank details",
   "balance_bank_text": "You can also pay by bank transfer.",
   "balance_bank_show": "Show details",
-  "balance_bank_hide": "Hide details"
+  "balance_bank_hide": "Hide details",
+  "avatar_upload": "Upload photo",
+  "avatar_remove": "Remove",
+  "avatar_hint": "PNG or JPG, up to 2 MB. Only you see it.",
+  "avatar_wrong_type": "Choose a PNG or JPG image.",
+  "avatar_too_large": "That photo is too large. Choose one up to 2 MB.",
+  "avatar_uploading": "Uploading photo…",
+  "avatar_saved": "Photo saved",
+  "avatar_removed": "Photo removed",
+  "avatar_label": "Your photo",
+  "field_phone": "Phone",
+  "phone_country": "Country code",
+  "phone_country_placeholder": "Code",
+  "phone_hint": "Not verified. Used only to reach you.",
+  "phone_invalid": "Enter a full phone number for the chosen country.",
+  "phone_country_missing": "Choose the country code."
 }

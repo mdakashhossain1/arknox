@@ -5,6 +5,7 @@ import { Outlet, useLocation, useMatch } from 'react-router'
 import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { loadAvatar } from '../account/avatar'
 import { api, ApiError, errorText, type ApiKey, type Organization, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
@@ -29,6 +30,8 @@ export function AppShell({ user, setUser, signOut }: Props) {
   const [notice, setNotice] = useState('')
   const [finding, setFinding] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [avatarRound, setAvatarRound] = useState(0)
   const latestKeys = useRef(0)
   const leaveGuard = useRef<(() => void) | null>(null)
   const { pathname } = useLocation()
@@ -102,9 +105,40 @@ export function AppShell({ user, setUser, signOut }: Props) {
     return () => window.removeEventListener('focus', recheck)
   }, [user.email_verified, setUser])
 
+  // The photo comes through the signed-in session into an object URL, so it never has an
+  // address of its own that could be shared or cached.
+  const hasAvatar = !!user.has_avatar
+  useEffect(() => {
+    if (!hasAvatar) {
+      setAvatarUrl(null)
+      return
+    }
+    let stale = false
+    void loadAvatar().then(
+      (loaded) => {
+        if (stale) {
+          if (loaded) URL.revokeObjectURL(loaded)
+        } else setAvatarUrl(loaded)
+      },
+      () => {},
+    )
+    return () => {
+      stale = true
+    }
+  }, [hasAvatar, user.pid, avatarRound])
+  // A replaced photo's URL is released once the new one is showing, and the last on leaving.
+  useEffect(
+    () => () => {
+      if (avatarUrl) URL.revokeObjectURL(avatarUrl)
+    },
+    [avatarUrl],
+  )
+
   const panel: Panel | undefined = organizations && {
     user,
     setUser,
+    avatarUrl,
+    reloadAvatar: () => setAvatarRound((round) => round + 1),
     signOut: (everywhere) => signOut(everywhere).catch((cause) => setNotice(errorText(cause))),
     organizations,
     setOrganizations,

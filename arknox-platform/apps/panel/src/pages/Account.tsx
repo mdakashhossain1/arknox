@@ -13,17 +13,15 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
 import { Spinner } from '@/components/ui/spinner'
-import { api, ApiError, errorText, type User } from '../api'
-import { PasswordField, TextInput } from '../auth/fields'
+import { Profile } from '../account/Profile'
+import { api, ApiError, errorText } from '../api'
+import { PasswordField } from '../auth/fields'
 import { FormError } from '../auth/parts'
 import { m } from '../paraglide/messages'
-import { NameField } from '../shell/NameField'
 import { Page, Section } from '../shell/Page'
 import { usePanel } from '../shell/panel'
-import { normalizeName, useSubmit } from '../useSubmit'
 import { Saved } from './Saved'
 
 export function Account() {
@@ -65,51 +63,6 @@ export function Account() {
       </Section>
       </div>
     </Page>
-  )
-}
-
-function Profile() {
-  const { user, setUser } = usePanel()
-  const [name, setName] = useState(user.name)
-  const [saved, setSaved] = useState(false)
-  const { busy, error, onSubmit } = useSubmit(
-    async (fields) => {
-      setSaved(false)
-      const updated = await api<User>('/auth/current', 'PATCH', fields)
-      setUser(updated)
-      setName(updated.name)
-      setSaved(true)
-    },
-    { reset: false },
-  )
-
-  return (
-    <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
-      <FormError error={error} />
-      <NameField
-        label={m.field_name()}
-        autoComplete="name"
-        pattern="[^<>]*"
-        value={name}
-        readOnly={busy}
-        onChange={(event) => {
-          setName(event.target.value)
-          setSaved(false)
-        }}
-      />
-      <Field>
-        <FieldLabel>{m.field_email()}</FieldLabel>
-        <TextInput type="email" dir="ltr" value={user.email} readOnly />
-        <FieldDescription>{m.email_fixed()}</FieldDescription>
-      </Field>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || normalizeName(name) === user.name}>
-          {busy && <Spinner aria-hidden="true" />}
-          {m.save()}
-        </Button>
-        <Saved>{saved && m.saved()}</Saved>
-      </div>
-    </Form>
   )
 }
 
