@@ -949,7 +949,9 @@ pub async fn panel_projects<C: ConnectionTrait>(
             initial_amount: project.initial_amount,
             tax_basis_points: project.tax_rate_bp,
             gateways: razorpay
-                .filter(|settings| settings.takes(&project.currency))
+                .filter(|settings| {
+                    project.status != "completed" && settings.takes(&project.currency)
+                })
                 .map(|_| vec![deposits::RAZORPAY.to_owned()])
                 .unwrap_or_default(),
             international: false,

@@ -1197,6 +1197,8 @@ async fn a_completed_project_takes_no_online_payment() {
             |status: &str| format!("UPDATE projects SET status = '{status}' WHERE pid = '{pid}'");
 
         ctx.db.execute_unprepared(&set("completed")).await.unwrap();
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        assert_eq!(projects[0]["gateways"], json!([]));
         pay_project(
             &server,
             &mut client,
