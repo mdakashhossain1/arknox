@@ -49,6 +49,8 @@ impl MigrationTrait for Migration {
     }
 
     async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
+        // Only the rows go: the photo bytes in storage are not removed on rollback, so they
+        // stay until deleted from the storage bucket by hand.
         m.get_connection().execute_unprepared(DOWN).await?;
         Ok(())
     }
