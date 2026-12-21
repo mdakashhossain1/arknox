@@ -18,6 +18,7 @@ pub struct Model {
     pub instructions: String,
     pub transfers_on: bool,
     pub on_documents: bool,
+    pub show_to_clients: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

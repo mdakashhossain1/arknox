@@ -7,7 +7,7 @@ use serial_test::serial;
 use super::{png, with_file, PDF};
 use crate::requests::{
     admin::support::environment,
-    billing::support::{admin, audits, count, fresh_code, ok, owner},
+    billing::support::{admin, audits, count, customer, fresh_code, number, ok, org, owner},
 };
 
 fn details() -> serde_json::Value {
@@ -359,6 +359,112 @@ async fn the_bank_account_needs_a_code_and_shows_only_its_ending() {
         // Bank numbers never reach the audit log.
         assert_eq!(
             crate::requests::billing::support::number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE coalesce(target, '') LIKE '%4821%'"
+            )
+            .await,
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let path = org(&organization, "bank-account");
+        let switch = |show: bool, code: String| json!({ "show": show, "code": code });
+
+        // Nothing is filled in and nothing is shown yet.
+        assert_eq!(ok(client.get(&server, &path).await), json!({ "on": false }));
+        let company = ok(owner.get(&server, &admin("settings/company")).await);
+        assert_eq!(company["bank"]["clients"], json!(false));
+
+        // The switch needs a fresh code, like the bank account itself.
+        owner
+            .patch(
+                &server,
+                &admin("settings/bank-transfer/clients"),
+                switch(true, "000000".to_owned()),
+            )
+            .await
+            .refused(400, "invalid_code");
+        ok(owner
+            .patch(
+                &server,
+                &admin("settings/bank-transfer/clients"),
+                switch(true, fresh_code(&ctx).await),
+            )
+            .await);
+        // Shown, but no account number yet: still nothing.
+        assert_eq!(ok(client.get(&server, &path).await), json!({ "on": false }));
+
+        let bank = json!({
+            "on": false,
+            "holder": "Arknox Technology",
+            "bankName": "State Bank of India",
+            "accountNumber": "392100004821",
+            "ifsc": "SBIN0001234",
+            "upiId": "arknox@sbi",
+            "swift": "",
+            "instructions": "Write the project name.",
+            "code": fresh_code(&ctx).await,
+        });
+        ok(owner
+            .put(&server, &admin("settings/bank-transfer"), bank)
+            .await);
+        let shown = ok(client.get(&server, &path).await);
+        assert_eq!(
+            shown,
+            json!({
+                "on": true,
+                "holder": "Arknox Technology",
+                "bankName": "State Bank of India",
+                "accountNumber": "392100004821",
+                "ifsc": "SBIN0001234",
+                "upiId": "arknox@sbi",
+                "swift": "",
+                "instructions": "Write the project name.",
+            })
+        );
+        let company = ok(owner.get(&server, &admin("settings/company")).await);
+        assert_eq!(company["bank"]["clients"], json!(true));
+        // Saving the account kept the switch as it was.
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM bank_account WHERE show_to_clients"
+            )
+            .await,
+            1
+        );
+
+        ok(owner
+            .patch(
+                &server,
+                &admin("settings/bank-transfer/clients"),
+                switch(false, fresh_code(&ctx).await),
+            )
+            .await);
+        let hidden = client.get(&server, &path).await;
+        assert!(!hidden.body.to_string().contains("4821"));
+        assert_eq!(hidden.ok(), json!({ "on": false }));
+        // Both changes are audited, and no number is.
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE target LIKE '%_to_clients' \
+                 OR target LIKE '%_from_clients'"
+            )
+            .await,
+            2
+        );
+        assert_eq!(
+            number(
                 &ctx,
                 "SELECT count(*) FROM audit_logs WHERE coalesce(target, '') LIKE '%4821%'"
             )

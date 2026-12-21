@@ -160,6 +160,29 @@ pub struct BankSummaryResponse {
     pub account_ending: String,
     pub code: String,
     pub show: bool,
+    /// Clients see the account in their pay dialogs and on their balance page.
+    pub clients: bool,
+}
+
+/// The bank account a client may pay into. Without `on`, no field is sent.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientBankResponse {
+    pub on: bool,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub details: Option<ClientBankDetails>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientBankDetails {
+    pub holder: String,
+    pub bank_name: String,
+    pub account_number: String,
+    pub ifsc: String,
+    pub upi_id: String,
+    pub swift: String,
+    pub instructions: String,
 }
 
 #[derive(Debug, Serialize, TS)]

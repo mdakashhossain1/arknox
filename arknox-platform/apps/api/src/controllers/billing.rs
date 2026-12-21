@@ -55,6 +55,18 @@ async fn balance(
     format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
 }
 
+/// The company's bank account, for a client who pays by transfer. Only while staff show
+/// it to clients; otherwise no number leaves the server.
+#[debug_handler]
+async fn bank_account(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    organization(&ctx, &pid, &user).await?;
+    format::json(crate::company::bank_for_client(&ctx.db).await?)
+}
+
 #[debug_handler]
 async fn auto_pay(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -204,6 +216,7 @@ pub fn routes() -> Routes {
         .prefix("/api/v1/organizations")
         .add("/{pid}/projects", get(projects))
         .add("/{pid}/balance", get(balance))
+        .add("/{pid}/bank-account", get(bank_account))
         .add("/{pid}/notifications", get(notifications))
         .add("/{pid}/balance/gateway-orders/{order}", get(order_status))
 }

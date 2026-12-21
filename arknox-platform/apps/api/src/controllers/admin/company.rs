@@ -267,6 +267,20 @@ async fn bank_on_documents(
     format::json(json!({}))
 }
 
+#[debug_handler]
+async fn bank_for_clients(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<OnDocumentsInput>,
+) -> Result<Response> {
+    step_up(&ctx, &current, &input.code).await?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    company::bank_for_clients(&txn, actor(&current), input.show).await?;
+    txn.commit().await?;
+    format::json(json!({}))
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let owner = |route| gate(ctx, Gate::Allowed(Permission::ManageSettings), route);
@@ -311,4 +325,5 @@ pub fn routes(ctx: &AppContext) -> Routes {
             "/bank-transfer",
             owner(get(bank).put(save_bank).patch(bank_on_documents)),
         )
+        .add("/bank-transfer/clients", owner(patch(bank_for_clients)))
 }

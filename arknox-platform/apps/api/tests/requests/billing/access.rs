@@ -10,7 +10,7 @@ use super::support::{
 };
 use crate::requests::admin::support::{environment, sql, Browser};
 
-const PANEL_READS: [&str; 3] = ["projects", "balance", "notifications"];
+const PANEL_READS: [&str; 4] = ["projects", "balance", "notifications", "bank-account"];
 
 #[tokio::test]
 #[serial]

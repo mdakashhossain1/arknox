@@ -10,8 +10,8 @@ use crate::{
     billing::{invalid, Actor},
     clients::{is_country, optional_email, text},
     dtos::sales::{
-        BankSummaryResponse, BankTransfer, CertificateResponse, CompanyDetails, CompanyResponse,
-        SignatureResponse, StoredFileResponse,
+        BankSummaryResponse, BankTransfer, CertificateResponse, ClientBankDetails,
+        ClientBankResponse, CompanyDetails, CompanyResponse, SignatureResponse, StoredFileResponse,
     },
     files::{self, Checked},
     models::{audit_logs, bank_account, certificates, company_profile, files as file_rows, staff},
@@ -130,6 +130,7 @@ pub async fn view<C: ConnectionTrait>(db: &C) -> Result<CompanyResponse> {
             account_ending: ending(&account.account_number),
             code: account.ifsc,
             show: account.on_documents,
+            clients: account.show_to_clients,
         },
         default_terms: row.default_terms.clone(),
         details: CompanyDetails {
@@ -626,6 +627,65 @@ pub async fn bank_on_documents(
         },
     )
     .await
+}
+
+/// Whether clients see the bank account in their pay dialogs and on their balance page.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn bank_for_clients(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    show: bool,
+) -> Result<()> {
+    let current = bank_account::Entity::find_by_id(1_i16)
+        .lock_exclusive()
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let mut row = current.into_active_model();
+    row.show_to_clients = Set(show);
+    row.updated_at = Set(Utc::now().into());
+    row.update(txn).await?;
+    audit(
+        txn,
+        actor,
+        if show {
+            "bank shown_to_clients"
+        } else {
+            "bank hidden_from_clients"
+        },
+    )
+    .await
+}
+
+/// The bank account as a client may see it: every field once staff have switched it on
+/// for clients and an account number is filled in, else only `on: false`.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn bank_for_client<C: ConnectionTrait>(db: &C) -> Result<ClientBankResponse> {
+    let row = bank(db).await?;
+    if !row.show_to_clients || row.account_number.is_empty() {
+        return Ok(ClientBankResponse {
+            on: false,
+            details: None,
+        });
+    }
+    Ok(ClientBankResponse {
+        on: true,
+        details: Some(ClientBankDetails {
+            holder: row.holder,
+            bank_name: row.bank_name,
+            account_number: row.account_number,
+            ifsc: row.ifsc,
+            upi_id: row.upi_id,
+            swift: row.swift,
+            instructions: row.instructions,
+        }),
+    })
 }
 
 #[cfg(test)]
