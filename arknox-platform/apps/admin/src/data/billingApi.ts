@@ -11,10 +11,11 @@ import {
   type ProjectSummary,
   type RateHold,
   type RateHoldApi,
+  type ReminderSettings,
 } from './types'
 
 // Projects, billing, balances, bank transfers and a client's projects on the real API (billing-backend.md,
-// projects-billing.md). Remind and resend have no endpoint yet; their screens hide them.
+// projects-billing.md), with reminders and resending project mail.
 
 const enc = encodeURIComponent
 const project = (pid: string) => `/projects/${enc(pid)}`
@@ -73,8 +74,10 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 
   removeInstalment: (pid, instalmentPid) => done(request('DELETE', instalment(pid, instalmentPid))),
   releaseInstalment: (pid, instalmentPid) => done(request('POST', `${instalment(pid, instalmentPid)}/release`)),
   recordPayment: (pid, input, key) => done(request('POST', `${project(pid)}/payments`, input, key)),
-  remindInstalment: notYet,
-  resendMessage: notYet,
+  remindInstalment: (pid, instalmentPid) => done(request('POST', `${instalment(pid, instalmentPid)}/remind`)),
+  resendMessage: (pid, messagePid) => done(request('POST', `${project(pid)}/messages/${enc(messagePid)}/resend`)),
+  reminderSettings: () => request<ReminderSettings>('GET', '/billing/reminders'),
+  saveReminderSettings: (settings) => done(request('PUT', '/billing/reminders', settings)),
   decideTransfer: decide,
   saveBankTransfer: notYet,
   saveClientTransfers: (on, code) => done(request('PUT', '/bank-transfers/switch', { on, code })),

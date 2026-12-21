@@ -290,6 +290,7 @@ export const errorText: Record<ErrorCode, () => string> = {
   idempotency_mismatch: m.error_idempotency_mismatch,
   already_reversed: m.error_already_reversed,
   already_decided: m.error_already_decided,
+  no_recipient: m.error_no_recipient,
   incomplete: m.error_incomplete,
   unsupported_characters: m.error_unsupported_characters,
   not_available: m.error_not_available,

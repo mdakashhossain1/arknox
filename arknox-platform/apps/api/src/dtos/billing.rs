@@ -430,6 +430,10 @@ pub struct NotificationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub method: Option<String>,
+    /// A payment reminder: the bill's due day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_on: Option<String>,
     /// A rejected bank transfer: the reason staff gave and the client's reference.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -760,4 +764,14 @@ pub struct RejectTransferInput {
 pub struct ClientTransfersInput {
     pub on: bool,
     pub code: String,
+}
+
+/// Automatic payment reminders: on or off, every how many days, and how many days before a
+/// due day a bill is listed.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderSettingsDto {
+    pub on: bool,
+    pub every_days: i32,
+    pub days_before: i32,
 }

@@ -18,6 +18,7 @@ import { BankTransferSettings } from './BankTransferSettings'
 import { Due } from './Due'
 import { History } from './History'
 import { RateHolds } from './RateHolds'
+import { ReminderSettings } from './ReminderSettings'
 import { billingTabs as tabs } from './tabs'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
@@ -107,6 +108,7 @@ function Page() {
             ) : value === 'settings' ? (
               <div className="flex flex-col gap-8">
                 <BankTransferSettings bankTransfer={data.bankTransfer} reload={billing.reload} />
+                <ReminderSettings />
               </div>
             ) : (
               <History items={data.history} />

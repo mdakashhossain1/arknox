@@ -19,6 +19,8 @@ pub struct Model {
     pub method: Option<String>,
     pub read_at: Option<DateTimeWithTimeZone>,
     pub transfer_id: Option<i64>,
+    pub due_on: Option<Date>,
+    pub reminder_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

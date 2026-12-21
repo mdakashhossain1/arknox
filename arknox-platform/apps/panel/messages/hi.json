@@ -547,5 +547,6 @@
   "pay_transfer_amount": "यह रकम बाकी रकम से ज़्यादा है। पेज दोबारा लोड करके फिर कोशिश करें।",
   "pay_transfer_reference": "ट्रांसफ़र का रेफ़रेंस नंबर डालें।",
   "notification_transfer_rejected": "{project} के लिए आपका {amount} का बैंक ट्रांसफ़र (रेफ़रेंस {reference}) स्वीकार नहीं हुआ: {reason}",
-  "balance_transfer_rejected": "{date} को हम आपका {amount} का बैंक ट्रांसफ़र (रेफ़रेंस {reference}) स्वीकार नहीं कर सके: {reason}"
+  "balance_transfer_rejected": "{date} को हम आपका {amount} का बैंक ट्रांसफ़र (रेफ़रेंस {reference}) स्वीकार नहीं कर सके: {reason}",
+  "notification_payment_due_undated": "याद दिला रहे हैं: {project} के {amount} अभी देने बाकी हैं।"
 }

@@ -1,12 +1,17 @@
-import { Mail01Icon, Notification01Icon } from '@hugeicons/core-free-icons'
+import { Mail01Icon, MailReply01Icon, Notification01Icon } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { toastManager } from '@/components/ui/toast'
 import { DataTable } from '../../components/DataTable'
 import { Icon } from '../../components/Icon'
 import { EmptyState } from '../../components/states'
 import { DeliveryBadge } from '../../components/status'
-import type { Project, ProjectMessage } from '../../data'
+import { api, type Project, type ProjectMessage } from '../../data'
 import { formatDateTime } from '../../format'
+import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
+import { errorCode } from '../../useLoad'
 
 const kindLabel = {
   project_created: m.message_project_created,
@@ -14,11 +19,33 @@ const kindLabel = {
   payment_reversed: m.message_payment_reversed,
   amount_changed: m.message_amount_changed,
   reminder: m.message_reminder,
+  payment_due: m.message_reminder,
   transfer_rejected: m.message_transfer_rejected,
 }
 
-// Messages are notices in the client panel for now; resending waits for email.
-export function Messages({ project }: { project: Project }) {
+// Each notice in the client's panel, with the mail sent for it to the client's owners and admins.
+export function Messages({ project, reload }: { project: Project; reload?: () => void }) {
+  const [busy, setBusy] = useState<string>()
+
+  async function resend(message: ProjectMessage) {
+    setBusy(message.pid)
+    try {
+      await api.resendMessage(project.pid, message.pid)
+      toastManager.add({ type: 'success', title: m.message_resent() })
+      reload?.()
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  const resendButton = (message: ProjectMessage) => (
+    <Button variant="ghost" size="sm" loading={busy === message.pid} onClick={() => void resend(message)}>
+      <Icon icon={MailReply01Icon} />
+      {m.message_resend()}
+    </Button>
+  )
   const channel = (message: ProjectMessage) => (
     <span className="inline-flex items-center gap-2">
       <Icon icon={message.channel === 'email' ? Mail01Icon : Notification01Icon} className="size-4 text-muted-foreground" />
@@ -40,6 +67,13 @@ export function Messages({ project }: { project: Project }) {
       ),
     },
     { id: 'status', accessorKey: 'status', header: m.column_status(), cell: ({ row }) => <DeliveryBadge status={row.original.status} /> },
+    {
+      id: 'actions',
+      header: () => <span className="sr-only">{m.column_actions()}</span>,
+      enableSorting: false,
+      meta: { className: 'text-end' },
+      cell: ({ row }) => resendButton(row.original),
+    },
   ]
 
   return (
@@ -62,6 +96,7 @@ export function Messages({ project }: { project: Project }) {
               <span>{formatDateTime(message.at)}</span>
               <bdi dir="ltr">{message.to}</bdi>
             </div>
+            <div className="flex justify-end">{resendButton(message)}</div>
           </div>
         )}
       />

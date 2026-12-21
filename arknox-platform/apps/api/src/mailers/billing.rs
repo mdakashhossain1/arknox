@@ -22,6 +22,21 @@ static transfer_en: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided
 static transfer_hi: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/hi");
 static transfer_ar: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/ar");
 
+static reminder_en: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/en");
+static reminder_hi: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/hi");
+static reminder_ar: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/ar");
+
+/// A payment reminder listing the bills still to pay (`mail.payment_reminder`), in
+/// `language`.
+#[must_use]
+pub const fn reminder_template(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &reminder_en,
+        Language::Hi => &reminder_hi,
+        Language::Ar => &reminder_ar,
+    }
+}
+
 /// The mail that a bank transfer was approved or rejected (`mail.bank_transfer`), in
 /// `language`.
 #[must_use]

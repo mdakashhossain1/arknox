@@ -13,6 +13,7 @@ use crate::{
         notices,
         payments::{self, Charged, PaymentEntry},
         projects::{self as commands, Advance, ClientRef, NewProject, Terms, STATUSES},
+        reminders,
     },
     dtos::billing::{
         AmountChangeInput, ClientInput, CreatedResponse, DetailsInput, NewProjectInput,
@@ -372,6 +373,48 @@ async fn reverse_payment(
     .await
 }
 
+/// Mails the client's owners and admins a reminder listing every bill still to pay.
+#[debug_handler]
+async fn remind(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path((pid, instalment)): Path<(String, String)>,
+) -> Result<Response> {
+    notices::sending(&ctx, async {
+        let (pid, instalment) = (path_pid(&pid)?, path_pid(&instalment)?);
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = projects::Model::find_by_pid(&txn, pid)
+            .await?
+            .ok_or_else(not_found)?;
+        reminders::remind(&txn, actor(&current), &project, instalment).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
+}
+
+/// Sends one of the project's mails again.
+#[debug_handler]
+async fn resend(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path((pid, message)): Path<(String, String)>,
+) -> Result<Response> {
+    notices::sending(&ctx, async {
+        let (pid, message) = (path_pid(&pid)?, path_pid(&message)?);
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let project = projects::Model::find_by_pid(&txn, pid)
+            .await?
+            .ok_or_else(not_found)?;
+        reminders::resend(&txn, actor(&current), &project, message).await?;
+        txn.commit().await?;
+        format::json(json!({}))
+    })
+    .await
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let billing = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
@@ -396,6 +439,11 @@ pub fn routes(ctx: &AppContext) -> Routes {
             billing(post(split_instalment)),
         )
         .add("/{pid}/payments", billing(post(record_payment)))
+        .add(
+            "/{pid}/instalments/{instalment}/remind",
+            billing(post(remind)),
+        )
+        .add("/{pid}/messages/{message}/resend", billing(post(resend)))
         .add(
             "/{pid}/payments/{payment}/reversal",
             owner(post(reverse_payment)),

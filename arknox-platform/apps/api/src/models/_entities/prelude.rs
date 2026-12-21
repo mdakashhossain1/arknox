@@ -25,6 +25,7 @@ pub use super::mail_senders::Entity as MailSenders;
 pub use super::memberships::Entity as Memberships;
 pub use super::organizations::Entity as Organizations;
 pub use super::payment_allocations::Entity as PaymentAllocations;
+pub use super::payment_reminders::Entity as PaymentReminders;
 pub use super::project_changes::Entity as ProjectChanges;
 pub use super::project_notices::Entity as ProjectNotices;
 pub use super::project_payments::Entity as ProjectPayments;

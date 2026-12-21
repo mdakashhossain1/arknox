@@ -46,6 +46,13 @@ pub enum Notice<'a> {
     /// A bank transfer the client reported was rejected; the money it claimed. Its mail
     /// is the transfer's own (`mail.bank_transfer`), not a project mail.
     TransferRejected { amount: i64, transfer_id: i64 },
+    /// A payment reminder for a bill: what it costs with tax and when it is due. Its mail is
+    /// the reminder's own (`mail.payment_reminder`).
+    PaymentDue {
+        amount: i64,
+        due_on: Option<NaiveDate>,
+        reminder_id: i64,
+    },
 }
 
 impl Notice<'_> {
@@ -56,14 +63,15 @@ impl Notice<'_> {
             Self::AmountChanged { .. } => Some(ProjectMail::AmountChanged),
             Self::PaymentReceived { .. } => Some(ProjectMail::PaymentReceived),
             Self::PaymentReversed { .. } => Some(ProjectMail::PaymentReversed),
-            Self::TransferRejected { .. } => None,
+            Self::TransferRejected { .. } | Self::PaymentDue { .. } => None,
         }
     }
 
     const fn kind(self) -> &'static str {
-        match self.mail() {
-            Some(mail) => mail.kind(),
-            None => "transfer_rejected",
+        match (self.mail(), self) {
+            (Some(mail), _) => mail.kind(),
+            (None, Self::PaymentDue { .. }) => "payment_due",
+            (None, _) => "transfer_rejected",
         }
     }
 }
@@ -100,6 +108,15 @@ pub async fn record(
             row.amount = Set(Some(amount));
             row.method = Set(Some("bank_transfer".to_owned()));
             row.transfer_id = Set(Some(transfer_id));
+        }
+        Notice::PaymentDue {
+            amount,
+            due_on,
+            reminder_id,
+        } => {
+            row.amount = Set(Some(amount));
+            row.due_on = Set(due_on);
+            row.reminder_id = Set(Some(reminder_id));
         }
     }
     let mailed = notice.mail().is_some();
@@ -208,6 +225,14 @@ impl NewJob {
         Self::new(Kind::MailProjectNotice)
             .with_args(json!({ "notice": notice, "user": user }))
             .unique(format!("project-notice:{notice}:{user}"))
+    }
+
+    /// The same notice mailed again, `at` the time of the resend in milliseconds.
+    #[must_use]
+    pub fn project_notice_again(notice: Uuid, user: Uuid, at: i64) -> Self {
+        Self::new(Kind::MailProjectNotice)
+            .with_args(json!({ "notice": notice, "user": user }))
+            .unique(format!("project-notice:{notice}:{user}:resend:{at}"))
     }
 
     /// Mails one person that a bank transfer was approved or rejected.

@@ -244,6 +244,7 @@ export const errorCodes = [
   'incomplete',
   'unsupported_characters',
   'not_available',
+  'no_recipient',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
@@ -321,9 +322,10 @@ export type ProjectMessage = {
   pid: string
   at: string
   channel: 'email' | 'notification'
-  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder' | 'transfer_rejected'
+  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder' | 'transfer_rejected' | 'payment_due'
   to: string
-  status: 'delivered' | 'failed'
+  /** By mail: `delivered`, `failed` or `sending`; `not_sent` when only the panel notice was written. */
+  status: 'delivered' | 'failed' | 'sending' | 'not_sent'
 }
 export type Project = {
   pid: string
@@ -451,7 +453,12 @@ export interface ProjectApi {
   recordPayment(pid: string, input: PaymentInput, key: string): Promise<void>
   remindInstalment(pid: string, instalmentPid: string): Promise<void>
   resendMessage(pid: string, messagePid: string): Promise<void>
+  reminderSettings(): Promise<ReminderSettings>
+  saveReminderSettings(settings: ReminderSettings): Promise<void>
 }
+
+/** Automatic payment reminders: every `everyDays` days, listing bills overdue or due within `daysBefore` days. */
+export type ReminderSettings = { on: boolean; everyDays: number; daysBefore: number }
 
 /** A published exchange rate held because it moved too far (billing-backend.md, decision 13). Rates are millionths of a
  * unit of `currency` per US dollar. `previousRateMicros` and `changeBp` are missing for a currency's first rate;

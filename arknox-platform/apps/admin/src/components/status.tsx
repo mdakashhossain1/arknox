@@ -63,11 +63,19 @@ export function InstalmentBadge({ state }: { state: InstalmentState }) {
   )
 }
 
+const delivery = {
+  delivered: { variant: 'success', label: m.delivery_delivered },
+  failed: { variant: 'error', label: m.delivery_failed },
+  sending: { variant: 'warning', label: m.delivery_sending },
+  not_sent: { variant: 'secondary', label: m.delivery_not_sent },
+} as const
+
 export function DeliveryBadge({ status }: { status: ProjectMessage['status'] }) {
+  const { variant, label } = delivery[status]
   return (
-    <Badge variant={status === 'delivered' ? 'success' : 'error'}>
+    <Badge variant={variant}>
       {dot}
-      {status === 'delivered' ? m.delivery_delivered() : m.delivery_failed()}
+      {label()}
     </Badge>
   )
 }

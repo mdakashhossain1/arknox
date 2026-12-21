@@ -58,7 +58,7 @@ export type ProjectNotification = {
   | { kind: 'amountChanged'; from: number; to: number }
   | { kind: 'paymentReceived'; amount: number; method: PaymentMethod }
   | { kind: 'paymentReversed'; amount: number }
-  | { kind: 'paymentDue'; amount: number; dueOn: string }
+  | { kind: 'paymentDue'; amount: number; dueOn?: string }
   | { kind: 'transferRejected'; amount: number; reason?: string; reference?: string }
 )
 

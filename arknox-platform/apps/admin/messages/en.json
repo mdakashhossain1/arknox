@@ -499,7 +499,7 @@
   "message_payment_reversed": "Payment reversed",
   "message_reminder": "Payment reminder",
   "message_resend": "Resend",
-  "message_resent": "Sent again",
+  "message_resent": "Mail sent again",
   "messages_empty": "No messages yet",
   "messages_empty_hint": "Payments and amount changes send messages to the client.",
   "messages_hint": "Email and in-panel notifications for this project. SMS is not available yet.",
@@ -1337,5 +1337,17 @@
   "client_transfers_turn_on": "Turn on",
   "client_transfers_turn_off": "Turn off",
   "action_transfer_reported": "Bank transfer reported",
-  "message_transfer_rejected": "Bank transfer rejected"
+  "message_transfer_rejected": "Bank transfer rejected",
+  "instalment_reminded": "Reminder sent to the client",
+  "delivery_sending": "Sending",
+  "delivery_not_sent": "Panel only",
+  "reminders_title": "Payment reminders",
+  "reminders_description": "Mails each client's owners and admins one list of their bills that are overdue or due soon. A reminder sent by hand counts too.",
+  "reminders_switch": "Send reminders automatically",
+  "reminders_switch_hint": "Bills a waiting bank transfer or the client's balance will pay are left out.",
+  "reminders_every": "Remind every (days)",
+  "reminders_every_hint": "From 1 to 60. A client gets at most one reminder in this time.",
+  "reminders_before": "Days before the due date",
+  "reminders_before_hint": "From 0 to 30. Overdue bills are always listed.",
+  "error_no_recipient": "Nobody at this client has a checked email address to send to yet."
 }

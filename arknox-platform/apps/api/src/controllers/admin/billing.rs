@@ -4,8 +4,11 @@ use serde_json::json;
 
 use super::{actor, Body};
 use crate::{
-    billing::invalid,
-    dtos::billing::{TaxInput, TaxResponse},
+    billing::{
+        invalid,
+        reminders::{self, ReminderSettings},
+    },
+    dtos::billing::{ReminderSettingsDto, TaxInput, TaxResponse},
     models::{audit_logs, billing_settings},
     staff_access::{allows, gate, CurrentStaff, Gate, Permission},
     views::billing as views,
@@ -50,6 +53,37 @@ async fn save_tax(
     format::json(json!({}))
 }
 
+#[debug_handler(state = AppContext)]
+async fn reminder_settings(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let settings = billing_settings::Model::get(&ctx.db).await?;
+    format::json(ReminderSettingsDto {
+        on: settings.reminders_on,
+        every_days: settings.reminder_every_days,
+        days_before: settings.reminder_days_before,
+    })
+}
+
+#[debug_handler]
+async fn save_reminder_settings(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<ReminderSettingsDto>,
+) -> Result<Response> {
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let wanted = ReminderSettings {
+        on: input.on,
+        every_days: input.every_days,
+        days_before: input.days_before,
+    };
+    reminders::save_settings(&txn, actor(&current), &wanted).await?;
+    txn.commit().await?;
+    format::json(input)
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let view = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
@@ -57,5 +91,9 @@ pub fn routes(ctx: &AppContext) -> Routes {
     Routes::new()
         .prefix("/api/v1/admin")
         .add("/billing", view(get(overview)))
+        .add(
+            "/billing/reminders",
+            view(get(reminder_settings).put(save_reminder_settings)),
+        )
         .add("/settings/tax", settings(get(tax).put(save_tax)))
 }

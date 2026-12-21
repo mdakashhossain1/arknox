@@ -547,5 +547,6 @@
   "pay_transfer_amount": "هذا المبلغ أكبر من المتبقي للدفع. أعد تحميل الصفحة وحاول مرة أخرى.",
   "pay_transfer_reference": "أدخل الرقم المرجعي للتحويل.",
   "notification_transfer_rejected": "لم يُقبل تحويلك المصرفي بمبلغ {amount} مقابل {project} (المرجع {reference}): {reason}",
-  "balance_transfer_rejected": "في {date} لم نتمكن من قبول تحويلك المصرفي بمبلغ {amount} (المرجع {reference}): {reason}"
+  "balance_transfer_rejected": "في {date} لم نتمكن من قبول تحويلك المصرفي بمبلغ {amount} (المرجع {reference}): {reason}",
+  "notification_payment_due_undated": "تذكير: لا يزال {amount} مقابل {project} مستحق الدفع."
 }

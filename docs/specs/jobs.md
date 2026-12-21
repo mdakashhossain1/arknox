@@ -79,6 +79,10 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   once it ends (in the background with Cloud Tasks, so the answer does not wait). Another
   organization's waiting jobs are never sent by someone else's request; the sweep covers
   any that were missed.
+- Payment reminders (21 Dec 2026): the daily run also starts `billing.reminders`
+  (`billing.reminders:<date>`), which mails reminders while they are on, and each reminder mail
+  is a `mail.payment_reminder` job naming the reminder and the person. Bank transfer decisions
+  are mailed by `mail.bank_transfer` jobs. See `projects-billing.md`.
 - Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 

@@ -499,7 +499,7 @@
   "message_payment_reversed": "أُلغيت الدفعة",
   "message_reminder": "تذكير بالدفع",
   "message_resend": "إعادة الإرسال",
-  "message_resent": "أُعيد الإرسال",
+  "message_resent": "أُرسل البريد مرة أخرى",
   "messages_empty": "لا توجد رسائل بعد",
   "messages_empty_hint": "تُرسل رسائل إلى العميل عند الدفع وتغيير المبلغ.",
   "messages_hint": "رسائل البريد وإشعارات اللوحة لهذا المشروع. الرسائل النصية غير متاحة بعد.",
@@ -1337,5 +1337,17 @@
   "client_transfers_turn_on": "تشغيل",
   "client_transfers_turn_off": "إيقاف",
   "action_transfer_reported": "أُبلغ عن تحويل مصرفي",
-  "message_transfer_rejected": "رُفض تحويل مصرفي"
+  "message_transfer_rejected": "رُفض تحويل مصرفي",
+  "instalment_reminded": "أُرسل التذكير إلى العميل",
+  "delivery_sending": "قيد الإرسال",
+  "delivery_not_sent": "في اللوحة فقط",
+  "reminders_title": "تذكيرات الدفع",
+  "reminders_description": "يرسل إلى مالكي كل عميل ومشرفيه قائمة واحدة بفواتيرهم المتأخرة أو المستحقة قريبًا. ويُحتسب التذكير المرسل يدويًا أيضًا.",
+  "reminders_switch": "إرسال التذكيرات تلقائيًا",
+  "reminders_switch_hint": "تُستثنى الفواتير التي سيدفعها تحويل مصرفي معلّق أو رصيد العميل.",
+  "reminders_every": "التذكير كل (أيام)",
+  "reminders_every_hint": "من 1 إلى 60. يتلقى العميل تذكيرًا واحدًا على الأكثر خلال هذه المدة.",
+  "reminders_before": "أيام قبل تاريخ الاستحقاق",
+  "reminders_before_hint": "من 0 إلى 30. تُدرج الفواتير المتأخرة دائمًا.",
+  "error_no_recipient": "لا يوجد لدى هذا العميل بعد أي عنوان بريد إلكتروني مؤكد للإرسال إليه."
 }

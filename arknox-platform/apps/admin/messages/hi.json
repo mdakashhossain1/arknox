@@ -499,7 +499,7 @@
   "message_payment_reversed": "भुगतान वापस लिया गया",
   "message_reminder": "भुगतान की याद",
   "message_resend": "दोबारा भेजें",
-  "message_resent": "दोबारा भेज दिया",
+  "message_resent": "मेल फिर से भेजा गया",
   "messages_empty": "अभी कोई संदेश नहीं",
   "messages_empty_hint": "भुगतान और राशि के बदलाव पर क्लाइंट को संदेश जाता है।",
   "messages_hint": "इस प्रोजेक्ट के ईमेल और पैनल सूचनाएँ। SMS अभी उपलब्ध नहीं है।",
@@ -1337,5 +1337,17 @@
   "client_transfers_turn_on": "चालू करें",
   "client_transfers_turn_off": "बंद करें",
   "action_transfer_reported": "बैंक ट्रांसफ़र की जानकारी भेजी",
-  "message_transfer_rejected": "बैंक ट्रांसफ़र अस्वीकार"
+  "message_transfer_rejected": "बैंक ट्रांसफ़र अस्वीकार",
+  "instalment_reminded": "क्लाइंट को याद दिलाने का मेल भेजा गया",
+  "delivery_sending": "भेजा जा रहा है",
+  "delivery_not_sent": "केवल पैनल में",
+  "reminders_title": "भुगतान की याद",
+  "reminders_description": "हर क्लाइंट के owners और admins को बकाया या जल्द देय बिलों की एक सूची मेल करता है। हाथ से भेजी गई याद भी गिनी जाती है।",
+  "reminders_switch": "याद अपने-आप भेजें",
+  "reminders_switch_hint": "जिन बिलों को इंतज़ार में पड़ा बैंक ट्रांसफ़र या क्लाइंट का बैलेंस चुका देगा, वे शामिल नहीं होते।",
+  "reminders_every": "हर इतने दिन में याद दिलाएँ",
+  "reminders_every_hint": "1 से 60 तक। इस समय में क्लाइंट को अधिकतम एक याद मिलती है।",
+  "reminders_before": "देय तारीख से इतने दिन पहले",
+  "reminders_before_hint": "0 से 30 तक। बकाया बिल हमेशा शामिल होते हैं।",
+  "error_no_recipient": "इस क्लाइंट के किसी भी व्यक्ति का ईमेल अभी सत्यापित नहीं है, इसलिए भेजा नहीं जा सकता।"
 }

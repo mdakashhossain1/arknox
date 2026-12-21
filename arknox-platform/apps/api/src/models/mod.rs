@@ -28,6 +28,7 @@ pub mod mail_senders;
 pub mod memberships;
 pub mod organizations;
 pub mod payment_allocations;
+pub mod payment_reminders;
 pub mod project_changes;
 pub mod project_notices;
 pub mod project_payments;

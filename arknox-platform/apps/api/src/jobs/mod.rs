@@ -63,10 +63,14 @@ pub enum Kind {
     MailProjectNotice,
     /// A bank transfer's approval or rejection mailed to one of the client's owners or admins.
     MailBankTransfer,
+    /// Automatic payment reminders, while they are on.
+    BillingReminders,
+    /// One payment reminder mailed to one of the client's owners or admins.
+    MailPaymentReminder,
 }
 
 impl Kind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -78,6 +82,8 @@ impl Kind {
         Self::MailQuotationAccepted,
         Self::MailProjectNotice,
         Self::MailBankTransfer,
+        Self::BillingReminders,
+        Self::MailPaymentReminder,
     ];
 
     #[must_use]
@@ -94,6 +100,8 @@ impl Kind {
             Self::MailQuotationAccepted => "mail.quotation_accepted",
             Self::MailProjectNotice => "mail.project_notice",
             Self::MailBankTransfer => "mail.bank_transfer",
+            Self::BillingReminders => "billing.reminders",
+            Self::MailPaymentReminder => "mail.payment_reminder",
         }
     }
 
@@ -116,6 +124,8 @@ impl Kind {
             Self::MailQuotationAccepted => mail::quotation_accepted(ctx, args).await,
             Self::MailProjectNotice => mail::project_notice(ctx, args).await,
             Self::MailBankTransfer => mail::bank_transfer(ctx, args).await,
+            Self::BillingReminders => crate::billing::reminders::automatic(ctx).await,
+            Self::MailPaymentReminder => mail::payment_reminder(ctx, args).await,
         }
     }
 }
@@ -388,6 +398,10 @@ impl Schedule {
                 vec![
                     NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}")),
                     NewJob::new(Kind::JobsCleanup).unique(format!("jobs.cleanup:{today}")),
+                    // After auto-pay in the queue; a bill auto-pay pays is no longer listed
+                    // when the mail is written.
+                    NewJob::new(Kind::BillingReminders)
+                        .unique(format!("billing.reminders:{today}")),
                 ]
             }
             // Invoices on the 1st join here when they are built.

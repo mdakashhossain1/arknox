@@ -8,6 +8,7 @@ mod payments;
 mod projects;
 mod rate_holds;
 mod razorpay;
+mod reminders;
 mod reversal;
 mod review;
 pub mod support;

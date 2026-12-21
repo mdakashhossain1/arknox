@@ -143,6 +143,10 @@ pub(super) async fn bank_transfer(ctx: &AppContext, args: &Value) -> Result<()> 
         .await
 }
 
+pub(super) async fn payment_reminder(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::billing::reminders::deliver(ctx, named(args, "reminder")?, named(args, "user")?).await
+}
+
 pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result<()> {
     let to_company = args.get("to").and_then(Value::as_str) == Some("company");
     without_detail(

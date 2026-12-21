@@ -87,6 +87,7 @@ function open(path: string) {
   return userEvent.setup()
 }
 
+const emptyBank = { on: false, instructions: '', holder: '', bankName: '', accountNumber: '', ifsc: '', upiId: '', swift: '' }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 beforeAll(() => {
@@ -129,14 +130,41 @@ test('an instalment is overdue when the server says so, whatever the browser dat
   expect(onTime.overdue).toBe(0)
 })
 
-test('a held instalment can be released, and reminders stay hidden until email exists', async () => {
+test('a held instalment can be released', async () => {
   const api = serve({ [`GET /projects/${projectPid}`]: { body: project() }, [`POST /projects/${projectPid}/instalments/${build}/release`]: { body: {} } })
   const user = open(`/projects/${projectPid}`)
   expect((await screen.findAllByText(m.instalment_held())).length).toBeGreaterThan(0)
   await user.click(screen.getAllByRole('button', { name: m.row_actions({ name: 'Build' }) })[0])
-  expect(screen.queryByRole('menuitem', { name: m.instalment_remind() })).toBeNull()
   await user.click(await screen.findByRole('menuitem', { name: m.instalment_release() }))
   await waitFor(() => expect(api.sent('POST', `/projects/${projectPid}/instalments/${build}/release`)).toHaveLength(1))
+})
+
+test('a reminder is sent for an open instalment', async () => {
+  const api = serve({
+    [`GET /projects/${projectPid}`]: { body: project() },
+    [`POST /projects/${projectPid}/instalments/${build}/remind`]: { status: 429, body: { error: 'too_many_attempts' } },
+  })
+  const user = open(`/projects/${projectPid}`)
+  await user.click((await screen.findAllByRole('button', { name: m.row_actions({ name: 'Build' }) }))[0])
+  await user.click(await screen.findByRole('menuitem', { name: m.instalment_remind() }))
+  await waitFor(() => expect(api.sent('POST', `/projects/${projectPid}/instalments/${build}/remind`)).toHaveLength(1))
+})
+
+test('reminder settings are saved from the billing settings', async () => {
+  const api = serve({
+    'GET /billing': { body: { due: [], transfers: [], history: [], bankTransfer: emptyBank } },
+    'GET /billing/reminders': { body: { on: false, everyDays: 3, daysBefore: 3 } },
+    'PUT /billing/reminders': { body: { on: true, everyDays: 5, daysBefore: 3 } },
+  })
+  const user = open('/billing?tab=settings')
+  const card = within((await screen.findByText(m.reminders_title())).closest('section')!)
+  await user.click(card.getByRole('switch'))
+  const every = card.getByLabelText(m.reminders_every())
+  await user.clear(every)
+  await user.type(every, '5')
+  await user.click(card.getByRole('button', { name: m.save() }))
+  await waitFor(() => expect(api.sent('PUT', '/billing/reminders')).toHaveLength(1))
+  expect(api.sent('PUT', '/billing/reminders')[0]!.body).toEqual({ on: true, everyDays: 5, daysBefore: 3 })
 })
 
 test('a reversal and the payment it undoes point at each other', async () => {
@@ -203,7 +231,6 @@ test('billing hides bank transfer settings and reminders', async () => {
   expect(screen.queryByText(m.sample_data())).toBeNull()
 })
 
-const emptyBank = { on: false, instructions: '', holder: '', bankName: '', accountNumber: '', ifsc: '', upiId: '', swift: '' }
 const waitingTransfer = {
   pid: '4d1c2b3a-0000-4000-8000-0000000000t1',
   projectPid,

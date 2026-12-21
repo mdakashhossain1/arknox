@@ -11,6 +11,9 @@ pub struct Model {
     pub tax_rate_bp: i32,
     pub time_zone: String,
     pub updated_at: DateTimeWithTimeZone,
+    pub reminders_on: bool,
+    pub reminder_every_days: i32,
+    pub reminder_days_before: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

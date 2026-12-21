@@ -175,6 +175,7 @@ export type ProjectBook = {
 }
 
 export function projectsApi(context: Context): ProjectApi & ProjectBook {
+  const reminders = { on: false, everyDays: 3, daysBefore: 3 }
   const { reply, uuid, now, scenario, clients } = context
   const day = 86_400_000
   const stamp = (daysAgo: number) => new Date(now - daysAgo * day).toISOString()
@@ -658,6 +659,17 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         message.status = 'delivered'
         message.at = new Date().toISOString()
         log(project, 'message_resent')
+      }),
+
+    reminderSettings: () => reply(() => ({ ...reminders })),
+
+    saveReminderSettings: (settings) =>
+      reply(() => {
+        if (settings.everyDays < 1 || settings.everyDays > 60 || settings.daysBefore < 0 || settings.daysBefore > 30) {
+          throw new ApiError('invalid_request')
+        }
+        Object.assign(reminders, settings)
+        context.log({ action: 'settings_updated', target: 'reminders' })
       }),
   }
 }

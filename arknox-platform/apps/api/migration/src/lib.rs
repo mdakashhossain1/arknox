@@ -23,6 +23,7 @@ mod m20261221_000003_bank_for_clients;
 mod m20261221_000004_project_gateway_orders;
 mod m20261221_000005_user_phone_avatar;
 mod m20261221_000010_bank_transfers;
+mod m20261221_000020_payment_reminders;
 
 pub struct Migrator;
 
@@ -52,6 +53,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000004_project_gateway_orders::Migration),
             Box::new(m20261221_000005_user_phone_avatar::Migration),
             Box::new(m20261221_000010_bank_transfers::Migration),
+            Box::new(m20261221_000020_payment_reminders::Migration),
             // inject-above (do not remove this comment)
         ]
     }

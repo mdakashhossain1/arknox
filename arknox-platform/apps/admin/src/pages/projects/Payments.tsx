@@ -2,6 +2,7 @@ import {
   Add01Icon,
   Delete02Icon,
   Invoice01Icon,
+  Mail01Icon,
   Money01Icon,
   PencilEdit02Icon,
   PlayIcon,
@@ -58,6 +59,10 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
         <MenuItem onClick={() => setTask({ kind: 'record', line })}>
           <Icon icon={Money01Icon} />
           {m.payment_record()}
+        </MenuItem>
+        <MenuItem onClick={() => void run(() => api.remindInstalment(project.pid, line.pid), m.instalment_reminded())}>
+          <Icon icon={Mail01Icon} />
+          {m.instalment_remind()}
         </MenuItem>
         {line.held && (
           <MenuItem onClick={() => void run(() => api.releaseInstalment(project.pid, line.pid), m.instalment_released())}>

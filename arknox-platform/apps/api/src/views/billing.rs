@@ -24,7 +24,7 @@ use crate::{
     models::{
         _entities::{memberships, project_changes, project_notices, users},
         balance_entries, bank_transfers, billing_profiles, billing_settings, instalments,
-        organizations, payment_allocations, project_payments, projects,
+        organizations, payment_allocations, payment_reminders, project_payments, projects,
     },
     settings::Razorpay,
 };
@@ -507,16 +507,20 @@ pub async fn project<C: ConnectionTrait>(
     let records = Records::load(db, std::slice::from_ref(&project)).await?;
     let client = client_of(db, project.organization_id).await?;
     let today = billing_settings::Model::today(db).await?;
-    let messages = notices(db, vec![project.id])
-        .await?
+    let notices = notices(db, vec![project.id]).await?;
+    let delivery = Delivery::load(db, &notices).await?;
+    let messages = notices
         .into_iter()
-        .map(|notice| MessageResponse {
-            pid: notice.pid.to_string(),
-            at: timestamp(notice.created_at),
-            channel: "notification".to_owned(),
-            kind: notice.kind,
-            to: client.email.clone(),
-            status: "delivered".to_owned(),
+        .map(|notice| {
+            let (channel, status) = delivery.of(&notice);
+            MessageResponse {
+                pid: notice.pid.to_string(),
+                at: timestamp(notice.created_at),
+                channel: channel.to_owned(),
+                kind: notice.kind,
+                to: client.email.clone(),
+                status: status.to_owned(),
+            }
         })
         .collect();
     let applications = records
@@ -577,6 +581,87 @@ pub async fn project<C: ConnectionTrait>(
         applications,
         messages,
     })
+}
+
+/// What became of the mail of each notice, read from its mail jobs.
+struct Delivery {
+    /// Job statuses by the public id a job names: a notice, a reminder or a transfer.
+    statuses: HashMap<String, Vec<String>>,
+    reminders: HashMap<i64, Uuid>,
+    transfers: HashMap<i64, Uuid>,
+}
+
+#[derive(FromQueryResult)]
+struct MailJob {
+    named: Option<String>,
+    status: String,
+}
+
+impl Delivery {
+    async fn load<C: ConnectionTrait>(db: &C, notices: &[project_notices::Model]) -> Result<Self> {
+        let reminder_ids: Vec<i64> = notices.iter().filter_map(|n| n.reminder_id).collect();
+        let reminders: HashMap<i64, Uuid> = payment_reminders::Entity::find()
+            .filter(payment_reminders::Column::Id.is_in(reminder_ids))
+            .all(db)
+            .await?
+            .into_iter()
+            .map(|row| (row.id, row.pid))
+            .collect();
+        let transfer_ids: Vec<i64> = notices.iter().filter_map(|n| n.transfer_id).collect();
+        let transfers: HashMap<i64, Uuid> = bank_transfers::Entity::find()
+            .filter(bank_transfers::Column::Id.is_in(transfer_ids))
+            .all(db)
+            .await?
+            .into_iter()
+            .map(|row| (row.id, row.pid))
+            .collect();
+        let named: Vec<String> = notices
+            .iter()
+            .map(|notice| notice.pid.to_string())
+            .chain(reminders.values().map(ToString::to_string))
+            .chain(transfers.values().map(ToString::to_string))
+            .collect();
+        let jobs = MailJob::find_by_statement(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            "SELECT coalesce(args->>'notice', args->>'reminder', args->>'transfer') AS named, status              FROM jobs WHERE kind IN ('mail.project_notice', 'mail.payment_reminder', 'mail.bank_transfer')              AND coalesce(args->>'notice', args->>'reminder', args->>'transfer') = ANY($1)",
+            [Value::from(named)],
+        ))
+        .all(db)
+        .await?;
+        let mut statuses: HashMap<String, Vec<String>> = HashMap::new();
+        for job in jobs {
+            if let Some(named) = job.named {
+                statuses.entry(named).or_default().push(job.status);
+            }
+        }
+        Ok(Self {
+            statuses,
+            reminders,
+            transfers,
+        })
+    }
+
+    /// The channel and delivery state of a notice: by mail when a mail job was written,
+    /// `failed` when one failed, `sending` while one waits, else `delivered`; only the
+    /// panel notice (`not_sent`) when no mail was written.
+    fn of(&self, notice: &project_notices::Model) -> (&'static str, &'static str) {
+        let named = notice
+            .reminder_id
+            .and_then(|id| self.reminders.get(&id))
+            .or_else(|| notice.transfer_id.and_then(|id| self.transfers.get(&id)))
+            .map_or_else(|| notice.pid.to_string(), ToString::to_string);
+        let Some(statuses) = self.statuses.get(&named) else {
+            return ("notification", "not_sent");
+        };
+        let status = if statuses.iter().any(|status| status == "failed") {
+            "failed"
+        } else if statuses.iter().any(|status| status != "done") {
+            "sending"
+        } else {
+            "delivered"
+        };
+        ("email", status)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -1011,6 +1096,7 @@ pub async fn notifications<C: ConnectionTrait>(
                 "payment_reversed" => "paymentReversed",
                 "project_created" => "projectCreated",
                 "transfer_rejected" => "transferRejected",
+                "payment_due" => "paymentDue",
                 _ => return None,
             };
             Some(NotificationResponse {
@@ -1025,6 +1111,7 @@ pub async fn notifications<C: ConnectionTrait>(
                 to: notice.to_amount,
                 amount: notice.amount,
                 method: notice.method,
+                due_on: notice.due_on.map(|day| day.to_string()),
                 reason: transfer.and_then(|row| row.reason.clone()),
                 reference: transfer.map(|row| row.reference.clone()),
             })

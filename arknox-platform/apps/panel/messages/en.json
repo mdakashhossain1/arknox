@@ -547,5 +547,6 @@
   "pay_transfer_amount": "This amount is more than is left to pay. Reload the page and try again.",
   "pay_transfer_reference": "Enter the reference number of the transfer.",
   "notification_transfer_rejected": "Your bank transfer of {amount} for {project} (reference {reference}) was not accepted: {reason}",
-  "balance_transfer_rejected": "On {date} we could not accept your bank transfer of {amount} (reference {reference}): {reason}"
+  "balance_transfer_rejected": "On {date} we could not accept your bank transfer of {amount} (reference {reference}): {reason}",
+  "notification_payment_due_undated": "A reminder: {amount} for {project} is still to pay."
 }

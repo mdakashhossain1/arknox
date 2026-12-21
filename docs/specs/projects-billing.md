@@ -272,6 +272,92 @@ none is deleted.
 7. A project transfer that pays more than its project still owes when approved (paid meanwhile)
    leaves the rest in the balance.
 
+## Payment reminders (built 21 Dec 2026 without approval, owner reviews later)
+
+Old rules kept: a manual reminder lists all of one client's pending payments
+(`Admin_model.php:262-295`), and a cron sends reminders on a configurable number of days
+(`Cron.php:204-301`). Not carried over: reminders listed future bills and amounts without tax
+(`billing-legacy-audit.md`).
+
+### Flow and screens
+
+```
+Projects / Shop website > Payments
+Due 5 Jan  Development  20,000   [ ... ]  ->  Record payment
+                                              Send reminder     <- new
+                                              Release / Edit / Split / Remove
+Send reminder -> toast "Reminder sent to the client" (or the refusal).
+
+Projects / Shop website > Messages
+Sent         Channel   About              To            Status       
+21 Dec 10:02 Email     Payment reminder   a@b.com       Delivered    [ Resend ]
+20 Dec 09:00 Email     Payment received   a@b.com       Failed       [ Resend ]
+
+Billing > Settings
+┌ Payment reminders ─────────────────────────────────────────────┐
+│ Send reminders automatically                              [ ]  │
+│   Bills a waiting bank transfer or the balance will pay are    │
+│   left out.                                                    │
+│ Remind every (days) [ 3 ]     Days before the due date [ 3 ]   │
+│                                                     [ Save ]   │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### Rules as built
+
+- **One mail lists all the client's bills still to pay**: instalments of projects that are not on
+  hold, overdue or due within "days before" (setting, default 3), with tax worked out as a
+  payment would, oldest due first, across projects and currencies. Bills with no due day are left
+  out, and so are bills a waiting bank transfer would pay. A reminder sent by hand always lists
+  the bill it was sent for, even if it is due later, undated or on hold.
+- The list is worked out when the mail is written, so a bill paid in between is left out, and
+  nothing is sent when nothing is left. Each mail is in the recipient's language with dates and
+  amounts as in that language (template `payment_reminder`, en, hi, ar).
+- Recipients: the client's owners and admins with a checked address (as for project mail).
+  None: `no_recipient` (409) for a reminder by hand; the daily run skips the client.
+- **By hand** (Billing: Owner, Finance): `POST /api/v1/admin/projects/{pid}/instalments/{ipid}/remind`.
+  At most one reminder by hand per client in 12 hours, whoever sends it (`too_many_attempts`,
+  429). `already_paid` for a paid bill; `transfer_pending` when a waiting transfer would pay it.
+  Writes a `payment_due` notice on that project (the client's bell: "X for P is due on D"; the
+  admin Messages tab), audit `reminder_sent` (target `<project>; <bill>; N bill(s)`).
+- **Automatic**: the daily schedule starts job `billing.reminders` after auto-pay. While on, each
+  client with something to list gets one reminder unless it had one (by hand or automatic) in the
+  last N days ("every N days", 1 to 60, default 3; two hours of slack so a daily run a little
+  earlier still counts as a day). It also leaves out bills auto-pay will pay from the balance on
+  their due day: bills due today or later, not held, in a project not on hold, while the balance
+  in the bill's own currency covers them oldest first and project auto-pay is on. Overdue bills
+  stay listed (the balance was short, or they are held). One `payment_due` notice per project,
+  on its oldest listed bill; audit `reminder_sent` with no staff name (`automatic; N bill(s)`).
+- Settings `GET|PUT /api/v1/admin/billing/reminders` `{on, everyDays, daysBefore}`, Billing
+  permission (Owner and Finance), audited as `settings_updated` (`reminders on, every 3 days, 3
+  days before`). Columns on `billing_settings`; table `payment_reminders` (append only), notice
+  columns `due_on` and `reminder_id` (migration `m20261221_000020_payment_reminders`).
+- One job per reminder and person (`mail.payment_reminder`, key `payment-reminder:<reminder
+  pid>:<user pid>`), carrying only public ids.
+
+### Resending project mail (rule 9)
+
+- The admin Messages tab now shows, for each notice, whether mail was written for it and what
+  became of it, read from its mail jobs: Delivered (all sent), Failed (one failed after its last
+  attempt), Sending (waiting), or Panel only (no mail written, for example nobody had a checked
+  address). SMS is still not built.
+- `POST /api/v1/admin/projects/{pid}/messages/{notice pid}/resend` (Billing) sends the mail of
+  that notice again to the client's owners and admins as they are now: project mail is written
+  again from the records, a reminder lists what is still due now, a rejected transfer repeats its
+  reason. Once per message in 10 minutes (`too_many_attempts`); `no_recipient` when nobody can
+  be mailed. Audit `message_resent` (target `<project>; <kind>; <notice pid>`).
+
+### Decisions the owner can change
+
+1. Automatic reminders start **off**; every 3 days; bills due within 3 days and all overdue ones.
+2. One reminder by hand per client in 12 hours; one resend per message in 10 minutes.
+3. A reminder by hand lists all the client's due bills, not only the chosen one (the old rule).
+4. Bills the balance will pay on their due day are left out of automatic reminders, not of
+   reminders sent by hand.
+5. Bills with no due day are not reminded automatically.
+6. Only the balance in the bill's own currency counts when leaving bills out (a converted
+   balance may still pay a US dollar bill; the client then gets a reminder anyway).
+
 ## To confirm before invoices are built
 
 - A chartered accountant should confirm GST on services to customers outside India, which is
@@ -319,5 +405,4 @@ Lead's defaults, no new screen; the user can change any of them.
   person removed or demoted in between gets nothing. A repeated run sends nothing more; a
   missed hand-over is sent by the sweep.
 
-Still open: the admin Messages tab lists the notices, not each mail's delivery result, and
-cannot resend a mail yet (rule 9 above).
+Rule 9 was built later on 21 Dec 2026: see "Resending project mail" under "Payment reminders".
