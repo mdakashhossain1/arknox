@@ -79,22 +79,24 @@ async fn auto_pay(
     Path(pid): Path<String>,
     Body(switches): Body<AutoPay>,
 ) -> Result<Response> {
-    let organization = organization(&ctx, &pid, &user).await?;
-    let txn = ctx.db.begin().await?;
-    billing::set_auto_pay(
-        &txn,
-        organization.id,
-        user.id,
-        ip.as_deref(),
-        switches.hosting,
-        switches.projects,
-    )
-    .await?;
-    txn.commit().await?;
-    billing::notices::send_waiting(&ctx).await;
-    let razorpay = Settings::load(&ctx.config)?;
-    let razorpay = razorpay.razorpay(&ctx.environment);
-    format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
+    crate::billing::notices::sending(&ctx, async {
+        let organization = organization(&ctx, &pid, &user).await?;
+        let txn = ctx.db.begin().await?;
+        billing::set_auto_pay(
+            &txn,
+            organization.id,
+            user.id,
+            ip.as_deref(),
+            switches.hosting,
+            switches.projects,
+        )
+        .await?;
+        txn.commit().await?;
+        let razorpay = Settings::load(&ctx.config)?;
+        let razorpay = razorpay.razorpay(&ctx.environment);
+        format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
+    })
+    .await
 }
 
 #[debug_handler]

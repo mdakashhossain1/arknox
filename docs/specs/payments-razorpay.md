@@ -230,6 +230,13 @@ is due, and only with project auto-pay on), so a project has orders of its own.
 - What no instalment needed stays in the balance; auto-pay then runs as after any deposit.
 - A project that no longer matches the order (another organization or currency) is skipped and
   all the money stays in the balance, rather than refusing a payment Razorpay has taken.
+- Paying the project runs in a savepoint of the credit's transaction. If it fails, only the
+  savepoint is rolled back: the deposit stands, the whole amount stays in the balance, and one
+  `gateway_project_unpaid` audit row (new, actor: the system) records the amount and currency,
+  with a target naming the Razorpay payment, the order's `pid` and the project's `pid` (no
+  names). A Razorpay retry finds the order paid and changes nothing. Staff then pay the
+  instalments from the balance or wait for auto-pay.
+- Notice mail goes out after commit for the jobs this webhook wrote only (`jobs.md`).
 - Staff can reverse the payment as any other: the money goes back to the balance and the
   instalments are owed again and held.
 

@@ -1095,3 +1095,91 @@ async fn a_project_order_is_checked_before_razorpay_is_called() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn a_project_payment_that_fails_keeps_the_deposit_in_the_balance() {
+    let (url, _) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 3_000_000).await;
+        let design = instalment(&server, &mut staff, &pid, "Design", 1_000_000, None).await;
+        let amount = with_tax(&ctx, 1_000_000).await;
+        let order = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            amount,
+            Some(&design),
+        )
+        .await);
+        // Another request's notice job, not sent yet: this delivery leaves it to the sweep.
+        let elsewhere = arknox_api::jobs::enqueue(
+            &ctx.db,
+            arknox_api::jobs::NewJob::project_notice(Uuid::new_v4(), Uuid::new_v4()),
+        )
+        .await
+        .unwrap();
+        // Paying the project fails for this one payment only.
+        ctx.db
+            .execute_unprepared(
+                "CREATE FUNCTION refuse_broken_payment() RETURNS trigger LANGUAGE plpgsql AS \
+                 $$ BEGIN RAISE EXCEPTION 'refused for the test'; END $$; \
+                 CREATE TRIGGER refuse_broken_payment BEFORE INSERT ON project_payments \
+                 FOR EACH ROW WHEN (NEW.reference = 'pay_Broken') \
+                 EXECUTE FUNCTION refuse_broken_payment();",
+            )
+            .await
+            .unwrap();
+        let status = capture(&server, "pay_Broken", &order).await;
+        ctx.db
+            .execute_unprepared(
+                "DROP TRIGGER refuse_broken_payment ON project_payments; \
+                 DROP FUNCTION refuse_broken_payment();",
+            )
+            .await
+            .unwrap();
+        assert_eq!(status, 200);
+
+        // The deposit stands; the project is not paid and staff are told.
+        assert_eq!(balance(&ctx, &organization, "INR").await, amount);
+        assert_eq!(count(&ctx, "project_payments").await, 0);
+        assert_eq!(audits(&ctx, "balance_deposited").await, 1);
+        assert_eq!(audits(&ctx, "payment_recorded").await, 0);
+        assert_eq!(audits(&ctx, "gateway_project_unpaid").await, 1);
+        let target = ctx
+            .db
+            .query_one_raw(sea_orm::Statement::from_string(
+                ctx.db.get_database_backend(),
+                "SELECT target FROM audit_logs WHERE action = 'gateway_project_unpaid'",
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get_by_index::<String>(0)
+            .unwrap();
+        assert!(target.contains(order["pid"].as_str().unwrap()), "{target}");
+        assert!(target.contains(&pid), "{target}");
+        assert!(!target.contains("Site"), "{target}");
+        let detail = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&detail, &design), 0);
+
+        assert_eq!(
+            number(
+                &ctx,
+                &format!("SELECT count(*) FROM jobs WHERE pid = '{elsewhere}' AND sent_at IS NULL"),
+            )
+            .await,
+            1
+        );
+
+        // Razorpay's retry changes nothing more.
+        assert_eq!(capture(&server, "pay_Broken", &order).await, 200);
+        assert_eq!(balance(&ctx, &organization, "INR").await, amount);
+        assert_eq!(audits(&ctx, "gateway_project_unpaid").await, 1);
+    })
+    .await;
+}

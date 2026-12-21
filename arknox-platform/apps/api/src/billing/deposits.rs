@@ -5,7 +5,7 @@
 
 use chrono::Utc;
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, DatabaseTransaction};
+use sea_orm::{ActiveValue::Set, DatabaseTransaction, TransactionTrait};
 use uuid::Uuid;
 
 use super::{
@@ -130,7 +130,9 @@ pub enum Credit {
 ///
 /// An order opened for a project pays that project from the deposit in the same
 /// transaction: its chosen instalment first, then the oldest unpaid ones, due or not. What
-/// is left stays in the balance.
+/// is left stays in the balance. That part runs in a savepoint: when it fails the deposit
+/// still stands, the whole amount stays in the balance and a `gateway_project_unpaid`
+/// row tells staff.
 ///
 /// A payment that cannot be credited (`Mismatch`, `SecondPayment`) is written to the
 /// audit log once, as `gateway_payment_uncredited`, so staff can refund or credit it.
@@ -193,27 +195,64 @@ pub async fn credit(
     with_balances(&mut event, &entry);
     audit_logs::Model::record_staff(txn, event).await?;
     if let Some(project_id) = order.project_id {
-        let project = projects::Entity::find_by_id(project_id)
-            .one(txn)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-        // Checked when the order was opened; a project that no longer matches keeps the
-        // money in the balance rather than refusing the credit.
-        if project.organization_id == order.organization_id && project.currency == order.currency {
-            payments::from_gateway(
-                txn,
-                &project,
-                order.instalment_id,
-                FromGateway {
-                    gateway,
-                    payment: &payment.payment,
-                    amount: order.amount,
-                },
-            )
-            .await?;
-        }
+        pay_project(txn, gateway, &order, project_id, &payment.payment).await?;
     }
     Ok(Credit::Credited)
+}
+
+/// Pays the order's project from the deposit just credited, in a savepoint of `txn`.
+///
+/// A failure rolls back only the savepoint; the deposit is kept and the failure is audited.
+async fn pay_project(
+    txn: &DatabaseTransaction,
+    gateway: &str,
+    order: &gateway_orders::Model,
+    project_id: i64,
+    payment: &str,
+) -> Result<()> {
+    let project = projects::Entity::find_by_id(project_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    // Checked when the order was opened; a project that no longer matches keeps the
+    // money in the balance rather than refusing the credit.
+    if project.organization_id != order.organization_id || project.currency != order.currency {
+        return Ok(());
+    }
+    let savepoint = txn.begin().await?;
+    let paid = payments::from_gateway(
+        &savepoint,
+        &project,
+        order.instalment_id,
+        FromGateway {
+            gateway,
+            payment,
+            amount: order.amount,
+        },
+    )
+    .await;
+    match paid {
+        Ok(_) => savepoint.commit().await?,
+        Err(err) => {
+            savepoint.rollback().await?;
+            tracing::error!(
+                order = %order.pid,
+                project = %project.pid,
+                error = %err,
+                "a gateway deposit could not pay its project; the money stays in the balance"
+            );
+            let mut event =
+                Actor::default().event("gateway_project_unpaid", Some(order.organization_id));
+            event.amount = Some(order.amount);
+            event.currency = Some(order.currency.clone());
+            event.target = Some(format!(
+                "{gateway} {payment} for order {} and project {}; kept in the balance",
+                order.pid, project.pid
+            ));
+            audit_logs::Model::record_staff(txn, event).await?;
+        }
+    }
+    Ok(())
 }
 
 /// What a client may still pay on a project, tax included.
