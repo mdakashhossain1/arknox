@@ -305,3 +305,37 @@ never the numbers. Remove asks once, then the same code.
 - `PATCH /api/v1/admin/settings/bank-transfer/clients` with `{show, code}`; the company view's
   `bank` adds `clients`. Messages `company_show_to_clients` and `company_show_to_clients_hint` in
   en, hi and ar. The client side is in `projects-billing.md`, "Bank details for the client".
+
+## Home: money cards (approved 2026-12-21, built)
+
+```
+| [Stats: users · clients · keys · this week]                    |
+| [Sign-ups chart]                    | [Needs attention]       |
+| ┌ Payments received ─ [INR][USD] [6M|12M] ┐ ┌ To collect ─────┐ |
+| │ This month ₹4,20,000 · last ₹3,10,000   │ │ INR ₹80,000 due │ |
+| │ ▂▃▅▂▇▆▃▅▆▇▅█  (one bar per month)       │ │     ₹20,000 late│ |
+| │                  Billing history ›      │ │ USD $1,200 due  │ |
+| └─────────────────────────────────────────┘ │  View due ›     │ |
+|                                             └─────────────────┘ |
+| [Recent staff actions]                                          |
+```
+
+- **Who:** Owner and Finance (the `billing` permission). Support never sees money, so the
+  cards read their own endpoint, `GET /api/v1/admin/overview/revenue?months=6|12` (default 6),
+  not `/admin/overview`, which Support can read. Support gets not found there.
+- **Revenue:** project payments of every method (balance and Razorpay included), before tax,
+  less reversals (their negative rows count in the reversal's month), grouped by the project's
+  currency and the payment day's month, in UTC. Money put on a balance is not revenue until it
+  pays a bill. Months without payments are 0.
+- **One series per currency:** amounts are never added across currencies; the currency tabs
+  pick one. Tabs list the currencies with a payment in the last 12 months, the one with most
+  money moved first, so they stay the same at 6M and 12M. The admin loads 12 months once and
+  shows the last 6 for 6M.
+- **To collect:** the Billing > Due list summed per currency: dated instalments of running
+  projects with money left, before tax; "late" is the part whose due day has passed in the
+  billing time zone. Undated instalments and projects on hold or completed are left out.
+- **States:** each card has its own skeleton and Retry; "No payments yet" and "Nothing to
+  collect" when empty. Bars mirror right to left; money uses `Intl.NumberFormat` with the
+  currency. Links: Billing history (`/billing?tab=history`) and View due (`/billing?tab=due`).
+  The cards stack on mobile.
+- **Icons:** Hugeicons Money03 and Invoice01.

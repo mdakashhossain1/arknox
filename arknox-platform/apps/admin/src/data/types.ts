@@ -161,6 +161,12 @@ export type Overview = {
   recent: AuditEvent[]
 }
 
+/** Money in integer minor units. One series per currency: never added across currencies. */
+export type Revenue = {
+  currencies: { currency: string; months: { month: string; net: number }[]; thisMonth: number; lastMonth: number }[]
+  due: { currency: string; due: number; overdue: number }[]
+}
+
 export type AuditQuery = {
   actor?: string
   action?: AuditAction
@@ -489,6 +495,8 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   signOut(): Promise<void>
 
   overview(): Promise<Overview>
+  /** Owner and Finance only; `months` is 6 or 12. */
+  revenue(months: 6 | 12): Promise<Revenue>
   organizations(query: OrganizationQuery): Promise<Page<OrganizationSummary>>
   organization(pid: string): Promise<OrganizationDetail>
   organizationActivity(pid: string, scope: 'organization' | 'sign_ins'): Promise<AuditEvent[]>
@@ -530,6 +538,7 @@ export type StaffApi = Pick<
   | 'checkOwnCode'
   | 'replaceBackupCodes'
   | 'overview'
+  | 'revenue'
   | 'staff'
   | 'inviteStaff'
   | 'changeStaff'

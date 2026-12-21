@@ -24,8 +24,10 @@ import { api, type AuditEvent, type Overview } from '../data'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
+import { can } from '../permissions'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
+import { MoneyCards } from './MoneyCards'
 import { SignUpsChart } from './SignUpsChart'
 
 export function Home() {
@@ -49,6 +51,7 @@ export function Home() {
             <SignUpsChart data={data.signUps} className="min-w-0 max-xl:order-2 xl:col-span-2" />
             <Attention attention={data.attention} />
           </div>
+          {can(staff.role, 'billing') && <MoneyCards />}
           <Recent events={data.recent} />
         </>
       )}

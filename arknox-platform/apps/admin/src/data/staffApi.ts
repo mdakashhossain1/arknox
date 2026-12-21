@@ -1,4 +1,4 @@
-import { ApiError, errorCodes, type AuditPage, type Account, type Overview, type Session, type Staff, type StaffApi } from './types'
+import { ApiError, errorCodes, type AuditPage, type Account, type Overview, type Revenue, type Session, type Staff, type StaffApi } from './types'
 
 let sessionLost = () => {}
 
@@ -63,6 +63,7 @@ export const staffApi: StaffApi = {
   replaceBackupCodes: (code) => post('/account/backup-codes', { code }),
 
   overview: () => get<Overview>('/overview'),
+  revenue: (months) => get<Revenue>(`/overview/revenue?months=${months}`),
 
   staff: () => get<Staff[]>('/staff'),
   inviteStaff: (email, role, code) => done(post('/staff/invites', { email, role, code })),
