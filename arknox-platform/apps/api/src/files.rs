@@ -259,14 +259,21 @@ fn plain_name(name: &str) -> String {
     }
 }
 
-/// A JPEG without the segments that carry metadata: every `APPn` segment (EXIF and XMP live
-/// in APP1) except the JFIF header (APP0), an ICC colour profile (APP2) and Adobe's colour
-/// transform flag (APP14), and comments. Everything from the start of scan on is kept as it
-/// is. `None` when the markers cannot be walked.
+/// A JPEG without the segments that carry metadata, and nothing after its end.
+///
+/// Before the first scan, every `APPn` segment (EXIF and XMP live in APP1) is dropped
+/// except the JFIF header (APP0), an ICC colour profile (APP2) and Adobe's colour
+/// transform flag (APP14); comments go too. Each scan's coded data is walked byte by byte
+/// (stuffed `FF00`, restart markers and fill bytes) to the next marker; between scans only
+/// the segments that decode the image stay (tables, restart interval, the next scan),
+/// never an `APPn` or comment. The image ends at the first end marker, so whatever follows
+/// it (a second image, an MPF preview) is dropped. `None` when the markers cannot be walked
+/// or there is no end marker.
 fn strip_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut kept = Vec::with_capacity(bytes.len());
     kept.extend_from_slice(bytes.get(..2)?);
     let mut at = 2;
+    let mut scanned = false;
     loop {
         if *bytes.get(at)? != 0xFF {
             return None;
@@ -275,14 +282,16 @@ fn strip_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
         match marker {
             // Fill bytes before a marker.
             0xFF => at += 1,
-            0x01 | 0xD0..=0xD7 => {
-                kept.extend_from_slice(&bytes[at..at + 2]);
-                at += 2;
-            }
-            0xD9 | 0xDA => {
-                kept.extend_from_slice(&bytes[at..]);
+            0xD9 => {
+                kept.extend_from_slice(&[0xFF, 0xD9]);
                 return Some(kept);
             }
+            0x01 | 0xD0..=0xD7 => {
+                kept.extend_from_slice(&[0xFF, marker]);
+                at += 2;
+            }
+            // Nothing but data may hold a second start of image.
+            0x00 | 0xD8 => return None,
             _ => {
                 let length = usize::try_from(be_u16(bytes, at + 2)?).ok()?;
                 if length < 2 {
@@ -291,6 +300,7 @@ fn strip_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
                 let segment = bytes.get(at..at + 2 + length)?;
                 let body = &segment[4..];
                 let keep = match marker {
+                    0xE0..=0xEF | 0xFE if scanned => false,
                     0xE0 => body.starts_with(b"JFIF\0") || body.starts_with(b"JFXX\0"),
                     0xE2 => body.starts_with(b"ICC_PROFILE\0"),
                     0xEE => body.starts_with(b"Adobe"),
@@ -301,15 +311,46 @@ fn strip_jpeg(bytes: &[u8]) -> Option<Vec<u8>> {
                     kept.extend_from_slice(segment);
                 }
                 at += 2 + length;
+                if marker == 0xDA {
+                    scanned = true;
+                    at = copy_scan(bytes, at, &mut kept)?;
+                }
             }
         }
     }
 }
 
-/// A PNG without its text, EXIF and time chunks. `None` when the chunks cannot be walked
-/// or there is no end chunk.
+/// Copies one scan's entropy-coded data starting at `at`, and answers where the marker
+/// that ends it starts. Stuffed bytes (`FF00`) and restart markers are data; fill bytes
+/// before a marker are dropped.
+fn copy_scan(bytes: &[u8], mut at: usize, kept: &mut Vec<u8>) -> Option<usize> {
+    loop {
+        let byte = *bytes.get(at)?;
+        if byte != 0xFF {
+            kept.push(byte);
+            at += 1;
+            continue;
+        }
+        match *bytes.get(at + 1)? {
+            next @ (0x00 | 0xD0..=0xD7) => {
+                kept.extend_from_slice(&[0xFF, next]);
+                at += 2;
+            }
+            0xFF => at += 1,
+            _ => return Some(at),
+        }
+    }
+}
+
+/// A PNG with only the chunks that draw the image: header, palette, data, end,
+/// transparency and the colour chunks (`gAMA`, `cHRM`, `sRGB`, `iCCP`, `sBIT`, `bKGD`) and
+/// pixel size (`pHYs`). Everything else (text, EXIF, time, any private chunk) is dropped.
+/// `None` when the chunks cannot be walked or there is no end chunk.
 fn strip_png(bytes: &[u8]) -> Option<Vec<u8>> {
-    const DROPPED: [&[u8; 4]; 5] = [b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"];
+    const KEPT: [&[u8; 4]; 12] = [
+        b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"pHYs",
+        b"sBIT", b"bKGD",
+    ];
     let mut kept = Vec::with_capacity(bytes.len());
     kept.extend_from_slice(bytes.get(..8)?);
     let mut at = 8;
@@ -322,7 +363,7 @@ fn strip_png(bytes: &[u8]) -> Option<Vec<u8>> {
         // Length, type, data and checksum.
         let chunk = bytes.get(at..at.checked_add(12)?.checked_add(length)?)?;
         let kind = &chunk[4..8];
-        if !DROPPED.iter().any(|dropped| kind == dropped.as_slice()) {
+        if KEPT.iter().any(|known| kind == known.as_slice()) {
             kept.extend_from_slice(chunk);
         }
         at += chunk.len();
@@ -617,6 +658,75 @@ mod tests {
         assert!(!contains(&kept, b"eXIf"));
         assert!(!contains(&kept, b"tIME"));
         assert!(contains(&kept, b"IDAT"));
+        assert_eq!(png_size(&kept), Some((16, 16)));
+    }
+
+    #[test]
+    fn a_jpeg_keeps_its_scans_and_nothing_after_its_end() {
+        let mut photo = vec![0xFF, 0xD8];
+        photo.extend(segment(0xE0, b"JFIF\0\x01\x01"));
+        photo.extend(segment(0xDB, &[0; 65]));
+        photo.extend(segment(0xC2, &[8, 0, 20, 0, 30, 1, 1, 0x11, 0]));
+        photo.extend(segment(0xC4, &[0; 17]));
+        photo.extend(segment(0xDD, &[0, 4]));
+        // First scan: a stuffed byte, a restart marker and fill bytes before the next marker.
+        let first_scan = [0xFF, 0xDA, 0, 2, 0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD0, 0x56];
+        photo.extend(first_scan);
+        photo.extend([0xFF, 0xFF]);
+        // Between scans: metadata is dropped, a table stays.
+        photo.extend(segment(0xE1, b"Exif\0\0GPS between scans"));
+        photo.extend(segment(0xFE, b"comment between scans"));
+        photo.extend(segment(0xC4, &[1; 17]));
+        photo.extend([0xFF, 0xDA, 0, 2, 0x78, 0xFF, 0xD9]);
+        // A second image after the end, as MPF and some phones add.
+        photo.extend([0xFF, 0xD8]);
+        photo.extend(segment(0xE1, b"Exif\0\0hidden preview"));
+        photo.extend([0xFF, 0xD9, b'x', b'y']);
+
+        let kept = strip_jpeg(&photo).unwrap();
+        assert!(!contains(&kept, b"Exif"));
+        assert!(!contains(&kept, b"comment between scans"));
+        assert!(!contains(&kept, b"hidden preview"));
+        assert!(contains(&kept, &first_scan));
+        assert!(
+            contains(&kept, &[0x56, 0xFF, 0xC4]),
+            "fill bytes are dropped"
+        );
+        assert!(contains(&kept, &segment(0xC4, &[1; 17])));
+        assert!(contains(&kept, &segment(0xDD, &[0, 4])));
+        assert!(kept.ends_with(&[0xFF, 0xDA, 0, 2, 0x78, 0xFF, 0xD9]));
+        assert_eq!(jpeg_size(&kept), Some((30, 20)));
+
+        // No end marker, or a marker where data should be, is not a JPEG we take.
+        let mut truncated = vec![0xFF, 0xD8];
+        truncated.extend([0xFF, 0xDA, 0, 2, 0x12, 0x34]);
+        assert_eq!(strip_jpeg(&truncated), None);
+    }
+
+    #[test]
+    fn a_png_keeps_only_the_chunks_that_draw_it() {
+        let mut image = png(16, 16)[..8].to_vec();
+        image.extend(chunk(*b"IHDR", &[0, 0, 0, 16, 0, 0, 0, 16, 8, 3, 0, 0, 0]));
+        image.extend(chunk(*b"gAMA", &[0, 0, 0xB1, 0x8F]));
+        image.extend(chunk(*b"pHYs", &[0, 0, 0x0B, 0x13, 0, 0, 0x0B, 0x13, 1]));
+        image.extend(chunk(*b"PLTE", &[0, 0, 0]));
+        image.extend(chunk(*b"tRNS", &[0]));
+        image.extend(chunk(*b"zTXt", b"Comment\0\0secret"));
+        image.extend(chunk(*b"prVt", b"camera serial"));
+        image.extend(chunk(*b"IDAT", b"pixels"));
+        image.extend(chunk(*b"IEND", b""));
+        image.extend(b"trailing");
+        let kept = strip_png(&image).unwrap();
+        for known in [
+            b"IHDR", b"gAMA", b"pHYs", b"PLTE", b"tRNS", b"IDAT", b"IEND",
+        ] {
+            assert!(contains(&kept, known));
+        }
+        assert!(!contains(&kept, b"zTXt"));
+        assert!(!contains(&kept, b"secret"));
+        assert!(!contains(&kept, b"prVt"));
+        assert!(!contains(&kept, b"camera serial"));
+        assert!(!contains(&kept, b"trailing"));
         assert_eq!(png_size(&kept), Some((16, 16)));
     }
 

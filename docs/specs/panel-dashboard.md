@@ -189,8 +189,12 @@ Decisions:
 - PNG or JPEG, up to 2 MB and 1,024 pixels a side. The panel turns the photo the way the camera
   held it, scales it down and encodes it again before sending; the server still strips JPEG
   APP1 (EXIF, XMP) and other metadata segments, keeping only JFIF, an ICC profile and Adobe's
-  colour flag, and PNG `tEXt`, `zTXt`, `iTXt`, `eXIf` and `tIME` chunks. The file name the
-  person had is not sent.
+  colour flag before the first scan. It walks each scan's coded data, keeps only the tables,
+  restart interval and scans between scans (no `APPn` or comment), and drops everything after
+  the first end marker (MPF previews, a second image); a JPEG with no end marker is refused.
+  A PNG keeps only `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`, `gAMA`, `cHRM`, `sRGB`, `iCCP`,
+  `pHYs`, `sBIT` and `bKGD`; every other chunk and anything after `IEND` is dropped. The file
+  name the person had is not sent.
 - The phone belongs to the person, not the organization (`client_profiles.phone` stays the
   organization's contact). It is optional, any country, stored in E.164 with the country the
   person picked, never verified (no SMS provider, so no code) and shown as "Not verified".
