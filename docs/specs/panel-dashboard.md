@@ -157,10 +157,60 @@ choice until a second product ships.
 
 ### Account (`/account`)
 
-- Profile: name (2 to 100 characters, no `<` or `>`). Email is shown, not editable.
+- Profile: photo, name (2 to 100 characters, no `<` or `>`), email (shown, not editable) and
+  phone. See "Account profile: photo and phone" below.
 - Password: current and new (10 to 128). A wrong current password is shown on that field;
   too many attempts says to try later. Success signs out other devices, and says so.
 - Sign out this device, or everywhere (asks first).
+
+### Account profile: photo and phone
+
+Approved 2026-12-21.
+
+```
+┌ Profile ─────────────────────────────────────────┐
+│ ( AS )  [ Upload photo ]  [ Remove ]              │
+│         PNG or JPG, up to 2 MB. Only you see it.  │
+│ Name      [ Asha Sharma                 ]         │
+│ Email     asha@studio.com  (cannot be changed)    │
+│ Phone     [ IN +91 ▾ ][ 98765 43210     ]         │
+│           Not verified. Used only to reach you.   │
+│ [ Save ]                                          │
+└───────────────────────────────────────────────────┘
+```
+
+Decisions:
+
+- The photo saves as soon as a file is chosen, apart from Save. Remove shows only when there
+  is a photo and takes effect at once. The account menu shows the photo in place of the
+  initial.
+- Only the person sees their photo; staff do not, for now. It is read through the session
+  (`GET /api/v1/auth/current/avatar`) into an object URL, so it has no address of its own.
+- PNG or JPEG, up to 2 MB and 1,024 pixels a side. The panel turns the photo the way the camera
+  held it, scales it down and encodes it again before sending; the server still strips JPEG
+  APP1 (EXIF, XMP) and other metadata segments, keeping only JFIF, an ICC profile and Adobe's
+  colour flag, and PNG `tEXt`, `zTXt`, `iTXt`, `eXIf` and `tIME` chunks. The file name the
+  person had is not sent.
+- The phone belongs to the person, not the organization (`client_profiles.phone` stays the
+  organization's contact). It is optional, any country, stored in E.164 with the country the
+  person picked, never verified (no SMS provider, so no code) and shown as "Not verified".
+  An empty number clears it.
+- The country list comes from a calling-code table kept in the panel
+  (`src/data/callingCodes.ts`) and the API (`src/phone.rs`); names come from
+  `Intl.DisplayNames` in the panel's language. The default is the region of the browser's
+  language, else none. A leading trunk 0 is dropped, except where national numbers keep it
+  (Italy, San Marino, Vatican, Côte d'Ivoire, Congo, Gabon). The number field is left to right
+  inside right-to-left pages.
+- The server refuses a number that is not `+` and 8 to 15 digits under the country's calling
+  code (`phone_invalid`) or has no known country (`phone_country`). Profile writes are rate
+  limited with their own counters (`too_many_attempts`).
+- No birth date.
+
+API: `PATCH /api/v1/auth/current {name, phone?, phone_country?}` (phone left out stays as it
+is); `PUT /api/v1/auth/current/avatar` (multipart `file`), `DELETE` and `GET` on the same
+path, signed-in person only, the photo sent inline with `nosniff`, `private, no-store` and a
+sandbox CSP. `GET /api/v1/auth/current` gains `phone`, `phone_country` and `has_avatar`; no
+row number or storage key is returned.
 
 ## Screens to build now, in order
 
@@ -196,7 +246,7 @@ Account  /account                            (from the account menu)
 ## Not possible yet (no API)
 
 Members and invitations, activity history, leaving or deleting an organization, changing
-email, a list of signed-in devices. No screen or placeholder is made for these.
+email, a list of signed-in devices, phone verification. No screen or placeholder is made for these.
 
 ## Suggestions to accept or refuse
 
