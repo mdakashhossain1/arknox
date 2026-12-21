@@ -880,12 +880,23 @@ async fn a_project_payment_pays_the_chosen_instalment_first_and_keeps_the_rest()
         )
         .await
         .refused(409, "already_paid");
-        let undated = instalment(&server, &mut staff, &pid, "Undated", 100_000, None).await;
+        // What is not scheduled yet still counts: it is paid ahead into the balance.
+        ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await);
+        let undated = instalment(&server, &mut staff, &pid, "Undated", 6_000_000, None).await;
         ok(record(
             &server,
             &mut staff,
             &pid,
-            cash(&ctx, &undated, 100_000).await,
+            cash(&ctx, &undated, 6_000_000).await,
         )
         .await);
         pay_project(
@@ -910,9 +921,10 @@ async fn a_project_order_is_checked_before_razorpay_is_called() {
     with_razorpay(&url, |server, ctx| async move {
         let mut staff = owner(&server, &ctx).await;
         let (mut client, organization) = customer(&server, "client@example.org").await;
-        let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 3_000_000).await;
         let design = instalment(&server, &mut staff, &pid, "Design", 2_000_000, None).await;
-        let payable = with_tax(&ctx, 2_000_000).await;
+        // The instalment and the 10,000.00 not scheduled yet.
+        let payable = with_tax(&ctx, 3_000_000).await;
         let send = |amount: i64, currency: &str, instalment: Option<&str>| {
             let mut client = client.clone();
             let server = &server;

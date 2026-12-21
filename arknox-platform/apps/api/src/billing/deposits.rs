@@ -15,8 +15,10 @@ use super::{
 };
 use crate::{
     models::{
-        audit_logs, billing_profiles, gateway_orders, instalments, payment_allocations, projects,
+        audit_logs, billing_profiles, gateway_orders, instalments, payment_allocations,
+        project_totals, projects,
     },
+    money::gross,
     razorpay::{Captured, Reversal},
 };
 
@@ -214,22 +216,35 @@ pub async fn credit(
     Ok(Credit::Credited)
 }
 
-/// What a client may still pay on a project, tax included: the open part of every live
-/// instalment, due or not. The part not scheduled yet is not counted.
+/// What a client may still pay on a project, tax included.
+///
+/// That is the open part of every live instalment, due or not, and the part not scheduled
+/// yet, which stays in the balance as an advance. Never below the tax on the open total
+/// worked out at once, as the panel does, so a rounding cent does not refuse a payment of
+/// everything.
 ///
 /// # Errors
 ///
 /// On a database error.
 pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> Result<i64> {
-    let mut total: i64 = 0;
+    let rate = project.tax_rate_bp;
+    let (mut costs, mut open_total) = (0_i64, 0_i64);
     for instalment in instalments::Model::live_of(db, vec![project.id]).await? {
         let covered = payment_allocations::Model::covered(db, instalment.id).await?;
         let open = instalment.amount - covered.amount;
         if open > 0 {
-            total = total.saturating_add(covered.next(open, project.tax_rate_bp).cost());
+            costs = costs.saturating_add(covered.next(open, rate).cost());
+            open_total = open_total.saturating_add(open);
         }
     }
-    Ok(total)
+    let totals = project_totals::Entity::find_by_id(project.id)
+        .one(db)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let unscheduled = (totals.total - totals.scheduled).max(0);
+    costs = costs.saturating_add(gross(unscheduled, rate));
+    open_total = open_total.saturating_add(unscheduled);
+    Ok(costs.max(gross(open_total, rate)))
 }
 
 /// Records money the gateway took that the balance does not show, once per payment.

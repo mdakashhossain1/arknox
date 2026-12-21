@@ -203,7 +203,8 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
 
 /// Opens an order at the gateway to pay one of the organization's projects. The webhook
 /// pays the project from it, the chosen instalment first, and keeps the rest in the
-/// balance. The amount may not be above what the project still owes, tax included.
+/// balance. The amount may not be above what the project still owes, tax included; what
+/// is not scheduled yet counts, and goes to the balance as an advance.
 #[debug_handler]
 async fn open_project_order(
     CurrentUser(user): CurrentUser<users::Model>,
