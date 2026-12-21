@@ -5,6 +5,7 @@ import { withBotCheck } from '../platform/botCheckField'
 import { api, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { useSubmit } from '../useSubmit'
+import { GoogleButton, GoogleNotice } from './Google'
 import { EmailField, PasswordField } from './fields'
 import { AuthLink, FormError, Screen, SubmitButton } from './parts'
 
@@ -21,6 +22,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
 
   return (
     <Screen title={m.auth_login_title()}>
+      <GoogleNotice />
+      <GoogleButton intent="sign_in" />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <EmailField busy={busy} />
         <PasswordField

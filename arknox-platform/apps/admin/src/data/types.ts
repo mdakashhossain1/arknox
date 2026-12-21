@@ -86,6 +86,7 @@ export const auditActions = [
   'exchange_rate_rejected',
   'account_deleted',
   'organization_deleted',
+  'google_linked',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -269,7 +270,8 @@ export type TextLanguage = (typeof textLanguages)[number]
 export type MaintenanceText = { title: string; message: string }
 /** English is required; Hindi and Arabic fall back to it when left out. */
 export type Maintenance = { on: boolean; texts: Partial<Record<TextLanguage, MaintenanceText>> }
-export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret }
+/** `configured`: on with an id and a readable secret, so clients see the Google button. */
+export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret; configured: boolean; redirectUri: string }
 /** `configured`: required with both keys readable, so the sign-in forms ask for a check now. */
 export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret; configured: boolean }
 

@@ -197,3 +197,81 @@ Only used to send you a short wish on the day. The year is never needed.
 | PUT | `/api/v1/auth/current/birthday` | `{ birthday: { month, day, year? } \| null, birthday_mail }` | the current user, or `invalid_birthday` |
 
 `GET /api/v1/auth/current` now also answers `birthday` and `birthday_mail`.
+
+## 4. Google sign-in for clients
+
+Legacy: `GoogleLogin.php` signed clients in with Google OAuth; client id and secret sat in
+the settings row and were sent back to the page. Staff never use Google (they keep email,
+password and authenticator).
+
+### Flow
+
+```
+Sign in / Create account
+┌───────────────────────────────┐
+│ [G  Continue with Google    ] │   (only while Google sign-in is configured)
+│ ───────────── or ──────────── │
+│ Email     [               ]   │
+│ Password  [               ]   │
+└───────────────────────────────┘
+```
+
+1. **Continue with Google** is a page visit to `/api/v1/auth/google/start?intent=sign_in|sign_up&lang=..`.
+   The API keeps a fresh `state`, PKCE `code_verifier` and `nonce` in the server-side session
+   and sends the person to Google (scopes `openid email profile`, S256 challenge,
+   `prompt=select_account`).
+2. Google calls back `/api/v1/auth/google/callback`. The attempt is used up at once. The
+   state must match (10 minutes at most). The code is traded at Google's token endpoint with
+   the verifier and the client secret, and the **ID token is checked here**: RS256 signature
+   against Google's published keys (cached 1 hour, refetched for an unknown key at most every
+   5 minutes), issuer Google, audience (and `azp`) our client id, expiry and issue time with
+   60 seconds' leeway, the attempt's nonce, a well-formed `sub`.
+3. Then:
+   - a Google account already linked (by `sub`) signs in to its account;
+   - otherwise Google must say the address is verified (else `unverified_email`);
+   - an Arknox account with that address and a **checked** address goes to
+     **Connect Google to your account** (`/login/google`): the person enters that account's
+     password once (counted with the other password checks), and the Google account is linked;
+   - an Arknox account with that address that was **never checked** is not linked
+     (`account_unverified`): someone else may have signed up with it; its owner checks it or
+     resets the password first;
+   - no account: from **Create account** a new account opens, already checked, named from
+     Google (or the address), in the panel's language, with its own organization, and a
+     staff-added client with that billing address is claimed as at sign-up; from **Sign in**
+     the person is sent to **Create account** with a note (so the terms line is seen).
+4. Problems land back on the page they came from with `google_error=` `unavailable`,
+   `cancelled`, `failed`, `unverified_email` or `account_unverified`, said in words.
+
+### Rules (decisions)
+
+- Off unless an Owner turns it on in **Settings > Sign-in methods** with a client id and
+  secret (and a fresh authenticator code). The secret is stored encrypted with the staff
+  keys, never returned; the card says **Configured / Not configured** and shows the
+  redirect URI to register in Google: `<PANEL_URL>/api/v1/auth/google/callback`. (Decision:
+  the admin screen is the only place to set it; there is no environment variable for it.)
+- Only Google's `sub` is stored (`google_identities`: account, `sub`, created, last used); no
+  Google address, picture or token is kept.
+- An account opened with Google has a random password nobody knows. Actions that ask for the
+  password (changing it, deleting the account) need one set with **Forgot password** first.
+- Linking and signing in are in the audit log (`google_linked`, `sign_in`).
+- The button uses the Hugeicons Google mark, per our icon rule; Google's own branding rules
+  for the button may need a look before launch.
+- Not built: removing the Google link from the Account page (deleting the account removes it).
+
+### API
+
+| Method | Path | Notes |
+| :--- | :--- | :--- |
+| GET | `/api/v1/auth/google/start?intent=&lang=` | redirect to Google, or back with `google_error=unavailable` |
+| GET | `/api/v1/auth/google/callback` | redirect to `/`, `/login/google`, `/register?google=no_account` or back with `google_error` |
+| GET | `/api/v1/auth/google/link` | `{ email }` (masked) of the waiting link, or `404` |
+| POST | `/api/v1/auth/google/link` | `{ password }` → the signed-in user, or `invalid_current_password`, `too_many_attempts`, `link_unavailable` |
+| PUT | `/api/v1/admin/settings/google` | `{ on, clientId, clientSecret?, code }` |
+
+`GET /api/v1/platform` answers `google: true` while it is configured.
+
+### For the owner
+
+Create an OAuth client (type *Web application*) in Google Cloud Console, add the redirect URI
+above, and enter the client id and secret in Settings > Sign-in methods. Until then the
+button does not show.

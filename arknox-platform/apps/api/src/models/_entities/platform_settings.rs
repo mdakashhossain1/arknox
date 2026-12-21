@@ -15,6 +15,10 @@ pub struct Model {
     pub bot_check_site_key: String,
     pub bot_check_secret: Option<Vec<u8>>,
     pub bot_check_secret_updated_at: Option<DateTimeWithTimeZone>,
+    pub google_on: bool,
+    pub google_client_id: String,
+    pub google_client_secret: Option<Vec<u8>>,
+    pub google_client_secret_updated_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

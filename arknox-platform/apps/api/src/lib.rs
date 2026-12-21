@@ -11,6 +11,7 @@ pub mod dtos;
 pub mod email;
 pub mod exchange_rates;
 pub mod files;
+pub mod google_sign_in;
 pub mod identity;
 pub mod initializers;
 pub mod jobs;

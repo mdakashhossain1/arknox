@@ -343,7 +343,7 @@
   "mail_from_address": "عنوان المرسل",
   "mail_test_sent": "أُرسلت الرسالة التجريبية إلى {email}",
   "google_title": "تسجيل الدخول عبر Google",
-  "google_description": "للعملاء فقط. يستخدم الموظفون دائمًا البريد وكلمة المرور والمصادقة الثنائية.",
+  "google_description": "للعملاء فقط؛ يستخدم الموظفون دائمًا البريد الإلكتروني وكلمة المرور والتحقق بخطوتين. أنشئ عميل OAuth (تطبيق ويب) في Google Cloud Console؛ يُحفظ السر مشفرًا ولا يُعرض مرة أخرى.",
   "google_switch": "إتاحة تسجيل الدخول عبر Google",
   "google_client_id": "معرّف العميل",
   "google_client_secret": "سر العميل",
@@ -1323,5 +1323,8 @@
   "action_organization_deleted": "حُذفت المؤسسة مع آخر عضو فيها",
   "maintenance_fallback": "اترك الحقلين فارغين لعرض النص الإنجليزي بهذه اللغة.",
   "bot_configured": "مُفعّل",
-  "bot_not_configured": "غير مُفعّل"
+  "bot_not_configured": "غير مُفعّل",
+  "action_google_linked": "ربط تسجيل الدخول عبر Google",
+  "google_redirect_uri": "عنوان إعادة التوجيه المعتمد",
+  "google_redirect_uri_hint": "أضف هذا العنوان كما هو إلى عميل OAuth في Google Cloud Console."
 }

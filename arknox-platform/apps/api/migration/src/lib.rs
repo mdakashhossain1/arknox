@@ -25,6 +25,7 @@ mod m20261221_000005_user_phone_avatar;
 mod m20261221_000101_account_codes;
 mod m20261221_000102_platform_settings;
 mod m20261221_000103_birthdays;
+mod m20261221_000104_google_sign_in;
 
 pub struct Migrator;
 
@@ -56,6 +57,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000101_account_codes::Migration),
             Box::new(m20261221_000102_platform_settings::Migration),
             Box::new(m20261221_000103_birthdays::Migration),
+            Box::new(m20261221_000104_google_sign_in::Migration),
             // inject-above (do not remove this comment)
         ]
     }

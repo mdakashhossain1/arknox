@@ -9,6 +9,7 @@ import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
+import { GoogleButton, GoogleNotice } from './Google'
 import { EmailField, PasswordField, TextInput } from './fields'
 import { AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
 
@@ -36,6 +37,8 @@ export function Register() {
 
   return (
     <Screen title={m.auth_register_title()}>
+      <GoogleNotice />
+      <GoogleButton intent="sign_up" />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <Field name="name">
           <FieldLabel>{m.field_name()}</FieldLabel>

@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { api, ApiError, errorText, type User } from './api'
 import { AuthShell } from './auth/AuthShell'
 import { ForgotPassword } from './auth/ForgotPassword'
+import { GoogleLink } from './auth/Google'
 import { FormError, primaryButton } from './auth/parts'
 import { Register } from './auth/Register'
 import { ResetPassword } from './auth/ResetPassword'
@@ -149,6 +150,7 @@ function Screens() {
         }
       >
         <Route path="/login" element={guest(<SignIn onSignedIn={setUser} />)} />
+        <Route path="/login/google" element={guest(<GoogleLink onSignedIn={setUser} />)} />
         <Route path="/register" element={guest(<Register />)} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

@@ -343,7 +343,7 @@
   "mail_from_address": "From address",
   "mail_test_sent": "Test email sent to {email}",
   "google_title": "Sign in with Google",
-  "google_description": "For customers only. Staff always use email, password and 2FA.",
+  "google_description": "For clients only; staff always use email, password and 2FA. Create an OAuth client (web application) in Google Cloud Console; the secret is stored encrypted and never shown again.",
   "google_switch": "Offer Google sign-in",
   "google_client_id": "Client ID",
   "google_client_secret": "Client secret",
@@ -1323,5 +1323,8 @@
   "action_organization_deleted": "Organization deleted with its last member",
   "maintenance_fallback": "Leave both empty to show the English text in this language.",
   "bot_configured": "Configured",
-  "bot_not_configured": "Not configured"
+  "bot_not_configured": "Not configured",
+  "action_google_linked": "Connected Google sign-in",
+  "google_redirect_uri": "Authorized redirect URI",
+  "google_redirect_uri_hint": "Add this exact address to the OAuth client in Google Cloud Console."
 }

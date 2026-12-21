@@ -568,5 +568,18 @@
   "birthday_wish": "أرسل لي تهنئة بعيد الميلاد بالبريد الإلكتروني",
   "birthday_remove": "إزالة تاريخ الميلاد",
   "birthday_invalid": "اختر شهرًا ويومًا موجودين، وسنة ماضية إن ذكرتها.",
-  "birthday_save": "حفظ تاريخ الميلاد"
+  "birthday_save": "حفظ تاريخ الميلاد",
+  "google_continue": "المتابعة باستخدام Google",
+  "google_or": "أو",
+  "google_error_unavailable": "تسجيل الدخول عبر Google غير متاح الآن. استخدم بريدك الإلكتروني وكلمة المرور.",
+  "google_error_cancelled": "أُلغي تسجيل الدخول عبر Google.",
+  "google_error_unverified": "لم يؤكد Google عنوان البريد الإلكتروني هذا، لذا لا يمكن استخدامه هنا.",
+  "google_error_account_unverified": "لم يُؤكَّد بعد حساب بهذا البريد الإلكتروني. أكّده من بريدك أو أعد تعيين كلمة المرور، ثم جرّب Google مرة أخرى.",
+  "google_error_failed": "لم ينجح تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى.",
+  "google_no_account": "لا يوجد حساب Arknox مرتبط بحساب Google هذا بعد. أنشئ حسابًا أدناه أو باستخدام Google.",
+  "google_link_title": "اربط Google بحسابك",
+  "google_link_text": "يستخدم حساب Arknox العنوان {email} بالفعل. أدخل كلمة مروره مرة واحدة لربط حساب Google؛ بعد ذلك يكفي Google لتسجيل دخولك.",
+  "google_link_gone": "انتهت صلاحية هذه الخطوة. ابدأ من جديد باستخدام Google.",
+  "google_link_button": "اربط وسجّل الدخول",
+  "google_linking": "جارٍ الربط…"
 }

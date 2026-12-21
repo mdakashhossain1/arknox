@@ -35,6 +35,7 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("api_key.revoked", "key_revoked"),
     ("billing.auto_pay_changed", "auto_pay_changed"),
     ("account.deleted", "account_deleted"),
+    ("auth.google_linked", "google_linked"),
     ("organization.deleted", "organization_deleted"),
 ];
 

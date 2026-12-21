@@ -3,6 +3,7 @@ pub mod admin;
 mod auth;
 pub mod billing;
 mod birthdays;
+mod google_sign_in;
 mod internal;
 pub mod mailbox;
 mod organizations;

@@ -568,5 +568,18 @@
   "birthday_wish": "Email me a birthday wish",
   "birthday_remove": "Remove birthday",
   "birthday_invalid": "Choose a month and a day that exist, and a past year if you give one.",
-  "birthday_save": "Save birthday"
+  "birthday_save": "Save birthday",
+  "google_continue": "Continue with Google",
+  "google_or": "or",
+  "google_error_unavailable": "Google sign-in is not available right now. Use your email and password.",
+  "google_error_cancelled": "Google sign-in was cancelled.",
+  "google_error_unverified": "Google has not confirmed this email address, so it cannot be used here.",
+  "google_error_account_unverified": "An account with this email has not been confirmed yet. Confirm it from your email, or reset the password, then try Google again.",
+  "google_error_failed": "Google sign-in did not work. Please try again.",
+  "google_no_account": "No Arknox account uses this Google account yet. Create one below, or with Google.",
+  "google_link_title": "Connect Google to your account",
+  "google_link_text": "An Arknox account already uses {email}. Enter its password once to connect your Google account; after that Google alone signs you in.",
+  "google_link_gone": "This step has expired. Start again with Google.",
+  "google_link_button": "Connect and sign in",
+  "google_linking": "Connecting…"
 }

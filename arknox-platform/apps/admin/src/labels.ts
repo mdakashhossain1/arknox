@@ -189,6 +189,7 @@ export const actionLabel: Record<AuditAction, () => string> = {
   exchange_rate_rejected: m.action_exchange_rate_rejected,
   account_deleted: m.action_account_deleted,
   organization_deleted: m.action_organization_deleted,
+  google_linked: m.action_google_linked,
   sign_in: m.action_sign_in,
   sign_in_failed: m.action_sign_in_failed,
   password_reset: m.action_password_reset,

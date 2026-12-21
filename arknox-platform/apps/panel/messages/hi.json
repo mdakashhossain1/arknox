@@ -568,5 +568,18 @@
   "birthday_wish": "मुझे जन्मदिन की शुभकामना email करें",
   "birthday_remove": "जन्मदिन हटाएँ",
   "birthday_invalid": "ऐसा महीना और दिन चुनें जो मौजूद हो, और साल दें तो बीता हुआ साल दें।",
-  "birthday_save": "जन्मदिन सेव करें"
+  "birthday_save": "जन्मदिन सेव करें",
+  "google_continue": "Google से जारी रखें",
+  "google_or": "या",
+  "google_error_unavailable": "Google sign-in अभी उपलब्ध नहीं है। अपना email और password इस्तेमाल करें।",
+  "google_error_cancelled": "Google sign-in रद्द कर दिया गया।",
+  "google_error_unverified": "Google ने इस email पते की पुष्टि नहीं की है, इसलिए इसे यहाँ इस्तेमाल नहीं किया जा सकता।",
+  "google_error_account_unverified": "इस email वाले account की अभी पुष्टि नहीं हुई है। अपने email से पुष्टि करें या password reset करें, फिर Google से दोबारा कोशिश करें।",
+  "google_error_failed": "Google sign-in नहीं हो सका। कृपया फिर कोशिश करें।",
+  "google_no_account": "इस Google account से अभी कोई Arknox account नहीं है। नीचे या Google से नया account बनाएँ।",
+  "google_link_title": "अपने account से Google जोड़ें",
+  "google_link_text": "{email} से पहले से एक Arknox account है। अपना Google account जोड़ने के लिए एक बार उसका password डालें; उसके बाद सिर्फ़ Google से sign in होगा।",
+  "google_link_gone": "यह चरण समाप्त हो गया है। Google से फिर से शुरू करें।",
+  "google_link_button": "जोड़ें और sign in करें",
+  "google_linking": "जोड़ा जा रहा है…"
 }

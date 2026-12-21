@@ -199,7 +199,7 @@ const settings: Settings = {
     { pid: uuid(), platform: 'youtube', url: 'https://www.youtube.com/@arknox-example', active: false },
   ],
   mail: sampleMail(uuid, ago, scenario() === 'empty'),
-  google: { on: false, clientId: '', clientSecret: { set: false } },
+  google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/google/callback' },
   botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
   taxRate: 1800,
   gateways: gateways.map((definition) => ({
@@ -366,7 +366,8 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof Acco
   saveGoogle: ({ clientSecret, ...input }, code) =>
     reply(() => {
       needCode(code)
-      settings.google = { ...input, clientSecret: replaced(settings.google.clientSecret, clientSecret) }
+      const stored = replaced(settings.google.clientSecret, clientSecret)
+      settings.google = { ...settings.google, ...input, clientSecret: stored, configured: input.on && !!input.clientId && stored.set }
       changed('Google sign-in')
     }),
   saveBotCheck: ({ secretKey, ...input }, code) =>

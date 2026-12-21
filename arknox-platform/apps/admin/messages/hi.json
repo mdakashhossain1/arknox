@@ -343,7 +343,7 @@
   "mail_from_address": "भेजने वाले का पता",
   "mail_test_sent": "{email} पर टेस्ट ईमेल भेजा गया",
   "google_title": "Google से साइन इन",
-  "google_description": "सिर्फ़ ग्राहकों के लिए। स्टाफ़ हमेशा ईमेल, पासवर्ड और 2FA से आता है।",
+  "google_description": "सिर्फ़ clients के लिए; staff हमेशा email, password और 2FA इस्तेमाल करते हैं। Google Cloud Console में OAuth client (web application) बनाएँ; secret encrypt करके रखा जाता है और फिर कभी नहीं दिखता।",
   "google_switch": "Google साइन इन दिखाएँ",
   "google_client_id": "क्लाइंट ID",
   "google_client_secret": "क्लाइंट सीक्रेट",
@@ -1323,5 +1323,8 @@
   "action_organization_deleted": "आखिरी सदस्य के साथ organization delete हुई",
   "maintenance_fallback": "इस भाषा में English text दिखाने के लिए दोनों खाली छोड़ें।",
   "bot_configured": "चालू है",
-  "bot_not_configured": "चालू नहीं"
+  "bot_not_configured": "चालू नहीं",
+  "action_google_linked": "Google sign-in जोड़ा",
+  "google_redirect_uri": "Authorized redirect URI",
+  "google_redirect_uri_hint": "यही पता Google Cloud Console में OAuth client में जोड़ें।"
 }

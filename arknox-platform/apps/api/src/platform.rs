@@ -321,10 +321,12 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
     let bot_check = bot_check_keys(ctx)
         .await?
         .map(|(site_key, _)| json!({ "site_key": site_key }));
+    let google = crate::google_sign_in::client(ctx).await?.is_some();
     Ok(json!({
         "maintenance": maintenance,
         "links": links,
         "bot_check": bot_check,
+        "google": google,
     }))
 }
 

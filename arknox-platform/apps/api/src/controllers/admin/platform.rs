@@ -1,6 +1,6 @@
-//! Settings > General (maintenance, social links) and the bot check in Sign-in methods.
+//! Settings > General (maintenance, social links) and Settings > Sign-in methods.
 //!
-//! Owner only; the bot check's keys also need a fresh authenticator code. Every change is in
+//! Owner only; the sign-in keys also need a fresh authenticator code. Every change is in
 //! the audit log as `settings_updated`.
 
 use chrono::Utc;
@@ -14,7 +14,7 @@ use crate::{
     dtos::{email::SecretResponse, staff::timestamp},
     models::{
         audit_logs,
-        platform_settings::{self, BOT_CHECK_SECRET_CONTEXT},
+        platform_settings::{self, BOT_CHECK_SECRET_CONTEXT, GOOGLE_SECRET_CONTEXT},
         social_links,
     },
     platform::{self, Texts},
@@ -34,6 +34,17 @@ pub struct LinkInput {
     pub platform: String,
     pub url: String,
     pub active: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoogleInput {
+    pub on: bool,
+    pub client_id: String,
+    /// Left out or empty, the stored secret stays.
+    #[serde(default)]
+    pub client_secret: Option<String>,
+    pub code: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -69,6 +80,8 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
         })
         .collect();
     let configured = platform::bot_check_keys(ctx).await?.is_some();
+    let google_ready = crate::google_sign_in::client(ctx).await?.is_some();
+    let settings = crate::settings::Settings::load(&ctx.config)?;
     Ok(json!({
         "maintenance": { "on": row.maintenance_on, "texts": platform::texts(&row) },
         "links": links,
@@ -77,6 +90,13 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
             "siteKey": row.bot_check_site_key,
             "secretKey": secret(row.bot_check_secret.is_some(), row.bot_check_secret_updated_at),
             "configured": configured,
+        },
+        "google": {
+            "on": row.google_on,
+            "clientId": row.google_client_id,
+            "clientSecret": secret(row.google_client_secret.is_some(), row.google_client_secret_updated_at),
+            "configured": google_ready,
+            "redirectUri": crate::google_sign_in::redirect_uri(&settings),
         },
     }))
 }
@@ -256,6 +276,52 @@ async fn save_bot_check(
     format::json(json!({}))
 }
 
+#[debug_handler]
+async fn save_google(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<GoogleInput>,
+) -> Result<Response> {
+    let client_id = input.client_id.trim().to_owned();
+    let new_secret = input
+        .client_secret
+        .as_deref()
+        .map(str::trim)
+        .filter(|secret| !secret.is_empty());
+    let fits = |value: &str, limit: usize| {
+        value.len() <= limit
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    };
+    if !fits(&client_id, 200) || new_secret.is_some_and(|secret| !fits(secret, 200)) {
+        return Err(invalid_request());
+    }
+    let keys = keys(&ctx)?;
+    step_up(&ctx, &current, &input.code).await?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let row = platform::row(&txn).await?;
+    if input.on
+        && (client_id.is_empty() || (new_secret.is_none() && row.google_client_secret.is_none()))
+    {
+        return Err(invalid_request());
+    }
+    let mut row: platform_settings::ActiveModel = row.into_active_model();
+    row.google_on = Set(input.on);
+    row.google_client_id = Set(client_id);
+    if let Some(secret) = new_secret {
+        row.google_client_secret =
+            Set(Some(keys.encrypt(secret.as_bytes(), GOOGLE_SECRET_CONTEXT)));
+        row.google_client_secret_updated_at = Set(Some(Utc::now().into()));
+    }
+    row.updated_at = Set(Utc::now().into());
+    row.update(&txn).await?;
+    record(&txn, &current, "Google sign-in").await?;
+    txn.commit().await?;
+    format::json(json!({}))
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let owner = |route| gate(ctx, Gate::Allowed(Permission::ManageSettings), route);
@@ -269,4 +335,5 @@ pub fn routes(ctx: &AppContext) -> Routes {
             owner(put(save_link).delete(remove_link)),
         )
         .add("/bot-check", owner(put(save_bot_check)))
+        .add("/google", owner(put(save_google)))
 }

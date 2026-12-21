@@ -4,6 +4,7 @@
 //! metadata server. Calls back are verified against Google's published signing keys.
 
 use std::{
+    collections::BTreeMap,
     sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
@@ -305,8 +306,8 @@ struct KeyCache {
     tried: Option<Instant>,
 }
 
-async fn fetch_keys() -> Result<Vec<Jwk>> {
-    let (status, body) = call(Method::GET, CERTS_URL, &[], Body::Empty).await?;
+async fn fetch_keys(url: &str) -> Result<Vec<Jwk>> {
+    let (status, body) = call(Method::GET, url, &[], Body::Empty).await?;
     if !status.is_success() {
         return Err(http_error(&format!("signing keys: {status}")));
     }
@@ -317,13 +318,20 @@ async fn fetch_keys() -> Result<Vec<Jwk>> {
 /// Google's keys, fetched again when old or when `kid` is unknown (rate limited). The
 /// lock is never held during the fetch: other callers keep using the keys they have.
 async fn keys_for(kid: &str) -> Result<Vec<Jwk>> {
-    static CACHE: Mutex<KeyCache> = Mutex::const_new(KeyCache {
-        keys: Vec::new(),
-        fetched: None,
-        tried: None,
-    });
+    keys_from(CERTS_URL, kid).await
+}
+
+/// The signing keys published at `url`, cached per address as [`keys_for`] describes.
+///
+/// # Errors
+///
+/// When there are no keys yet and they cannot be fetched.
+#[allow(clippy::significant_drop_tightening)]
+pub async fn keys_from(url: &str, kid: &str) -> Result<Vec<Jwk>> {
+    static CACHE: Mutex<BTreeMap<String, KeyCache>> = Mutex::const_new(BTreeMap::new());
     let current = {
-        let mut cache = CACHE.lock().await;
+        let mut caches = CACHE.lock().await;
+        let cache = caches.entry(url.to_owned()).or_default();
         let age = cache.fetched.map(|at| at.elapsed());
         let known = cache.keys.iter().any(|key| key.kid == kid);
         let due = age.is_none_or(|age| age > KEYS_TTL || (!known && age > KEYS_REFETCH));
@@ -335,13 +343,16 @@ async fn keys_for(kid: &str) -> Result<Vec<Jwk>> {
         cache.tried = Some(Instant::now());
         cache.keys.clone()
     };
-    match fetch_keys().await {
+    match fetch_keys(url).await {
         Ok(keys) => {
-            *CACHE.lock().await = KeyCache {
-                keys: keys.clone(),
-                fetched: Some(Instant::now()),
-                tried: Some(Instant::now()),
-            };
+            CACHE.lock().await.insert(
+                url.to_owned(),
+                KeyCache {
+                    keys: keys.clone(),
+                    fetched: Some(Instant::now()),
+                    tried: Some(Instant::now()),
+                },
+            );
             Ok(keys)
         }
         // Keep the old keys; the next try waits `KEYS_RETRY`.
@@ -365,6 +376,8 @@ pub enum Rejected {
     Account,
     Expired,
     NotYetValid,
+    /// A sign-in token that was not made for this sign-in attempt.
+    Nonce,
 }
 
 #[derive(Deserialize)]
@@ -407,19 +420,13 @@ pub fn key_id(token: &str) -> Result<String, Rejected> {
     header.kid.ok_or(Rejected::Malformed)
 }
 
-/// Checks a Google ID token: its RS256 signature by one of `keys`, Google as issuer,
-/// our audience, our service account with a verified email, and its time window.
+/// Checks a token's RS256 signature by one of `keys` and answers its payload, not yet
+/// trusted for anything but having been signed by the key's owner.
 ///
 /// # Errors
 ///
-/// When any check fails.
-pub fn verify(
-    token: &str,
-    keys: &[Jwk],
-    audience: &str,
-    account: &str,
-    now: i64,
-) -> Result<(), Rejected> {
+/// When the token is malformed, names an unknown key or its signature is wrong.
+pub fn signed_payload(token: &str, keys: &[Jwk]) -> Result<Vec<u8>, Rejected> {
     let kid = key_id(token)?;
     let mut parts = token.split('.');
     let (Some(header), Some(payload), Some(signature), None) =
@@ -444,8 +451,33 @@ pub fn verify(
             &decode(signature)?,
         )
         .map_err(|_| Rejected::Signature)?;
-    let claims: Claims =
-        serde_json::from_slice(&decode(payload)?).map_err(|_| Rejected::Malformed)?;
+    decode(payload)
+}
+
+/// Whether `issuer` is Google.
+#[must_use]
+pub fn is_google_issuer(issuer: &str) -> bool {
+    ISSUERS.contains(&issuer)
+}
+
+/// Clock difference allowed between Google and us, in seconds.
+pub const CLOCK_LEEWAY: i64 = LEEWAY_SECONDS;
+
+/// Checks a Google ID token: its RS256 signature by one of `keys`, Google as issuer,
+/// our audience, our service account with a verified email, and its time window.
+///
+/// # Errors
+///
+/// When any check fails.
+pub fn verify(
+    token: &str,
+    keys: &[Jwk],
+    audience: &str,
+    account: &str,
+    now: i64,
+) -> Result<(), Rejected> {
+    let payload = signed_payload(token, keys)?;
+    let claims: Claims = serde_json::from_slice(&payload).map_err(|_| Rejected::Malformed)?;
     if !ISSUERS.contains(&claims.iss.as_str()) {
         return Err(Rejected::Issuer);
     }

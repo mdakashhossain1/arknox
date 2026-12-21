@@ -22,6 +22,7 @@ const platform = {
   maintenance: { on: false, texts: { en: { title: 'Back soon', message: 'We are updating Arknox.' } } },
   links: [{ pid: 'a0000000-0000-4000-8000-000000000001', platform: 'linkedin', url: 'https://www.linkedin.com/company/arknox', active: true }],
   botCheck: { required: false, siteKey: '', secretKey: { set: false }, configured: false },
+  google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/google/callback' },
 }
 
 function serve(routes: Record<string, { status?: number; body?: unknown }>) {
