@@ -190,7 +190,7 @@ is due, and only with project auto-pay on), so a project has orders of its own.
 
 | Method and path | Who | Request | Response | Errors |
 | :--- | :--- | :--- | :--- | :--- |
-| POST `/api/v1/organizations/{org}/projects/{pid}/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency, instalment?}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `already_paid`, `idempotency_mismatch`, `gateway_unavailable`, `too_many_attempts` |
+| POST `/api/v1/organizations/{org}/projects/{pid}/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency, instalment?}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `already_paid`, `project_closed` (409, new), `idempotency_mismatch`, `gateway_unavailable`, `too_many_attempts` |
 
 - `amount` is what Razorpay charges, tax included, in minor units. The client never sends tax;
   the webhook works it out per instalment at the project's stored rate, as staff payments do.
@@ -205,8 +205,10 @@ is due, and only with project auto-pay on), so a project has orders of its own.
 - Money waiting for staff approval would be taken off the cap; clients cannot report transfers
   yet, so there is none. Unpaid orders are not taken off: a client who closed Razorpay's window
   may try another amount, and anything paid twice lands in the balance.
-- The project's status does not matter: an on-hold or completed project's unpaid instalments can
-  be paid.
+- A completed project takes no online payment: `project_closed` (decided 2026-12-21, review
+  finding). An on-hold project's unpaid instalments can still be paid. A repeat of a request
+  made before the project was completed still gets its order back. Staff can still record a
+  transfer or cash for a completed project.
 - Same rate limit, idempotency rules and Razorpay call as the balance order. The order's status
   is read at `GET .../balance/gateway-orders/{pid}` like any order of the organization.
 - `PanelProjectResponse.gateways` is `["razorpay"]` while Razorpay is on and takes the project's
@@ -254,10 +256,18 @@ row now freezes both columns too.
   `addThroughGateway` now uses too.
 - The project Pay dialog sends the total including tax and the chosen instalment, with one
   `Idempotency-Key` per amount in an opened dialog. Its note says "Paid to this project first;
-  anything extra goes to your balance."; paid says "... paid to this project."; slow says it will
-  show on the project shortly. The project reloads afterwards.
+  anything extra goes to your balance and can pay any of your bills.", because the part not
+  scheduled yet lands in the general balance, not on this project, and auto-pay or the client
+  may spend it on another bill (kept as built, review finding 2026-12-21). Paid says "... paid
+  to this project."; slow says it will show on the project shortly. The project reloads
+  afterwards.
+- A completed project offers no online payment (its gateways are treated as none; a transfer
+  is still offered when the bank account is shown). `project_closed` from the server, for a
+  project completed while the page was open, shows "This project is completed, so it can't be
+  paid online." (`pay_project_closed`).
 - A gateway the panel has no checkout for (Cashfree) is still shown as coming soon.
-- Messages `pay_project_gateway_note`, `pay_project_paid`, `pay_project_slow` in en, hi and ar.
+- Messages `pay_project_gateway_note`, `pay_project_paid`, `pay_project_slow`,
+  `pay_project_closed` in en, hi and ar.
 
 ### Open
 

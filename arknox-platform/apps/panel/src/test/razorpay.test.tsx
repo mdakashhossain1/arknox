@@ -227,3 +227,18 @@ test('a gateway the panel has no checkout for opens no order', async () => {
   )
   expect(open).not.toHaveBeenCalled()
 })
+
+test('a project completed meanwhile says it can no longer be paid online', async () => {
+  const projects = sampleProjects().map((project) => ({ ...project, gateways: ['razorpay'] }))
+  serve('owner', { projects })
+  stubCheckout()
+  vi.spyOn(projectsSource, 'openGatewayOrder').mockRejectedValueOnce(new ApiError(409, '', 'project_closed'))
+  window.history.pushState(null, '', `/o/o1/projects/${shop}`)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.pay_project_closed())).toBeTruthy()
+})

@@ -1183,3 +1183,46 @@ async fn a_project_payment_that_fails_keeps_the_deposit_in_the_balance() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn a_completed_project_takes_no_online_payment() {
+    let (url, seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 2_000_000).await;
+        instalment(&server, &mut staff, &pid, "Design", 1_000_000, None).await;
+        let set =
+            |status: &str| format!("UPDATE projects SET status = '{status}' WHERE pid = '{pid}'");
+
+        ctx.db.execute_unprepared(&set("completed")).await.unwrap();
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(409, "project_closed");
+        assert!(seen.calls().is_empty());
+
+        // On hold, its unpaid instalments may still be paid.
+        ctx.db.execute_unprepared(&set("on_hold")).await.unwrap();
+        ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await);
+        assert_eq!(seen.calls().len(), 1);
+    })
+    .await;
+}

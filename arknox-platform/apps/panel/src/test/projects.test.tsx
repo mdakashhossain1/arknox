@@ -90,6 +90,15 @@ test('paying shows tax, offers both gateways and never claims success', async ()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
+test('a completed project offers no online payment', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: false })
+  const closed = payable().map((project) => (project.pid === shop ? { ...project, status: 'completed' as const } : project))
+  open(`/o/o1/projects/${shop}`, 'owner', closed)
+  expect(await screen.findByText('Development')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: m.pay_named({ name: 'Development' }) })).toBeNull()
+  expect(screen.queryByRole('button', { name: m.pay_balance() })).toBeNull()
+})
+
 test('a charge in another currency shows what was charged and credited', async () => {
   open(`/o/o1/projects/${brand}`)
   const charged = m.payment_charged({ charged: formatMoney(130_272, 'EUR'), credited: formatMoney(120_000, 'USD') })

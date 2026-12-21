@@ -54,8 +54,10 @@ export function Project() {
   }
 
   const status = statusBadge[project.status]
+  // A completed project takes no online payment; a transfer may still settle what is left.
+  const offered = project.status === 'completed' ? { ...project, gateways: [] } : project
   // Paying online or by transfer appears only once one of them is offered.
-  const payable = project.gateways.length > 0 || bank.data?.on === true
+  const payable = offered.gateways.length > 0 || bank.data?.on === true
 
   return (
     <Page
@@ -83,7 +85,7 @@ export function Project() {
       )}
       <PayDialog
         target={paying}
-        project={project}
+        project={offered}
         focusAfterSubmit={sentNote}
         onSubmitted={() => {
           setSent(true)

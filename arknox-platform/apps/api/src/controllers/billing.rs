@@ -206,7 +206,8 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
 /// Opens an order at the gateway to pay one of the organization's projects. The webhook
 /// pays the project from it, the chosen instalment first, and keeps the rest in the
 /// balance. The amount may not be above what the project still owes, tax included; what
-/// is not scheduled yet counts, and goes to the balance as an advance.
+/// is not scheduled yet counts, and goes to the balance as an advance. A completed project
+/// is refused with `project_closed`.
 #[debug_handler]
 async fn open_project_order(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -250,6 +251,10 @@ async fn open_project_order(
     // A repeat answers the order it opened, even if the project was paid meanwhile.
     if let Some(order) = deposits::repeated(&ctx.db, &new).await? {
         return format::json(order_response(&order, &settings.key_id));
+    }
+    // A completed project takes no more online payments; an on-hold one still does.
+    if project.status == "completed" {
+        return Err(billing::conflict("project_closed"));
     }
     if let Some(instalment) = &instalment {
         let covered = payment_allocations::Model::covered(&ctx.db, instalment.id).await?;
