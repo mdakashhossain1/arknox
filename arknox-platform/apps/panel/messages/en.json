@@ -533,7 +533,7 @@
   "field_phone": "Phone",
   "phone_country": "Country code",
   "phone_country_placeholder": "Code",
-  "phone_hint": "Not verified. Used only to reach you.",
+  "phone_hint": "Used only to reach you.",
   "phone_invalid": "Enter a full phone number for the chosen country.",
   "phone_country_missing": "Choose the country code.",
   "delete_account": "Delete account",
@@ -581,5 +581,14 @@
   "google_link_text": "An Arknox account already uses {email}. Enter its password once to connect your Google account; after that Google alone signs you in.",
   "google_link_gone": "This step has expired. Start again with Google.",
   "google_link_button": "Connect and sign in",
-  "google_linking": "Connecting…"
+  "google_linking": "Connecting…",
+  "phone_verified": "Verified",
+  "phone_verify": "Verify number",
+  "phone_verify_title": "Verify your phone number",
+  "phone_verify_text": "We will text a 6-digit code to the number in your profile.",
+  "phone_send_code": "Text me a code",
+  "phone_code_sent": "We texted a code to {phone}. It works for 10 minutes.",
+  "phone_code_label": "Code from the text message",
+  "phone_code_wrong": "This code is wrong or has expired, or the number changed. Send another code.",
+  "phone_verify_confirm": "Verify"
 }

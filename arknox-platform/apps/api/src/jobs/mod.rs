@@ -67,10 +67,12 @@ pub enum Kind {
     Birthdays,
     /// One person's birthday wish.
     MailBirthday,
+    /// The SMS code that checks a profile phone number, named by its row.
+    SmsPhoneCode,
 }
 
 impl Kind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -84,6 +86,7 @@ impl Kind {
         Self::MailAccountCode,
         Self::Birthdays,
         Self::MailBirthday,
+        Self::SmsPhoneCode,
     ];
 
     #[must_use]
@@ -102,6 +105,7 @@ impl Kind {
             Self::MailAccountCode => "mail.account_code",
             Self::Birthdays => "birthdays",
             Self::MailBirthday => "mail.birthday",
+            Self::SmsPhoneCode => "sms.phone_code",
         }
     }
 
@@ -126,6 +130,7 @@ impl Kind {
             Self::MailAccountCode => mail::account_code(ctx, args).await,
             Self::Birthdays => crate::birthdays::queue_today(ctx).await.map(drop),
             Self::MailBirthday => mail::birthday(ctx, args).await,
+            Self::SmsPhoneCode => mail::phone_code(ctx, args).await,
         }
     }
 }

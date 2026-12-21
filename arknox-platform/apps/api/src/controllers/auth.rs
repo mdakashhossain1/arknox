@@ -30,7 +30,7 @@ use crate::{
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     pdf::labels::Language,
-    phone, platform,
+    phone, phone_verification, platform,
     views::auth::CurrentResponse,
 };
 
@@ -67,6 +67,11 @@ pub struct BirthdayParams {
 
 const fn yes() -> bool {
     true
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct CodeParams {
+    pub code: String,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -448,6 +453,28 @@ async fn save_birthday(
     format::json(CurrentResponse::new(&user))
 }
 
+/// Texts a code that checks the profile phone number. Hidden while SMS is off.
+#[debug_handler]
+async fn phone_code(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let phone = phone_verification::request_code(&ctx, &user).await?;
+    format::json(serde_json::json!({ "phone": phone }))
+}
+
+/// Checks the texted code and marks the number checked.
+#[debug_handler]
+async fn verify_phone(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Json(params): Json<CodeParams>,
+) -> Result<Response> {
+    let user = phone_verification::verify(&ctx, user, &params.code, ip.as_deref()).await?;
+    format::json(CurrentResponse::new(&user))
+}
+
 /// What deleting the account would need: the organizations that keep it now, if any.
 #[debug_handler]
 async fn deletion(
@@ -510,6 +537,13 @@ pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {
                 .prefix("/api/v1/auth")
                 .add("/current", patch(update_current))
                 .add("/current/birthday", put(save_birthday)),
+        ),
+        rate_limit::apply_coded(
+            ctx,
+            Routes::new()
+                .prefix("/api/v1/auth/current/phone")
+                .add("/code", post(phone_code))
+                .add("/verify", post(verify_phone)),
         ),
         rate_limit::apply_coded(
             ctx,

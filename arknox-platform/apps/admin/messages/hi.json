@@ -1326,5 +1326,6 @@
   "bot_not_configured": "चालू नहीं",
   "action_google_linked": "Google sign-in जोड़ा",
   "google_redirect_uri": "Authorized redirect URI",
-  "google_redirect_uri_hint": "यही पता Google Cloud Console में OAuth client में जोड़ें।"
+  "google_redirect_uri_hint": "यही पता Google Cloud Console में OAuth client में जोड़ें।",
+  "action_phone_verified": "अपने phone number की पुष्टि की"
 }

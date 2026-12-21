@@ -36,6 +36,7 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("billing.auto_pay_changed", "auto_pay_changed"),
     ("account.deleted", "account_deleted"),
     ("auth.google_linked", "google_linked"),
+    ("auth.phone_verified", "phone_verified"),
     ("organization.deleted", "organization_deleted"),
 ];
 

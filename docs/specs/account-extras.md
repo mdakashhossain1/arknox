@@ -275,3 +275,49 @@ Sign in / Create account
 Create an OAuth client (type *Web application*) in Google Cloud Console, add the redirect URI
 above, and enter the client id and secret in Settings > Sign-in methods. Until then the
 button does not show.
+
+## 5. SMS and phone verification
+
+Legacy: `libraries/Sms_lib.php` sent SMS through one provider, and `SmsTest` / `SmsExample`
+let anyone send SMS without signing in (security hole 1). Neither is carried over.
+
+### SMS interface
+
+- `crate::sms`: one `Provider` trait (send one message to an E.164 number), one adapter per
+  provider, and a `REGISTRY` entry per adapter (key, name, settings fields, whether it may run
+  in production). Callers never branch on the provider.
+- **No real provider is chosen** (the owner decides later; it must work worldwide, not only in
+  India). The only adapter now is `log`, which writes the message to the log and keeps it for
+  tests instead of sending it. It is refused in production, because it would log codes.
+- Turned on with `settings.sms.driver` (for example `log` in development). Empty: SMS is off,
+  and everything that needs it is hidden (`GET /api/v1/platform` answers
+  `phone_verification: false`, the routes answer `404`).
+- Phone sign-in is not built (not asked for).
+
+### Phone verification
+
+```
+Phone  [IN +91 ▾] [98765 43210        ]
+Used only to reach you.
+[📱 Verify number]            or       [✓ Verified]
+```
+
+- Shown under the saved profile number while SMS is on. The dialog texts a code
+  (**Text me a code**), then takes the 6 digits (**Verify**), with **Send another code**.
+- Codes are the same `account_codes` as for deleting the account (keyed hash, 10 minutes,
+  5 guesses, 3 an hour, a new code ends the old one), with the number they went to kept as
+  `target`. A code proves only that number: if the number changed after it was sent, it is
+  refused, and a code waiting to be texted to an old number is not sent.
+- The text is in the account's language (en, hi, ar) and says not to share the code.
+- `users.phone_verified_at` is set when the code is right (audit `phone_verified`). Saving a
+  different number clears it and ends open phone codes; saving the same number keeps it.
+- The routes sit behind their own per-address rate limit.
+
+### API
+
+| Method | Path | Body | Answer |
+| :--- | :--- | :--- | :--- |
+| POST | `/api/v1/auth/current/phone/code` | | `{ phone }` (masked), or `404`, `phone_missing`, `phone_verified`, `too_many_attempts` |
+| POST | `/api/v1/auth/current/phone/verify` | `{ code }` | the current user (`phone_verified: true`), or `404`, `invalid_code`, `too_many_attempts` |
+
+`GET /api/v1/auth/current` now also answers `phone_verified`.

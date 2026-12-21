@@ -327,6 +327,7 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
         "links": links,
         "bot_check": bot_check,
         "google": google,
+        "phone_verification": crate::phone_verification::available(ctx)?,
     }))
 }
 

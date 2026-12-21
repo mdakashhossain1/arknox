@@ -533,7 +533,7 @@
   "field_phone": "फ़ोन",
   "phone_country": "देश कोड",
   "phone_country_placeholder": "कोड",
-  "phone_hint": "सत्यापित नहीं। सिर्फ़ आपसे संपर्क करने के लिए।",
+  "phone_hint": "सिर्फ़ आपसे संपर्क करने के लिए।",
   "phone_invalid": "चुने गए देश का पूरा फ़ोन नंबर लिखें।",
   "phone_country_missing": "देश कोड चुनें।",
   "delete_account": "Account delete करें",
@@ -581,5 +581,14 @@
   "google_link_text": "{email} से पहले से एक Arknox account है। अपना Google account जोड़ने के लिए एक बार उसका password डालें; उसके बाद सिर्फ़ Google से sign in होगा।",
   "google_link_gone": "यह चरण समाप्त हो गया है। Google से फिर से शुरू करें।",
   "google_link_button": "जोड़ें और sign in करें",
-  "google_linking": "जोड़ा जा रहा है…"
+  "google_linking": "जोड़ा जा रहा है…",
+  "phone_verified": "पुष्टि हो गई",
+  "phone_verify": "Number की पुष्टि करें",
+  "phone_verify_title": "अपने phone number की पुष्टि करें",
+  "phone_verify_text": "हम आपकी profile वाले number पर 6 अंकों का code भेजेंगे।",
+  "phone_send_code": "मुझे code भेजें",
+  "phone_code_sent": "हमने {phone} पर code भेजा है। यह 10 मिनट तक चलेगा।",
+  "phone_code_label": "SMS में आया code",
+  "phone_code_wrong": "यह code गलत है, पुराना हो गया है, या number बदल गया है। दूसरा code भेजें।",
+  "phone_verify_confirm": "पुष्टि करें"
 }

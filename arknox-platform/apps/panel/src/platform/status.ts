@@ -8,6 +8,8 @@ export type PlatformStatus = {
   bot_check: { site_key: string } | null
   /** Present while clients may sign in with Google. */
   google?: boolean
+  /** True while an SMS provider can check phone numbers. */
+  phone_verification?: boolean
 }
 
 export const PlatformContext = createContext<PlatformStatus | null>(null)

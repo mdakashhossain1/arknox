@@ -17,6 +17,7 @@ import { normalizeName } from '../useSubmit'
 import { Saved } from '../pages/Saved'
 import { AvatarImage } from './AvatarImage'
 import { BirthdayForm } from './BirthdayForm'
+import { VerifyPhone } from './VerifyPhone'
 import { AvatarError, preparePhoto, saveAvatar } from './avatar'
 import { browserCountry, callingCode, countryOptions, nationalPart, toE164 } from './phone'
 
@@ -232,6 +233,7 @@ function Details() {
         </div>
         <FieldDescription>{m.phone_hint()}</FieldDescription>
         {phoneError && <FieldError match>{phoneError}</FieldError>}
+        <VerifyPhone saved={typed === storedPhone && (country ?? null) === (user.phone_country ?? null)} />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || !changed}>

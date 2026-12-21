@@ -533,7 +533,7 @@
   "field_phone": "الهاتف",
   "phone_country": "رمز الدولة",
   "phone_country_placeholder": "الرمز",
-  "phone_hint": "غير موثّق. يُستخدم للتواصل معك فقط.",
+  "phone_hint": "يُستخدم للتواصل معك فقط.",
   "phone_invalid": "أدخل رقم هاتف كاملاً للدولة المختارة.",
   "phone_country_missing": "اختر رمز الدولة.",
   "delete_account": "حذف الحساب",
@@ -581,5 +581,14 @@
   "google_link_text": "يستخدم حساب Arknox العنوان {email} بالفعل. أدخل كلمة مروره مرة واحدة لربط حساب Google؛ بعد ذلك يكفي Google لتسجيل دخولك.",
   "google_link_gone": "انتهت صلاحية هذه الخطوة. ابدأ من جديد باستخدام Google.",
   "google_link_button": "اربط وسجّل الدخول",
-  "google_linking": "جارٍ الربط…"
+  "google_linking": "جارٍ الربط…",
+  "phone_verified": "تم التحقق",
+  "phone_verify": "تحقق من الرقم",
+  "phone_verify_title": "تحقق من رقم هاتفك",
+  "phone_verify_text": "سنرسل رمزًا من 6 أرقام إلى الرقم في ملفك الشخصي.",
+  "phone_send_code": "أرسل لي رمزًا",
+  "phone_code_sent": "أرسلنا رمزًا إلى {phone}. يعمل لمدة 10 دقائق.",
+  "phone_code_label": "الرمز من الرسالة النصية",
+  "phone_code_wrong": "هذا الرمز خاطئ أو منتهي الصلاحية، أو تغيّر الرقم. أرسل رمزًا آخر.",
+  "phone_verify_confirm": "تحقق"
 }

@@ -66,7 +66,8 @@ async fn the_daily_run_pays_once_however_often_it_is_called() {
     jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
     jobs::run_schedule(&ctx, Schedule::Daily).await.unwrap();
     let rows = number(&ctx.db, "SELECT count(*) FROM jobs").await;
-    assert_eq!(rows, 2, "the second run must not add a job");
+    // Auto-pay, the clean-up and the birthday run, once each.
+    assert_eq!(rows, 3, "the second run must not add a job");
     let pid = Entity::find()
         .filter(Column::Kind.eq(Kind::BillingAutopay.name()))
         .one(&ctx.db)

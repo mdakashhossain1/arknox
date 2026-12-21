@@ -28,6 +28,7 @@ pub struct Model {
     pub birth_day: Option<i16>,
     pub birth_year: Option<i16>,
     pub birthday_mail: bool,
+    pub phone_verified_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

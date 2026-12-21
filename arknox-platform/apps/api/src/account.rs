@@ -8,7 +8,11 @@ use sea_orm::{ActiveValue::Set, QuerySelect, TransactionTrait};
 
 use crate::{
     files::{self, Checked},
-    models::{_entities::files as file_rows, users},
+    models::{
+        _entities::files as file_rows,
+        account_codes::{self, Purpose},
+        users,
+    },
 };
 
 /// A change to the profile form. `phone: None` leaves the number as it is; `Some(None)`
@@ -36,16 +40,27 @@ pub async fn update_profile(
     user: users::Model,
     change: ProfileChange,
 ) -> Result<users::Model> {
+    let txn = db.begin().await?;
+    let user = locked(&txn, &user).await?;
+    let user_id = user.id;
+    let old_phone = user.phone.clone();
     let mut row = user.into_active_model();
     row.name = Set(change.name);
     if let Some(phone) = change.phone {
         let (phone, country) = phone.map_or((None, None), |(phone, country)| {
             (Some(phone), Some(country.to_owned()))
         });
+        // A new number is not checked yet, and codes sent to the old one end.
+        if phone != old_phone {
+            row.phone_verified_at = Set(None);
+            account_codes::Model::end_all(&txn, user_id, Purpose::VerifyPhone).await?;
+        }
         row.phone = Set(phone);
         row.phone_country = Set(country);
     }
-    Ok(row.update(db).await?)
+    let updated = row.update(&txn).await?;
+    txn.commit().await?;
+    Ok(updated)
 }
 
 /// Replaces the profile photo, or removes it when `upload` is `None`. The replaced file's row

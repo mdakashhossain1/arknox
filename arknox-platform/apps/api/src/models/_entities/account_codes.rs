@@ -17,6 +17,7 @@ pub struct Model {
     pub attempts: i32,
     pub expires_at: Option<DateTimeWithTimeZone>,
     pub used_at: Option<DateTimeWithTimeZone>,
+    pub target: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

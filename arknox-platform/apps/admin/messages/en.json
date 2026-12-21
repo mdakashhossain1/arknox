@@ -1326,5 +1326,6 @@
   "bot_not_configured": "Not configured",
   "action_google_linked": "Connected Google sign-in",
   "google_redirect_uri": "Authorized redirect URI",
-  "google_redirect_uri_hint": "Add this exact address to the OAuth client in Google Cloud Console."
+  "google_redirect_uri_hint": "Add this exact address to the OAuth client in Google Cloud Console.",
+  "action_phone_verified": "Confirmed their phone number"
 }

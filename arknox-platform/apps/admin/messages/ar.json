@@ -1326,5 +1326,6 @@
   "bot_not_configured": "غير مُفعّل",
   "action_google_linked": "ربط تسجيل الدخول عبر Google",
   "google_redirect_uri": "عنوان إعادة التوجيه المعتمد",
-  "google_redirect_uri_hint": "أضف هذا العنوان كما هو إلى عميل OAuth في Google Cloud Console."
+  "google_redirect_uri_hint": "أضف هذا العنوان كما هو إلى عميل OAuth في Google Cloud Console.",
+  "action_phone_verified": "أكّد رقم هاتفه"
 }

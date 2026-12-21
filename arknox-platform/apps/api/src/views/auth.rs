@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{birthdays::Birthday, models::_entities::users};
 
+/// The signed-in person as the panel reads it. Each flag is its own fact the panel shows.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub pid: String,
@@ -9,8 +11,10 @@ pub struct CurrentResponse {
     pub email: String,
     pub email_verified: bool,
     pub language: String,
-    /// The person's own phone number in E.164 form; not verified.
+    /// The person's own phone number in E.164 form.
     pub phone: Option<String>,
+    /// Whether the number was checked with a texted code.
+    pub phone_verified: bool,
     /// The ISO 3166 alpha-2 country the number was entered under.
     pub phone_country: Option<String>,
     /// Whether `GET /auth/current/avatar` has a photo to show.
@@ -31,6 +35,7 @@ impl CurrentResponse {
             email_verified: user.email_verified_at.is_some(),
             language: user.language.clone(),
             phone: user.phone.clone(),
+            phone_verified: user.phone_verified_at.is_some(),
             phone_country: user.phone_country.clone(),
             has_avatar: user.avatar_file_id.is_some(),
             birthday: Birthday::of(user),

@@ -158,3 +158,7 @@ pub(super) async fn account_code(ctx: &AppContext, args: &Value) -> Result<()> {
 pub(super) async fn birthday(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::birthdays::deliver(ctx, named(args, USER)?).await
 }
+
+pub(super) async fn phone_code(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::phone_verification::deliver_code(ctx, named(args, "code")?).await
+}

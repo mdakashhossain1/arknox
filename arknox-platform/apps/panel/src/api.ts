@@ -7,8 +7,10 @@ export type User = {
   email: string
   email_verified: boolean
   language: string
-  /** The person's own number in E.164 form; not verified. */
+  /** The person's own number in E.164 form. */
   phone?: string | null
+  /** Whether the number was checked with a texted code. */
+  phone_verified?: boolean
   /** ISO 3166 alpha-2 country the number was entered under. */
   phone_country?: string | null
   has_avatar?: boolean

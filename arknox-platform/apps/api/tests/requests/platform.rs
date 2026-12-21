@@ -45,7 +45,7 @@ async fn the_status_is_public_and_quiet_by_default() {
         );
         assert_eq!(
             response.json::<Value>(),
-            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "google": false })
+            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "google": false, "phone_verification": false })
         );
     })
     .await;

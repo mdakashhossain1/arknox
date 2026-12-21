@@ -28,6 +28,8 @@ pub const REQUESTS_PER_HOUR: u64 = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     DeleteAccount,
+    /// Proves the profile phone number; the row keeps the number as `target`.
+    VerifyPhone,
 }
 
 impl Purpose {
@@ -35,6 +37,7 @@ impl Purpose {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::DeleteAccount => "delete_account",
+            Self::VerifyPhone => "verify_phone",
         }
     }
 }
@@ -80,6 +83,20 @@ impl Model {
         user_id: i64,
         purpose: Purpose,
     ) -> Result<Self> {
+        Self::request_for(db, user_id, purpose, None).await
+    }
+
+    /// [`Model::request`] for a code that proves `target`, such as a phone number.
+    ///
+    /// # Errors
+    ///
+    /// As [`Model::request`].
+    pub async fn request_for<C: ConnectionTrait>(
+        db: &C,
+        user_id: i64,
+        purpose: Purpose,
+        target: Option<&str>,
+    ) -> Result<Self> {
         let recent = Entity::find()
             .filter(Column::UserId.eq(user_id))
             .filter(Column::Purpose.eq(purpose.as_str()))
@@ -93,6 +110,7 @@ impl Model {
         Ok(ActiveModel {
             user_id: ActiveValue::Set(user_id),
             purpose: ActiveValue::Set(purpose.as_str().to_owned()),
+            target: ActiveValue::Set(target.map(str::to_owned)),
             ..Default::default()
         }
         .insert(db)

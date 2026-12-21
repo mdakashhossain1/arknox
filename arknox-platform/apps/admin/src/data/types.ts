@@ -87,6 +87,7 @@ export const auditActions = [
   'account_deleted',
   'organization_deleted',
   'google_linked',
+  'phone_verified',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 

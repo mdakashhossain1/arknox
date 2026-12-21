@@ -41,6 +41,9 @@ pub struct Settings {
     /// secret are set in the admin.
     #[serde(default)]
     pub google_sign_in: GoogleSignIn,
+    /// Text messages; off unless a driver is named. See `crate::sms`.
+    #[serde(default)]
+    pub sms: crate::sms::SmsSettings,
 }
 
 /// Where Google sign-in sends the person, trades the code and finds its signing keys.
@@ -422,6 +425,7 @@ impl Settings {
                 return Err(Error::Message(problem.to_owned()));
             }
         }
+        self.sms.check(environment)?;
         if !matches!(environment, Environment::Production) {
             return Ok(());
         }
