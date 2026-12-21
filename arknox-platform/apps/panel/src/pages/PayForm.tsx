@@ -96,6 +96,8 @@ type Props = {
   forProject?: boolean
 }
 
+const footerNote = 'text-sm sm:order-first sm:basis-full'
+
 type Online = 'form' | 'opening' | 'confirming' | 'paid' | 'slow'
 
 export function PayForm(props: Props) {
@@ -307,19 +309,11 @@ export function PayForm(props: Props) {
           ) : (
             <p className="text-sm text-muted-foreground">{currencyNote ?? m.pay_local_currency()}</p>
           )}
-          {gateway && shown && (
-            <p role="alert" className={shown.closed ? 'text-sm font-semibold' : 'text-sm text-destructive-foreground'}>
-              {shown.text}
-            </p>
-          )}
-          {failed && byTransfer && (
-            <p role="alert" className="text-sm text-destructive-foreground">
-              {m.error_generic()}
-            </p>
-          )}
         </div>
       </DialogPanel>
-      <DialogFooter>
+      {/* Errors sit in the footer, next to the button that caused them: on a phone the panel
+          scrolls under the sticky footer, and a message at the panel's end would be hidden. */}
+      <DialogFooter className="sm:flex-wrap">
         <DialogClose render={<Button variant={detailsOnly ? 'default' : 'ghost'} />}>{m.close()}</DialogClose>
         {detailsOnly ? null : byTransfer ? (
           <Button type="submit" disabled={busy || !bank.data || amount === undefined || !reference.trim()}>
@@ -339,6 +333,17 @@ export function PayForm(props: Props) {
           <Button disabled aria-describedby={`${id}-note`}>
             {due === undefined ? m.pay() : m.pay_amount({ amount: formatMoney(due, currency) })}
           </Button>
+        )}
+        {/* Last in the DOM so the reversed column on a phone puts it above the buttons. */}
+        {gateway && shown && (
+          <p role="alert" className={`${footerNote} ${shown.closed ? 'font-semibold' : 'text-destructive-foreground'}`}>
+            {shown.text}
+          </p>
+        )}
+        {failed && byTransfer && (
+          <p role="alert" className={`${footerNote} text-destructive-foreground`}>
+            {m.error_generic()}
+          </p>
         )}
       </DialogFooter>
     </form>

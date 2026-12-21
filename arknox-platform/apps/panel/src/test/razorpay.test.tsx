@@ -99,7 +99,7 @@ test('a closed Razorpay window says so, and trying again reopens the same order'
   await vi.waitFor(() => expect(opened).toHaveLength(1))
   opened[0].modal.ondismiss()
 
-  expect(await dialog.findByText(m.pay_gateway_closed())).toBeTruthy()
+  expect((await dialog.findByText(m.pay_gateway_closed())).closest('[data-slot=dialog-footer]')).not.toBeNull()
   await user.click(dialog.getByRole('button', { name: m.retry() }))
   await vi.waitFor(() => expect(opened).toHaveLength(2))
   expect(open.mock.calls[1][2]).toBe(open.mock.calls[0][2])
@@ -121,7 +121,10 @@ test('a Razorpay failure says Razorpay could not be reached, and an amount it re
   await user.clear(dialog.getByRole('spinbutton'))
   await user.type(dialog.getByRole('spinbutton'), '5000')
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
-  expect(await dialog.findByText(m.pay_gateway_unavailable({ gateway: 'Razorpay' }))).toBeTruthy()
+  const unavailable = await dialog.findByText(m.pay_gateway_unavailable({ gateway: 'Razorpay' }))
+  // In the sticky footer beside the button, so a phone never scrolls it out of sight.
+  expect(unavailable.getAttribute('role')).toBe('alert')
+  expect(unavailable.closest('[data-slot=dialog-footer]')).not.toBeNull()
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
   expect(await dialog.findByText(m.pay_gateway_amount({ gateway: 'Razorpay' }))).toBeTruthy()
   expect(open).toHaveBeenCalledTimes(2)
