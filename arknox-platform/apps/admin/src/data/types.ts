@@ -84,6 +84,8 @@ export const auditActions = [
   'exchange_rate_held',
   'exchange_rate_confirmed',
   'exchange_rate_rejected',
+  'account_deleted',
+  'organization_deleted',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 

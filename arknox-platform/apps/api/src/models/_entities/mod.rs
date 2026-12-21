@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod account_codes;
 pub mod api_keys;
 pub mod audit_logs;
 pub mod balance_entries;

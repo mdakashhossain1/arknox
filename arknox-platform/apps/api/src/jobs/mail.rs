@@ -45,6 +45,12 @@ impl NewJob {
         Self::naming(Kind::MailStaffLink, STAFF, staff)
     }
 
+    /// Makes and mails the one-time code of a waiting `account_codes` row.
+    #[must_use]
+    pub fn account_code(code: Uuid) -> Self {
+        Self::naming(Kind::MailAccountCode, "code", code)
+    }
+
     /// Tells a staff member that the code step is locked, and until when.
     #[must_use]
     pub fn staff_code_locked(staff: Uuid) -> Self {
@@ -143,4 +149,8 @@ pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result
     without_detail(
         crate::sales::link::deliver_confirmation(ctx, named(args, "quotation")?, to_company).await,
     )
+}
+
+pub(super) async fn account_code(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::account_deletion::deliver_code(ctx, named(args, "code")?).await
 }

@@ -1,3 +1,4 @@
+mod account_deletion;
 pub mod admin;
 mod auth;
 pub mod billing;

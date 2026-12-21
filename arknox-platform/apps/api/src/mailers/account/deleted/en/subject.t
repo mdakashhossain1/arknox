@@ -1,0 +1,1 @@
+Your Arknox account was deleted

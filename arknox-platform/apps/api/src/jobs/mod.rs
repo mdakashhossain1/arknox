@@ -61,10 +61,12 @@ pub enum Kind {
     MailQuotationAccepted,
     /// One project notice mailed to one of the client's owners or admins.
     MailProjectNotice,
+    /// A one-time code a client asked for, named by its row.
+    MailAccountCode,
 }
 
 impl Kind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -75,6 +77,7 @@ impl Kind {
         Self::MailQuotationCode,
         Self::MailQuotationAccepted,
         Self::MailProjectNotice,
+        Self::MailAccountCode,
     ];
 
     #[must_use]
@@ -90,6 +93,7 @@ impl Kind {
             Self::MailQuotationCode => "mail.quotation_code",
             Self::MailQuotationAccepted => "mail.quotation_accepted",
             Self::MailProjectNotice => "mail.project_notice",
+            Self::MailAccountCode => "mail.account_code",
         }
     }
 
@@ -111,6 +115,7 @@ impl Kind {
             Self::MailQuotationCode => mail::quotation_code(ctx, args).await,
             Self::MailQuotationAccepted => mail::quotation_accepted(ctx, args).await,
             Self::MailProjectNotice => mail::project_notice(ctx, args).await,
+            Self::MailAccountCode => mail::account_code(ctx, args).await,
         }
     }
 }

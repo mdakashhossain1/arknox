@@ -34,6 +34,8 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("api_key.created", "key_created"),
     ("api_key.revoked", "key_revoked"),
     ("billing.auto_pay_changed", "auto_pay_changed"),
+    ("account.deleted", "account_deleted"),
+    ("organization.deleted", "organization_deleted"),
 ];
 
 /// Staff events are stored under the staff app's own names.

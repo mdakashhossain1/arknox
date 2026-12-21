@@ -1318,5 +1318,7 @@
   "quote_issued_done": "Quotation issued",
   "quote_link_unavailable": "View links are not available yet.",
   "company_show_to_clients": "Show to clients",
-  "company_show_to_clients_hint": "Clients see this account in their pay dialogs and on their balance page."
+  "company_show_to_clients_hint": "Clients see this account in their pay dialogs and on their balance page.",
+  "action_account_deleted": "Deleted their own account",
+  "action_organization_deleted": "Organization deleted with its last member"
 }

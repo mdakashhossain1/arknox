@@ -1318,5 +1318,7 @@
   "quote_issued_done": "صدر عرض السعر",
   "quote_link_unavailable": "روابط العرض غير متاحة بعد.",
   "company_show_to_clients": "إظهار للعملاء",
-  "company_show_to_clients_hint": "يرى العملاء هذا الحساب في نوافذ الدفع وفي صفحة رصيدهم."
+  "company_show_to_clients_hint": "يرى العملاء هذا الحساب في نوافذ الدفع وفي صفحة رصيدهم.",
+  "action_account_deleted": "حذف حسابه",
+  "action_organization_deleted": "حُذفت المؤسسة مع آخر عضو فيها"
 }
