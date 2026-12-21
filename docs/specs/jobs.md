@@ -138,5 +138,17 @@ last error (cut to 300 characters), and "Retrying from this screen comes later".
   Status tabs: Failed (default), Waiting, Running, Done, with counts. Mobile shows cards.
 - No next-run time is guessed (the scheduler lives on the host); each run says how often it runs.
 - Home: Owners see "Failed background jobs" in Needs attention when there are any, linking here.
+- `last_error` holds a fixed code only (2026-12-21, after the security review): `abandoned`,
+  `unknown_kind`, `superseded`, `mail_send_failed`, `mail_payload_invalid`, `job_args_invalid`,
+  or `job_failed` for any other error. A failure's own text (it can quote an address, a mail body
+  or a storage path) goes to the API log only. The sheet says each code in words; a value that is
+  not a code (rows written before this) shows under a "Technical detail" label.
+- A timed run whose `schedule_runs` row cannot be written is logged and still runs.
+- With no daily run ever recorded, the screen shows a calm note ("No daily run recorded yet. Check
+  that the scheduler is set up…") instead of the 26-hour warning.
+- A page number past the end moves to the last page; one the API refuses, to the first.
+- Index `jobs_status_newest_idx (status, created_at DESC, id DESC)` serves the list
+  (migration `m20261221_000007_jobs_list_index`).
+- Counts in these screens use each language's plural forms (Paraglide variants; Arabic has six).
 - No Retry button yet (a later decision); until then `cargo loco task jobs retry:<job pid>`, with
   the reference from the sheet.
