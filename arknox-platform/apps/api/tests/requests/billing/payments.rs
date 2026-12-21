@@ -79,7 +79,7 @@ async fn extra_money_goes_to_the_balance_only_with_a_code() {
             "project_payments",
             "payment_allocations",
             "balance_entries",
-            "project_notices",
+            "project_notices WHERE kind <> 'project_created'",
         ] {
             assert_eq!(count(&ctx, table).await, 0, "{table}");
         }

@@ -18,6 +18,7 @@ mod m20261219_000040_organization_suspension;
 mod m20261219_000050_quotation_mail;
 mod m20261220_000001_quotation_code_requester;
 mod m20261221_000001_user_language;
+mod m20261221_000002_project_created_notice;
 
 pub struct Migrator;
 
@@ -42,6 +43,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261219_000050_quotation_mail::Migration),
             Box::new(m20261220_000001_quotation_code_requester::Migration),
             Box::new(m20261221_000001_user_language::Migration),
+            Box::new(m20261221_000002_project_created_notice::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -75,6 +75,7 @@ async fn auto_pay(
     )
     .await?;
     txn.commit().await?;
+    billing::notices::send_waiting(&ctx).await;
     let razorpay = Settings::load(&ctx.config)?;
     let razorpay = razorpay.razorpay(&ctx.environment);
     format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)

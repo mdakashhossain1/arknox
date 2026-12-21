@@ -26,6 +26,8 @@ use sea_orm::{
 };
 use serde_json::{json, Value};
 use serial_test::serial;
+
+use super::mailbox::{last_mail_text, mails};
 use std::time::{Duration as StdDuration, Instant};
 
 use super::prepare_data::{register, sign_in, verify_email, PASSWORD};
@@ -557,69 +559,6 @@ async fn a_direct_deployment_does_not_trust_a_client_address_header() {
     assert!(elapsed < StdDuration::from_secs(6), "took {elapsed:?}");
     assert_eq!(statuses[..10], [422; 10], "{statuses:?}");
     assert_eq!(statuses[10..], [429; 2], "{statuses:?}");
-}
-
-/// Sent mail with the quoted-printable line wrapping undone.
-fn mails(ctx: &AppContext) -> Vec<String> {
-    ctx.mailer
-        .as_ref()
-        .unwrap()
-        .deliveries()
-        .messages
-        .iter()
-        .map(|message| message.replace("=\r\n", "").replace("=3D", "="))
-        .collect()
-}
-
-/// The last mail sent, with its quoted-printable and base64 parts decoded, so text in any
-/// language can be read.
-fn last_mail_text(ctx: &AppContext) -> String {
-    let raw = ctx
-        .mailer
-        .as_ref()
-        .unwrap()
-        .deliveries()
-        .messages
-        .last()
-        .unwrap()
-        .replace("=\r\n", "");
-    let mut bytes = Vec::new();
-    let source = raw.as_bytes();
-    let mut index = 0;
-    while index < source.len() {
-        let hex = source
-            .get(index + 1..index + 3)
-            .and_then(|pair| std::str::from_utf8(pair).ok())
-            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
-        match (source[index], hex) {
-            (b'=', Some(byte)) => {
-                bytes.push(byte);
-                index += 3;
-            }
-            (byte, _) => {
-                bytes.push(byte);
-                index += 1;
-            }
-        }
-    }
-    let mut text = String::from_utf8_lossy(&bytes).into_owned();
-    let mut run = String::new();
-    for line in raw.lines().chain(std::iter::once("")) {
-        let line = line.trim();
-        if line.len() >= 16
-            && line
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
-        {
-            run.push_str(line);
-        } else if !run.is_empty() {
-            if let Ok(decoded) = STANDARD.decode(&run) {
-                text.push_str(&String::from_utf8_lossy(&decoded));
-            }
-            run.clear();
-        }
-    }
-    text
 }
 
 async fn user_by_email(ctx: &AppContext) -> users::Model {

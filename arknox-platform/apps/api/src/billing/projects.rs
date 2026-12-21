@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::{
     conflict, invalid,
+    notices::{self, Notice},
     payments::{self, PaymentEntry},
     settle, Actor,
 };
@@ -13,7 +14,7 @@ use crate::{
     controllers::coded_error,
     identity::{clean_name, normalize_email},
     models::{
-        _entities::{project_changes, project_notices},
+        _entities::project_changes,
         audit_logs, billing_profiles, billing_settings, instalments, organizations,
         payment_allocations, project_totals,
         projects::{self, ActiveModel, Model},
@@ -280,6 +281,14 @@ pub async fn create(
     }
     .insert(txn)
     .await?;
+    notices::record(
+        txn,
+        &project,
+        Notice::Created {
+            amount: project.initial_amount,
+        },
+    )
+    .await?;
     if let Some(advance) = new.advance {
         let today = billing_settings::Model::today(txn).await?;
         payments::record_only(txn, actor, &project, advance_entry(advance, today)).await?;
@@ -403,14 +412,14 @@ pub async fn change_amount(
     }
     .insert(txn)
     .await?;
-    project_notices::ActiveModel {
-        project_id: Set(project.id),
-        kind: Set("amount_changed".to_owned()),
-        from_amount: Set(Some(totals.total)),
-        to_amount: Set(Some(total)),
-        ..Default::default()
-    }
-    .insert(txn)
+    notices::record(
+        txn,
+        project,
+        Notice::AmountChanged {
+            from: totals.total,
+            to: total,
+        },
+    )
     .await?;
     record_event(
         txn,

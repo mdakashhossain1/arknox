@@ -54,7 +54,11 @@ impl NewJob {
 
 /// Keeps the mail server's answer, which often quotes the address, out of the job row:
 /// the detail goes to the log and the row gets a fixed code.
-fn without_detail(sent: Result<()>) -> Result<()> {
+///
+/// # Errors
+///
+/// `mail_send_failed` when the mail was not sent.
+pub fn without_detail(sent: Result<()>) -> Result<()> {
     sent.map_err(|err| {
         tracing::warn!(error = %err, "mail job could not send");
         Error::Message("mail_send_failed".to_owned())
@@ -128,6 +132,10 @@ pub(super) async fn quotation(ctx: &AppContext, args: &Value) -> Result<()> {
 
 pub(super) async fn quotation_code(ctx: &AppContext, args: &Value) -> Result<()> {
     without_detail(crate::sales::link::deliver_code(ctx, named(args, "code")?).await)
+}
+
+pub(super) async fn project_notice(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::billing::notices::deliver(ctx, named(args, "notice")?, named(args, "user")?).await
 }
 
 pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result<()> {

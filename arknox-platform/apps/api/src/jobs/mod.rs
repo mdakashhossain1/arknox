@@ -9,6 +9,8 @@
 pub mod google;
 mod mail;
 
+pub use mail::without_detail;
+
 use loco_rs::prelude::*;
 use serde_json::Value;
 
@@ -57,10 +59,12 @@ pub enum Kind {
     MailQuotationCode,
     /// The confirmation after a client accepted a quotation.
     MailQuotationAccepted,
+    /// One project notice mailed to one of the client's owners or admins.
+    MailProjectNotice,
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -70,6 +74,7 @@ impl Kind {
         Self::MailQuotation,
         Self::MailQuotationCode,
         Self::MailQuotationAccepted,
+        Self::MailProjectNotice,
     ];
 
     #[must_use]
@@ -84,6 +89,7 @@ impl Kind {
             Self::MailQuotation => "mail.quotation",
             Self::MailQuotationCode => "mail.quotation_code",
             Self::MailQuotationAccepted => "mail.quotation_accepted",
+            Self::MailProjectNotice => "mail.project_notice",
         }
     }
 
@@ -104,6 +110,7 @@ impl Kind {
             Self::MailQuotation => mail::quotation(ctx, args).await,
             Self::MailQuotationCode => mail::quotation_code(ctx, args).await,
             Self::MailQuotationAccepted => mail::quotation_accepted(ctx, args).await,
+            Self::MailProjectNotice => mail::project_notice(ctx, args).await,
         }
     }
 }
@@ -203,6 +210,28 @@ pub async fn dispatch_soon(ctx: &AppContext, pid: Uuid) {
         let ctx = ctx.clone();
         tokio::spawn(async move { dispatch_or_log(&ctx, pid).await });
     } else {
+        dispatch_or_log(ctx, pid).await;
+    }
+}
+
+/// Most jobs one [`dispatch_recent`] sends.
+const RECENT_LIMIT: u64 = 200;
+
+/// Sends the jobs of `kind` written in the last hour and never sent. Call it after commit.
+///
+/// For a caller whose transaction wrote the jobs deep inside shared code (billing
+/// notices) and so does not hold their pids. Older ones are left to the sweep; a job sent
+/// twice still runs once.
+pub async fn dispatch_recent(ctx: &AppContext, kind: Kind) {
+    let pids =
+        match jobs::Model::unsent(&ctx.db, kind.name(), SWEEP_QUIET_MINUTES, RECENT_LIMIT).await {
+            Ok(pids) => pids,
+            Err(err) => {
+                tracing::error!(error = %err, kind = kind.name(), "could not list jobs to send");
+                return;
+            }
+        };
+    for pid in pids {
         dispatch_or_log(ctx, pid).await;
     }
 }

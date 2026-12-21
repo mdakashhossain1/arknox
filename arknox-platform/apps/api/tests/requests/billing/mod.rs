@@ -2,6 +2,7 @@ mod access;
 mod autopay;
 mod balances;
 mod converted;
+mod mail;
 mod panel;
 mod payments;
 mod projects;

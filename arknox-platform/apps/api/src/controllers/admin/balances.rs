@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::{actor, invalid_request, path_pid, reason, Body, IdempotencyKey};
 use crate::{
-    billing::{change_balance, BalanceChange},
+    billing::{change_balance, notices, BalanceChange},
     dtos::billing::BalanceChangeInput,
     models::organizations,
     staff_access::{gate, not_found, step_up, CurrentStaff, Gate, Permission},
@@ -64,6 +64,7 @@ async fn change(
     };
     change_balance(&txn, actor(&current), client.id, change, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 

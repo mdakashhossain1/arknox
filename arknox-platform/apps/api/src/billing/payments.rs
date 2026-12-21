@@ -3,7 +3,11 @@ use loco_rs::prelude::*;
 use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction, SqlErr};
 use uuid::Uuid;
 
-use super::{conflict, invalid, notify, post, settle, with_balances, Actor, Posting};
+use super::{
+    conflict, invalid,
+    notices::{self, Notice},
+    post, settle, with_balances, Actor, Posting,
+};
 use crate::{
     models::{
         _entities::{bank_references, payment_allocations as allocation_rows},
@@ -398,7 +402,7 @@ pub(super) async fn record_only(
         note_balance(&mut event, &mut note, &posted);
     }
     event.target = Some(note);
-    notify(txn, project.id, "payment_received", received, entry.method).await?;
+    notices::received(txn, project, received, entry.method).await?;
     audit_logs::Model::record_staff(txn, event).await?;
     Ok(())
 }
@@ -661,12 +665,13 @@ async fn reverse_one(
         note_balance(&mut event, &mut note, &posted);
     }
     event.target = Some(note);
-    notify(
+    notices::record(
         txn,
-        project.id,
-        "payment_reversed",
-        received,
-        &original.method,
+        project,
+        Notice::PaymentReversed {
+            amount: received,
+            method: &original.method,
+        },
     )
     .await?;
     audit_logs::Model::record_staff(txn, event).await?;

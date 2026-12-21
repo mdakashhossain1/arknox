@@ -332,6 +332,7 @@ async fn accept(
     )
     .await?;
     txn.commit().await?;
+    crate::billing::notices::send_waiting(&ctx).await;
     format::json(json!({ "projectPid": project.to_string() }))
 }
 

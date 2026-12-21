@@ -741,6 +741,7 @@ pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
     for job in confirmations {
         jobs::dispatch_or_log(ctx, job).await;
     }
+    crate::billing::notices::send_waiting(ctx).await;
     Ok(project)
 }
 

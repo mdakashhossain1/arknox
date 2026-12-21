@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::{actor, invalid_request, path_pid, reason, Body, IdempotencyKey};
 use crate::{
     billing::{
+        notices,
         payments::{self, Charged, PaymentEntry},
         projects::{self as commands, Advance, ClientRef, NewProject, Terms, STATUSES},
     },
@@ -121,6 +122,7 @@ async fn create(
     let current = current.lock(&txn).await?;
     let pid = commands::create(&txn, actor(&current), new, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(CreatedResponse {
         pid: pid.to_string(),
     })
@@ -162,6 +164,7 @@ async fn status(
     let project = commands::locked(&txn, pid).await?;
     commands::set_status(&txn, actor(&current), project, &input.status).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -180,6 +183,7 @@ async fn change_amount(
     let project = commands::locked(&txn, pid).await?;
     commands::change_amount(&txn, actor(&current), &project, input.delta, reason, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -198,6 +202,7 @@ async fn add_instalment(
     let project = commands::locked(&txn, pid).await?;
     commands::add_instalment(&txn, actor(&current), &project, terms, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -215,6 +220,7 @@ async fn edit_instalment(
     let project = commands::locked(&txn, pid).await?;
     commands::edit_instalment(&txn, actor(&current), &project, instalment, terms).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -233,6 +239,7 @@ async fn split_instalment(
     let project = commands::locked(&txn, pid).await?;
     commands::split_instalment(&txn, actor(&current), &project, instalment, part, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -248,6 +255,7 @@ async fn remove_instalment(
     let project = commands::locked(&txn, pid).await?;
     commands::remove_instalment(&txn, actor(&current), &project, instalment).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -263,6 +271,7 @@ async fn release_instalment(
     let project = commands::locked(&txn, pid).await?;
     commands::release_instalment(&txn, actor(&current), &project, instalment).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -318,6 +327,7 @@ async fn record_payment(
     }
     payments::record(&txn, actor(&current), &project, entry).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 
@@ -338,6 +348,7 @@ async fn reverse_payment(
     let project = commands::locked(&txn, pid).await?;
     payments::reverse(&txn, actor(&current), &project, payment, reason, key).await?;
     txn.commit().await?;
+    notices::send_waiting(&ctx).await;
     format::json(json!({}))
 }
 

@@ -30,7 +30,10 @@ use super::support::{
     audits, balance, count, covered, customer, day, detail, instalment, number, ok, org, owner,
     project,
 };
-use crate::requests::admin::support::{environment, Answer, Browser};
+use crate::requests::{
+    admin::support::{environment, Answer, Browser},
+    mailbox::last_mail_text,
+};
 
 const KEY_ID: &str = "rzp_test_FakeKey000001";
 const KEY_SECRET: &str = "fake-key-secret-for-tests";
@@ -469,6 +472,12 @@ async fn a_deposit_pays_what_is_due() {
     with_razorpay(&url, |server, ctx| async move {
         let mut staff = owner(&server, &ctx).await;
         let (mut client, organization) = customer(&server, "client@example.org").await;
+        ctx.db
+            .execute_unprepared(
+                "UPDATE users SET email_verified_at = now() WHERE email = 'client@example.org'",
+            )
+            .await
+            .unwrap();
         let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
         let today = day(&ctx, 0).await;
         let due = instalment(&server, &mut staff, &pid, "Design", 2_000_000, Some(&today)).await;
@@ -490,6 +499,11 @@ async fn a_deposit_pays_what_is_due() {
             2_000_000
         );
         assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        // The bill paid from the deposit is mailed as a receipt.
+        let receipt = last_mail_text(&ctx);
+        assert!(receipt.contains("To: client@example.org"), "{receipt}");
+        assert!(receipt.contains("Payment received for Site"), "{receipt}");
+        assert!(receipt.contains("Paid by: Balance"), "{receipt}");
     })
     .await;
 }

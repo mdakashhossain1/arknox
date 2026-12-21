@@ -1,0 +1,1 @@
+The amount for {{project}} has changed

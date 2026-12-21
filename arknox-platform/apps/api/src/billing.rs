@@ -4,6 +4,7 @@
 //! organization, then project, instalment and ledger rows.
 
 pub mod deposits;
+pub mod notices;
 pub mod payments;
 pub mod projects;
 
@@ -140,25 +141,6 @@ pub async fn post(
 const fn with_balances(event: &mut StaffEvent<'_>, entry: &balance_entries::Model) {
     event.balance_before = Some(entry.balance_after - entry.amount);
     event.balance_after = Some(entry.balance_after);
-}
-
-async fn notify(
-    txn: &DatabaseTransaction,
-    project_id: i64,
-    kind: &str,
-    amount: i64,
-    method: &str,
-) -> Result<()> {
-    project_notices::ActiveModel {
-        project_id: Set(project_id),
-        kind: Set(kind.to_owned()),
-        amount: Set(Some(amount)),
-        method: Set(Some(method.to_owned())),
-        ..Default::default()
-    }
-    .insert(txn)
-    .await?;
-    Ok(())
 }
 
 /// A client's auto-pay switches. Turning project auto-pay on pays what is due.
@@ -408,7 +390,7 @@ impl Deduction<'_> {
             },
         )
         .await?;
-        notify(txn, project.id, "payment_received", part.cost(), "balance").await?;
+        notices::received(txn, project, part.cost(), "balance").await?;
         let mut event = Actor::default().event("balance_deducted", Some(self.organization_id));
         event.amount = Some(part.cost());
         event.currency = Some(project.currency.clone());
@@ -533,6 +515,7 @@ pub async fn autopay(ctx: &AppContext) -> Result<()> {
             failed += 1;
         }
     }
+    notices::send_waiting(ctx).await;
     if failed == 0 {
         Ok(())
     } else {

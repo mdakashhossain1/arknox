@@ -98,7 +98,8 @@ async fn a_customer_sees_projects_and_notifications_without_staff_details() {
         assert!(!projects.to_string().contains("Test Person"));
 
         let notices = ok(browser.get(&server, &org(&client, "notifications")).await);
-        assert_eq!(notices.as_array().unwrap().len(), 3);
+        assert_eq!(notices.as_array().unwrap().len(), 4);
+        assert_eq!(line(&notices, "kind", "projectCreated")["amount"], 1_000);
         let changed = line(&notices, "kind", "amountChanged");
         assert_eq!(
             (&changed["from"], &changed["to"]),

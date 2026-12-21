@@ -43,7 +43,10 @@ async fn a_credit_pays_due_instalments_oldest_first() {
             assert_eq!(payment["method"], "balance");
             assert_eq!(payment["by"], "");
         }
-        assert_eq!(count(&ctx, "project_notices").await, 2);
+        assert_eq!(
+            count(&ctx, "project_notices WHERE kind = 'payment_received'").await,
+            2
+        );
     })
     .await;
 }

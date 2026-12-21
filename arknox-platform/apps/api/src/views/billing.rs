@@ -881,6 +881,7 @@ pub async fn notifications<C: ConnectionTrait>(
                 "amount_changed" => "amountChanged",
                 "payment_received" => "paymentReceived",
                 "payment_reversed" => "paymentReversed",
+                "project_created" => "projectCreated",
                 _ => return None,
             };
             Some(NotificationResponse {

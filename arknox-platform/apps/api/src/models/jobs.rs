@@ -70,6 +70,13 @@ WHERE (status = 'queued'
 ORDER BY created_at
 LIMIT $3";
 
+const UNSENT: &str = r"
+SELECT pid FROM jobs
+WHERE status = 'queued' AND sent_at IS NULL AND kind = $1
+  AND COALESCE(sent_at, created_at) > now() - make_interval(mins => $2)
+ORDER BY created_at
+LIMIT $3";
+
 const RETRY: &str = r"
 UPDATE jobs
 SET status = 'queued', attempts = 0, finished_at = NULL, updated_at = now()
@@ -279,6 +286,32 @@ impl Model {
             [
                 quiet_minutes.into(),
                 STALE_RUNNING_MINUTES.into(),
+                i64::try_from(limit).unwrap_or(i64::MAX).into(),
+            ],
+        ))
+        .all(db)
+        .await?;
+        Ok(rows.into_iter().map(|row| row.pid).collect())
+    }
+
+    /// Queued jobs of `kind` written in the last `minutes` and never handed over, oldest
+    /// first.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn unsent<C: ConnectionTrait>(
+        db: &C,
+        kind: &str,
+        minutes: i32,
+        limit: u64,
+    ) -> Result<Vec<Uuid>, DbErr> {
+        let rows = Pid::find_by_statement(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            UNSENT,
+            [
+                kind.into(),
+                minutes.into(),
                 i64::try_from(limit).unwrap_or(i64::MAX).into(),
             ],
         ))
