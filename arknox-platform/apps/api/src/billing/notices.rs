@@ -6,7 +6,7 @@
 //! has ended, and the sweep sends any that were missed. The job names the notice and the person by public id; the mail is written
 //! when the job runs, in the person's language, from what the records say then.
 
-use std::{cell::RefCell, future::Future};
+use std::{cell::RefCell, future::Future, pin::Pin};
 
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
@@ -110,25 +110,30 @@ tokio::task_local! {
     static WRITTEN: RefCell<Vec<Uuid>>;
 }
 
-/// Runs `work`, which commits its own transactions, and then hands over the notice mail
-/// jobs it wrote, and only those. With a remote delivery the hand-over runs in the
-/// background, so the answer does not wait on it.
+/// Runs `work` and then hands over the notice mail jobs it wrote, and only those.
 ///
-/// Jobs are handed over whatever `work` answers: a rolled-back job is skipped by the
-/// delivery, and a committed one from an earlier step still goes out.
+/// `work` commits its own transactions. With a remote delivery the hand-over runs in the
+/// background, so the answer does not wait on it. Jobs are handed over whatever `work`
+/// answers: a rolled-back job is skipped by the delivery, and a committed one from an
+/// earlier step still goes out. The future is boxed, as `work` is often a whole handler.
 ///
 /// # Errors
 ///
 /// What `work` answers.
-pub async fn sending<T>(ctx: &AppContext, work: impl Future<Output = Result<T>>) -> Result<T> {
-    let (answer, written) = WRITTEN
-        .scope(RefCell::new(Vec::new()), async {
-            let answer = work.await;
-            (answer, WRITTEN.with(RefCell::take))
-        })
-        .await;
-    jobs::dispatch_all_soon(ctx, written).await;
-    answer
+pub fn sending<'a, T: Send + 'a>(
+    ctx: &'a AppContext,
+    work: impl Future<Output = Result<T>> + Send + 'a,
+) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>> {
+    Box::pin(async move {
+        let (answer, written) = WRITTEN
+            .scope(RefCell::new(Vec::new()), async {
+                let answer = work.await;
+                (answer, WRITTEN.with(RefCell::take))
+            })
+            .await;
+        jobs::dispatch_all_soon(ctx, written).await;
+        answer
+    })
 }
 
 const MANAGERS: [&str; 2] = [Role::Owner.as_str(), Role::Admin.as_str()];

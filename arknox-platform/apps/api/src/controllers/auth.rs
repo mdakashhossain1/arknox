@@ -422,8 +422,9 @@ pub fn guarded_routes() -> Routes {
         .add("/verification", post(send_verification))
 }
 
-/// Changes to the person's own profile; rate limited, answering `too_many_attempts`. The
-/// profile details and the photo keep separate counters, so trying a few photos does not
+/// Changes to the person's own profile; rate limited, answering `too_many_attempts`.
+///
+/// The profile details and the photo keep separate counters, so trying a few photos does not
 /// block saving a name or phone, and the other way round.
 #[must_use]
 pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {

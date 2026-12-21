@@ -95,8 +95,9 @@ pub fn symbol(currency: &str) -> Option<&'static str> {
     }
 }
 
-/// An amount as mail and headlines show it: [`grouped`] for the currency (Indian groups
-/// only for INR, the currency's own minor digits) with its [`symbol`] where it has a common
+/// An amount as mail and headlines show it.
+///
+/// [`grouped`] for the currency (Indian groups only for INR, the currency's own minor digits) with its [`symbol`] where it has a common
 /// one, else its code (`₹1,20,000.00`, `$1,250.00`, `¥1,500`, `AED 1,250.00`). A minus
 /// comes before the sign. Western digits in every language.
 #[must_use]

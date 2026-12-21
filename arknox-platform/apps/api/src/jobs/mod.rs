@@ -214,9 +214,9 @@ pub async fn dispatch_soon(ctx: &AppContext, pid: Uuid) {
     }
 }
 
-/// Hands over jobs a committed transaction wrote, in order, without making the caller
-/// wait on a remote call: with Cloud Tasks they go in one background task, as
-/// [`dispatch_soon`] does. A pid whose job was rolled back is skipped by the delivery; a
+/// Hands over jobs a committed transaction wrote, in order, without making the caller wait.
+///
+/// With Cloud Tasks they go in one background task, as [`dispatch_soon`] does. A pid whose job was rolled back is skipped by the delivery; a
 /// lost hand-over is sent by the sweep.
 pub async fn dispatch_all_soon(ctx: &AppContext, pids: Vec<Uuid>) {
     if pids.is_empty() {
