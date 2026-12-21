@@ -534,6 +534,6 @@
   "phone_country": "رمز الدولة",
   "phone_country_placeholder": "الرمز",
   "phone_hint": "غير موثّق. يُستخدم للتواصل معك فقط.",
-  "phone_invalid": "أدخل رقم هاتف كاملاً للدولة المختارة.",
+  "phone_invalid": "أدخل الرقم كاملاً: من {min} إلى {max} رقمًا مع رمز الدولة.",
   "phone_country_missing": "اختر رمز الدولة."
 }

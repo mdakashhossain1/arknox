@@ -534,6 +534,6 @@
   "phone_country": "Country code",
   "phone_country_placeholder": "Code",
   "phone_hint": "Not verified. Used only to reach you.",
-  "phone_invalid": "Enter a full phone number for the chosen country.",
+  "phone_invalid": "Enter the full number: {min} to {max} digits, counting the country code.",
   "phone_country_missing": "Choose the country code."
 }

@@ -534,6 +534,6 @@
   "phone_country": "देश कोड",
   "phone_country_placeholder": "कोड",
   "phone_hint": "सत्यापित नहीं। सिर्फ़ आपसे संपर्क करने के लिए।",
-  "phone_invalid": "चुने गए देश का पूरा फ़ोन नंबर लिखें।",
+  "phone_invalid": "पूरा नंबर लिखें: देश कोड मिलाकर {min} से {max} अंक।",
   "phone_country_missing": "देश कोड चुनें।"
 }
