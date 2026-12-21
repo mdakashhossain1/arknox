@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CardPanel } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { FileField } from '../../../components/FileField'
 import { FormCard } from '../../../components/FormCard'
@@ -58,6 +58,23 @@ export function Bank({ bank, reload }: { bank: Company['bank']; reload: () => vo
               />
               {m.company_show_on_documents()}
             </FieldLabel>
+          </Field>
+        )}
+        {parts.length > 0 && (
+          <Field name="bank-clients">
+            <FieldLabel>
+              <Switch
+                checked={bank.clients}
+                onCheckedChange={(show) =>
+                  void ask(async (code) => {
+                    await api.saveBankForClients(show, code)
+                    reload()
+                  })
+                }
+              />
+              {m.company_show_to_clients()}
+            </FieldLabel>
+            <FieldDescription>{m.company_show_to_clients_hint()}</FieldDescription>
           </Field>
         )}
         <BankSheet open={editing} onOpenChange={setEditing} onSaved={reload} />

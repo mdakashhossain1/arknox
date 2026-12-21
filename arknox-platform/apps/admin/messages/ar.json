@@ -1300,5 +1300,7 @@
   "error_unsupported_characters": "بعض الأحرف لا يمكن طباعتها في ملف PDF. احذف الرموز أو الوجوه التعبيرية وحاول مرة أخرى.",
   "error_not_available": "هذا غير متاح بعد.",
   "quote_issued_done": "صدر عرض السعر",
-  "quote_link_unavailable": "روابط العرض غير متاحة بعد."
+  "quote_link_unavailable": "روابط العرض غير متاحة بعد.",
+  "company_show_to_clients": "إظهار للعملاء",
+  "company_show_to_clients_hint": "يرى العملاء هذا الحساب في نوافذ الدفع وفي صفحة رصيدهم."
 }

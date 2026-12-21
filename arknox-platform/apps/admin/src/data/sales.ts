@@ -254,7 +254,8 @@ export type Company = {
   details: CompanyDetails
   logo?: StoredFile
   registrations: Registration[]
-  bank: { bankName: string; accountEnding: string; code: string; show: boolean }
+  /** `show`: on documents; `clients`: in the client panel's pay dialogs and balance page. */
+  bank: { bankName: string; accountEnding: string; code: string; show: boolean; clients: boolean }
   signature: Signature
   defaultTerms: string
 }
@@ -312,6 +313,7 @@ export interface SalesApi {
   saveSignature(input: SignatureInput, code: string): Promise<void>
   saveDefaultTerms(terms: string): Promise<void>
   saveBankOnDocuments(show: boolean, code: string): Promise<void>
+  saveBankForClients(show: boolean, code: string): Promise<void>
   /** The whole bank account, numbers included, for editing it. */
   bankTransfer(): Promise<BankTransfer>
 }

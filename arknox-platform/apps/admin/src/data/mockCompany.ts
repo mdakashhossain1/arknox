@@ -60,6 +60,7 @@ export function companyApi(context: Context) {
       '<p>Prices are valid until the date on this quotation.</p><ul><li>Work starts after the advance is received.</li><li>Changes to the scope are quoted separately.</li><li>Third-party charges, such as hosting and domains, are billed at cost unless listed above.</li></ul>',
   }
   let bankShown = true
+  let bankForClients = false
 
   const read = async (): Promise<Company> => {
     const bank = await context.bank()
@@ -72,6 +73,7 @@ export function companyApi(context: Context) {
           accountEnding: bank.accountNumber.replace(/\s/g, '').slice(-4),
           code: bank.ifsc || bank.swift,
           show: bankShown,
+          clients: bankForClients,
         },
       }),
       true,
@@ -88,6 +90,7 @@ export function companyApi(context: Context) {
     | 'saveSignature'
     | 'saveDefaultTerms'
     | 'saveBankOnDocuments'
+    | 'saveBankForClients'
     | 'bankTransfer'
   > = {
     company: read,
@@ -136,6 +139,12 @@ export function companyApi(context: Context) {
         context.checkCode(code)
         bankShown = show
         context.log('bank details on documents')
+      }),
+    saveBankForClients: (show, code) =>
+      reply(() => {
+        context.checkCode(code)
+        bankForClients = show
+        context.log('bank details for clients')
       }),
     bankTransfer: async () => {
       const bank = await context.bank()

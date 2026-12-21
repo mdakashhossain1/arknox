@@ -25,6 +25,7 @@ const summary = (bank: BankTransfer): Company['bank'] => ({
   accountEnding: bank.accountNumber.slice(-4),
   code: bank.ifsc || bank.swift,
   show: true,
+  clients: false,
 })
 
 function serve(bank: BankTransfer) {
@@ -128,4 +129,32 @@ test('removing sends every field empty, keeps "on" and needs the code', async ()
   await enterCode(user, m.remove())
   await waitFor(() => expect(sent('PUT')).toHaveLength(1))
   expect(sent('PUT')[0]!.body).toEqual({ ...emptyBank, on: true, code: '123456' })
+})
+
+test('the switch that shows the account to clients needs the code and says where clients see it', async () => {
+  const calls: Call[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ method: init?.method ?? 'GET', path: url.replace('/api/v1/admin', ''), body: init?.body && JSON.parse(init.body as string) })
+    return new Response(JSON.stringify({}))
+  })
+  const reload = vi.fn()
+  const user = userEvent.setup()
+  render(<Bank bank={summary(saved)} reload={reload} />)
+  expect(screen.getByText(m.company_show_to_clients_hint())).toBeTruthy()
+  const toClients = screen.getByRole('switch', { name: m.company_show_to_clients() })
+  expect(toClients.getAttribute('aria-checked')).toBe('false')
+  await user.click(toClients)
+  await enterCode(user, m.save())
+  await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1))
+  expect(calls.find((call) => call.method === 'PATCH')).toEqual({
+    method: 'PATCH',
+    path: '/settings/bank-transfer/clients',
+    body: { show: true, code: '123456' },
+  })
+  await waitFor(() => expect(reload).toHaveBeenCalled())
+})
+
+test('with no bank account there is nothing to show to clients', () => {
+  render(<Bank bank={summary(emptyBank)} reload={() => {}} />)
+  expect(screen.queryByRole('switch', { name: m.company_show_to_clients() })).toBeNull()
 })

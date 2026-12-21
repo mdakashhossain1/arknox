@@ -1300,5 +1300,7 @@
   "error_unsupported_characters": "Some characters cannot be printed in the PDF. Remove symbols or emoji and try again.",
   "error_not_available": "This is not available yet.",
   "quote_issued_done": "Quotation issued",
-  "quote_link_unavailable": "View links are not available yet."
+  "quote_link_unavailable": "View links are not available yet.",
+  "company_show_to_clients": "Show to clients",
+  "company_show_to_clients_hint": "Clients see this account in their pay dialogs and on their balance page."
 }

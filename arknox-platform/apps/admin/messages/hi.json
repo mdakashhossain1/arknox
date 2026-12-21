@@ -1300,5 +1300,7 @@
   "error_unsupported_characters": "कुछ अक्षर PDF में नहीं छप सकते। चिह्न या इमोजी हटाकर फिर कोशिश करें।",
   "error_not_available": "यह अभी उपलब्ध नहीं है।",
   "quote_issued_done": "कोटेशन जारी हुआ",
-  "quote_link_unavailable": "देखने के लिंक अभी उपलब्ध नहीं हैं।"
+  "quote_link_unavailable": "देखने के लिंक अभी उपलब्ध नहीं हैं।",
+  "company_show_to_clients": "क्लाइंट को दिखाएँ",
+  "company_show_to_clients_hint": "क्लाइंट यह खाता अपनी भुगतान विंडो और बैलेंस पेज पर देखते हैं।"
 }

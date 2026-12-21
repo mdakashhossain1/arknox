@@ -127,7 +127,7 @@ test('a support person sent to the staff page lands home without asking for the 
 test('the bank card says when there are no bank details and links to no hidden tab', () => {
   render(
     <MemoryRouter>
-      <Bank bank={{ bankName: '', accountEnding: '', code: '', show: false }} reload={() => {}} />
+      <Bank bank={{ bankName: '', accountEnding: '', code: '', show: false, clients: false }} reload={() => {}} />
     </MemoryRouter>,
   )
   expect(screen.getByText(m.company_no_bank())).toBeTruthy()
