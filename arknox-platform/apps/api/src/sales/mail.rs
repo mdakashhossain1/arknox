@@ -552,8 +552,11 @@ async fn prepare(ctx: &AppContext, row: &quotation_activity::Model) -> Result<Op
     if closed(&quotation) {
         return Ok(None);
     }
-    let mail: Mail = serde_json::from_value(row.mail.clone().unwrap_or_default())
-        .map_err(|err| Error::Message(err.to_string()))?;
+    // serde's message can quote the stored address or body: it goes to the log only.
+    let mail: Mail = serde_json::from_value(row.mail.clone().unwrap_or_default()).map_err(|err| {
+        tracing::warn!(activity = %row.pid, error = %err, "stored quotation mail cannot be read");
+        Error::Message("mail_payload_invalid".to_owned())
+    })?;
     let n = row.version.ok_or_else(not_found)?;
     let version = quotation_versions::Entity::find()
         .filter(quotation_versions::Column::QuotationId.eq(quotation.id))

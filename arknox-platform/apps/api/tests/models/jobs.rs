@@ -1,9 +1,9 @@
 use arknox_api::{
     app::App,
-    jobs::{self, Kind, NewJob, Outcome, Schedule, KEEP_DONE_DAYS, MAX_ATTEMPTS},
+    jobs::{self, Kind, NewJob, Outcome, Schedule, JOB_FAILED, KEEP_DONE_DAYS, MAX_ATTEMPTS},
     models::jobs::{Claim, Column, Entity, Model},
 };
-use loco_rs::{app::AppContext, testing::prelude::*};
+use loco_rs::{app::AppContext, testing::prelude::*, Error};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, TransactionTrait};
 use serde_json::json;
 use serial_test::serial;
@@ -302,4 +302,88 @@ async fn a_newer_link_mail_closes_the_waiting_one_for_the_same_person() {
     assert_eq!(job(&ctx, second).await.status, "queued");
     assert_eq!(job(&ctx, elsewhere).await.status, "queued");
     assert_eq!(job(&ctx, second).await.args, json!({ "staff": person }));
+}
+
+#[test]
+fn only_fixed_codes_reach_the_job_row() {
+    for code in jobs::ERROR_CODES {
+        assert_eq!(jobs::error_code(&Error::Message(code.to_owned())), code);
+    }
+    let detailed =
+        Error::Message("could not read a stored file: files/meher@example.org".to_owned());
+    assert_eq!(jobs::error_code(&detailed), JOB_FAILED);
+    assert_eq!(jobs::error_code(&Error::NotFound), JOB_FAILED);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_failure_stores_its_code_and_never_its_text() {
+    let ctx = context().await;
+    let pid = Model::insert(&ctx.db, Kind::MailAccountVerify.name(), json!({}), None)
+        .await
+        .unwrap();
+    run(
+        &ctx.db,
+        &format!(
+            "UPDATE jobs SET attempts = {} WHERE pid = '{pid}'",
+            MAX_ATTEMPTS - 1
+        ),
+    )
+    .await;
+    assert_eq!(jobs::run(&ctx, pid).await.unwrap(), Outcome::Failed);
+    let failed = job(&ctx, pid).await;
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.last_error.as_deref(), Some("job_args_invalid"));
+}
+
+#[tokio::test]
+#[serial]
+async fn a_timed_run_that_cannot_be_recorded_still_runs() {
+    let ctx = context().await;
+    run(
+        &ctx.db,
+        "ALTER TABLE schedule_runs RENAME TO schedule_runs_away",
+    )
+    .await;
+    let outcome = jobs::run_schedule(&ctx, Schedule::Daily).await;
+    run(
+        &ctx.db,
+        "ALTER TABLE schedule_runs_away RENAME TO schedule_runs",
+    )
+    .await;
+    outcome.unwrap();
+    let autopay = Entity::find()
+        .filter(Column::Kind.eq(Kind::BillingAutopay.name()))
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(autopay.status, "done");
+    // The clean-up also prunes the runs, so it failed on the missing table: a database
+    // error is stored as the plain code, its text stays in the log.
+    let cleanup = Entity::find()
+        .filter(Column::Kind.eq(Kind::JobsCleanup.name()))
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (cleanup.status.as_str(), cleanup.last_error.as_deref()),
+        ("queued", Some(JOB_FAILED))
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn the_staff_list_has_its_index() {
+    let ctx = context().await;
+    assert_eq!(
+        number(
+            &ctx.db,
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'jobs' \
+             AND indexname = 'jobs_status_newest_idx'"
+        )
+        .await,
+        1
+    );
 }
