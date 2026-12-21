@@ -1,7 +1,6 @@
 import { useId, useRef, useState, type RefObject } from 'react'
 import { Input } from '@/components/ui/input'
 import { addThroughGateway } from '../balance/razorpay'
-import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
@@ -77,7 +76,6 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
           )}
         </div>
       }
-      onTransfer={(value, reference) => balanceSource.submitDeposit(current!.pid, { amount: value, reference })}
       onSubmitted={onSubmitted}
       onGateway={(gateway, value, confirming, signal) =>
         addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), {

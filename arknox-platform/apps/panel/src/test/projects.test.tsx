@@ -74,7 +74,10 @@ test('paying shows tax, offers both gateways and never claims success', async ()
   await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
   const dialog = within(await screen.findByRole('dialog'))
   expect(dialog.getByRole('radio', { name: new RegExp('Razorpay') }).getAttribute('aria-checked')).toBe('true')
-  expect(dialog.getByRole('radio', { name: 'Cashfree' })).toBeTruthy()
+  expect(dialog.getByText(m.pay_gateway_opens({ gateway: 'Razorpay' }))).toBeTruthy()
+  expect(dialog.getByText(m.pay_project_gateway_note())).toBeTruthy()
+  // A gateway the panel has no checkout for is only coming soon.
+  await user.click(dialog.getByRole('radio', { name: 'Cashfree' }))
   expect(dialog.getByText(m.pay_coming())).toBeTruthy()
 
   await user.click(dialog.getByRole('radio', { name: m.pay_part() }))
@@ -132,7 +135,7 @@ test('paying the balance shows the split before anything is charged', async () =
   expect(split()).toBe(
     `${m.pay_split_full({ title: 'Development' })}${formatMoney(2_000_000, 'INR')}${m.pay_split_balance()}${formatMoney(1_180_000, 'INR')}`,
   )
-  expect(dialog.getByRole('button', { name: m.pay_amount({ amount: formatMoney(3_540_000, 'INR') }) })).toBeTruthy()
+  expect(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(3_540_000, 'INR'), gateway: 'Razorpay' }) })).toBeTruthy()
 
   await user.clear(amount)
   await user.type(amount, '500')
@@ -258,7 +261,7 @@ test('an admin sees projects', async () => {
 async function chooseTransfer() {
   const { user } = open(`/o/o1/projects/${brand}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
-  await user.click(screen.getByRole('radio', { name: m.method_bank_transfer() }))
+  await user.click(await screen.findByRole('radio', { name: m.method_bank_transfer() }))
   return user
 }
 
@@ -274,15 +277,40 @@ test('bank transfer lists only the filled account fields, each copyable', async 
   expect(screen.queryByText(m.bank_upi())).toBeNull()
 })
 
-test('bank details can fail, be retried and be empty', async () => {
-  // The project page asks first, then the pay form: both fail once.
+test('bank transfer is not offered while the account loads or after it failed to load', async () => {
+  let answer: (account: { on: boolean; accountNumber?: string }) => void = () => {}
   vi.spyOn(projectsSource, 'bankAccount')
     .mockRejectedValueOnce(new Error())
-    .mockRejectedValueOnce(new Error())
-    .mockResolvedValue({ on: true })
-  const user = await chooseTransfer()
-  await user.click(await screen.findByRole('button', { name: m.retry() }))
+    .mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+  const { user } = open(`/o/o1/projects/${brand}`, 'owner', payable())
+  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
+  expect(await screen.findByRole('radio', { name: /Razorpay/ })).toBeTruthy()
+  expect(screen.queryByRole('radio', { name: m.method_bank_transfer() })).toBeNull()
+  answer({ on: true, accountNumber: '000000000000' })
+  expect(await screen.findByRole('radio', { name: m.method_bank_transfer() })).toBeTruthy()
+})
+
+test('an account with nothing filled in says so', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true })
+  await chooseTransfer()
   expect(await screen.findByText(m.bank_none())).toBeTruthy()
+})
+
+test('bank transfer only shows where to pay, with no reference to send', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Sample Holder', accountNumber: '000000000000' })
+  await chooseTransfer()
+  const dialog = within(screen.getByRole('dialog'))
+  expect(await dialog.findByText(m.pay_transfer_reaches_us())).toBeTruthy()
+  expect(dialog.queryByLabelText(m.pay_reference())).toBeNull()
+  expect(dialog.queryByRole('button', { name: m.pay_submit_approval() })).toBeNull()
+  expect(dialog.queryByText(m.pay_reference_sample())).toBeNull()
+  expect(dialog.getAllByRole('button', { name: m.close() }).length).toBeGreaterThan(0)
+})
+
+test('the account is read from the server for the organization', async () => {
+  const { calls } = serve('owner')
+  await projectsSource.bankAccount('o1')
+  expect(calls.map((call) => call.path)).toContain('/organizations/o1/bank-account')
 })
 
 test('bank transfer is hidden when staff switch it off', async () => {

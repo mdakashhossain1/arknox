@@ -1,17 +1,20 @@
-import { api, ApiError } from '../api'
-import type { Project, ProjectNotification, ProjectsSource } from './types'
+import { api } from '../api'
+import type { GatewayOrder } from '../balance/types'
+import type { BankAccount, Project, ProjectNotification, ProjectsSource } from './types'
 
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 
-/** Bank transfer and gateways are not offered yet, so neither is ever shown as available. */
-const unavailable = () => Promise.reject(new ApiError(404, '', 'not_found'))
-
 export const projectsSource: ProjectsSource = {
-  bankAccount: async () => ({ on: false }),
+  // `{ on: false }`, with no numbers, until staff show the account to clients.
+  bankAccount: (orgPid) => api<BankAccount>(`${base(orgPid)}/bank-account`),
   projects: (orgPid) => api<Project[]>(`${base(orgPid)}/projects`),
   notifications: (orgPid) => api<ProjectNotification[]>(`${base(orgPid)}/notifications`),
   markRead: async (orgPid, pids) => {
     await api(`${base(orgPid)}/notifications/read`, 'POST', { pids })
   },
-  submitTransfer: unavailable,
+  // The server pays the project from it once the gateway confirms; its status is read like any order's.
+  openGatewayOrder: (orgPid, projectPid, order, key) =>
+    api<GatewayOrder>(`${base(orgPid)}/projects/${encodeURIComponent(projectPid)}/gateway-orders`, 'POST', order, {
+      'Idempotency-Key': key,
+    }),
 }

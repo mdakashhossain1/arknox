@@ -1,7 +1,8 @@
-import { Add01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowDown01Icon, BankIcon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { nextBill, shortfall, type Bill } from '../balance/forecast'
 import type { Entry, Wallet } from '../balance/types'
@@ -9,11 +10,13 @@ import { useForecast } from '../balance/useForecast'
 import { formatDay, formatMoney, formatMonth } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
+import type { BankAccount } from '../projects/types'
 import { useSource } from '../projects/useSource'
 import { LoadFailure, Message, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { AddMoney } from './AddMoney'
 import { AutoPaySwitches } from './AutoPay'
+import { BankDetails } from './BankDetails'
 import { MethodName } from './MethodName'
 
 export function Balance() {
@@ -95,6 +98,7 @@ export function Balance() {
           {m.pay_reference_sample()}
         </p>
       )}
+      {bank.data?.on === true && <BankCard {...bank} />}
       <History wallet={data} />
       {canAdd && (
       <AddMoney
@@ -112,6 +116,36 @@ export function Balance() {
       />
       )}
     </Page>
+  )
+}
+
+/** Where to pay by bank transfer, folded away until asked for; only while staff show it. */
+function BankCard(bank: { data: BankAccount | undefined; failed: boolean; reload: () => void }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className={`${surface} flex flex-col gap-4 p-5 sm:p-7`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <HugeiconsIcon icon={BankIcon} className="size-5.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="flex min-w-0 flex-col">
+            <h2 className="font-bold">{m.balance_bank_title()}</h2>
+            <p className="text-sm text-muted-foreground">{m.balance_bank_text()}</p>
+          </div>
+        </div>
+        <CollapsibleTrigger render={<Button variant="outline" size="sm" />}>
+          {open ? m.balance_bank_hide() : m.balance_bank_show()}
+          <HugeiconsIcon
+            icon={ArrowDown01Icon}
+            className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </CollapsibleTrigger>
+      </div>
+      <CollapsiblePanel>
+        <BankDetails {...bank} />
+      </CollapsiblePanel>
+    </Collapsible>
   )
 }
 

@@ -511,5 +511,13 @@
   "quote_code_limit": "अभी और कोड नहीं भेजे जा सकते। थोड़ी देर रुककर फिर कोशिश करें।",
   "quote_name_invalid": "नाम में 2 से 100 अक्षर रखें, बिना विशेष चिह्नों के।",
   "quote_designation_invalid": "अपने पद से < और > चिह्न हटाएँ।",
-  "quote_pdf_failed": "PDF डाउनलोड नहीं हो सका। फिर कोशिश करें।"
+  "quote_pdf_failed": "PDF डाउनलोड नहीं हो सका। फिर कोशिश करें।",
+  "pay_project_gateway_note": "पैसा पहले इस प्रोजेक्ट में जाएगा; जो बचेगा वह आपके बैलेंस में जाएगा।",
+  "pay_project_paid": "{amount} इस प्रोजेक्ट में जमा हो गए।",
+  "pay_project_slow": "आपका भुगतान {gateway} के पास है। यह जल्द ही इस प्रोजेक्ट में दिखेगा।",
+  "pay_transfer_reaches_us": "पैसा हम तक पहुँचते ही हम भुगतान जोड़ देंगे।",
+  "balance_bank_title": "बैंक विवरण",
+  "balance_bank_text": "आप बैंक ट्रांसफ़र से भी भुगतान कर सकते हैं।",
+  "balance_bank_show": "विवरण दिखाएँ",
+  "balance_bank_hide": "विवरण छिपाएँ"
 }

@@ -89,6 +89,7 @@ export function Project() {
           setSent(true)
           reload()
         }}
+        onPaid={reload}
         onClose={() => setPaying(undefined)}
       />
     </Page>

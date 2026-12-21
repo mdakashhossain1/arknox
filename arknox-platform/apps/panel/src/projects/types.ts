@@ -1,3 +1,4 @@
+import type { GatewayOrder, NewGatewayOrder } from '../balance/types'
 import type { Part } from './split'
 
 export type ProjectStatus = 'ongoing' | 'on_hold' | 'completed'
@@ -10,8 +11,6 @@ export type Payment = {
   charged: { amount: number; currency: string }
   exchangeRate?: number
 }
-
-export type TransferRequest = { amount: number; reference: string; instalmentPid?: string }
 
 export type Transfer = { pid: string; amount: number; reference: string; parts: Part[] }
 
@@ -71,5 +70,8 @@ export interface ProjectsSource {
   projects: (orgPid: string) => Promise<Project[]>
   notifications: (orgPid: string) => Promise<ProjectNotification[]>
   markRead: (orgPid: string, pids: string[]) => Promise<void>
-  submitTransfer: (orgPid: string, projectPid: string, request: TransferRequest) => Promise<void>
+  /** `amount` includes tax; `instalment` is paid first. One `key` per request opens one order. */
+  openGatewayOrder: (orgPid: string, projectPid: string, order: NewProjectGatewayOrder, key: string) => Promise<GatewayOrder>
 }
+
+export type NewProjectGatewayOrder = NewGatewayOrder & { instalment?: string }

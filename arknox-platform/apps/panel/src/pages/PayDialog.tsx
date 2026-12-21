@@ -1,4 +1,6 @@
-import { useId, useState, type RefObject } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
+import { payThroughGateway } from '../balance/razorpay'
+import { balanceSource } from '../balance/source'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
@@ -16,10 +18,12 @@ type Props = {
   project: Project
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
+  /** A gateway payment ended, confirmed or still being confirmed; the project may have changed. */
+  onPaid: () => void
   onClose: () => void
 }
 
-export function PayDialog({ target, project, focusAfterSubmit, onSubmitted, onClose }: Props) {
+export function PayDialog({ target, project, focusAfterSubmit, onSubmitted, onPaid, onClose }: Props) {
   const [shown, setShown] = useState(target)
   if (target && target !== shown) setShown(target)
 
@@ -30,20 +34,29 @@ export function PayDialog({ target, project, focusAfterSubmit, onSubmitted, onCl
       onSubmitted={onSubmitted}
       onClose={onClose}
     >
-      {(submitted) => shown && <ProjectPay instalment={shown.instalment} project={project} onSubmitted={submitted} />}
+      {(submitted) =>
+        shown && <ProjectPay instalment={shown.instalment} project={project} onSubmitted={submitted} onPaid={onPaid} />
+      }
     </PayShell>
   )
 }
 
-type PayProps = { instalment?: Instalment; project: Project; onSubmitted: () => void }
+type PayProps = { instalment?: Instalment; project: Project; onSubmitted: () => void; onPaid: () => void }
 
-function ProjectPay({ instalment, project, onSubmitted }: PayProps) {
+function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
   const { current } = usePanel()
   const { currency } = project
   const [{ dues, payable }] = useState(() => totals(project))
   const full = instalment ? (dues.find((due) => due.pid === instalment.pid)?.open ?? 0) : payable
   const nextDue = dues.find((due) => due.open > 0)?.open
   const [amount, setAmount] = useState<number | undefined>(instalment ? full : (nextDue ?? payable))
+  // One request key per amount in this opened dialog, so trying again reopens the same order.
+  const request = useRef<{ total: number; key: string } | undefined>(undefined)
+
+  function keyFor(total: number) {
+    if (request.current?.total !== total) request.current = { total, key: crypto.randomUUID() }
+    return request.current.key
+  }
 
   return (
     <PayForm
@@ -61,14 +74,24 @@ function ProjectPay({ instalment, project, onSubmitted }: PayProps) {
           </>
         )
       }
-      onTransfer={(value, reference) =>
-        projectsSource.submitTransfer(current!.pid, project.pid, {
-          amount: value,
-          reference,
-          instalmentPid: instalment?.pid,
-        })
-      }
       onSubmitted={onSubmitted}
+      forProject
+      onGateway={(gateway, total, confirming, signal) =>
+        payThroughGateway(
+          gateway,
+          () =>
+            projectsSource.openGatewayOrder(
+              current!.pid,
+              project.pid,
+              { gateway, amount: total, currency, instalment: instalment?.pid },
+              keyFor(total),
+            ),
+          (pid) => balanceSource.gatewayOrder(current!.pid, pid),
+          m.panel_title(),
+          { confirming, signal },
+        )
+      }
+      onGatewayDone={onPaid}
     />
   )
 }

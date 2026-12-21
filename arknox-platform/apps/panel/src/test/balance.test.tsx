@@ -8,6 +8,7 @@ import type { Wallet } from '../balance/types'
 import { formatMoney } from '../format'
 import { hostingSource } from '../hosting/sample'
 import { m } from '../paraglide/messages'
+import { projectsSource } from '../projects/source'
 import type { Project } from '../projects/types'
 import { projects as sampleProjects, serve, shop, wallet as sampleWallet } from './billing'
 
@@ -113,6 +114,39 @@ test('adding money stays hidden while no gateway or bank transfer is offered', a
   open(path)
   expect(await screen.findByText(m.balance_history())).toBeTruthy()
   expect(screen.queryByRole('button', { name: m.balance_add() })).toBeNull()
+})
+
+test('the bank account card stays folded until asked for, and only while staff show it', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Arknox Tech', accountNumber: '123400004321' })
+  const { user } = open(path)
+  const show = await screen.findByRole('button', { name: m.balance_bank_show() })
+  expect(screen.getByRole('heading', { name: m.balance_bank_title() })).toBeTruthy()
+  expect(show.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByText('123400004321')).toBeNull()
+  await user.click(show)
+  expect(await screen.findByText('123400004321')).toBeTruthy()
+  expect(screen.getByRole('button', { name: m.bank_copy({ field: m.bank_account_number() }) })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: m.balance_bank_hide() }))
+  expect(await screen.findByRole('button', { name: m.balance_bank_show() })).toBeTruthy()
+})
+
+test('no bank account card while the account is not shown to clients', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: false })
+  open(path)
+  expect(await screen.findByText(m.balance_history())).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: m.balance_bank_title() })).toBeNull()
+})
+
+test('adding money by bank transfer only shows where to pay', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Arknox Tech', accountNumber: '123400004321' })
+  const { user } = open(path)
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(await dialog.findByRole('radio', { name: m.method_bank_transfer() }))
+  expect(await dialog.findByText(m.pay_transfer_reaches_us())).toBeTruthy()
+  expect(dialog.getByText('123400004321')).toBeTruthy()
+  expect(dialog.queryByLabelText(m.pay_reference())).toBeNull()
+  expect(dialog.queryByRole('button', { name: m.pay_submit_approval() })).toBeNull()
 })
 
 test('a reversal in the history says what it undid', async () => {

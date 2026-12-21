@@ -511,5 +511,13 @@
   "quote_code_limit": "لا يمكن إرسال رموز أخرى الآن. انتظر قليلا ثم حاول مجددا.",
   "quote_name_invalid": "استخدم من 2 إلى 100 حرف لاسمك، دون رموز خاصة.",
   "quote_designation_invalid": "احذف العلامتين < و > من مسماك الوظيفي.",
-  "quote_pdf_failed": "تعذر تنزيل ملف PDF. حاول مجددا."
+  "quote_pdf_failed": "تعذر تنزيل ملف PDF. حاول مجددا.",
+  "pay_project_gateway_note": "يُدفع المبلغ لهذا المشروع أولًا، وما يزيد يذهب إلى رصيدك.",
+  "pay_project_paid": "دُفع {amount} لهذا المشروع.",
+  "pay_project_slow": "دفعتك لدى {gateway}. ستظهر في هذا المشروع قريبًا.",
+  "pay_transfer_reaches_us": "نضيف الدفعة فور وصولها إلينا.",
+  "balance_bank_title": "بيانات البنك",
+  "balance_bank_text": "يمكنك الدفع بالتحويل المصرفي أيضًا.",
+  "balance_bank_show": "عرض التفاصيل",
+  "balance_bank_hide": "إخفاء التفاصيل"
 }

@@ -54,7 +54,6 @@ export type NewGatewayOrder = { gateway: string; amount: number; currency: strin
 export interface BalanceSource {
   wallet: (orgPid: string) => Promise<Wallet>
   setAutoPay: (orgPid: string, autoPay: AutoPay) => Promise<void>
-  submitDeposit: (orgPid: string, deposit: { amount: number; reference: string }) => Promise<void>
   /** `key` is the same for a repeat of one request, so it opens one order. */
   openGatewayOrder: (orgPid: string, order: NewGatewayOrder, key: string) => Promise<GatewayOrder>
   gatewayOrder: (orgPid: string, pid: string) => Promise<GatewayOrder>

@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { ApiError } from '../api'
-import { Abandoned, addThroughGateway, CONFIRM_EVERY_MS, CONFIRM_FOR_MS, waitForPaid } from '../balance/razorpay'
+import { Abandoned, addThroughGateway, CONFIRM_EVERY_MS, CONFIRM_FOR_MS, payThroughGateway, waitForPaid } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { GatewayOrder, Wallet } from '../balance/types'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
-import { serve, wallet as sampleWallet } from './billing'
+import { projectsSource } from '../projects/source'
+import { projects as sampleProjects, serve, shop, wallet as sampleWallet } from './billing'
 
 const path = '/o/o1/balance'
 const offered = (): Wallet => ({ ...sampleWallet(), gateways: ['razorpay'], gatewayCurrencies: ['INR'] })
@@ -182,4 +183,47 @@ test('a dialog closed while the order opens never opens the window', async () =>
     }),
   ).rejects.toBeInstanceOf(Abandoned)
   expect(checkout).not.toHaveBeenCalled()
+})
+
+test('a project is paid in Razorpay, its instalment first, and reloads once confirmed', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout'] })
+  const projects = sampleProjects().map((project) => ({ ...project, gateways: ['razorpay'] }))
+  serve('owner', { projects })
+  const opened = stubCheckout()
+  const open = vi.spyOn(projectsSource, 'openGatewayOrder').mockResolvedValue({ ...order(), amount: 2_360_000 })
+  const read = vi.spyOn(balanceSource, 'gatewayOrder').mockResolvedValue({ ...order(true), amount: 2_360_000 })
+  const reload = vi.spyOn(projectsSource, 'projects')
+  window.history.pushState(null, '', `/o/o1/projects/${shop}`)
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText(m.pay_project_gateway_note())).toBeTruthy()
+  // The total includes tax: 20,000.00 and 18% of it.
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
+  await vi.waitFor(() => expect(opened).toHaveLength(1))
+  expect(open).toHaveBeenCalledWith(
+    'o1',
+    shop,
+    { gateway: 'razorpay', amount: 2_360_000, currency: 'INR', instalment: 'c4e8a2b6-7d1f-4a93-b5c0-8e2f4a6d9b03' },
+    expect.any(String),
+  )
+  expect(opened[0]).not.toHaveProperty('prefill')
+  const loads = reload.mock.calls.length
+
+  opened[0].handler()
+  expect(await dialog.findByText(m.pay_gateway_waiting())).toBeTruthy()
+  await vi.advanceTimersByTimeAsync(CONFIRM_EVERY_MS)
+  expect(await dialog.findByText(m.pay_project_paid({ amount: formatMoney(2_360_000, 'INR') }))).toBeTruthy()
+  expect(read).toHaveBeenCalledWith('o1', order().pid)
+  await vi.waitFor(() => expect(reload.mock.calls.length).toBeGreaterThan(loads))
+})
+
+test('a gateway the panel has no checkout for opens no order', async () => {
+  const open = vi.fn()
+  await expect(payThroughGateway('cashfree', open, vi.fn(), 'Arknox', { confirming: vi.fn() })).rejects.toThrow(
+    'no checkout for cashfree',
+  )
+  expect(open).not.toHaveBeenCalled()
 })
