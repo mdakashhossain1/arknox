@@ -9,14 +9,16 @@ use super::{
 use crate::{
     billing::{
         self,
-        deposits::{self, NewOrder, RAZORPAY},
+        deposits::{self, ForProject, NewOrder, RAZORPAY},
     },
     dtos::{
-        billing::{AutoPay, GatewayOrderInput, GatewayOrderResponse, ReadInput},
+        billing::{
+            AutoPay, GatewayOrderInput, GatewayOrderResponse, ProjectGatewayOrderInput, ReadInput,
+        },
         staff::timestamp,
     },
     initializers::rate_limit::ClientAddress,
-    models::{gateway_orders, organizations, users},
+    models::{gateway_orders, instalments, organizations, payment_allocations, projects, users},
     razorpay,
     settings::{Razorpay, Settings},
     staff_access::not_found,
@@ -40,7 +42,9 @@ async fn projects(
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    format::json(views::panel_projects(&ctx.db, organization.id).await?)
+    let settings = Settings::load(&ctx.config)?;
+    let razorpay = settings.razorpay(&ctx.environment);
+    format::json(views::panel_projects(&ctx.db, organization.id, razorpay).await?)
 }
 
 #[debug_handler]
@@ -177,18 +181,93 @@ async fn open_order(
         amount: input.amount,
         currency: &input.currency,
         key,
+        project: None,
     };
-    if let Some(order) = deposits::repeated(&ctx.db, &new).await? {
+    opened(&ctx, &settings, &new).await
+}
+
+/// Answers the order already kept for this request, or opens one at the gateway and keeps
+/// it. The gateway is called outside any transaction, so no lock waits on the network.
+async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Result<Response> {
+    if let Some(order) = deposits::repeated(&ctx.db, new).await? {
         return format::json(order_response(&order, &settings.key_id));
     }
     let order_pid = Uuid::new_v4();
-    // The gateway is called outside any transaction, so no lock waits on the network.
     let opened =
-        razorpay::create_order(&settings, new.amount, new.currency, &order_pid.to_string()).await?;
+        razorpay::create_order(settings, new.amount, new.currency, &order_pid.to_string()).await?;
     let txn = ctx.db.begin().await?;
-    let order = deposits::keep_order(&txn, &new, order_pid, &opened.id).await?;
+    let order = deposits::keep_order(&txn, new, order_pid, &opened.id).await?;
     txn.commit().await?;
     format::json(order_response(&order, &settings.key_id))
+}
+
+/// Opens an order at the gateway to pay one of the organization's projects. The webhook
+/// pays the project from it, the chosen instalment first, and keeps the rest in the
+/// balance. The amount may not be above what the project still owes, tax included.
+#[debug_handler]
+async fn open_project_order(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path((pid, project)): Path<(String, String)>,
+    IdempotencyKey(key): IdempotencyKey,
+    Body(input): Body<ProjectGatewayOrderInput>,
+) -> Result<Response> {
+    let settings = razorpay_settings(&ctx)?;
+    let organization = organization(&ctx, &pid, &user).await?;
+    let project = projects::Model::find_by_pid(&ctx.db, path_pid(&project)?)
+        .await?
+        .filter(|project| project.organization_id == organization.id)
+        .ok_or_else(not_found)?;
+    if input.gateway != RAZORPAY {
+        return Err(invalid_request());
+    }
+    if input.currency != project.currency || !settings.takes(&input.currency) {
+        return Err(billing::invalid("invalid_currency"));
+    }
+    let instalment = match &input.instalment {
+        Some(pid) => Some(
+            instalments::Model::find_live(&ctx.db, project.id, path_pid(pid)?)
+                .await?
+                .ok_or_else(not_found)?,
+        ),
+        None => None,
+    };
+    let new = NewOrder {
+        organization_id: organization.id,
+        by_pid: user.pid,
+        gateway: RAZORPAY,
+        amount: input.amount,
+        currency: &input.currency,
+        key,
+        project: Some(ForProject {
+            project_id: project.id,
+            instalment_id: instalment.as_ref().map(|instalment| instalment.id),
+        }),
+    };
+    // A repeat answers the order it opened, even if the project was paid meanwhile.
+    if let Some(order) = deposits::repeated(&ctx.db, &new).await? {
+        return format::json(order_response(&order, &settings.key_id));
+    }
+    if let Some(instalment) = &instalment {
+        let covered = payment_allocations::Model::covered(&ctx.db, instalment.id).await?;
+        if covered.amount >= instalment.amount {
+            return Err(billing::conflict("already_paid"));
+        }
+    }
+    let payable = deposits::payable(&ctx.db, &project).await?;
+    if payable <= 0 {
+        return Err(billing::conflict("already_paid"));
+    }
+    let Some(amounts) = settings.amounts(&input.currency) else {
+        return Err(billing::invalid("invalid_currency"));
+    };
+    // The gateway's smallest charge is allowed for a smaller rest; the change stays in the
+    // balance.
+    let most = payable.max(*amounts.start()).min(*amounts.end());
+    if !amounts.contains(&input.amount) || input.amount > most {
+        return Err(billing::invalid("invalid_amount"));
+    }
+    opened(&ctx, &settings, &new).await
 }
 
 /// Whether the gateway has confirmed an order's payment yet. Readable also after the
@@ -227,4 +306,8 @@ pub fn guarded_routes() -> Routes {
         .add("/{pid}/balance/auto-pay", put(auto_pay))
         .add("/{pid}/notifications/read", post(read))
         .add("/{pid}/balance/gateway-orders", post(open_order))
+        .add(
+            "/{pid}/projects/{project}/gateway-orders",
+            post(open_project_order),
+        )
 }

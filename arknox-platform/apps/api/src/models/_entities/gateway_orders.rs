@@ -25,6 +25,8 @@ pub struct Model {
     pub gateway_payment: Option<String>,
     #[sea_orm(unique)]
     pub balance_entry_id: Option<i64>,
+    pub project_id: Option<i64>,
+    pub instalment_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

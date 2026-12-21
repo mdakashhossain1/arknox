@@ -82,6 +82,8 @@ async fn razorpay_webhook(
             if let Err(err) = pay_due(&ctx, &payment.order).await {
                 tracing::error!(order = %payment.order, error = %err, "auto-pay after a deposit failed");
             }
+            // The receipt for a project the order paid, and for any bill auto-pay paid.
+            billing::notices::send_waiting(&ctx).await;
         }
         Credit::Repeated => {}
         Credit::UnknownOrder => {
@@ -111,7 +113,6 @@ async fn pay_due(ctx: &AppContext, order: &str) -> Result<()> {
     let txn = ctx.db.begin().await?;
     billing::settle(&txn, order.organization_id).await?;
     txn.commit().await?;
-    billing::notices::send_waiting(ctx).await;
     Ok(())
 }
 

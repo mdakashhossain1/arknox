@@ -818,9 +818,12 @@ pub async fn overview<C: ConnectionTrait>(
 /// # Errors
 ///
 /// On a database error.
+/// `razorpay` is Razorpay's settings while it is on; a project offers it only in the
+/// currencies it takes.
 pub async fn panel_projects<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
+    razorpay: Option<&Razorpay>,
 ) -> Result<Vec<PanelProjectResponse>> {
     let projects = projects::Model::of_organization(db, organization_id).await?;
     let records = Records::load(db, &projects).await?;
@@ -835,7 +838,10 @@ pub async fn panel_projects<C: ConnectionTrait>(
             agreed_at: timestamp(project.created_at),
             initial_amount: project.initial_amount,
             tax_basis_points: project.tax_rate_bp,
-            gateways: Vec::new(),
+            gateways: razorpay
+                .filter(|settings| settings.takes(&project.currency))
+                .map(|_| vec![deposits::RAZORPAY.to_owned()])
+                .unwrap_or_default(),
             international: false,
             transfers: Vec::new(),
             changes: records

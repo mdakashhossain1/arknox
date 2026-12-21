@@ -8,9 +8,15 @@ use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction};
 use uuid::Uuid;
 
-use super::{conflict, post, with_balances, Actor, Posting};
+use super::{
+    conflict,
+    payments::{self, FromGateway},
+    post, with_balances, Actor, Posting,
+};
 use crate::{
-    models::{audit_logs, billing_profiles, gateway_orders},
+    models::{
+        audit_logs, billing_profiles, gateway_orders, instalments, payment_allocations, projects,
+    },
     razorpay::{Captured, Reversal},
 };
 
@@ -25,6 +31,15 @@ pub struct NewOrder<'a> {
     pub amount: i64,
     pub currency: &'a str,
     pub key: Uuid,
+    /// For a project: the money pays it first, and this instalment of it before the rest.
+    pub project: Option<ForProject>,
+}
+
+/// The project, and optionally the instalment, an order pays first.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ForProject {
+    pub project_id: i64,
+    pub instalment_id: Option<i64>,
 }
 
 impl NewOrder<'_> {
@@ -33,6 +48,8 @@ impl NewOrder<'_> {
             && order.gateway == self.gateway
             && order.amount == self.amount
             && order.currency == self.currency
+            && order.project_id == self.project.map(|project| project.project_id)
+            && order.instalment_id == self.project.and_then(|project| project.instalment_id)
     }
 }
 
@@ -79,6 +96,8 @@ pub async fn keep_order(
         amount: Set(new.amount),
         request_key: Set(new.key),
         by_pid: Set(new.by_pid),
+        project_id: Set(new.project.map(|project| project.project_id)),
+        instalment_id: Set(new.project.and_then(|project| project.instalment_id)),
         ..Default::default()
     }
     .insert(txn)
@@ -106,6 +125,10 @@ pub enum Credit {
 /// row lock let one through, and the ledger's unique `source_key` backs that up. Auto-pay
 /// is not run here: the caller commits the credit first and then calls `settle` on its
 /// own, so a failing bill can never undo money the client has paid.
+///
+/// An order opened for a project pays that project from the deposit in the same
+/// transaction: its chosen instalment first, then the oldest unpaid ones, due or not. What
+/// is left stays in the balance.
 ///
 /// A payment that cannot be credited (`Mismatch`, `SecondPayment`) is written to the
 /// audit log once, as `gateway_payment_uncredited`, so staff can refund or credit it.
@@ -167,7 +190,46 @@ pub async fn credit(
     event.target = Some(format!("{gateway} {}", payment.payment));
     with_balances(&mut event, &entry);
     audit_logs::Model::record_staff(txn, event).await?;
+    if let Some(project_id) = order.project_id {
+        let project = projects::Entity::find_by_id(project_id)
+            .one(txn)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        // Checked when the order was opened; a project that no longer matches keeps the
+        // money in the balance rather than refusing the credit.
+        if project.organization_id == order.organization_id && project.currency == order.currency {
+            payments::from_gateway(
+                txn,
+                &project,
+                order.instalment_id,
+                FromGateway {
+                    gateway,
+                    payment: &payment.payment,
+                    amount: order.amount,
+                },
+            )
+            .await?;
+        }
+    }
     Ok(Credit::Credited)
+}
+
+/// What a client may still pay on a project, tax included: the open part of every live
+/// instalment, due or not. The part not scheduled yet is not counted.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> Result<i64> {
+    let mut total: i64 = 0;
+    for instalment in instalments::Model::live_of(db, vec![project.id]).await? {
+        let covered = payment_allocations::Model::covered(db, instalment.id).await?;
+        let open = instalment.amount - covered.amount;
+        if open > 0 {
+            total = total.saturating_add(covered.next(open, project.tax_rate_bp).cost());
+        }
+    }
+    Ok(total)
 }
 
 /// Records money the gateway took that the balance does not show, once per payment.

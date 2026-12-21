@@ -499,6 +499,19 @@ pub struct GatewayOrderInput {
     pub currency: String,
 }
 
+/// A client's request to pay a project through a gateway. The amount includes tax; the
+/// server works out what it covers. `instalment` is paid first when given.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectGatewayOrderInput {
+    pub gateway: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    #[serde(default)]
+    pub instalment: Option<String>,
+}
+
 /// An order opened at a gateway. `keyId` and `order` are what the gateway's checkout
 /// needs; the money is credited only when the gateway confirms the payment to the
 /// server, and `paid` turns true then.

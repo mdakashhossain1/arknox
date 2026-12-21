@@ -15,7 +15,7 @@ use crate::{
         balance_entries, billing_profiles, billing_settings, instalments, payment_allocations,
         project_payments, project_totals, projects,
     },
-    money::{gross, is_amount, major, minor_digits, Covered},
+    money::{gross, is_amount, major, minor_digits, Covered, MAX_OPERATION},
     staff_access::not_found,
 };
 
@@ -405,6 +405,125 @@ pub(super) async fn record_only(
     notices::received(txn, project, received, entry.method).await?;
     audit_logs::Model::record_staff(txn, event).await?;
     Ok(())
+}
+
+/// Money a gateway brought for a project, already deposited in the balance.
+#[derive(Clone, Copy)]
+pub struct FromGateway<'a> {
+    pub gateway: &'a str,
+    /// The gateway's payment id; the payment row keeps it, once.
+    pub payment: &'a str,
+    /// What the gateway charged, tax included, in the project's currency.
+    pub amount: i64,
+}
+
+/// Pays a project from money a gateway just deposited: `first` (an instalment id) before
+/// the rest, then the oldest unpaid instalments whether or not they are due or held. One
+/// payment row with the gateway's method covers them all; the ledger takes its cost from
+/// the balance, and whatever did not fit stays there. Answers what was spent.
+///
+/// The caller holds the organization's money lock.
+pub(super) async fn from_gateway(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    first: Option<i64>,
+    money: FromGateway<'_>,
+) -> Result<i64> {
+    let source_key = format!("{}:{}", money.gateway, money.payment);
+    if project_payments::Entity::find()
+        .filter(project_payments::Column::SourceKey.eq(source_key.as_str()))
+        .one(txn)
+        .await?
+        .is_some()
+    {
+        return Ok(0);
+    }
+    let mut live = instalments::Model::live_of(txn, vec![project.id]).await?;
+    live.sort_by_key(|instalment| {
+        (
+            Some(instalment.id) != first,
+            instalment.due_on.is_none(),
+            instalment.due_on,
+            instalment.created_at,
+            instalment.id,
+        )
+    });
+    let mut left = money.amount.min(MAX_OPERATION);
+    let mut parts: Vec<(instalments::Model, Covered)> = Vec::new();
+    for instalment in live {
+        let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
+        let open = instalment.amount - covered.amount;
+        if open <= 0 {
+            continue;
+        }
+        let part = covered.affordable(open, left, project.tax_rate_bp);
+        if part.amount == 0 {
+            break;
+        }
+        left -= part.cost();
+        parts.push((instalment, part));
+    }
+    if parts.is_empty() {
+        return Ok(0);
+    }
+    let total = parts
+        .iter()
+        .fold(Covered::default(), |sum, (_, part)| sum.and(*part));
+    let payment = project_payments::ActiveModel {
+        project_id: Set(project.id),
+        currency: Set(project.currency.clone()),
+        amount: Set(total.amount),
+        tax: Set(total.tax),
+        tax_rate_bp: Set(project.tax_rate_bp),
+        method: Set(money.gateway.to_owned()),
+        reference: Set(Some(money.payment.to_owned())),
+        paid_on: Set(billing_settings::Model::today(txn).await?),
+        source_key: Set(Some(source_key)),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    for (instalment, part) in &parts {
+        allocation_rows::ActiveModel {
+            payment_id: Set(payment.id),
+            instalment_id: Set(instalment.id),
+            project_id: Set(project.id),
+            amount: Set(part.amount),
+            tax: Set(part.tax),
+            ..Default::default()
+        }
+        .insert(txn)
+        .await?;
+    }
+    let titles: Vec<&str> = parts
+        .iter()
+        .map(|(instalment, _)| instalment.title.as_str())
+        .collect();
+    let entry = post(
+        txn,
+        Posting {
+            organization_id: project.organization_id,
+            currency: &project.currency,
+            kind: "project",
+            amount: -total.cost(),
+            payment: Some(&payment),
+            subject: Some(format!("{}: {}", project.name, titles.join(", "))),
+            reason: None,
+            actor: None,
+            request_key: None,
+            source_key: None,
+        },
+    )
+    .await?;
+    notices::received(txn, project, total.cost(), money.gateway).await?;
+    let mut event = Actor::default().event("payment_recorded", Some(project.organization_id));
+    event.amount = Some(total.cost());
+    event.currency = Some(project.currency.clone());
+    let mut note = format!("{}; {} {}", project.name, money.gateway, money.payment);
+    note_balance(&mut event, &mut note, &entry);
+    event.target = Some(note);
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(total.cost())
 }
 
 pub(super) fn charged_note(currency: &str, amount: i64) -> String {

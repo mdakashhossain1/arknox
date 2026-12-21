@@ -20,15 +20,15 @@ use hmac::{Hmac, KeyInit, Mac};
 use loco_rs::{
     app::Hooks, boot::StartMode, environment::Environment, testing::prelude::*, TestServer,
 };
-use sea_orm::ConnectionTrait;
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait};
 use serde_json::{json, Value};
 use serial_test::serial;
 use sha2::Sha256;
 use uuid::Uuid;
 
 use super::support::{
-    audits, balance, count, covered, customer, day, detail, instalment, number, ok, org, owner,
-    project,
+    audits, balance, cash, count, covered, customer, day, detail, fresh_code, instalment, number,
+    ok, org, owner, project, record, sign_up,
 };
 use crate::requests::{
     admin::support::{environment, Answer, Browser},
@@ -188,11 +188,61 @@ async fn open(
         .await
 }
 
+async fn pay_project(
+    server: &TestServer,
+    client: &mut Browser,
+    organization: &str,
+    project: &str,
+    key: Uuid,
+    amount: i64,
+    instalment: Option<&str>,
+) -> Answer {
+    let mut body = json!({ "gateway": "razorpay", "amount": amount, "currency": "INR" });
+    if let Some(instalment) = instalment {
+        body["instalment"] = json!(instalment);
+    }
+    client
+        .post_once(
+            server,
+            &org(organization, &format!("projects/{project}/gateway-orders")),
+            key,
+            body,
+        )
+        .await
+}
+
+/// What `amount` before tax costs at the project's rate.
+async fn with_tax(ctx: &loco_rs::app::AppContext, amount: i64) -> i64 {
+    let tax = number(ctx, "SELECT tax_rate_bp::bigint FROM projects LIMIT 1").await;
+    amount + (amount * tax + 5_000) / 10_000
+}
+
+async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
+    ctx.db
+        .execute_unprepared(&format!(
+            "UPDATE users SET email_verified_at = now() WHERE email = '{email}'"
+        ))
+        .await
+        .unwrap();
+}
+
+/// Captures the order Razorpay opened as `order`, with a payment of `amount`.
+async fn capture(server: &TestServer, payment: &str, order: &Value) -> u16 {
+    let body = captured(
+        "payment.captured",
+        payment,
+        order["order"].as_str().unwrap(),
+        order["amount"].as_i64().unwrap(),
+        "INR",
+    );
+    webhook(server, &body, &sign(&body)).await
+}
+
 #[tokio::test]
 #[serial]
 async fn razorpay_routes_answer_404_while_turned_off() {
     environment();
-    request::<App, _, _>(|server, _ctx| async move {
+    request::<App, _, _>(|server, ctx| async move {
         let (mut client, organization) = customer(&server, "client@example.org").await;
         open(&server, &mut client, &organization, Uuid::new_v4(), 50_000)
             .await
@@ -208,6 +258,24 @@ async fn razorpay_routes_answer_404_while_turned_off() {
         let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
         assert_eq!(wallet["gateways"], json!([]));
         assert_eq!(wallet["gatewayCurrencies"], json!([]));
+
+        // A project offers no gateway either, and its order route is not there.
+        let mut staff = owner(&server, &ctx).await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 1_000_000).await;
+        instalment(&server, &mut staff, &pid, "Design", 500_000, None).await;
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        assert_eq!(projects[0]["gateways"], json!([]));
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            100_000,
+            None,
+        )
+        .await
+        .refused(404, "not_found");
     })
     .await;
 }
@@ -610,4 +678,408 @@ async fn only_complete_test_keys_turn_razorpay_on() {
     let mut none = razorpay_settings(url);
     none["currencies"] = json!("");
     assert!(refused(none).await.contains("RAZORPAY_CURRENCIES"));
+}
+
+#[tokio::test]
+#[serial]
+async fn a_project_payment_fills_its_oldest_instalments_first() {
+    let (url, seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        verified(&ctx, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
+        // None is due yet: a client may pay ahead.
+        let (late, soon) = (day(&ctx, 20).await, day(&ctx, 5).await);
+        let later = instalment(&server, &mut staff, &pid, "Later", 2_000_000, Some(&late)).await;
+        let sooner = instalment(&server, &mut staff, &pid, "Sooner", 1_000_000, Some(&soon)).await;
+        let undated = instalment(&server, &mut staff, &pid, "Undated", 500_000, None).await;
+
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        assert_eq!(projects[0]["gateways"], json!(["razorpay"]));
+
+        let amount = with_tax(&ctx, 1_000_000).await + with_tax(&ctx, 2_000_000).await;
+        let key = Uuid::new_v4();
+        let order =
+            ok(pay_project(&server, &mut client, &organization, &pid, key, amount, None).await);
+        assert_eq!(
+            (order["amount"].as_i64(), order["paid"].as_bool()),
+            (Some(amount), Some(false))
+        );
+        // Razorpay hears only the amount, the currency and our order's public id.
+        assert_eq!(
+            seen.calls()[0].1,
+            json!({ "amount": amount, "currency": "INR", "receipt": order["pid"] })
+        );
+        // A repeat opens nothing new.
+        let again =
+            ok(pay_project(&server, &mut client, &organization, &pid, key, amount, None).await);
+        assert_eq!(again["pid"], order["pid"]);
+        assert_eq!(seen.calls().len(), 1);
+
+        assert_eq!(capture(&server, "pay_Proj1", &order).await, 200);
+        let detail = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&detail, &sooner), 1_000_000);
+        assert_eq!(covered(&detail, &later), 2_000_000);
+        assert_eq!(covered(&detail, &undated), 0);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        // One payment, by Razorpay, for both instalments.
+        assert_eq!(count(&ctx, "project_payments").await, 1);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM project_payments WHERE method = 'razorpay' \
+                AND source_key = 'razorpay:pay_Proj1' AND reference = 'pay_Proj1'"
+            )
+            .await,
+            1
+        );
+        assert_eq!(count(&ctx, "payment_allocations").await, 2);
+        assert_eq!(audits(&ctx, "balance_deposited").await, 1);
+        assert_eq!(audits(&ctx, "payment_recorded").await, 1);
+        let receipt = last_mail_text(&ctx);
+        assert!(receipt.contains("To: client@example.org"), "{receipt}");
+        assert!(receipt.contains("Payment received for Site"), "{receipt}");
+        assert!(receipt.contains("Paid by: Razorpay"), "{receipt}");
+
+        // Razorpay's second event and its retries change nothing.
+        let paid = captured(
+            "order.paid",
+            "pay_Proj1",
+            order["order"].as_str().unwrap(),
+            amount,
+            "INR",
+        );
+        assert_eq!(webhook(&server, &paid, &sign(&paid)).await, 200);
+        assert_eq!(capture(&server, "pay_Proj1", &order).await, 200);
+        assert_eq!(count(&ctx, "project_payments").await, 1);
+        assert_eq!(count(&ctx, "balance_entries").await, 2);
+        assert_eq!(audits(&ctx, "payment_recorded").await, 1);
+
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        let paid_line = projects[0]["instalments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["pid"] == sooner.as_str())
+            .unwrap()
+            .clone();
+        assert_eq!(paid_line["paid"]["method"], "razorpay");
+        let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
+        assert_eq!(wallet["entries"][0]["kind"], "project");
+        assert_eq!(wallet["entries"][0]["method"], "razorpay");
+        assert_eq!(wallet["entries"][1]["kind"], "deposit");
+        let status = ok(client
+            .get(
+                &server,
+                &org(
+                    &organization,
+                    &format!("balance/gateway-orders/{}", order["pid"].as_str().unwrap()),
+                ),
+            )
+            .await);
+        assert_eq!(status["paid"], true);
+
+        // Staff may take the payment back: the money returns to the balance and both
+        // instalments are owed again.
+        let payment = detail["payments"][0]["pid"].as_str().unwrap().to_owned();
+        let body = json!({ "reason": "Paid to the wrong project", "code": fresh_code(&ctx).await });
+        ok(staff
+            .post_once(
+                &server,
+                &format!("/api/v1/admin/projects/{pid}/payments/{payment}/reversal"),
+                Uuid::new_v4(),
+                body,
+            )
+            .await);
+        assert_eq!(balance(&ctx, &organization, "INR").await, amount);
+        let detail = super::support::detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&detail, &sooner) + covered(&detail, &later), 0);
+
+        // The order's project never changes afterwards.
+        for sql in [
+            "UPDATE gateway_orders SET project_id = NULL",
+            "UPDATE gateway_orders SET instalment_id = NULL",
+        ] {
+            assert!(ctx.db.execute_unprepared(sql).await.is_err(), "{sql}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_project_payment_pays_the_chosen_instalment_first_and_keeps_the_rest() {
+    let (url, _) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
+        let (overdue, ahead) = (day(&ctx, -1).await, day(&ctx, 30).await);
+        let first = instalment(
+            &server,
+            &mut staff,
+            &pid,
+            "First",
+            1_000_000,
+            Some(&overdue),
+        )
+        .await;
+        let chosen = instalment(&server, &mut staff, &pid, "Chosen", 2_000_000, Some(&ahead)).await;
+        // Held from auto-pay; a client may still pay it.
+        ctx.db
+            .execute_unprepared("UPDATE instalments SET held_at = now() WHERE title = 'Chosen'")
+            .await
+            .unwrap();
+
+        let rest = with_tax(&ctx, 1_000_000).await;
+        let amount = with_tax(&ctx, 2_000_000).await + rest;
+        let order = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            amount,
+            Some(&chosen),
+        )
+        .await);
+        // Staff record the first instalment in cash before Razorpay confirms the payment.
+        ok(record(
+            &server,
+            &mut staff,
+            &pid,
+            cash(&ctx, &first, 1_000_000).await,
+        )
+        .await);
+
+        assert_eq!(capture(&server, "pay_Proj2", &order).await, 200);
+        let detail = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&detail, &chosen), 2_000_000);
+        assert_eq!(covered(&detail, &first), 1_000_000);
+        // What no instalment needed stays in the balance.
+        assert_eq!(balance(&ctx, &organization, "INR").await, rest);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM project_payments WHERE method = 'razorpay'"
+            )
+            .await,
+            1
+        );
+
+        // Nothing is left to pay now.
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            Some(&chosen),
+        )
+        .await
+        .refused(409, "already_paid");
+        let undated = instalment(&server, &mut staff, &pid, "Undated", 100_000, None).await;
+        ok(record(
+            &server,
+            &mut staff,
+            &pid,
+            cash(&ctx, &undated, 100_000).await,
+        )
+        .await);
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(409, "already_paid");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_project_order_is_checked_before_razorpay_is_called() {
+    let (url, seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
+        let design = instalment(&server, &mut staff, &pid, "Design", 2_000_000, None).await;
+        let payable = with_tax(&ctx, 2_000_000).await;
+        let send = |amount: i64, currency: &str, instalment: Option<&str>| {
+            let mut client = client.clone();
+            let server = &server;
+            let mut body = json!({ "gateway": "razorpay", "amount": amount, "currency": currency });
+            if let Some(instalment) = instalment {
+                body["instalment"] = json!(instalment);
+            }
+            let path = org(&organization, &format!("projects/{pid}/gateway-orders"));
+            async move { client.post_once(server, &path, Uuid::new_v4(), body).await }
+        };
+
+        send(payable + 1, "INR", None)
+            .await
+            .refused(400, "invalid_amount");
+        send(99, "INR", None).await.refused(400, "invalid_amount");
+        send(10_000, "USD", None)
+            .await
+            .refused(400, "invalid_currency");
+        send(10_000, "INR", Some("not-a-pid"))
+            .await
+            .refused(404, "not_found");
+
+        // An instalment of another project is not found.
+        let other = project(&server, &mut staff, &organization, "Shop", "INR", 1_000_000).await;
+        let elsewhere = instalment(&server, &mut staff, &other, "Shop design", 500_000, None).await;
+        send(10_000, "INR", Some(&elsewhere))
+            .await
+            .refused(404, "not_found");
+
+        // A project in a currency Razorpay does not take offers nothing and opens nothing.
+        let dollars = project(
+            &server,
+            &mut staff,
+            &organization,
+            "Abroad",
+            "USD",
+            1_000_000,
+        )
+        .await;
+        instalment(
+            &server,
+            &mut staff,
+            &dollars,
+            "Abroad design",
+            500_000,
+            None,
+        )
+        .await;
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        let offered = |name: &str| {
+            projects
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["name"] == name)
+                .unwrap()["gateways"]
+                .clone()
+        };
+        assert_eq!(offered("Abroad"), json!([]));
+        assert_eq!(offered("Site"), json!(["razorpay"]));
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &dollars,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(400, "invalid_currency");
+
+        // One key, one order: the same key for another amount, or for the balance, is refused.
+        let key = Uuid::new_v4();
+        ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            key,
+            payable,
+            Some(&design),
+        )
+        .await);
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            key,
+            payable - 1,
+            Some(&design),
+        )
+        .await
+        .refused(409, "idempotency_mismatch");
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            key,
+            payable,
+            None,
+        )
+        .await
+        .refused(409, "idempotency_mismatch");
+        open(&server, &mut client, &organization, key, payable)
+            .await
+            .refused(409, "idempotency_mismatch");
+
+        // Someone else's organization or project, and a plain member, are refused.
+        let (mut stranger, theirs) = customer(&server, "stranger@example.org").await;
+        pay_project(
+            &server,
+            &mut stranger,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(404, "not_found");
+        pay_project(
+            &server,
+            &mut stranger,
+            &theirs,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(404, "not_found");
+        let mut member = sign_up(&server, "member@example.org").await;
+        let organization_id = number(
+            &ctx,
+            &format!("SELECT id FROM organizations WHERE pid = '{organization}'"),
+        )
+        .await;
+        let user_id = number(
+            &ctx,
+            "SELECT id FROM users WHERE email = 'member@example.org'",
+        )
+        .await;
+        arknox_api::models::_entities::memberships::ActiveModel {
+            organization_id: Set(organization_id),
+            user_id: Set(user_id),
+            role: Set("member".to_owned()),
+            ..Default::default()
+        }
+        .insert(&ctx.db)
+        .await
+        .unwrap();
+        pay_project(
+            &server,
+            &mut member,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            10_000,
+            None,
+        )
+        .await
+        .refused(403, "forbidden");
+        assert_eq!(seen.calls().len(), 1);
+        assert_eq!(count(&ctx, "gateway_orders").await, 1);
+    })
+    .await;
 }
