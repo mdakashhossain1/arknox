@@ -339,3 +339,24 @@ never the numbers. Remove asks once, then the same code.
   currency. Links: Billing history (`/billing?tab=history`) and View due (`/billing?tab=due`).
   The cards stack on mobile.
 - **Icons:** Hugeicons Money03 and Invoice01.
+
+## Settings › Payments and Operations (built 2026-12-21)
+
+Decided by the design agent under the user's 2026-12-21 go-ahead ("no more wireframe approvals;
+build as the design agents recommend"); the user reviews the look later. Both are Owner only.
+
+- **Settings › Payments** is a read-only status card for Razorpay, since its keys live only on
+  the API host: On · Test / On · Live / Off badge, key id's last four characters, webhook secret
+  set or not, webhook address with Copy, events, currencies, largest payment, last payment
+  credited, and warnings that link to the filtered audit log. No form, switch or secret field.
+  Drawing and rules: `payments-razorpay.md`, "Settings › Payments: read-only status".
+- **Operations** (`/operations`, rail item under Audit for Owners): a "Scheduled runs" card with
+  the last daily, monthly and sweep run, a warning when no daily run finished in 26 hours, and the
+  background job list with status tabs, a Kind filter, paging and a details sheet. Read only; no
+  Retry yet. Drawing and rules: `jobs.md`, "Operations screen".
+- Why these placements: payment keys are a setting, so their status stays on the Settings tab
+  staff already look in; jobs are live system health, not a setting, so they get their own rail
+  item, the one already reserved in the Planned list. Owners also see failed jobs on Home's
+  Needs attention list, so a failure is seen without opening Operations.
+- Components: coss ui Card, Badge, Alert, Tabs, Sheet, Table (through `DataTable`), Select
+  (through `FilterSelect`), Skeleton, Empty. Icons: Hugeicons stroke-rounded. Text in en, hi, ar.

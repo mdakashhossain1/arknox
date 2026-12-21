@@ -88,8 +88,55 @@ Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS
 
 ## Not built yet
 
-- Staff screen to see and retry failed jobs (needs the admin Operations wireframe). Until
-  then: `cargo loco task jobs retry:<job pid>`.
+- Retrying a failed job from the staff screen (the Operations screen shows them, read only).
+  Until then: `cargo loco task jobs retry:<job pid>`.
 - The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
   service account, audience ending in `/schedules`) are created at deploy time.
 - Failed rows are kept until staff retry them; there is no clean-up for them yet.
+
+## Operations screen (built 2026-12-21)
+
+Decided by the design agent under the user's 2026-12-21 go-ahead; the user reviews the look
+later. Admin `/operations`, a rail item for Owners (Hugeicons ServerStack01), moved out of the
+Planned list.
+
+```
+Operations
+Background jobs and the timed runs that start them.
+[! No daily run in the last 26 hours — Auto-pay and the clean-up start from the daily run…]
+┌ Scheduled runs ─────────────────────────────────────────────────────┐
+│ ┌ Daily run ─────────┐ ┌ Monthly run ───────┐ ┌ Sweep ─────────────┐ │
+│ │ Runs once a day…   │ │ Runs once a month  │ │ Runs every hour…   │ │
+│ │ 8 h ago (Finished) │ │ Not run yet        │ │ 20 min ago (Fin.)  │ │
+│ │ 2 jobs started     │ │                    │ │ 0 jobs started     │ │
+│ └────────────────────┘ └────────────────────┘ └────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────┘
+Background jobs
+[Failed 1] [Waiting 0] [Running 0] [Done 34]              [Kind: All kinds v]
+| Job               | Status   | Tries | Started    | Finished   |
+| Quotation mail    | ● Failed | 5     | 2 h ago    | 2 h ago    |
+                                    Showing 1–1 of 1   [‹ Previous] [Next ›]
+Row → side sheet: kind, status, tries, created/started/finished, reference (pid, Copy),
+last error (cut to 300 characters), and "Retrying from this screen comes later".
+```
+
+- Backend: migration `m20261221_000006_schedule_runs` (`name` daily|monthly|sweep,
+  `started_at`, `finished_at`, `outcome` ok|failed, `jobs_started`). `jobs::run_schedule` writes a
+  row before the run and finishes it after, `failed` when the run returned an error. Rows are never
+  named from outside, so the table has no `pid`. The daily clean-up deletes runs older than 90 days.
+  `jobs_started` is how many jobs the run handed over (a repeated daily run hands the same jobs over
+  again; finished ones do nothing); for the sweep, how many it sent again.
+- `GET /api/v1/admin/jobs/summary`: `{counts: {failed, queued, running, done}, runs: [{name,
+  startedAt, finishedAt?, outcome?, jobsStarted}], noDailyRun26h, kinds}`. `noDailyRun26h` is true
+  when no daily run finished well in the last 26 hours, including when none ever ran.
+- `GET /api/v1/admin/jobs?status=&kind=&page=`: 25 a page, newest first; `{items: [{pid, kind,
+  status, attempts, createdAt, startedAt?, finishedAt?, lastError?}], total, page, pageSize}`.
+  An unknown status or kind, or a page outside 1–10,000, is `invalid_request`. A job's `args` and
+  `unique_key` never leave the server; `lastError` is cut to 300 characters.
+- Both are Owner only (`manage_settings`); Support and Finance get not found.
+- Kinds are shown translated; a kind the admin does not know shows as "Other job", never its code.
+  Status tabs: Failed (default), Waiting, Running, Done, with counts. Mobile shows cards.
+- No next-run time is guessed (the scheduler lives on the host); each run says how often it runs.
+- Home: Owners see "Failed background jobs" in Needs attention when there are any, linking here.
+- No Retry button yet (a later decision); until then `cargo loco task jobs retry:<job pid>`, with
+  the reference from the sheet.
