@@ -175,7 +175,10 @@ async fn mail_is_written_in_each_person_s_language() {
         );
         assert!(hindi.contains("भुगतान का तरीका: नकद"), "{hindi}");
         let arabic = to("admin@example.org");
-        assert!(arabic.contains("استلمنا دفعة مقابل Site"), "{arabic}");
+        assert!(
+            arabic.contains("استلمنا دفعة مقابل \u{2068}Site\u{2069}"),
+            "{arabic}"
+        );
         assert!(arabic.contains(&Language::Ar.mail_date(on)), "{arabic}");
         assert!(arabic.contains("dir=\"rtl\""), "{arabic}");
         assert!(arabic.contains("طريقة الدفع: نقدًا"), "{arabic}");
@@ -326,6 +329,55 @@ async fn a_new_project_mail_lists_its_schedule() {
         let notice = line(&notices, "kind", "projectCreated");
         assert_eq!(notice["projectPid"], pid);
         assert_eq!(notice["amount"], 5_000_000);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn arabic_mail_isolates_typed_names_from_the_right_to_left_text() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (_, client) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        sql(
+            &ctx,
+            &format!("UPDATE users SET language = 'ar' WHERE email = '{CLIENT}'"),
+        )
+        .await;
+        let body = json!({
+            "client": { "pid": client },
+            "name": "App & API \"Phase 1\"",
+            "currency": "USD",
+            "amount": 500_000,
+            "instalments": [{ "title": "Kickoff & <setup>", "amount": 100_000 }],
+        });
+        let before = sent(&ctx);
+        ok(staff
+            .post_once(&server, &admin("projects"), Uuid::new_v4(), body)
+            .await);
+        let texts = mail_texts(&ctx, before);
+        assert_eq!(texts.len(), 1);
+        let text = &texts[0];
+        // HTML: each typed value in its own <bdi>, escaped once.
+        assert!(
+            text.contains("<strong><bdi>App &amp; API &quot;Phase 1&quot;</bdi></strong>"),
+            "{text}"
+        );
+        assert!(
+            text.contains("<li><bdi>Kickoff &amp; &lt;setup&gt;</bdi>:"),
+            "{text}"
+        );
+        // Plain text and subject: first strong isolate and pop directional isolate.
+        assert!(
+            text.contains("\u{2068}App & API \"Phase 1\"\u{2069}"),
+            "{text}"
+        );
+        assert!(
+            text.contains("- \u{2068}Kickoff & <setup>\u{2069}:"),
+            "{text}"
+        );
     })
     .await;
 }

@@ -138,6 +138,35 @@ mod tests {
         }
     }
 
+    /// Typed names (people, projects, instalments) are isolated in Arabic so their own
+    /// punctuation keeps its order: `<bdi>` in HTML, FSI and PDI in plain text.
+    #[test]
+    fn arabic_templates_isolate_every_typed_value() {
+        for mail in ProjectMail::ALL {
+            let template = mail.template(Language::Ar);
+            for file in ["subject.t", "html.t", "text.t"] {
+                let body = template.get_file(file).unwrap().contents_utf8().unwrap();
+                for field in ["name", "project", "row.title"] {
+                    let bare = if file == "html.t" {
+                        format!("{{{{{field} | escape}}}}")
+                    } else {
+                        format!("{{{{{field}}}}}")
+                    };
+                    let isolated = if file == "html.t" {
+                        format!("<bdi>{bare}</bdi>")
+                    } else {
+                        format!("\u{2068}{bare}\u{2069}")
+                    };
+                    assert_eq!(
+                        body.matches(&bare).count(),
+                        body.matches(&isolated).count(),
+                        "{mail:?} {file} {field}"
+                    );
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_method_has_a_label_in_every_language() {
         for method in [

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDay, formatMoney, formatNumber } from '../format'
+import { formatDay, formatMoney, formatNumber, isolate } from '../format'
 import { MethodName } from '../pages/MethodName'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
@@ -13,7 +13,8 @@ import { useSource } from '../projects/useSource'
 import { canManage, managedPid, usePanel } from './panel'
 
 function sentence(item: ProjectNotification) {
-  const project = item.projectName
+  // A typed name keeps its own punctuation order inside a right-to-left sentence.
+  const project = isolate(item.projectName)
   const money = (amount: number) => formatMoney(amount, item.currency)
   switch (item.kind) {
     case 'projectCreated':
