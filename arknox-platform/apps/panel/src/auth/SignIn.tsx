@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Form } from '@/components/ui/form'
-import { BotCheck, withBotCheck } from '../platform/BotCheck'
+import { BotCheck } from '../platform/BotCheck'
+import { withBotCheck } from '../platform/botCheckField'
 import { api, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { useSubmit } from '../useSubmit'

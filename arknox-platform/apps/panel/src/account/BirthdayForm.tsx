@@ -15,10 +15,7 @@ import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { Saved } from '../pages/Saved'
 import { usePanel } from '../shell/panel'
-
-/** Days in a month; February counts 29 so a leap-day birthday can be given without a year. */
-export const daysIn = (month: number, year?: number) =>
-  month === 2 ? (year === undefined || new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1 ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31
+import { daysIn } from './birthday'
 
 function monthNames(locale: string) {
   const format = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
@@ -175,7 +172,7 @@ export function BirthdayForm() {
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || !changed}>
           {busy && <Spinner aria-hidden="true" />}
-          {m.save()}
+          {m.birthday_save()}
         </Button>
         {stored && (
           <Button type="button" variant="ghost" disabled={busy} onClick={() => void save(null)}>

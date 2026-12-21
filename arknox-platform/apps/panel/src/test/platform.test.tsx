@@ -82,7 +82,8 @@ test('a required bot check is shown and its token goes as a header, not in the b
   expect(await screen.findByText(m.auth_reset_sent())).toBeTruthy()
   const [, init] = fetch.mock.calls.find(([url]) => url === '/api/v1/auth/forgot')!
   expect(JSON.parse(String(init?.body))).toEqual({ email: 'a@example.com' })
-  expect((init?.headers as Record<string, string>)['cf-turnstile-response']).toBe('token-from-cloudflare')
+  const headers = (init?.headers ?? {}) as Record<string, string>
+  expect(headers['cf-turnstile-response']).toBe('token-from-cloudflare')
 })
 
 test('no bot check is drawn while it is off', async () => {

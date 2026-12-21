@@ -567,5 +567,6 @@
   "birthday_hint": "Only used to send you a short wish on the day. The year is never needed.",
   "birthday_wish": "Email me a birthday wish",
   "birthday_remove": "Remove birthday",
-  "birthday_invalid": "Choose a month and a day that exist, and a past year if you give one."
+  "birthday_invalid": "Choose a month and a day that exist, and a past year if you give one.",
+  "birthday_save": "Save birthday"
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Organization, User } from '../api'
 import App from '../App'
-import { daysIn } from '../account/BirthdayForm'
+import { daysIn } from '../account/birthday'
 import { m } from '../paraglide/messages'
 
 const asha: User = { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en', birthday: null, birthday_mail: true }
@@ -55,8 +55,7 @@ test('a birthday without a year is saved with the wish switch', async () => {
   await user.click(screen.getByRole('combobox', { name: m.birthday_day() }))
   await user.click(await screen.findByRole('option', { name: '29' }))
   await user.click(screen.getByRole('switch', { name: m.birthday_wish() }))
-  const saves = screen.getAllByRole('button', { name: m.save() })
-  await user.click(saves[saves.length - 1]!)
+  await user.click(screen.getByRole('button', { name: m.birthday_save() }))
   await waitFor(() => expect(sent).toEqual({ birthday: { month: 2, day: 29, year: null }, birthday_mail: false }))
   expect(await screen.findByRole('button', { name: m.birthday_remove() })).toBeTruthy()
 })
