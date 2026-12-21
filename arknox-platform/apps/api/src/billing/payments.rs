@@ -31,7 +31,7 @@ const METHODS: [&str; 8] = [
 ];
 /// The same bank money must not be entered twice, so these carry its reference.
 const BANK_METHODS: [&str; 3] = ["bank_transfer", "upi", "cheque"];
-const REFERENCE_LIMIT: usize = 100;
+pub(crate) const REFERENCE_LIMIT: usize = 100;
 
 #[derive(Clone, Copy)]
 pub struct Charged<'a> {
@@ -100,7 +100,7 @@ pub fn title(value: &str) -> Result<&str> {
 }
 
 /// Upper case without spaces and dashes, the form in which a reference is unique.
-fn reference_key(reference: &str) -> Result<Option<String>> {
+pub(crate) fn reference_key(reference: &str) -> Result<Option<String>> {
     // PostgreSQL and Rust do not upper case every non-ASCII letter alike.
     if !reference.is_ascii() {
         return Err(invalid("invalid_request"));
@@ -417,6 +417,21 @@ pub struct FromGateway<'a> {
     pub amount: i64,
 }
 
+/// Money already in the balance that pays one project: how it came and who passed it.
+pub(super) struct Spend<'a> {
+    /// The payment's method, such as `razorpay` or `bank_transfer`.
+    pub(super) method: &'a str,
+    /// What the client or the gateway calls the money.
+    pub(super) reference: &'a str,
+    /// Unique per source of money, so it pays a project at most once.
+    pub(super) source_key: String,
+    /// Tax included, in the project's currency.
+    pub(super) amount: i64,
+    pub(super) actor: Actor<'a>,
+    /// The audit row's target after the project's name.
+    pub(super) note: String,
+}
+
 /// Pays a project from money a gateway just deposited: `first` (an instalment id) before
 /// the rest, then the oldest unpaid instalments whether or not they are due or held. One
 /// payment row with the gateway's method covers them all; the ledger takes its cost from
@@ -429,16 +444,34 @@ pub(super) async fn from_gateway(
     first: Option<i64>,
     money: FromGateway<'_>,
 ) -> Result<i64> {
-    let source_key = format!("{}:{}", money.gateway, money.payment);
-    if project_payments::Entity::find()
-        .filter(project_payments::Column::SourceKey.eq(source_key.as_str()))
-        .one(txn)
+    let spend = Spend {
+        method: money.gateway,
+        reference: money.payment,
+        source_key: format!("{}:{}", money.gateway, money.payment),
+        amount: money.amount,
+        actor: Actor::default(),
+        note: format!("{} {}", money.gateway, money.payment),
+    };
+    Ok(from_balance(txn, project, first, spend)
         .await?
-        .is_some()
-    {
-        return Ok(0);
-    }
-    let mut live = instalments::Model::live_of(txn, vec![project.id]).await?;
+        .map_or(0, |payment| payment.amount + payment.tax))
+}
+
+/// The parts of a project that `amount` (tax included) pays, and what is left.
+///
+/// That is `first` (an instalment id) before the rest, then the oldest unpaid instalments,
+/// due or not, held or not. Each gets the largest part the money covers, tax included.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn fill<C: ConnectionTrait>(
+    db: &C,
+    project: &projects::Model,
+    first: Option<i64>,
+    amount: i64,
+) -> Result<(Vec<(instalments::Model, Covered)>, i64)> {
+    let mut live = instalments::Model::live_of(db, vec![project.id]).await?;
     live.sort_by_key(|instalment| {
         (
             Some(instalment.id) != first,
@@ -448,10 +481,10 @@ pub(super) async fn from_gateway(
             instalment.id,
         )
     });
-    let mut left = money.amount.min(MAX_OPERATION);
+    let mut left = amount.min(MAX_OPERATION);
     let mut parts: Vec<(instalments::Model, Covered)> = Vec::new();
     for instalment in live {
-        let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
+        let covered = payment_allocations::Model::covered(db, instalment.id).await?;
         let open = instalment.amount - covered.amount;
         if open <= 0 {
             continue;
@@ -463,8 +496,28 @@ pub(super) async fn from_gateway(
         left -= part.cost();
         parts.push((instalment, part));
     }
+    Ok((parts, left))
+}
+
+/// [`from_gateway`] for any money already in the balance. Answers the payment written,
+/// or `None` when nothing was owed or this money paid the project before.
+pub(super) async fn from_balance(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    first: Option<i64>,
+    money: Spend<'_>,
+) -> Result<Option<project_payments::Model>> {
+    if project_payments::Entity::find()
+        .filter(project_payments::Column::SourceKey.eq(money.source_key.as_str()))
+        .one(txn)
+        .await?
+        .is_some()
+    {
+        return Ok(None);
+    }
+    let (parts, _) = fill(txn, project, first, money.amount).await?;
     if parts.is_empty() {
-        return Ok(0);
+        return Ok(None);
     }
     let total = parts
         .iter()
@@ -475,10 +528,12 @@ pub(super) async fn from_gateway(
         amount: Set(total.amount),
         tax: Set(total.tax),
         tax_rate_bp: Set(project.tax_rate_bp),
-        method: Set(money.gateway.to_owned()),
-        reference: Set(Some(money.payment.to_owned())),
+        method: Set(money.method.to_owned()),
+        reference: Set(Some(money.reference.to_owned())),
         paid_on: Set(billing_settings::Model::today(txn).await?),
-        source_key: Set(Some(source_key)),
+        by_pid: Set(money.actor.pid()),
+        by_name: Set(money.actor.name()),
+        source_key: Set(Some(money.source_key)),
         ..Default::default()
     }
     .insert(txn)
@@ -509,21 +564,23 @@ pub(super) async fn from_gateway(
             payment: Some(&payment),
             subject: Some(format!("{}: {}", project.name, titles.join(", "))),
             reason: None,
-            actor: None,
+            actor: money.actor.staff,
             request_key: None,
             source_key: None,
         },
     )
     .await?;
-    notices::received(txn, project, total.cost(), money.gateway).await?;
-    let mut event = Actor::default().event("payment_recorded", Some(project.organization_id));
+    notices::received(txn, project, total.cost(), money.method).await?;
+    let mut event = money
+        .actor
+        .event("payment_recorded", Some(project.organization_id));
     event.amount = Some(total.cost());
     event.currency = Some(project.currency.clone());
-    let mut note = format!("{}; {} {}", project.name, money.gateway, money.payment);
+    let mut note = format!("{}; {}", project.name, money.note);
     note_balance(&mut event, &mut note, &entry);
     event.target = Some(note);
     audit_logs::Model::record_staff(txn, event).await?;
-    Ok(total.cost())
+    Ok(Some(payment))
 }
 
 pub(super) fn charged_note(currency: &str, amount: i64) -> String {

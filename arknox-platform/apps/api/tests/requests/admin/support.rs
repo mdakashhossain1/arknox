@@ -133,6 +133,21 @@ impl Browser {
         self.send(request.multipart(form)).await
     }
 
+    /// A multipart `POST` that carries an `Idempotency-Key`.
+    pub async fn form_once(
+        &mut self,
+        server: &TestServer,
+        path: &str,
+        key: Uuid,
+        form: MultipartForm,
+    ) -> Answer {
+        let request = server
+            .post(path)
+            .add_header("idempotency-key", key.to_string())
+            .multipart(form);
+        self.send(request).await
+    }
+
     /// The raw answer, for downloads.
     pub async fn download(&self, server: &TestServer, path: &str) -> (u16, HeaderMap, Vec<u8>) {
         let mut request = server

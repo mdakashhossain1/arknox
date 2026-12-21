@@ -7,6 +7,7 @@ pub mod deposits;
 pub mod notices;
 pub mod payments;
 pub mod projects;
+pub mod transfers;
 
 use std::collections::BTreeSet;
 
@@ -236,8 +237,13 @@ pub async fn settle(txn: &DatabaseTransaction, organization_id: i64) -> Result<(
         return Ok(());
     }
     let today = billing_settings::Model::today(txn).await?;
+    // A bill a waiting bank transfer would pay is left until staff decide.
+    let reserved = transfers::reserved(txn, organization_id).await?;
     let mut rates = None;
     for due in instalments::Model::due(txn, Some(organization_id), today).await? {
+        if reserved.contains(&due.instalment_id) {
+            continue;
+        }
         let project = project_rows::Entity::find_by_id(due.project_id)
             .one(txn)
             .await?

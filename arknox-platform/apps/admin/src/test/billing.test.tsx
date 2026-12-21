@@ -68,7 +68,13 @@ function serve(routes: Record<string, Reply | ((call: Call) => Reply)>) {
       body: init?.body && JSON.parse(init.body as string),
     }
     calls.push(call)
-    const route = routes[`${call.method} ${path}`] ?? (path === '/auth/session' ? { body: ready() } : { status: 404, body: { error: 'not_found' } })
+    const route =
+      routes[`${call.method} ${path}`] ??
+      (path === '/auth/session'
+        ? { body: ready() }
+        : path === '/bank-transfers/deposits'
+          ? { body: [] }
+          : { status: 404, body: { error: 'not_found' } })
     const reply = typeof route === 'function' ? route(call) : route
     return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 })
   })
@@ -195,4 +201,74 @@ test('billing hides bank transfer settings and reminders', async () => {
   expect(screen.queryByRole('tab', { name: m.billing_bank() })).toBeNull()
   expect(screen.queryByRole('button', { name: m.instalment_remind() })).toBeNull()
   expect(screen.queryByText(m.sample_data())).toBeNull()
+})
+
+const emptyBank = { on: false, instructions: '', holder: '', bankName: '', accountNumber: '', ifsc: '', upiId: '', swift: '' }
+const waitingTransfer = {
+  pid: '4d1c2b3a-0000-4000-8000-0000000000t1',
+  projectPid,
+  project: 'Shop website',
+  client: 'Meera Traders',
+  currency: 'INR',
+  instalmentPid: build,
+  instalment: 'Build',
+  amount: 1_000_000,
+  tax: 180_000,
+  reference: 'UTR 555',
+  submittedAt: '2026-12-20T10:00:00Z',
+  status: 'pending',
+  duplicate: true,
+  file: { name: 'proof.pdf', contentType: 'application/pdf' },
+}
+
+test('a reported transfer is approved with the money received', async () => {
+  const { sent } = serve({
+    'GET /billing': { body: { due: [], transfers: [waitingTransfer], history: [], bankTransfer: emptyBank } },
+    [`POST /bank-transfers/${waitingTransfer.pid}/approve`]: { body: {} },
+  })
+  const user = open('/billing?tab=approvals')
+  // Hosting transfers are still sample data; this card is the one with the client's reference.
+  const panel = within((await screen.findByText('UTR 555')).closest('li')!)
+  expect(await panel.findByText(m.transfer_reference_used())).toBeTruthy()
+  expect(panel.getByRole('button', { name: m.transfer_view_screenshot() })).toBeTruthy()
+  await user.click(panel.getByRole('button', { name: m.transfer_approve() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText(m.hosting_amount_received()), '11800')
+  await user.click(dialog.getByRole('button', { name: m.transfer_approve() }))
+  await waitFor(() => expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/approve`)).toHaveLength(1))
+  expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/approve`)[0]!.body).toMatchObject({ received: 1_180_000 })
+})
+
+test('a reported transfer is rejected with a reason', async () => {
+  const { sent } = serve({
+    'GET /billing': { body: { due: [], transfers: [{ ...waitingTransfer, duplicate: false, file: undefined }], history: [], bankTransfer: emptyBank } },
+    [`POST /bank-transfers/${waitingTransfer.pid}/reject`]: { body: {} },
+  })
+  const user = open('/billing?tab=approvals')
+  const panel = within((await screen.findByText('UTR 555')).closest('li')!)
+  expect(await panel.findByText(m.transfer_no_screenshot())).toBeTruthy()
+  await user.click(panel.getByRole('button', { name: m.transfer_reject() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText(m.reason()), 'Not in the bank')
+  await user.click(dialog.getByRole('button', { name: m.transfer_reject() }))
+  await waitFor(() => expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/reject`)).toHaveLength(1))
+  expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/reject`)[0]!.body).toEqual({ reason: 'Not in the bank' })
+})
+
+test('an Owner lets clients report transfers from the billing settings with a code', async () => {
+  const bank = { ...emptyBank, holder: 'Arknox', bankName: 'HDFC Bank', accountNumber: '123400004321' }
+  const { sent } = serve({
+    'GET /billing': { body: { due: [], transfers: [], history: [], bankTransfer: bank } },
+    'PUT /bank-transfers/switch': { body: {} },
+  })
+  const user = open('/billing?tab=settings')
+  const panel = within(await screen.findByRole('tabpanel'))
+  expect(await panel.findByText(m.client_transfers_account({ bank: 'HDFC Bank', ending: '4321' }))).toBeTruthy()
+  await user.click(panel.getByRole('switch'))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getAllByLabelText(m.your_code()).at(-1)!)
+  await user.keyboard('123456')
+  await user.click(dialog.getByRole('button', { name: m.client_transfers_turn_on() }))
+  await waitFor(() => expect(sent('PUT', '/bank-transfers/switch')).toHaveLength(1))
+  expect(sent('PUT', '/bank-transfers/switch')[0]!.body).toEqual({ on: true, code: '123456' })
 })

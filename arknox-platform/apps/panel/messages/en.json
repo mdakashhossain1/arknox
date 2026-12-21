@@ -535,5 +535,17 @@
   "phone_country_placeholder": "Code",
   "phone_hint": "Not verified. Used only to reach you.",
   "phone_invalid": "Enter a full phone number for the chosen country.",
-  "phone_country_missing": "Choose the country code."
+  "phone_country_missing": "Choose the country code.",
+  "pay_transfer_note": "We check the transfer with our bank and add the payment once it reaches us. Until then it shows as waiting.",
+  "pay_transfer_sent": "Your transfer was sent for approval. We'll email you once we have checked it.",
+  "pay_transfer_file": "Screenshot or bank receipt (optional)",
+  "pay_transfer_file_hint": "A PNG or JPEG image or a PDF, up to 10 MB.",
+  "pay_transfer_file_large": "The file is larger than 10 MB. Choose a smaller one.",
+  "pay_transfer_file_type": "Choose a PNG or JPEG image or a PDF.",
+  "pay_transfer_pending": "A transfer for this is already waiting for approval. You can report another once we have checked it.",
+  "pay_transfer_off": "Bank transfers can't be reported right now. Please try again later.",
+  "pay_transfer_amount": "This amount is more than is left to pay. Reload the page and try again.",
+  "pay_transfer_reference": "Enter the reference number of the transfer.",
+  "notification_transfer_rejected": "Your bank transfer of {amount} for {project} (reference {reference}) was not accepted: {reason}",
+  "balance_transfer_rejected": "On {date} we could not accept your bank transfer of {amount} (reference {reference}): {reason}"
 }

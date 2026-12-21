@@ -1,87 +1,69 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { CardPanel } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ActionDialog, type Action } from '../../components/ActionDialog'
-import { FormCard } from '../../components/FormCard'
 import { MethodName } from '../../components/MethodName'
-import { RichTextEditor } from '../../components/RichTextEditor'
-import { TextField } from '../../components/TextField'
-import { api, bankAccountFields, type BankAccountField, type BankTransfer } from '../../data'
+import { Section } from '../../components/Section'
+import { api, type BankTransfer } from '../../data'
 import { m } from '../../paraglide/messages'
-import { useDraft } from '../../useDraft'
+import { can } from '../../permissions'
+import { useStaff } from '../../session'
 
-const fieldLabel: Record<BankAccountField, () => string> = {
-  holder: m.bank_holder,
-  bankName: m.bank_name,
-  accountNumber: m.bank_account_number,
-  ifsc: m.bank_ifsc,
-  upiId: m.bank_upi,
-  swift: m.bank_swift,
-}
-
+/**
+ * Whether clients may report a bank transfer for staff to approve. The account itself is edited in
+ * Settings > Company; clients see it only while it is shown to them there.
+ */
 export function BankTransferSettings({ bankTransfer, reload }: { bankTransfer: BankTransfer; reload: () => void }) {
-  const { draft, saved, dirty, set, commit } = useDraft(bankTransfer)
+  const { role } = useStaff()
+  const owner = can(role, 'manage_settings')
   const [action, setAction] = useState<Action>()
+  const filled = !!bankTransfer.accountNumber.trim()
+  const ending = bankTransfer.accountNumber.slice(-4)
 
-  async function save(code: string) {
-    const next = { ...draft }
-    for (const field of bankAccountFields) next[field] = draft[field].trim()
-    await api.saveBankTransfer(next, code)
-    commit(next)
-    reload()
-  }
-
-  async function submit() {
-    const changed = [
-      ...(draft.on !== saved.on ? [`${m.bank_show()}: ${draft.on ? m.bank_on() : m.bank_off()}`] : []),
-      ...bankAccountFields
-        .filter((field) => draft[field].trim() !== saved[field])
-        .map((field) => `${fieldLabel[field]()}: \u2068${draft[field].trim() || m.bank_removed()}\u2069`),
-      ...(draft.instructions !== saved.instructions ? [m.bank_instructions()] : []),
-    ]
+  function change(on: boolean) {
     setAction({
-      title: m.bank_confirm_title(),
-      description: changed.join(' · '),
-      submitLabel: m.bank_confirm_submit(),
-      destructive: true,
+      title: on ? m.client_transfers_on_title() : m.client_transfers_off_title(),
+      description: on ? m.client_transfers_on_text() : m.client_transfers_off_text(),
+      submitLabel: on ? m.client_transfers_turn_on() : m.client_transfers_turn_off(),
+      destructive: !on,
       reason: false,
       code: true,
       done: m.saved(),
-      run: ({ code }) => save(code),
+      run: async ({ code }) => {
+        await api.saveClientTransfers(on, code)
+        reload()
+      },
     })
-    return false
   }
 
   return (
     <>
-      <FormCard title={<MethodName method="bank_transfer" />} description={m.bank_description()} dirty={dirty} onSave={submit}>
-        <Label className="flex items-center justify-between gap-4">
-          {m.bank_show()}
-          <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
-        </Label>
-        <div className="grid items-start gap-5 @xl:grid-cols-2">
-          {bankAccountFields.map((field) => (
-            <TextField
-              key={field}
-              name={field}
-              label={fieldLabel[field]()}
-              dir={field === 'holder' || field === 'bankName' ? 'auto' : 'ltr'}
-              autoComplete="off"
-              maxLength={120}
-              required={draft.on && (field === 'holder' || field === 'accountNumber')}
-              pattern={draft.on && (field === 'holder' || field === 'accountNumber') ? '.*\\S.*' : undefined}
-              value={draft[field]}
-              onValueChange={(value) => set({ [field]: value })}
-            />
-          ))}
-        </div>
-        <RichTextEditor
-          label={m.bank_instructions()}
-          hint={m.bank_instructions_hint()}
-          value={draft.instructions}
-          onValueChange={(instructions) => set({ instructions })}
-        />
-      </FormCard>
+      <Section title={<MethodName method="bank_transfer" />} description={m.client_transfers_description()}>
+        <CardPanel className="flex flex-col gap-4">
+          <p className="text-sm">
+            {filled ? (
+              <bdi>{m.client_transfers_account({ bank: bankTransfer.bankName || bankTransfer.holder, ending })}</bdi>
+            ) : (
+              m.client_transfers_no_account()
+            )}{' '}
+            {owner && (
+              <Link to="/settings/company" className="font-medium text-primary hover:underline">
+                {m.client_transfers_edit_account()}
+              </Link>
+            )}
+          </p>
+          <Label className="flex items-center justify-between gap-4">
+            <span className="flex flex-col gap-1">
+              {m.client_transfers_switch()}
+              <span className="font-normal text-muted-foreground text-sm">{m.client_transfers_switch_hint()}</span>
+            </span>
+            <Switch checked={bankTransfer.on} disabled={!owner || (!filled && !bankTransfer.on)} onCheckedChange={change} />
+          </Label>
+          {!owner && <p className="text-muted-foreground text-sm">{m.client_transfers_owner_only()}</p>}
+        </CardPanel>
+      </Section>
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={() => {}} />
     </>
   )

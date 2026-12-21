@@ -14,7 +14,8 @@ export function transferItems(projects: Transfer[], hosting: HostingTransferRow[
       total: transfer.amount + transfer.tax,
       title: transfer.project,
       href: `/projects/${transfer.projectPid}`,
-      detail: transfer.instalment,
+      detail: transfer.instalment ?? m.transfer_oldest_first(),
+      openFile: transfer.file ? () => api.transferFile(transfer.pid) : undefined,
       decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>
         api.decideTransfer(transfer.pid, decision, reason, received, code),
     })),
@@ -34,6 +35,7 @@ export function transferItems(projects: Transfer[], hosting: HostingTransferRow[
       client: deposit.client.email,
       href: balanceHref(deposit.client),
       detail: m.balance_deposit_detail(),
+      openFile: deposit.file ? () => api.transferFile(deposit.pid) : undefined,
       approveHint: (amount: string) => m.balance_deposit_approve_hint({ amount, client: deposit.client.name }),
       decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>
         api.decideDeposit(deposit.pid, decision, reason, received, code),
@@ -43,8 +45,11 @@ export function transferItems(projects: Transfer[], hosting: HostingTransferRow[
   return items
     .map((item) => ({
       ...item,
+      // The server also knows references already recorded as payments.
       duplicate:
-        item.status === 'pending' && counted.some((other) => other.pid !== item.pid && bankReference(other.reference) === bankReference(item.reference)),
+        item.status === 'pending' &&
+        (('duplicate' in item && item.duplicate === true) ||
+          counted.some((other) => other.pid !== item.pid && bankReference(other.reference) === bankReference(item.reference))),
     }))
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
 }

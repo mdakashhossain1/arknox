@@ -59,9 +59,11 @@ export type ProjectNotification = {
   | { kind: 'paymentReceived'; amount: number; method: PaymentMethod }
   | { kind: 'paymentReversed'; amount: number }
   | { kind: 'paymentDue'; amount: number; dueOn: string }
+  | { kind: 'transferRejected'; amount: number; reason?: string; reference?: string }
 )
 
-export type BankAccount = { on: boolean } & Partial<
+/** `transfers`: the client may report a transfer for staff to approve, not only see the account. */
+export type BankAccount = { on: boolean; transfers?: boolean } & Partial<
   Record<'holder' | 'bankName' | 'accountNumber' | 'ifsc' | 'upiId' | 'swift' | 'instructions', string>
 >
 
@@ -72,6 +74,11 @@ export interface ProjectsSource {
   markRead: (orgPid: string, pids: string[]) => Promise<void>
   /** `amount` includes tax; `instalment` is paid first. One `key` per request opens one order. */
   openGatewayOrder: (orgPid: string, projectPid: string, order: NewProjectGatewayOrder, key: string) => Promise<GatewayOrder>
+  /** Reports a bank transfer for staff to approve; `amount` is before tax. One `key` per request writes one report. */
+  reportTransfer: (orgPid: string, projectPid: string, transfer: NewTransfer, key: string) => Promise<void>
 }
+
+/** A transfer the client made from their bank; `file` is an optional screenshot or PDF of it. */
+export type NewTransfer = { amount: number; reference: string; instalment?: string; file?: File }
 
 export type NewProjectGatewayOrder = NewGatewayOrder & { instalment?: string }

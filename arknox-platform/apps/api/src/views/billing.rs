@@ -23,13 +23,13 @@ use crate::{
     },
     models::{
         _entities::{memberships, project_changes, project_notices, users},
-        balance_entries, billing_profiles, billing_settings, instalments, organizations,
-        payment_allocations, project_payments, projects,
+        balance_entries, bank_transfers, billing_profiles, billing_settings, instalments,
+        organizations, payment_allocations, project_payments, projects,
     },
     settings::Razorpay,
 };
 
-async fn directory<C: ConnectionTrait>(
+pub(super) async fn directory<C: ConnectionTrait>(
     db: &C,
     ids: Option<Vec<i64>>,
 ) -> Result<BTreeMap<i64, ClientResponse>> {
@@ -236,7 +236,7 @@ pub async fn wallet<C: ConnectionTrait>(
             .map(|settings| settings.currencies().collect())
             .unwrap_or_default(),
         international: false,
-        deposits: Vec::new(),
+        deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
         entries: history
             .into_iter()
@@ -902,7 +902,7 @@ pub async fn overview<C: ConnectionTrait>(
     let bank = crate::company::bank_transfer(db).await?;
     Ok(BillingOverviewResponse {
         due,
-        transfers: Vec::new(),
+        transfers: super::transfers::project_transfers(db).await?,
         history,
         bank_transfer: BankTransferResponse {
             on: bank.on,
@@ -938,6 +938,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
     let projects = projects::Model::of_organization(db, organization_id).await?;
     let records = Records::load(db, &projects).await?;
     let today = billing_settings::Model::today(db).await?;
+    let mut transfers = super::transfers::panel_transfers(db, &projects).await?;
     Ok(projects
         .iter()
         .map(|project| PanelProjectResponse {
@@ -955,7 +956,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                 .map(|_| vec![deposits::RAZORPAY.to_owned()])
                 .unwrap_or_default(),
             international: false,
-            transfers: Vec::new(),
+            transfers: transfers.remove(&project.id).unwrap_or_default(),
             changes: records
                 .changes
                 .iter()
@@ -990,16 +991,26 @@ pub async fn notifications<C: ConnectionTrait>(
             .into_iter()
             .map(|project| (project.id, project))
             .collect();
-    Ok(notices(db, projects.keys().copied().collect())
+    let notices = notices(db, projects.keys().copied().collect()).await?;
+    let transfer_ids: Vec<i64> = notices.iter().filter_map(|n| n.transfer_id).collect();
+    let transfers: HashMap<i64, bank_transfers::Model> = bank_transfers::Entity::find()
+        .filter(bank_transfers::Column::Id.is_in(transfer_ids))
+        .all(db)
         .await?
         .into_iter()
+        .map(|row| (row.id, row))
+        .collect();
+    Ok(notices
+        .into_iter()
         .filter_map(|notice| {
+            let transfer = notice.transfer_id.and_then(|id| transfers.get(&id));
             let project = projects.get(&notice.project_id)?;
             let kind = match notice.kind.as_str() {
                 "amount_changed" => "amountChanged",
                 "payment_received" => "paymentReceived",
                 "payment_reversed" => "paymentReversed",
                 "project_created" => "projectCreated",
+                "transfer_rejected" => "transferRejected",
                 _ => return None,
             };
             Some(NotificationResponse {
@@ -1014,6 +1025,8 @@ pub async fn notifications<C: ConnectionTrait>(
                 to: notice.to_amount,
                 amount: notice.amount,
                 method: notice.method,
+                reason: transfer.and_then(|row| row.reason.clone()),
+                reference: transfer.map(|row| row.reference.clone()),
             })
         })
         .collect())

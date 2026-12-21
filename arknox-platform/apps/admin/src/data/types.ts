@@ -75,6 +75,7 @@ export const auditActions = [
   'quotation_sent',
   'quotation_link_changed',
   'auto_pay_changed',
+  'transfer_reported',
   'balance_deducted',
   'balance_deposited',
   'gateway_payment_uncredited',
@@ -320,7 +321,7 @@ export type ProjectMessage = {
   pid: string
   at: string
   channel: 'email' | 'notification'
-  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder'
+  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder' | 'transfer_rejected'
   to: string
   status: 'delivered' | 'failed'
 }
@@ -385,10 +386,15 @@ export type NewProjectInput = {
 
 type ProjectRef = { projectPid: string; project: string; client: string; currency: string }
 export type DueItem = ProjectRef & { instalmentPid: string; title: string; due: string; remaining: number; overdue: boolean }
+/** The screenshot or PDF a client sent with a transfer. */
+export type TransferFile = { name: string; contentType: string }
+/** `amount` is before tax; `amount + tax` was claimed. `duplicate`: another transfer or payment has the reference. */
 export type Transfer = ProjectRef & {
   pid: string
-  instalmentPid: string
-  instalment: string
+  instalmentPid?: string
+  instalment?: string
+  duplicate?: boolean
+  file?: TransferFile
   amount: number
   tax: number
   reference: string
@@ -427,6 +433,10 @@ export interface ProjectApi {
   billing(): Promise<BillingOverview>
   decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
   saveBankTransfer(input: BankTransfer, code: string): Promise<void>
+  /** Lets clients report bank transfers for approval, or stops new reports. Owner only, with a code. */
+  saveClientTransfers(on: boolean, code: string): Promise<void>
+  /** The screenshot or PDF a client sent with a transfer, as an object URL. */
+  transferFile(pid: string): Promise<string>
   projects(query: ProjectQuery): Promise<ProjectPage>
   project(pid: string): Promise<Project>
   clients(): Promise<Client[]>

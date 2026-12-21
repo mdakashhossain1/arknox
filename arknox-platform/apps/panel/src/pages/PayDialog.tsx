@@ -52,10 +52,17 @@ function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
   const [amount, setAmount] = useState<number | undefined>(instalment ? full : (nextDue ?? payable))
   // One request key per amount in this opened dialog, so trying again reopens the same order.
   const request = useRef<{ total: number; key: string } | undefined>(undefined)
+  // The same for a reported transfer: sending the same report twice writes one.
+  const report = useRef<{ what: string; key: string } | undefined>(undefined)
 
   function keyFor(total: number) {
     if (request.current?.total !== total) request.current = { total, key: crypto.randomUUID() }
     return request.current.key
+  }
+
+  function reportKey(what: string) {
+    if (report.current?.what !== what) report.current = { what, key: crypto.randomUUID() }
+    return report.current.key
   }
 
   return (
@@ -75,6 +82,15 @@ function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
         )
       }
       onSubmitted={onSubmitted}
+      transferNote={m.pay_transfer_note()}
+      onTransfer={(value, reference, file) =>
+        projectsSource.reportTransfer(
+          current!.pid,
+          project.pid,
+          { amount: value, reference, instalment: instalment?.pid, file },
+          reportKey(`${value}:${reference}:${file?.name ?? ''}:${file?.size ?? ''}`),
+        )
+      }
       forProject
       onGateway={(gateway, total, confirming, signal) =>
         payThroughGateway(

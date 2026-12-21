@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type RefObject } from 'react'
 import { Input } from '@/components/ui/input'
 import { addThroughGateway } from '../balance/razorpay'
+import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
@@ -38,6 +39,13 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
   const amount = minor > 0 ? minor : undefined
   // One request key per amount in this opened form, so trying again reopens the same order.
   const request = useRef<{ amount: number; key: string } | undefined>(undefined)
+  // The same for a reported transfer: sending the same report twice writes one.
+  const report = useRef<{ what: string; key: string } | undefined>(undefined)
+
+  function reportKey(what: string) {
+    if (report.current?.what !== what) report.current = { what, key: crypto.randomUUID() }
+    return report.current.key
+  }
   // Gateways are offered only in the currencies the server takes through them.
   const gateways = wallet.gatewayCurrencies.includes(currency) ? wallet.gateways : []
 
@@ -77,6 +85,14 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
         </div>
       }
       onSubmitted={onSubmitted}
+      transferNote={m.pay_transfer_note()}
+      onTransfer={(value, reference, file) =>
+        balanceSource.reportTransfer(
+          current!.pid,
+          { amount: value, currency, reference, file },
+          reportKey(`${value}:${currency}:${reference}:${file?.name ?? ''}:${file?.size ?? ''}`),
+        )
+      }
       onGateway={(gateway, value, confirming, signal) =>
         addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), {
           confirming,

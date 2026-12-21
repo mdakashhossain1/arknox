@@ -26,6 +26,13 @@ function sentence(item: ProjectNotification) {
       return m.notification_payment_reversed({ project, amount: money(item.amount) })
     case 'paymentDue':
       return m.notification_payment_due({ project, amount: money(item.amount), date: formatDay(item.dueOn) })
+    case 'transferRejected':
+      return m.notification_transfer_rejected({
+        project,
+        amount: money(item.amount),
+        reference: item.reference ?? '',
+        reason: item.reason ?? '',
+      })
   }
 }
 

@@ -177,6 +177,7 @@ export const sampleBankAccount = async (): Promise<BankAccount> => bankAccount
 
 const bankAccount: BankAccount = {
   on: true,
+  transfers: true,
   holder: 'Sample Company (not a real account)',
   bankName: 'Example Bank (sample)',
   accountNumber: '000000000000',

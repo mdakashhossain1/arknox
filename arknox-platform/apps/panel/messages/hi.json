@@ -535,5 +535,17 @@
   "phone_country_placeholder": "कोड",
   "phone_hint": "सत्यापित नहीं। सिर्फ़ आपसे संपर्क करने के लिए।",
   "phone_invalid": "चुने गए देश का पूरा फ़ोन नंबर लिखें।",
-  "phone_country_missing": "देश कोड चुनें।"
+  "phone_country_missing": "देश कोड चुनें।",
+  "pay_transfer_note": "हम बैंक से ट्रांसफ़र की जाँच करते हैं और पैसा पहुँचते ही भुगतान जोड़ देते हैं। तब तक यह इंतज़ार में दिखेगा।",
+  "pay_transfer_sent": "आपका ट्रांसफ़र मंज़ूरी के लिए भेज दिया गया है। जाँच होते ही हम आपको ईमेल करेंगे।",
+  "pay_transfer_file": "स्क्रीनशॉट या बैंक की रसीद (वैकल्पिक)",
+  "pay_transfer_file_hint": "PNG या JPEG तस्वीर या PDF, 10 MB तक।",
+  "pay_transfer_file_large": "फ़ाइल 10 MB से बड़ी है। छोटी फ़ाइल चुनें।",
+  "pay_transfer_file_type": "PNG या JPEG तस्वीर या PDF चुनें।",
+  "pay_transfer_pending": "इसके लिए एक ट्रांसफ़र पहले से मंज़ूरी का इंतज़ार कर रहा है। उसकी जाँच के बाद आप दूसरा भेज सकते हैं।",
+  "pay_transfer_off": "अभी बैंक ट्रांसफ़र की जानकारी नहीं भेजी जा सकती। कृपया बाद में फिर कोशिश करें।",
+  "pay_transfer_amount": "यह रकम बाकी रकम से ज़्यादा है। पेज दोबारा लोड करके फिर कोशिश करें।",
+  "pay_transfer_reference": "ट्रांसफ़र का रेफ़रेंस नंबर डालें।",
+  "notification_transfer_rejected": "{project} के लिए आपका {amount} का बैंक ट्रांसफ़र (रेफ़रेंस {reference}) स्वीकार नहीं हुआ: {reason}",
+  "balance_transfer_rejected": "{date} को हम आपका {amount} का बैंक ट्रांसफ़र (रेफ़रेंस {reference}) स्वीकार नहीं कर सके: {reason}"
 }

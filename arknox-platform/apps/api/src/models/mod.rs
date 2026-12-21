@@ -8,6 +8,7 @@ pub mod audit_logs;
 pub mod balance_entries;
 pub mod bank_account;
 pub mod bank_references;
+pub mod bank_transfers;
 pub mod billing_profiles;
 pub mod billing_settings;
 pub mod certificates;

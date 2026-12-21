@@ -60,7 +60,13 @@ function serve(role: StaffRole, routes: Record<string, Reply | ((call: Call) => 
     calls.push(call)
     const route =
       routes[`${call.method} ${path}`] ??
-      (path === '/auth/session' ? { body: session } : path === '/billing' ? { body: overview } : { status: 404, body: { error: 'not_found' } })
+      (path === '/auth/session'
+        ? { body: session }
+        : path === '/billing'
+          ? { body: overview }
+          : path === '/bank-transfers/deposits'
+            ? { body: [] }
+            : { status: 404, body: { error: 'not_found' } })
     const reply = typeof route === 'function' ? route(call) : route
     return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 })
   })

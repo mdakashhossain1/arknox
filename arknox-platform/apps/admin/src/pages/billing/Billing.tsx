@@ -14,6 +14,7 @@ import { useTabInView } from '../../useTabInView'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
 import { Balances } from './Balances'
+import { BankTransferSettings } from './BankTransferSettings'
 import { Due } from './Due'
 import { History } from './History'
 import { RateHolds } from './RateHolds'
@@ -21,7 +22,13 @@ import { billingTabs as tabs } from './tabs'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
 
-const tabLabel = { due: m.billing_due, approvals: m.billing_approvals, balances: m.billing_balances, history: m.billing_history }
+const tabLabel = {
+  due: m.billing_due,
+  approvals: m.billing_approvals,
+  balances: m.billing_balances,
+  history: m.billing_history,
+  settings: m.billing_settings,
+}
 
 export function Billing() {
   const staff = useStaff()
@@ -55,6 +62,7 @@ function Page() {
       transfers.filter((item) => item.status === 'pending').length + (holds.data?.filter((hold) => hold.status === 'pending').length ?? 0),
     balances: undefined,
     history: undefined,
+    settings: undefined,
   }
 
   return (
@@ -96,6 +104,10 @@ function Page() {
               </div>
             ) : value === 'balances' ? (
               <Balances />
+            ) : value === 'settings' ? (
+              <div className="flex flex-col gap-8">
+                <BankTransferSettings bankTransfer={data.bankTransfer} reload={billing.reload} />
+              </div>
             ) : (
               <History items={data.history} />
             )}

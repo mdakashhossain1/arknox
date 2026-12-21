@@ -316,6 +316,45 @@ test('bank transfer only shows where to pay, with no reference to send', async (
   expect(dialog.getAllByRole('button', { name: m.close() }).length).toBeGreaterThan(0)
 })
 
+test('a transfer is reported with its reference and file once staff take reports', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, transfers: true, accountNumber: '000000000000' })
+  const { user, calls } = open(`/o/o1/projects/${brand}`, 'owner', payable())
+  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
+  await user.click(await screen.findByRole('radio', { name: m.method_bank_transfer() }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(m.pay_transfer_note())).toBeTruthy()
+  await user.type(dialog.getByLabelText(m.pay_reference()), 'UTR 1234')
+  const proof = new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' })
+  await user.upload(dialog.getByLabelText(m.pay_transfer_file()), proof)
+  await user.click(dialog.getByRole('button', { name: m.pay_submit_approval() }))
+
+  expect(await screen.findByText(m.pay_transfer_sent())).toBeTruthy()
+  const sent = calls.find((call) => call.path === `/organizations/o1/projects/${brand}/transfers`)!
+  expect(sent.method).toBe('POST')
+  expect(sent.body).toMatchObject({ reference: 'UTR 1234' })
+  expect((sent.body as Record<string, unknown>).file).toBeInstanceOf(File)
+  expect(Number((sent.body as Record<string, string>).amount)).toBeGreaterThan(0)
+  expect(sent.headers?.['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+test('a transfer that already waits is explained', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, transfers: true, accountNumber: '000000000000' })
+  const served = serve('owner', {
+    projects: payable(),
+    answers: { [`POST /organizations/o1/projects/${brand}/transfers`]: { status: 409, body: { error: 'transfer_pending' } } },
+  })
+  window.history.pushState(null, '', `/o/o1/projects/${brand}`)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
+  await user.click(await screen.findByRole('radio', { name: m.method_bank_transfer() }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.type(dialog.getByLabelText(m.pay_reference()), 'UTR 1234')
+  await user.click(dialog.getByRole('button', { name: m.pay_submit_approval() }))
+  expect(await dialog.findByText(m.pay_transfer_pending())).toBeTruthy()
+  expect(served.calls.filter((call) => call.path.endsWith('/transfers'))).toHaveLength(1)
+})
+
 test('the account is read from the server for the organization', async () => {
   const { calls } = serve('owner')
   await projectsSource.bankAccount('o1')

@@ -138,6 +138,11 @@ pub(super) async fn project_notice(ctx: &AppContext, args: &Value) -> Result<()>
     crate::billing::notices::deliver(ctx, named(args, "notice")?, named(args, "user")?).await
 }
 
+pub(super) async fn bank_transfer(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::billing::notices::deliver_transfer(ctx, named(args, "transfer")?, named(args, "user")?)
+        .await
+}
+
 pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result<()> {
     let to_company = args.get("to").and_then(Value::as_str) == Some("company");
     without_detail(

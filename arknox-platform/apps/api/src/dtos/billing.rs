@@ -79,7 +79,9 @@ pub struct WalletResponse {
     /// The currencies money can be added in through `gateways`.
     pub gateway_currencies: Vec<String>,
     pub international: bool,
-    pub deposits: Vec<String>,
+    /// Bank transfers to the balance that wait for staff, and those rejected in the last
+    /// 30 days.
+    pub deposits: Vec<PanelDepositResponse>,
     pub entries: Vec<BalanceLineResponse>,
     /// Today in the company's billing time zone, so the screens judge "due" and "overdue" as
     /// the server does, not by the browser's date.
@@ -323,7 +325,7 @@ pub struct BankTransferResponse {
 #[serde(rename_all = "camelCase")]
 pub struct BillingOverviewResponse {
     pub due: Vec<DueItemResponse>,
-    pub transfers: Vec<String>,
+    pub transfers: Vec<TransferResponse>,
     pub history: Vec<HistoryItemResponse>,
     pub bank_transfer: BankTransferResponse,
 }
@@ -400,7 +402,8 @@ pub struct PanelProjectResponse {
     pub tax_basis_points: i32,
     pub gateways: Vec<String>,
     pub international: bool,
-    pub transfers: Vec<String>,
+    /// Bank transfers for this project that wait for staff.
+    pub transfers: Vec<PanelTransferResponse>,
     pub changes: Vec<PanelChangeResponse>,
     pub instalments: Vec<PanelInstalmentResponse>,
 }
@@ -427,6 +430,13 @@ pub struct NotificationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub method: Option<String>,
+    /// A rejected bank transfer: the reason staff gave and the client's reference.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reference: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -618,5 +628,136 @@ pub struct RateConfirmInput {
 #[derive(Deserialize)]
 pub struct RateRejectInput {
     pub reason: String,
+    pub code: String,
+}
+
+/// A part of a project a waiting transfer would pay; no instalment for the part not
+/// scheduled yet. `amount` is before tax.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferPartResponse {
+    pub instalment_pid: Option<String>,
+    pub title: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub settles: bool,
+}
+
+/// A waiting bank transfer as the client sees it; `amount` is before tax.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelTransferResponse {
+    pub pid: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub reference: String,
+    pub parts: Vec<TransferPartResponse>,
+}
+
+/// A bank transfer to the balance as the client sees it.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelDepositResponse {
+    pub pid: String,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    pub reference: String,
+    /// `pending` or `rejected`.
+    pub status: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+}
+
+/// The file a client sent with a transfer.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferFileResponse {
+    pub name: String,
+    pub content_type: String,
+}
+
+/// What a client reported and what staff decided; the same for project transfers and
+/// money to the balance.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferDecisionResponse {
+    pub pid: String,
+    pub currency: String,
+    pub reference: String,
+    pub submitted_at: String,
+    pub status: String,
+    /// Another transfer or recorded payment already has this reference.
+    pub duplicate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub received: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub file: Option<TransferFileResponse>,
+}
+
+/// A project transfer for staff. `amount` is before tax; `amount + tax` was claimed.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferResponse {
+    #[serde(flatten)]
+    pub decision: TransferDecisionResponse,
+    pub project_pid: String,
+    pub project: String,
+    pub client: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instalment_pid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instalment: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub tax: i64,
+}
+
+/// Money to a client's balance by transfer, for staff.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DepositTransferResponse {
+    #[serde(flatten)]
+    pub decision: TransferDecisionResponse,
+    pub client: ClientResponse,
+    #[ts(type = "number")]
+    pub amount: i64,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ApproveTransferInput {
+    #[ts(type = "number")]
+    pub received: i64,
+    #[serde(default)]
+    pub code: Option<String>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RejectTransferInput {
+    pub reason: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientTransfersInput {
+    pub on: bool,
     pub code: String,
 }

@@ -14,6 +14,7 @@ const kindLabel = {
   payment_reversed: m.message_payment_reversed,
   amount_changed: m.message_amount_changed,
   reminder: m.message_reminder,
+  transfer_rejected: m.message_transfer_rejected,
 }
 
 // Messages are notices in the client panel for now; resending waits for email.

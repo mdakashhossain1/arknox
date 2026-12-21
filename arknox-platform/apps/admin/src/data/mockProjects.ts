@@ -467,6 +467,19 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         context.book.settle(project.client.pid)
       }),
 
+    saveClientTransfers: (on, code) =>
+      reply(() => {
+        context.checkCode(code)
+        bankTransfer.on = on
+        context.log({ action: 'settings_updated', target: on ? 'bank transfers_on' : 'bank transfers_off' })
+      }),
+
+    transferFile: (pid) =>
+      reply(() => {
+        if (!transfers.some((item) => item.pid === pid)) throw new ApiError('not_found')
+        return URL.createObjectURL(new Blob(['Sample file'], { type: 'text/plain' }))
+      }),
+
     saveBankTransfer: (input, code) =>
       reply(() => {
         context.checkCode(code)

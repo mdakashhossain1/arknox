@@ -178,9 +178,15 @@ export const wallet = (): Wallet => ({
   ],
 })
 
-type Data = { projects: Project[]; notifications: ProjectNotification[]; wallet: Wallet }
+type Data = {
+  projects: Project[]
+  notifications: ProjectNotification[]
+  wallet: Wallet
+  /** Fixed answers by `METHOD /path`, such as a refusal. */
+  answers?: Record<string, { status: number; body: unknown }>
+}
 
-export type Call = { method: string; path: string; body?: unknown }
+export type Call = { method: string; path: string; body?: unknown; headers?: Record<string, string> }
 
 /**
  * Serves the session, the organization and its billing data from memory. Reading
@@ -194,8 +200,11 @@ export function serve(role = 'owner', data: Partial<Data> = {}) {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     const path = url.replace(/^\/api\/v1/, '')
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined
-    calls.push({ method, path, body })
+    const form = init?.body instanceof FormData ? init.body : undefined
+    const body = form ? Object.fromEntries(form) : init?.body ? JSON.parse(String(init.body)) : undefined
+    calls.push({ method, path, body, headers: init?.headers as Record<string, string> | undefined })
+    const answer = state.answers?.[`${method} ${path}`]
+    if (answer) return reply(answer.body, answer.status)
     if (path === '/auth/current') return reply({ pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en' })
     if (path === '/organizations') return reply([{ pid: 'o1', name: 'Asha Studio', role }])
     if (path === '/organizations/o1/projects') return reply(state.projects)

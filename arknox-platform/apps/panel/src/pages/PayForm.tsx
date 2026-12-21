@@ -78,10 +78,13 @@ type Props = {
   source?: ReactNode
   fixedTax?: number
   /**
-   * Sends a bank transfer's reference for staff to approve. Without it bank transfer only
-   * shows the account, for a client to pay into; staff add the payment once it arrives.
+   * Sends a bank transfer's reference, and an optional screenshot or PDF, for staff to
+   * approve. Without it, or while staff do not take reports, bank transfer only shows the
+   * account, for a client to pay into; staff add the payment once it arrives.
    */
-  onTransfer?: (amount: number, reference: string) => Promise<void>
+  onTransfer?: (amount: number, reference: string, file?: File) => Promise<void>
+  /** What the client is told about a reported transfer; the sample hosting pages leave it out. */
+  transferNote?: string
   onSubmitted: () => void
   /** Where the bank details come from; hosting still passes its sample account. */
   bankAccount?: (orgPid: string) => Promise<BankAccount>
@@ -98,8 +101,31 @@ type Props = {
 
 type Online = 'form' | 'opening' | 'confirming' | 'paid' | 'slow'
 
+/** The largest file the server takes with a transfer. */
+const MAX_FILE = 10 * 1024 * 1024
+
+function transferProblem(cause: unknown) {
+  if (!(cause instanceof ApiError)) return m.error_generic()
+  switch (cause.code) {
+    case 'transfer_pending':
+      return m.pay_transfer_pending()
+    case 'transfers_off':
+      return m.pay_transfer_off()
+    case 'file_type':
+      return m.pay_transfer_file_type()
+    case 'file_too_large':
+      return m.pay_transfer_file_large()
+    case 'invalid_amount':
+    case 'already_paid':
+      return m.pay_transfer_amount()
+    case 'reference_required':
+      return m.pay_transfer_reference()
+  }
+  return cause.status === 0 ? cause.message : cause.status === 429 ? m.error_try_later() : m.error_generic()
+}
+
 export function PayForm(props: Props) {
-  const { title, amount, terms, choice, currencyNote, source, fixedTax, untaxed, onTransfer, onSubmitted } = props
+  const { title, amount, terms, choice, currencyNote, source, fixedTax, untaxed, onTransfer, onSubmitted, transferNote } = props
   const { onGateway, onGatewayDone, forProject } = props
   const { bankAccount = projectsSource.bankAccount } = props
   const { dueAmount = 0, description = m.pay_due_amount({ amount: formatMoney(dueAmount, terms.currency) }) } = props
@@ -112,8 +138,9 @@ export function PayForm(props: Props) {
   const [chosen, setMethod] = useState(methods[0])
   const method = methods.includes(chosen) ? chosen : methods[0]
   const [reference, setReference] = useState('')
+  const [file, setFile] = useState<File>()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const [online, setOnline] = useState<Online>('form')
   // What went wrong with a gateway payment, and for which method and amount; it shows only
   // while those are still chosen.
@@ -126,8 +153,10 @@ export function PayForm(props: Props) {
   const due = amount === undefined ? undefined : amount + tax!
   const money = (value: number | undefined) => (value === undefined ? '—' : formatMoney(value, currency))
   const byTransfer = method === 'bank_transfer'
-  // Without a way to send a reference, bank transfer only shows where to pay.
-  const detailsOnly = byTransfer && !onTransfer
+  // Without a way to send a reference, or while staff take no reports, bank transfer only
+  // shows where to pay.
+  const detailsOnly = byTransfer && (!onTransfer || bank.data?.transfers !== true)
+  const tooLarge = !!file && file.size > MAX_FILE
   const gateway = !byTransfer && onGateway && hasCheckout(method) ? gateways[method] : undefined
   const picked = `${method}:${amount}`
   const shown = problem?.for === picked ? problem : undefined
@@ -195,14 +224,14 @@ export function PayForm(props: Props) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!byTransfer || !onTransfer || !bank.data || amount === undefined || !reference.trim()) return
+    if (!byTransfer || !onTransfer || !bank.data || amount === undefined || !reference.trim() || tooLarge) return
     setBusy(true)
-    setFailed(false)
+    setFailed(undefined)
     try {
-      await onTransfer(amount, reference.trim())
+      await onTransfer(amount, reference.trim(), file)
       onSubmitted()
-    } catch {
-      setFailed(true)
+    } catch (cause) {
+      setFailed(transferProblem(cause))
     } finally {
       setBusy(false)
     }
@@ -242,7 +271,7 @@ export function PayForm(props: Props) {
             <Alert>
               <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
               <AlertDescription id={`${id}-note`} className="text-foreground">
-                {byTransfer ? m.pay_reference_sample() : gateway ? m.pay_gateway_opens({ gateway: gateway.name }) : m.pay_coming()}
+                {byTransfer ? (transferNote ?? m.pay_reference_sample()) : gateway ? m.pay_gateway_opens({ gateway: gateway.name }) : m.pay_coming()}
               </AlertDescription>
             </Alert>
           )}
@@ -299,6 +328,27 @@ export function PayForm(props: Props) {
                   {m.pay_reference_hint()}
                 </p>
               </div>
+              {transferNote && (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor={`${id}-file`} className="text-sm font-semibold">
+                    {m.pay_transfer_file()}
+                  </label>
+                  <Input
+                    id={`${id}-file`}
+                    type="file"
+                    accept="image/png,image/jpeg,application/pdf"
+                    onChange={(event) => setFile(event.target.files?.[0])}
+                    aria-describedby={`${id}-file-hint`}
+                    aria-invalid={tooLarge || undefined}
+                  />
+                  <p
+                    id={`${id}-file-hint`}
+                    className={`text-sm ${tooLarge ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
+                  >
+                    {tooLarge ? m.pay_transfer_file_large() : m.pay_transfer_file_hint()}
+                  </p>
+                </div>
+              )}
             </>
           ) : gateway ? (
             <p className="text-sm text-muted-foreground">
@@ -314,7 +364,7 @@ export function PayForm(props: Props) {
           )}
           {failed && byTransfer && (
             <p role="alert" className="text-sm text-destructive-foreground">
-              {m.error_generic()}
+              {failed}
             </p>
           )}
         </div>
@@ -322,7 +372,7 @@ export function PayForm(props: Props) {
       <DialogFooter>
         <DialogClose render={<Button variant={detailsOnly ? 'default' : 'ghost'} />}>{m.close()}</DialogClose>
         {detailsOnly ? null : byTransfer ? (
-          <Button type="submit" disabled={busy || !bank.data || amount === undefined || !reference.trim()}>
+          <Button type="submit" disabled={busy || !bank.data || amount === undefined || !reference.trim() || tooLarge}>
             {busy && <Spinner aria-hidden="true" />}
             {m.pay_submit_approval()}
           </Button>

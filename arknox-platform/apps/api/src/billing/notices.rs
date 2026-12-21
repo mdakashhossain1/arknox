@@ -20,9 +20,9 @@ use serde_json::{json, Value};
 use crate::{
     email::{self, Purpose},
     jobs::{self, Kind, NewJob},
-    mailers::billing::{method_label, ProjectMail},
+    mailers::billing::{method_label, transfer_template, ProjectMail},
     models::{
-        _entities::{memberships, project_notices, users},
+        _entities::{bank_transfers, memberships, project_notices, users},
         organizations::{self, Role},
         project_totals, projects,
         users::Model as User,
@@ -43,15 +43,27 @@ pub enum Notice<'a> {
     PaymentReceived { amount: i64, method: &'a str },
     /// A payment taken back, with tax, and how it had been paid.
     PaymentReversed { amount: i64, method: &'a str },
+    /// A bank transfer the client reported was rejected; the money it claimed. Its mail
+    /// is the transfer's own (`mail.bank_transfer`), not a project mail.
+    TransferRejected { amount: i64, transfer_id: i64 },
 }
 
 impl Notice<'_> {
-    const fn mail(self) -> ProjectMail {
+    /// The project mail sent for it, if any.
+    const fn mail(self) -> Option<ProjectMail> {
         match self {
-            Self::Created { .. } => ProjectMail::Created,
-            Self::AmountChanged { .. } => ProjectMail::AmountChanged,
-            Self::PaymentReceived { .. } => ProjectMail::PaymentReceived,
-            Self::PaymentReversed { .. } => ProjectMail::PaymentReversed,
+            Self::Created { .. } => Some(ProjectMail::Created),
+            Self::AmountChanged { .. } => Some(ProjectMail::AmountChanged),
+            Self::PaymentReceived { .. } => Some(ProjectMail::PaymentReceived),
+            Self::PaymentReversed { .. } => Some(ProjectMail::PaymentReversed),
+            Self::TransferRejected { .. } => None,
+        }
+    }
+
+    const fn kind(self) -> &'static str {
+        match self.mail() {
+            Some(mail) => mail.kind(),
+            None => "transfer_rejected",
         }
     }
 }
@@ -68,7 +80,7 @@ pub async fn record(
 ) -> Result<()> {
     let mut row = project_notices::ActiveModel {
         project_id: Set(project.id),
-        kind: Set(notice.mail().kind().to_owned()),
+        kind: Set(notice.kind().to_owned()),
         ..Default::default()
     };
     match notice {
@@ -81,12 +93,45 @@ pub async fn record(
             row.amount = Set(Some(amount));
             row.method = Set(Some(method.to_owned()));
         }
+        Notice::TransferRejected {
+            amount,
+            transfer_id,
+        } => {
+            row.amount = Set(Some(amount));
+            row.method = Set(Some("bank_transfer".to_owned()));
+            row.transfer_id = Set(Some(transfer_id));
+        }
     }
+    let mailed = notice.mail().is_some();
     let notice = row.insert(txn).await?;
-    for user in recipients(txn, project.organization_id).await? {
-        let job = jobs::enqueue(txn, NewJob::project_notice(notice.pid, user)).await?;
-        // Outside `sending` (a test calling a command directly) the sweep sends it.
-        let _ = WRITTEN.try_with(|written| written.borrow_mut().push(job));
+    if mailed {
+        for user in recipients(txn, project.organization_id).await? {
+            remember(jobs::enqueue(txn, NewJob::project_notice(notice.pid, user)).await?);
+        }
+    }
+    Ok(())
+}
+
+/// Keeps a mail job written by the work [`sending`] runs, so it is handed over once that
+/// work ends. Outside `sending` (a test calling a command directly) the sweep sends it.
+pub(crate) fn remember(job: Uuid) {
+    let _ = WRITTEN.try_with(|written| written.borrow_mut().push(job));
+}
+
+/// Mails each owner and admin with a checked address that staff decided a bank transfer
+/// (`approved` or `rejected`). One job per transfer, decision and person.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn transfer_decided(
+    txn: &DatabaseTransaction,
+    organization_id: i64,
+    transfer: Uuid,
+    decision: &str,
+) -> Result<()> {
+    for user in recipients(txn, organization_id).await? {
+        remember(jobs::enqueue(txn, NewJob::bank_transfer(transfer, decision, user)).await?);
     }
     Ok(())
 }
@@ -139,7 +184,10 @@ pub fn sending<'a, T: Send + 'a>(
 const MANAGERS: [&str; 2] = [Role::Owner.as_str(), Role::Admin.as_str()];
 
 /// The public ids of the organization's owners and admins whose address is checked.
-async fn recipients<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<Vec<Uuid>> {
+pub(crate) async fn recipients<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+) -> Result<Vec<Uuid>> {
     Ok(users::Entity::find()
         .join(JoinType::InnerJoin, users::Relation::Memberships.def())
         .filter(memberships::Column::OrganizationId.eq(organization_id))
@@ -161,11 +209,19 @@ impl NewJob {
             .with_args(json!({ "notice": notice, "user": user }))
             .unique(format!("project-notice:{notice}:{user}"))
     }
+
+    /// Mails one person that a bank transfer was approved or rejected.
+    #[must_use]
+    pub fn bank_transfer(transfer: Uuid, decision: &str, user: Uuid) -> Self {
+        Self::new(Kind::MailBankTransfer)
+            .with_args(json!({ "transfer": transfer, "user": user }))
+            .unique(format!("bank-transfer:{transfer}:{decision}:{user}"))
+    }
 }
 
 /// Whether the person may still read the organization's money: an owner or admin of it
 /// with a checked address. A role or address changed since the notice counts.
-async fn still_manages<C: ConnectionTrait>(
+pub(crate) async fn still_manages<C: ConnectionTrait>(
     db: &C,
     user: &User,
     organization_id: i64,
@@ -254,6 +310,74 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
         ctx,
         Purpose::Billing,
         mail.template(language),
+        &user.email,
+        locals,
+    )
+    .await;
+    jobs::without_detail(sent.map(drop))
+}
+
+/// Writes and sends one bank transfer mail, approved or rejected.
+///
+/// Approved says the money reached the balance; rejected gives the reason staff gave. Does
+/// nothing when the transfer is still waiting or gone, or the person no longer manages the
+/// organization.
+///
+/// # Errors
+///
+/// On a database error, or when the mail server refuses, so the job runs again.
+pub async fn deliver_transfer(ctx: &AppContext, transfer: Uuid, user: Uuid) -> Result<()> {
+    let Some(transfer) = bank_transfers::Entity::find()
+        .filter(bank_transfers::Column::Pid.eq(transfer))
+        .one(&ctx.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let approved = match transfer.status.as_str() {
+        "approved" => true,
+        "rejected" => false,
+        _ => return Ok(()),
+    };
+    let Some(user) = User::find_by_public_id(&ctx.db, user).await? else {
+        return Ok(());
+    };
+    if !still_manages(&ctx.db, &user, transfer.organization_id).await? {
+        return Ok(());
+    }
+    let Some(organization) = organizations::Entity::find_by_id(transfer.organization_id)
+        .one(&ctx.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let project = match transfer.project_id {
+        Some(id) => projects::Entity::find_by_id(id).one(&ctx.db).await?,
+        None => None,
+    };
+    let language = user.mail_language();
+    let panel = Settings::load(&ctx.config)?.panel_url;
+    let link = project.as_ref().map_or_else(
+        || format!("{panel}/o/{}/balance", organization.pid),
+        |project| format!("{panel}/o/{}/projects/{}", organization.pid, project.pid),
+    );
+    let day = transfer
+        .decided_at
+        .map_or_else(|| chrono::Utc::now().date_naive(), |at| at.date_naive());
+    let locals = json!({
+        "name": user.name,
+        "approved": approved,
+        "project": project.as_ref().map(|project| project.name.clone()),
+        "amount": shown(transfer.received.unwrap_or_else(|| transfer.claimed()), &transfer.currency),
+        "reference": transfer.reference,
+        "reason": transfer.reason,
+        "date": language.mail_date(day),
+        "link": link,
+    });
+    let sent = email::send(
+        ctx,
+        Purpose::Billing,
+        transfer_template(language),
         &user.email,
         locals,
     )

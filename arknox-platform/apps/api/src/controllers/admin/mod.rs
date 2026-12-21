@@ -15,6 +15,7 @@ pub mod overview;
 pub mod projects;
 pub mod quotations;
 pub mod staff;
+pub mod transfers;
 
 use std::{
     collections::HashMap,
@@ -189,6 +190,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             leads::routes(ctx),
             quotations::routes(ctx),
             overview::routes(ctx),
+            transfers::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()

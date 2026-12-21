@@ -18,6 +18,7 @@ pub struct Model {
     pub to_amount: Option<i64>,
     pub method: Option<String>,
     pub read_at: Option<DateTimeWithTimeZone>,
+    pub transfer_id: Option<i64>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

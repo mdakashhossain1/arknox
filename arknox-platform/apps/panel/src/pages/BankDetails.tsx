@@ -6,7 +6,7 @@ import type { BankAccount } from '../projects/types'
 import { richText } from '../richText'
 import { CopyButton } from './CopyButton'
 
-const fields: [Exclude<keyof BankAccount, 'on'>, () => string][] = [
+const fields: [Exclude<keyof BankAccount, 'on' | 'transfers'>, () => string][] = [
   ['holder', () => m.bank_holder()],
   ['bankName', () => m.bank_name()],
   ['accountNumber', () => m.bank_account_number()],

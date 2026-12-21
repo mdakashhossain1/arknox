@@ -178,6 +178,7 @@ export const actionLabel: Record<AuditAction, () => string> = {
   quotation_sent: m.action_quotation_sent,
   quotation_link_changed: m.action_quotation_link_changed,
   auto_pay_changed: m.action_auto_pay_changed,
+  transfer_reported: m.action_transfer_reported,
   balance_deducted: m.action_balance_deducted,
   balance_deposited: m.action_balance_deposited,
   gateway_payment_uncredited: m.action_gateway_payment_uncredited,

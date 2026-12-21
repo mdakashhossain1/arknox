@@ -48,6 +48,23 @@ function errorMessage(path: string, status: number, code?: string) {
   return m.error_generic()
 }
 
+/** A multipart form, such as a reported transfer with its file. Answers like [`api`]. */
+export async function apiForm<T>(path: string, form: FormData, extra?: Record<string, string>): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1${path}`, { method: 'POST', headers: extra, body: form })
+  } catch {
+    throw new ApiError(0, m.error_network())
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 401) window.location.reload()
+    const code = typeof data?.error === 'string' ? data.error : undefined
+    throw new ApiError(response.status, errorMessage(path, response.status, code), code)
+  }
+  return data as T
+}
+
 export async function api<T>(path: string, method = 'GET', body?: unknown, extra?: Record<string, string>): Promise<T> {
   const json = body === undefined ? undefined : { 'Content-Type': 'application/json' }
   const headers = json || extra ? { ...json, ...extra } : undefined

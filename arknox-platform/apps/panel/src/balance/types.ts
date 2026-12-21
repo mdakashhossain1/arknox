@@ -18,7 +18,16 @@ export type Entry = {
 
 export type AutoPay = { hosting: boolean; projects: boolean }
 
-export type Deposit = { pid: string; amount: number; currency: string; reference: string }
+/** Money to the balance by bank transfer: waiting for staff, or rejected lately with the reason staff gave. */
+export type Deposit = {
+  pid: string
+  amount: number
+  currency: string
+  reference: string
+  status: 'pending' | 'rejected'
+  at: string
+  reason?: string
+}
 
 export type Money = { currency: string; amount: number }
 
@@ -57,4 +66,8 @@ export interface BalanceSource {
   /** `key` is the same for a repeat of one request, so it opens one order. */
   openGatewayOrder: (orgPid: string, order: NewGatewayOrder, key: string) => Promise<GatewayOrder>
   gatewayOrder: (orgPid: string, pid: string) => Promise<GatewayOrder>
+  /** Reports a bank transfer that adds `amount` of `currency` to the balance, for staff to approve. */
+  reportTransfer: (orgPid: string, transfer: NewDeposit, key: string) => Promise<void>
 }
+
+export type NewDeposit = { amount: number; currency: string; reference: string; file?: File }

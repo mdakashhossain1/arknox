@@ -110,8 +110,8 @@ Decided 2026-12-13.
 
 ## Bank details for the client (approved 2026-12-21, built)
 
-Approved by the user on 2026-12-21. The client sees where to pay by bank transfer; reporting a
-transfer (a reference or a screenshot for staff to approve) is not built.
+Approved by the user on 2026-12-21. The client sees where to pay by bank transfer. Reporting a
+transfer for staff to approve was built later the same day ("Reporting a bank transfer" below).
 
 ```
 Pay "Design – 2nd instalment"                    [x]
@@ -152,6 +152,125 @@ No new screen: the project's existing Pay dialog now opens Razorpay. The rule ab
 money fills the chosen instalment first, then the project's oldest unpaid instalments, due or
 not, and whatever is left goes to the client's balance. Details in `payments-razorpay.md`,
 "Paying a project".
+
+## Reporting a bank transfer (built 21 Dec 2026 without approval, owner reviews later)
+
+Old rule kept (legacy `PaymentController::submit`, admin "Approve offline payments"): a client
+who paid by bank sends the reference and a screenshot, staff check the bank and approve or reject,
+and approval records the payment. New flow, look and security; the legacy holes (no lock, any
+amount, reused references, row ids in forms) are not carried over.
+
+### Flow
+
+```
+Client (Owner/Admin)                           Staff (Billing: Owner, Finance)
+Pay / Add money > Bank transfer
+  account details + copy buttons
+  Reference      [ UTR 1234...      ]
+  Screenshot     [ choose file ] (optional, image or PDF, 10 MB)
+  (i) We check the transfer with our bank ...
+                      [ Submit for approval ] ──> Billing > Approvals > Bank transfers
+Project page: "Waiting for approval" row         card: amount claimed, project / bills,
+Balance page: "... waiting for approval"           client, reference, View file,
+                                                   "Reference already used" flag
+                                                   [ Reject... ]  [ Approve... ]
+                                                 Approve: amount received (more than
+                                                   claimed: Owner + authenticator code)
+                                                 Reject: reason (the client sees it)
+mail + bell <── approved: "Payment received" (project) or "added to your balance"
+mail + bell <── rejected: the reason, the reference
+```
+
+```
+Billing > Settings
+┌ Bank transfer ───────────────────────────────────────────────┐
+│ Account: HDFC Bank, ending 4321.  Edit in Settings › Company │
+│ Clients can report bank transfers                       [●]  │
+│   Works while the account is shown to clients ...            │
+└──────────────────────────────────────────────────────────────┘
+Turning it on or off asks for the authenticator code (Owner only).
+```
+
+### Rules as built
+
+- The panel offers the reference form only while staff have turned client transfers on
+  (`bank_account.transfers_on`, Billing > Settings, Owner with a fresh code, audited as
+  `settings_updated` `bank transfers_on|off`) **and** the account is shown to clients with an
+  account number. Otherwise bank transfer only shows the account, as before. The server refuses a
+  report then with `transfers_off` (409).
+- A project report carries the amount before tax (as the panel's slider does), the reference
+  (1 to 100 characters, ASCII; spaces and dashes are ignored when references are compared) and
+  optionally the instalment to pay first and one file. The server works out the tax per
+  instalment at the project's rate, in the order an approval would pay: the chosen instalment,
+  then the oldest unpaid ones, then the part not scheduled yet. It may not be more than what is
+  open before tax (`invalid_amount`); nothing open is `already_paid`.
+- A balance report carries the amount (the money itself, no tax) and a currency from the
+  allow-list.
+- **One waiting transfer per project, and one for the balance per organization**
+  (`transfer_pending`, 409; a partial unique index backs it). The organization's money lock is
+  taken first. `Idempotency-Key` is required; a repeat answers the same transfer, other content
+  under the same key is `idempotency_mismatch`.
+- **Money waiting is reserved.** The bills a waiting transfer would pay are skipped by auto-pay
+  (`settle`), and the project's online pay limit (gateway orders) is lowered by the money it
+  claims. The panel subtracts it from what can be paid and shows the waiting row.
+- **Approval** records the money that actually arrived. Up to the claim needs `Billing`; more
+  than claimed needs an Owner (`AdjustBalance`) and an authenticator code (`owner_only` 403,
+  `invalid_code`), as the old sample did. In one transaction under the money lock: the reference
+  goes into `bank_references` (refused with `reference_used` if any payment or transfer already
+  used it), the money is credited to the balance as a `deposit` (`source_key`
+  `bank_transfer:<transfer pid>`, unique), and for a project the same money then pays it at once
+  (one `project_payments` row, method `bank_transfer`, the client's reference, the approver's
+  name; the chosen instalment first, then the oldest, due or not, held or not). What no bill
+  needed stays in the balance; auto-pay then runs. Approving again with the same amount changes
+  nothing; anything else on a decided transfer is `already_decided`.
+- The reference of approved money is **never released**, even if staff later reverse the project
+  payment, because the money stays in the balance. To undo a wrong approval: reverse the payment,
+  then refund or adjust the balance.
+- **Rejection** needs a reason of 3 to 500 characters, which the client sees (mail, bell, balance
+  page). Rejecting again changes nothing. The project can be reported again afterwards.
+- Audit: `transfer_reported` (client, organization activity), `transfer_approved` (amount
+  received, amount claimed, balance before and after, target `<project or balance>; reference
+  <ref>`), `transfer_rejected` (reason, claimed).
+- Notices and mail: an approval that paid a project writes the usual `payment_received` notice and
+  mail ("Paid by: Bank transfer"). An approval that only reached the balance, and every rejection,
+  sends the new mail `mail.bank_transfer` (template `transfer_decided`, en, hi, ar) to the owners
+  and admins with a checked address. A project rejection also writes the new notice kind
+  `transfer_rejected` (bell: amount, reference, reason). The balance page lists balance transfers
+  waiting and those rejected in the last 30 days with the reason.
+- The file is stored like other private files (kind `transfer`, PNG, JPEG or PDF, 10 MB, checked
+  by content; image metadata such as place and time is removed). Only staff with Billing can
+  download it, as an attachment.
+- No row id leaves the server; transfers, projects, instalments and files go by `pid`.
+
+### Endpoints
+
+| Method and path | Who | Request | Errors |
+| :--- | :--- | :--- | :--- |
+| POST `/api/v1/organizations/{org}/projects/{pid}/transfers` | Owner, Admin | multipart `amount`, `reference`, `instalment?`, `file?`; `Idempotency-Key` | `forbidden`, `not_found`, `transfers_off`, `transfer_pending`, `invalid_amount`, `already_paid`, `reference_required`, `invalid_request`, `file_type`, `file_too_large`, `idempotency_mismatch` |
+| POST `/api/v1/organizations/{org}/balance/transfers` | Owner, Admin | multipart `amount`, `currency`, `reference`, `file?`; `Idempotency-Key` | as above, `invalid_currency` |
+| GET `/api/v1/admin/billing` | Billing | `transfers`: every waiting project transfer, then the 50 newest decided | |
+| GET `/api/v1/admin/bank-transfers/deposits` | Billing | the same for balance transfers | |
+| POST `/api/v1/admin/bank-transfers/{pid}/approve` | Billing | `{received, code?}` | `owner_only`, `invalid_code`, `too_many_attempts`, `already_decided`, `reference_used`, `invalid_amount` |
+| POST `/api/v1/admin/bank-transfers/{pid}/reject` | Billing | `{reason}` | `invalid_request`, `already_decided` |
+| GET `/api/v1/admin/bank-transfers/{pid}/file` | Billing | download | `not_found` |
+| PUT `/api/v1/admin/bank-transfers/switch` | Owner | `{on, code}` | `invalid_code`, `too_many_attempts` |
+
+`GET .../bank-account` now also answers `transfers` (true while reports are taken). Table
+`bank_transfers` (migration `m20261221_000010_bank_transfers`): a decided row never changes and
+none is deleted.
+
+### Decisions the owner can change
+
+1. More than claimed needs an Owner and a code; less than claimed needs neither (the old sample's
+   rule).
+2. The rejection reason is shown to the client.
+3. One waiting transfer per project and one for the balance at a time.
+4. A transfer may be reported for a completed project (it may still owe money); online payment
+   stays closed there.
+5. The screenshot is optional.
+6. Rejected balance transfers stay on the balance page for 30 days.
+7. A project transfer that pays more than its project still owes when approved (paid meanwhile)
+   leaves the rest in the balance.
 
 ## To confirm before invoices are built
 

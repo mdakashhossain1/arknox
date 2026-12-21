@@ -169,6 +169,8 @@ pub struct BankSummaryResponse {
 #[serde(rename_all = "camelCase")]
 pub struct ClientBankResponse {
     pub on: bool,
+    /// Whether the client may report a transfer for staff to approve.
+    pub transfers: bool,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub details: Option<ClientBankDetails>,
 }

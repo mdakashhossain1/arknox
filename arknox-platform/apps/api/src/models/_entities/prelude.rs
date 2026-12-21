@@ -5,6 +5,7 @@ pub use super::audit_logs::Entity as AuditLogs;
 pub use super::balance_entries::Entity as BalanceEntries;
 pub use super::bank_account::Entity as BankAccount;
 pub use super::bank_references::Entity as BankReferences;
+pub use super::bank_transfers::Entity as BankTransfers;
 pub use super::billing_profiles::Entity as BillingProfiles;
 pub use super::billing_settings::Entity as BillingSettings;
 pub use super::certificates::Entity as Certificates;

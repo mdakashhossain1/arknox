@@ -1,0 +1,1 @@
+{% if approved %}Your bank transfer was approved{% else %}Your bank transfer was not accepted{% endif %}

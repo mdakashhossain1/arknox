@@ -380,7 +380,10 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
         let switch = |show: bool, code: String| json!({ "show": show, "code": code });
 
         // Nothing is filled in and nothing is shown yet.
-        assert_eq!(ok(client.get(&server, &path).await), json!({ "on": false }));
+        assert_eq!(
+            ok(client.get(&server, &path).await),
+            json!({ "on": false, "transfers": false })
+        );
         let company = ok(owner.get(&server, &admin("settings/company")).await);
         assert_eq!(company["bank"]["clients"], json!(false));
 
@@ -401,7 +404,10 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
             )
             .await);
         // Shown, but no account number yet: still nothing.
-        assert_eq!(ok(client.get(&server, &path).await), json!({ "on": false }));
+        assert_eq!(
+            ok(client.get(&server, &path).await),
+            json!({ "on": false, "transfers": false })
+        );
 
         let bank = json!({
             "on": false,
@@ -422,6 +428,7 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
             shown,
             json!({
                 "on": true,
+                "transfers": false,
                 "holder": "Arknox Technology",
                 "bankName": "State Bank of India",
                 "accountNumber": "392100004821",
@@ -452,7 +459,7 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
             .await);
         let hidden = client.get(&server, &path).await;
         assert!(!hidden.body.to_string().contains("4821"));
-        assert_eq!(hidden.ok(), json!({ "on": false }));
+        assert_eq!(hidden.ok(), json!({ "on": false, "transfers": false }));
         // Both changes are audited, and no number is.
         assert_eq!(
             number(

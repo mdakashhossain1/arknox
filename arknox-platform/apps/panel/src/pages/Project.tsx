@@ -80,7 +80,7 @@ export function Project() {
           tabIndex={-1}
           className="rounded-md text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {m.pay_reference_sample()}
+          {m.pay_transfer_sent()}
         </p>
       )}
       <PayDialog

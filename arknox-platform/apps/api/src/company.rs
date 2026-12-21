@@ -660,6 +660,44 @@ pub async fn bank_for_clients(
     .await
 }
 
+/// Whether clients may report a bank transfer: staff turned client transfers on and show
+/// a filled-in account to clients.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn transfers_open<C: ConnectionTrait>(db: &C) -> Result<bool> {
+    let row = bank(db).await?;
+    Ok(row.transfers_on && row.show_to_clients && !row.account_number.is_empty())
+}
+
+/// Turns client transfer reports on or off. The audit names the change.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn client_transfers(txn: &DatabaseTransaction, actor: Actor<'_>, on: bool) -> Result<()> {
+    let current = bank_account::Entity::find_by_id(1_i16)
+        .lock_exclusive()
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let mut row = current.into_active_model();
+    row.transfers_on = Set(on);
+    row.updated_at = Set(Utc::now().into());
+    row.update(txn).await?;
+    audit(
+        txn,
+        actor,
+        if on {
+            "bank transfers_on"
+        } else {
+            "bank transfers_off"
+        },
+    )
+    .await
+}
+
 /// The bank account as a client may see it: every field once staff have switched it on
 /// for clients and an account number is filled in, else only `on: false`.
 ///
@@ -671,11 +709,13 @@ pub async fn bank_for_client<C: ConnectionTrait>(db: &C) -> Result<ClientBankRes
     if !row.show_to_clients || row.account_number.is_empty() {
         return Ok(ClientBankResponse {
             on: false,
+            transfers: false,
             details: None,
         });
     }
     Ok(ClientBankResponse {
         on: true,
+        transfers: row.transfers_on,
         details: Some(ClientBankDetails {
             holder: row.holder,
             bank_name: row.bank_name,

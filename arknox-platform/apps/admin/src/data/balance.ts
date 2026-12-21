@@ -22,6 +22,8 @@ export type BalanceDeposit = Money & {
   pid: string
   client: Client
   reference: string
+  duplicate?: boolean
+  file?: { name: string; contentType: string }
   submittedAt: string
   status: 'pending' | 'approved' | 'rejected'
   received?: number

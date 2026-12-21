@@ -18,6 +18,20 @@ static received_ar: Dir<'_> = include_dir!("src/mailers/billing/payment_received
 static reversed_en: Dir<'_> = include_dir!("src/mailers/billing/payment_reversed/en");
 static reversed_hi: Dir<'_> = include_dir!("src/mailers/billing/payment_reversed/hi");
 static reversed_ar: Dir<'_> = include_dir!("src/mailers/billing/payment_reversed/ar");
+static transfer_en: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/en");
+static transfer_hi: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/hi");
+static transfer_ar: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/ar");
+
+/// The mail that a bank transfer was approved or rejected (`mail.bank_transfer`), in
+/// `language`.
+#[must_use]
+pub const fn transfer_template(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &transfer_en,
+        Language::Hi => &transfer_hi,
+        Language::Ar => &transfer_ar,
+    }
+}
 
 /// The kinds of project mail, one for each notice kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

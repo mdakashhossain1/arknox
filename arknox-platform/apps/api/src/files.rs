@@ -49,6 +49,8 @@ pub enum Kind {
     Quotation,
     /// A client's profile photo, seen only by that person.
     Avatar,
+    /// A screenshot or PDF of a bank transfer a client reports, seen by billing staff.
+    Transfer,
 }
 
 impl Kind {
@@ -62,13 +64,16 @@ impl Kind {
             Self::Proof => "proof",
             Self::Quotation => "quotation",
             Self::Avatar => "avatar",
+            Self::Transfer => "transfer",
         }
     }
 
     const fn accepts(self, kind: Type) -> bool {
         match self {
             Self::Logo | Self::Signature | Self::Avatar => matches!(kind, Type::Png | Type::Jpeg),
-            Self::Certificate | Self::Proof => matches!(kind, Type::Pdf | Type::Png | Type::Jpeg),
+            Self::Certificate | Self::Proof | Self::Transfer => {
+                matches!(kind, Type::Pdf | Type::Png | Type::Jpeg)
+            }
             Self::Quotation => matches!(kind, Type::Pdf),
             Self::Lead => true,
         }
@@ -395,7 +400,8 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
     let file_type = sniff(&bytes)
         .filter(|file_type| kind.accepts(*file_type))
         .ok_or_else(wrong_type)?;
-    let bytes = if kind == Kind::Avatar {
+    // A photo of a screen can carry where and when it was taken; only the pixels are kept.
+    let bytes = if matches!(kind, Kind::Avatar | Kind::Transfer) && file_type != Type::Pdf {
         Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
     } else {
         bytes

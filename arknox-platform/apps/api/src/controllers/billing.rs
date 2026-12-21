@@ -1,22 +1,26 @@
+use axum::extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
 use serde_json::json;
 
 use super::{
-    admin::{invalid_request, path_pid, Body, IdempotencyKey},
+    admin::{invalid_request, path_pid, read_form, Body, IdempotencyKey},
     organizations::manageable,
 };
 use crate::{
     billing::{
         self,
         deposits::{self, ForProject, NewOrder, RAZORPAY},
+        transfers::{self, Report},
     },
     dtos::{
         billing::{
-            AutoPay, GatewayOrderInput, GatewayOrderResponse, ProjectGatewayOrderInput, ReadInput,
+            AutoPay, CreatedResponse, GatewayOrderInput, GatewayOrderResponse,
+            ProjectGatewayOrderInput, ReadInput,
         },
         staff::timestamp,
     },
+    files::{self, Kind, UPLOAD_LIMIT},
     initializers::rate_limit::ClientAddress,
     models::{gateway_orders, instalments, organizations, payment_allocations, projects, users},
     razorpay,
@@ -298,6 +302,110 @@ async fn order_status(
     format::json(order_response(&order, &key_id))
 }
 
+/// The money a form names, in minor units; anything else is `invalid_amount`.
+fn form_amount(text: &str) -> Result<i64> {
+    text.trim()
+        .parse::<i64>()
+        .map_err(|_| billing::invalid("invalid_amount"))
+}
+
+/// Writes a reported transfer with its optional file (an image or a PDF, sent as `file`).
+/// Clients may report only while staff have turned transfers on and show the account.
+async fn reported(
+    ctx: &AppContext,
+    user: &users::Model,
+    ip: Option<&str>,
+    report: &Report<'_>,
+    file: Option<(String, axum::body::Bytes)>,
+) -> Result<Response> {
+    report.check()?;
+    if let Some(row) = transfers::repeated(&ctx.db, report).await? {
+        return format::json(CreatedResponse {
+            pid: row.pid.to_string(),
+        });
+    }
+    if !crate::company::transfers_open(&ctx.db).await? {
+        return Err(billing::conflict("transfers_off"));
+    }
+    let checked = file
+        .map(|(name, bytes)| files::check(Kind::Transfer, &name, bytes))
+        .transpose()?;
+    let txn = ctx.db.begin().await?;
+    let saved = match checked {
+        Some(checked) => Some(files::save(ctx, &txn, user, checked).await?),
+        None => None,
+    };
+    let row = transfers::report(&txn, report, saved.as_ref(), ip).await?;
+    txn.commit().await?;
+    format::json(CreatedResponse {
+        pid: row.pid.to_string(),
+    })
+}
+
+/// A client reports a bank transfer for one of the organization's projects: `amount`
+/// before tax, `reference`, optionally `instalment` (paid first) and `file`. Nothing is
+/// paid until staff approve it; the money it claims is no longer offered online meanwhile.
+#[debug_handler]
+async fn report_project_transfer(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Path((pid, project)): Path<(String, String)>,
+    IdempotencyKey(key): IdempotencyKey,
+    form: Result<Multipart, MultipartRejection>,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let project = projects::Model::find_by_pid(&ctx.db, path_pid(&project)?)
+        .await?
+        .filter(|project| project.organization_id == organization.id)
+        .ok_or_else(not_found)?;
+    let form = read_form(form).await?;
+    let instalment = match form.optional("instalment").filter(|text| !text.is_empty()) {
+        Some(pid) => Some(
+            instalments::Model::find_live(&ctx.db, project.id, path_pid(pid)?)
+                .await?
+                .ok_or_else(not_found)?,
+        ),
+        None => None,
+    };
+    let report = Report {
+        organization_id: organization.id,
+        project: Some((&project, instalment.as_ref())),
+        currency: &project.currency,
+        amount: form_amount(form.text("amount"))?,
+        reference: form.text("reference"),
+        by_pid: user.pid,
+        by_user_id: user.id,
+        key,
+    };
+    reported(&ctx, &user, ip.as_deref(), &report, form.file.clone()).await
+}
+
+/// A client reports a bank transfer that adds `amount` of `currency` to the balance.
+#[debug_handler]
+async fn report_deposit_transfer(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Path(pid): Path<String>,
+    IdempotencyKey(key): IdempotencyKey,
+    form: Result<Multipart, MultipartRejection>,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let form = read_form(form).await?;
+    let report = Report {
+        organization_id: organization.id,
+        project: None,
+        currency: form.text("currency"),
+        amount: form_amount(form.text("amount"))?,
+        reference: form.text("reference"),
+        by_pid: user.pid,
+        by_user_id: user.id,
+        key,
+    };
+    reported(&ctx, &user, ip.as_deref(), &report, form.file.clone()).await
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
@@ -317,5 +425,13 @@ pub fn guarded_routes() -> Routes {
         .add(
             "/{pid}/projects/{project}/gateway-orders",
             post(open_project_order),
+        )
+        .add(
+            "/{pid}/projects/{project}/transfers",
+            post(report_project_transfer).layer(DefaultBodyLimit::max(UPLOAD_LIMIT)),
+        )
+        .add(
+            "/{pid}/balance/transfers",
+            post(report_deposit_transfer).layer(DefaultBodyLimit::max(UPLOAD_LIMIT)),
         )
 }

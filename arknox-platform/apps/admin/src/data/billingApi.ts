@@ -1,4 +1,4 @@
-import type { BalanceApi, BalanceSummary, ClientBalance } from './balance'
+import type { BalanceApi, BalanceDeposit, BalanceSummary, ClientBalance } from './balance'
 import type { SalesApi } from './sales'
 import { request } from './staffApi'
 import {
@@ -13,21 +13,37 @@ import {
   type RateHoldApi,
 } from './types'
 
-// Projects, billing, balances and a client's projects on the real API (billing-backend.md). Remind, resend, bank
-// transfer approval and deposits have no endpoint yet; their screens hide them.
+// Projects, billing, balances, bank transfers and a client's projects on the real API (billing-backend.md,
+// projects-billing.md). Remind and resend have no endpoint yet; their screens hide them.
 
 const enc = encodeURIComponent
 const project = (pid: string) => `/projects/${enc(pid)}`
 const instalment = (pid: string, instalmentPid: string) => `${project(pid)}/instalments/${enc(instalmentPid)}`
 const done = async (call: Promise<unknown>) => void (await call)
 const notYet = () => Promise.reject(new ApiError('not_found'))
+const transfer = (pid: string) => `/bank-transfers/${enc(pid)}`
+
+/** Approves with the money received, or rejects with a reason the client sees. */
+function decide(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) {
+  return decision === 'approved'
+    ? done(request('POST', `${transfer(pid)}/approve`, { received, code }))
+    : done(request('POST', `${transfer(pid)}/reject`, { reason }))
+}
+
+/** A client's file as an object URL; the server sends it as a download with no script allowed. */
+async function file(path: string): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1/admin${path}`)
+  } catch {
+    throw new ApiError('network')
+  }
+  if (!response.ok) throw new ApiError(response.status === 404 ? 'not_found' : 'network')
+  return URL.createObjectURL(await response.blob())
+}
 
 export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 'clientProjects'> = {
-  billing: async () => {
-    const overview = await request<BillingOverview>('GET', '/billing')
-    // Bank transfer approvals are not built yet, so none is ever listed.
-    return { ...overview, transfers: [] }
-  },
+  billing: () => request<BillingOverview>('GET', '/billing'),
   projects: (query) => {
     const params = new URLSearchParams({
       status: query.status,
@@ -59,13 +75,15 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 
   recordPayment: (pid, input, key) => done(request('POST', `${project(pid)}/payments`, input, key)),
   remindInstalment: notYet,
   resendMessage: notYet,
-  decideTransfer: notYet,
+  decideTransfer: decide,
   saveBankTransfer: notYet,
+  saveClientTransfers: (on, code) => done(request('PUT', '/bank-transfers/switch', { on, code })),
+  transferFile: (pid) => file(`${transfer(pid)}/file`),
 
   balances: () => request<BalanceSummary[]>('GET', '/balances'),
   clientBalance: (clientPid) => request<ClientBalance>('GET', `/balances/${enc(clientPid)}`),
-  balanceDeposits: async () => [],
-  decideDeposit: notYet,
+  balanceDeposits: () => request<BalanceDeposit[]>('GET', '/bank-transfers/deposits'),
+  decideDeposit: decide,
   changeBalance: (clientPid, change, key) => done(request('POST', `/balances/${enc(clientPid)}/changes`, change, key)),
 
   rateHolds: () => request<RateHold[]>('GET', '/exchange-rates/holds'),

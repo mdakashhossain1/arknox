@@ -33,6 +33,8 @@ export type TransferItem = {
   decidedAt?: string
   received?: number
   duplicate?: boolean
+  /** Opens the screenshot or PDF the client sent; missing when none was sent. */
+  openFile?: () => Promise<string>
   approveHint?: (amount: string) => string
   decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) => Promise<void>
 }
@@ -58,10 +60,7 @@ export function Transfers({ transfers, reload }: { transfers: TransferItem[]; re
               <li key={transfer.pid}>
                 <Card className="h-full">
                   <CardPanel className="flex flex-col gap-4 sm:flex-row">
-                    <div className="flex h-32 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 p-3 text-center text-muted-foreground text-xs sm:w-32">
-                      <Icon icon={Image01Icon} className="size-6" />
-                      {m.transfer_screenshot()}
-                    </div>
+                    <Proof transfer={transfer} />
                     <Summary transfer={transfer} />
                   </CardPanel>
                   <CardFooter className="justify-end gap-2 border-t pt-4">
@@ -104,6 +103,48 @@ export function Transfers({ transfers, reload }: { transfers: TransferItem[]; re
         </section>
       )}
       {decision && <Decide {...decision} onClose={() => setDecision(undefined)} onDone={reload} />}
+    </div>
+  )
+}
+
+/** The client's screenshot or PDF, opened in a new tab on request; a placeholder when none was sent. */
+function Proof({ transfer }: { transfer: TransferItem }) {
+  const [failed, setFailed] = useState(false)
+  const box =
+    'flex h-32 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 p-3 text-center text-muted-foreground text-xs sm:w-32'
+  if (!transfer.openFile) {
+    return (
+      <div className={box}>
+        <Icon icon={Image01Icon} className="size-6" />
+        {m.transfer_no_screenshot()}
+      </div>
+    )
+  }
+  const open = transfer.openFile
+  return (
+    <div className={box}>
+      <Icon icon={Image01Icon} className="size-6" />
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={async () => {
+          // Opened before the download, so the browser does not block it as a pop-up.
+          const tab = window.open('', '_blank')
+          if (tab) tab.opener = null
+          try {
+            const url = await open()
+            setFailed(false)
+            if (tab) tab.location.href = url
+            else window.location.assign(url)
+          } catch {
+            tab?.close()
+            setFailed(true)
+          }
+        }}
+      >
+        {m.transfer_view_screenshot()}
+      </Button>
+      {failed && <span className="text-destructive-foreground">{m.error_network()}</span>}
     </div>
   )
 }

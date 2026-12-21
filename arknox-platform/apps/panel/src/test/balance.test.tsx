@@ -149,6 +149,41 @@ test('adding money by bank transfer only shows where to pay', async () => {
   expect(dialog.queryByRole('button', { name: m.pay_submit_approval() })).toBeNull()
 })
 
+test('money added by bank transfer is reported for approval when staff take reports', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, transfers: true, accountNumber: '123400004321' })
+  const { user, calls } = open(path)
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(await dialog.findByRole('radio', { name: m.method_bank_transfer() }))
+  await user.clear(dialog.getByRole('spinbutton'))
+  await user.type(dialog.getByRole('spinbutton'), '2500')
+  await user.type(dialog.getByLabelText(m.pay_reference()), 'NEFT 77')
+  await user.click(dialog.getByRole('button', { name: m.pay_submit_approval() }))
+  expect(await screen.findByText(m.pay_transfer_sent())).toBeTruthy()
+  const sent = calls.find((call) => call.path === '/organizations/o1/balance/transfers')!
+  expect(sent.body).toMatchObject({ amount: '250000', reference: 'NEFT 77' })
+  expect((sent.body as Record<string, string>).currency).toMatch(/^[A-Z]{3}$/)
+})
+
+test('a rejected bank transfer shows why', async () => {
+  const wallet = sampleWallet()
+  wallet.deposits = [
+    {
+      pid: '4b1c9e2a-6d3f-4a8b-9c7e-1f2a3b4c5d6e',
+      amount: 500_000,
+      currency: 'INR',
+      reference: 'NEFT 9',
+      status: 'rejected',
+      at: '2026-12-10T09:00:00Z',
+      reason: 'Not received',
+    },
+  ]
+  serve('owner', { wallet })
+  window.history.pushState(null, '', path)
+  render(<App />)
+  expect(await screen.findByText(/Not received/)).toBeTruthy()
+})
+
 test('a reversal in the history says what it undid', async () => {
   const wallet = sampleWallet()
   const reversal = {

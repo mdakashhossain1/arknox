@@ -95,7 +95,7 @@ export function Balance() {
           tabIndex={-1}
           className="rounded-md text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {m.pay_reference_sample()}
+          {m.pay_transfer_sent()}
         </p>
       )}
       {bank.data?.on === true && <BankCard {...bank} />}
@@ -217,14 +217,25 @@ function History({ wallet }: { wallet: Wallet }) {
 
   return (
     <Section title={m.balance_history()}>
-      {wallet.deposits.map((deposit) => (
-        <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-warning-foreground">
-          {m.balance_waiting({
-            amount: formatMoney(deposit.amount, deposit.currency),
-            reference: deposit.reference,
-          })}
-        </p>
-      ))}
+      {wallet.deposits.map((deposit) =>
+        deposit.status === 'rejected' ? (
+          <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-destructive-foreground wrap-anywhere">
+            {m.balance_transfer_rejected({
+              amount: formatMoney(deposit.amount, deposit.currency),
+              reference: deposit.reference,
+              reason: deposit.reason ?? '',
+              date: formatDay(deposit.at),
+            })}
+          </p>
+        ) : (
+          <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-warning-foreground">
+            {m.balance_waiting({
+              amount: formatMoney(deposit.amount, deposit.currency),
+              reference: deposit.reference,
+            })}
+          </p>
+        ),
+      )}
       {!rows.length && (
         <Message icon={Wallet01Icon} title={m.balance_empty()}>
           <p className="text-muted-foreground">{m.balance_empty_text()}</p>

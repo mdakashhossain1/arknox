@@ -260,7 +260,7 @@ async fn pay_project(
 /// That is the open part of every live instalment, due or not, and the part not scheduled
 /// yet, which stays in the balance as an advance. Never below the tax on the open total
 /// worked out at once, as the panel does, so a rounding cent does not refuse a payment of
-/// everything.
+/// everything. Less the money a waiting bank transfer claims.
 ///
 /// # Errors
 ///
@@ -283,7 +283,12 @@ pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> R
     let unscheduled = (totals.total - totals.scheduled).max(0);
     costs = costs.saturating_add(gross(unscheduled, rate));
     open_total = open_total.saturating_add(unscheduled);
-    Ok(costs.max(gross(open_total, rate)))
+    // Money waiting for staff approval is taken off what can be paid.
+    let waiting = super::transfers::claimed_for(db, project.id).await?;
+    Ok(costs
+        .max(gross(open_total, rate))
+        .saturating_sub(waiting)
+        .max(0))
 }
 
 /// Records money the gateway took that the balance does not show, once per payment.
