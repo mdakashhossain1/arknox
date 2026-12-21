@@ -95,6 +95,22 @@ pub fn symbol(currency: &str) -> Option<&'static str> {
     }
 }
 
+/// An amount as mail and headlines show it: [`grouped`] for the currency (Indian groups
+/// only for INR, the currency's own minor digits) with its [`symbol`] where it has a common
+/// one, else its code (`₹1,20,000.00`, `$1,250.00`, `¥1,500`, `AED 1,250.00`). A minus
+/// comes before the sign. Western digits in every language.
+#[must_use]
+pub fn shown(amount: i64, currency: &str) -> String {
+    let grouped = grouped(amount, currency);
+    let (minus, digits) = grouped
+        .strip_prefix('-')
+        .map_or(("", grouped.as_str()), |rest| ("-", rest));
+    symbol(currency).map_or_else(
+        || format!("{minus}{currency} {digits}"),
+        |symbol| format!("{minus}{symbol}{digits}"),
+    )
+}
+
 const fn half_up(numerator: i128, denominator: i128) -> i128 {
     (numerator + denominator / 2) / denominator
 }
@@ -211,5 +227,20 @@ mod tests {
         assert_eq!(grouped(-123_456, "EUR"), "-1,234.56");
         assert_eq!(grouped(1_500_000, "JPY"), "1,500,000");
         assert_eq!(grouped(99_900, "INR"), "999.00");
+    }
+
+    #[test]
+    fn amounts_show_each_currency_its_own_way() {
+        assert_eq!(shown(12_000_000, "INR"), "₹1,20,000.00");
+        assert_eq!(shown(12_000_000, "USD"), "$120,000.00");
+        assert_eq!(shown(12_000_000, "EUR"), "€120,000.00");
+        assert_eq!(shown(12_000_000, "GBP"), "£120,000.00");
+        assert_eq!(shown(1_500_000, "JPY"), "¥1,500,000");
+        assert_eq!(shown(125_000, "AED"), "AED 1,250.00");
+        assert_eq!(shown(12_000_000, "SAR"), "SAR 120,000.00");
+        // Dollars other than the US dollar keep their code, so they are not mistaken for it.
+        assert_eq!(shown(12_000_000, "CAD"), "CAD 120,000.00");
+        assert_eq!(shown(-123_456, "EUR"), "-€1,234.56");
+        assert_eq!(shown(-125_000, "AED"), "-AED 1,250.00");
     }
 }

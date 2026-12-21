@@ -27,7 +27,7 @@ use crate::{
         project_totals, projects,
         users::Model as User,
     },
-    money,
+    money::shown,
     pdf::labels::Language,
     settings::Settings,
 };
@@ -256,16 +256,6 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
     jobs::without_detail(sent.map(drop))
 }
 
-/// An amount as mail shows it: the currency's sign where it has a common one, else its
-/// code, with digit groups (`₹60,000.00`, `AED 1,250.00`).
-fn shown(amount: i64, currency: &str) -> String {
-    let grouped = money::grouped(amount, currency);
-    money::symbol(currency).map_or_else(
-        || format!("{currency} {grouped}"),
-        |symbol| format!("{symbol}{grouped}"),
-    )
-}
-
 /// The day the notice was written, in the billing time zone.
 async fn notice_day<C: ConnectionTrait>(db: &C, notice_id: i64) -> Result<NaiveDate> {
     #[derive(FromQueryResult)]
@@ -353,13 +343,10 @@ fn percent(rate_bp: i32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{percent, shown};
+    use super::percent;
 
     #[test]
-    fn amounts_and_rates_read_as_people_write_them() {
-        assert_eq!(shown(6_000_000, "INR"), "₹60,000.00");
-        assert_eq!(shown(12_000_000, "INR"), "₹1,20,000.00");
-        assert_eq!(shown(125_000, "AED"), "AED 1,250.00");
+    fn rates_read_as_people_write_them() {
         assert_eq!(percent(1800), "18%");
         assert_eq!(percent(750), "7.5%");
         assert_eq!(percent(1825), "18.25%");

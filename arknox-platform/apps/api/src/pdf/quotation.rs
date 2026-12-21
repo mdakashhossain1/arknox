@@ -175,11 +175,7 @@ impl Quotation {
     }
 
     fn headline_total(&self) -> String {
-        let grouped = money::grouped(self.total, &self.currency);
-        money::symbol(&self.currency).map_or_else(
-            || format!("{} {grouped}", self.currency),
-            |symbol| format!("{symbol}{grouped}"),
-        )
+        money::shown(self.total, &self.currency)
     }
 
     fn tax_name(&self, labels: &Labels, tax: &Tax) -> String {

@@ -122,3 +122,10 @@ password reset mail) is written in the client's language.
 Client project mail (new project, amount change, payment received, payment reversed) goes
 from the Billing purpose, in the recipient's language, with templates in
 `src/mailers/billing/<kind>/{en,hi,ar}`. Rules and recipients are in `projects-billing.md`.
+
+Amounts in project mail come from `money::shown`, per the project's currency: its own
+minor digits, Indian digit groups only for INR (thousands for every other currency), and
+its common sign only where one is unambiguous (`₹`, `$` for USD, `€`, `£`, `¥`); every
+other currency, other dollars included, is written with its code (`AED 1,250.00`,
+`CAD 120,000.00`). A minus comes before the sign. Digits stay Latin in every language,
+as on invoices and quotations.
