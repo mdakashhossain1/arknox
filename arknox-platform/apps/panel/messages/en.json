@@ -604,6 +604,7 @@
   "quote_pdf_failed": "The PDF could not be downloaded. Try again.",
   "pay_project_gateway_note": "Paid to this project first; anything extra goes to your balance and can pay any of your bills.",
   "pay_project_closed": "This project is completed, so it can't be paid online.",
+  "pay_transfer_closed": "This order is closed, so nothing is left to pay.",
   "pay_already_paid": "This is already paid.",
   "pay_gateway_reserved": "A bank transfer you reported for this is waiting for our check, so it can't be paid online now. Pay another bill, or wait until we have checked the transfer.",
   "pay_project_paid": "{amount} paid to this project.",

@@ -29,6 +29,7 @@ const sum = (items: { amount: number }[]) => items.reduce((total, item) => total
 export function ledger(project: Project) {
   const total = project.agreedAmount + project.changes.reduce((value, change) => value + change.delta, 0)
   const paid = sum(project.payments)
+  const pending = project.pending ?? total - paid
   const scheduled = sum(project.instalments)
   const lines: InstalmentLine[] = project.instalments.map((instalment) => {
     const covered = sum(project.applications.filter((item) => item.instalmentPid === instalment.pid))
@@ -41,9 +42,10 @@ export function ledger(project: Project) {
   return {
     total,
     paid,
-    pending: total - paid,
+    pending,
     scheduled,
-    unscheduled: Math.max(0, total - scheduled),
+    // Nothing is left to schedule on a store order that is closed.
+    unscheduled: Math.min(Math.max(0, pending), Math.max(0, total - scheduled)),
     overdue: sum(lines.filter((line) => line.state === 'overdue').map((line) => ({ amount: line.remaining }))),
     lines,
     next: open.find((line) => line.due),

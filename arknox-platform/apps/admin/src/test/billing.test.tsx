@@ -133,6 +133,10 @@ test('an instalment is overdue when the server says so, whatever the browser dat
   const onTime = ledger({ ...project(), instalments: [design, { ...build, due: '2020-01-01', overdue: false }] })
   expect(onTime.lines.find((line) => line.pid === build.pid)?.state).toBe('due')
   expect(onTime.overdue).toBe(0)
+
+  // A closed store order owes nothing, whatever its parts add up to.
+  const closed = ledger({ ...project(), pending: 0 })
+  expect([closed.pending, closed.unscheduled]).toEqual([0, 0])
 })
 
 test('a held instalment can be released', async () => {

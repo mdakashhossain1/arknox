@@ -383,9 +383,17 @@ async fn two_owners_cannot_remove_each_other_at_once() {
                 change(&mut one, &server, &second, kind),
                 change(&mut two, &server, &first, kind),
             );
+            // The other one is refused: as gone, or already at the code check when the winner's
+            // change holds or has ended their row.
             let mut statuses = [a.status, b.status];
             statuses.sort_unstable();
-            assert_eq!(statuses, [200, 404], "{kind}: {} {}", a.body, b.body);
+            assert_eq!(statuses[0], 200, "{kind}: {} {}", a.body, b.body);
+            assert!(
+                matches!(statuses[1], 400 | 404 | 429),
+                "{kind}: {} {}",
+                a.body,
+                b.body
+            );
             assert_eq!(owners_who_can_sign_in(&ctx).await, 1, "{kind}");
             sql(
                 &ctx,

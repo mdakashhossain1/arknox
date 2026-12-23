@@ -395,6 +395,8 @@ export type Project = {
   createdAt: string
   createdBy: string
   agreedAmount: number
+  /** Still to be paid before tax: nothing for a closed store order. Sample projects leave it out. */
+  pending?: number
   taxRate: number
   changes: AmountChange[]
   instalments: Instalment[]
