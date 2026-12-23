@@ -18,7 +18,7 @@ use crate::{
         LeadSummaryResponse,
     },
     files::{self, Checked},
-    models::{audit_logs, files as file_rows, lead_files, leads, organizations, staff},
+    models::{audit_logs, files as file_rows, lead_files, leads, organizations, quotations, staff},
     money::{is_amount, minor_digits},
     rich_text,
     staff_access::not_found,
@@ -184,15 +184,29 @@ pub async fn locked(txn: &DatabaseTransaction, pid: Uuid) -> Result<leads::Model
         .ok_or_else(not_found)
 }
 
+/// A lead with quotations stays with their client: one left out of `fields` is kept.
+///
 /// # Errors
 ///
-/// On a database error.
+/// `locked` for another client than the quotations', or on a database error.
 pub async fn update(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
     lead: leads::Model,
-    fields: Fields,
+    mut fields: Fields,
 ) -> Result<()> {
+    if lead.organization_id.is_some() && fields.organization_id != lead.organization_id {
+        let quoted = quotations::Entity::find()
+            .filter(quotations::Column::LeadId.eq(lead.id))
+            .count(txn)
+            .await?;
+        if quoted > 0 {
+            if fields.organization_id.is_some() {
+                return Err(conflict("locked"));
+            }
+            fields.organization_id = lead.organization_id;
+        }
+    }
     let mut row = lead.into_active_model();
     apply(&mut row, fields);
     let lead = row.update(txn).await?;

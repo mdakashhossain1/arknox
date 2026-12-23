@@ -34,6 +34,8 @@ const NOTE_LIMIT: usize = 1000;
 
 /// What staff record for an acceptance made outside the app.
 pub struct StaffAcceptance<'a> {
+    /// The version the client accepted, as the screen showed it.
+    pub version: i32,
     pub on: NaiveDate,
     pub method: &'a str,
     pub reference: &'a str,
@@ -83,7 +85,8 @@ fn limited(value: &str, limit: usize) -> Result<Option<&str>> {
 ///
 /// `proof_required` without a reference or a proof file, `invalid_request` for an unknown
 /// method, a date after today or text that is too long, `already_accepted`, `locked` for an
-/// unnumbered or withdrawn quotation, and billing's errors (`invalid_name` among them), in
+/// unnumbered or withdrawn quotation, `version_changed` when a newer version was issued
+/// meanwhile, and billing's errors (`invalid_name` among them), in
 /// which case nothing is written.
 pub async fn by_staff(
     ctx: &AppContext,
@@ -105,6 +108,9 @@ pub async fn by_staff(
         return Err(invalid("invalid_request"));
     }
     open(&quotation)?;
+    if quotation.current_version != Some(input.version) {
+        return Err(conflict("version_changed"));
+    }
     if input.on < issued_on(txn, &quotation).await? {
         return Err(invalid("invalid_request"));
     }
