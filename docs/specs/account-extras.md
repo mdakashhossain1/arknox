@@ -65,7 +65,10 @@ themselves. The new API had only a server task, `user:delete`.
   kept without members for staff, with all API keys revoked. In organizations with other
   members, their API keys stay: keys belong to the organization.
 - **What stays**: payment, balance, quotation and audit records. They name the account only by
-  its random public id, which now points to nothing; the audit log keeps the event
+  its random public id, which now points to nothing. Store orders and downloads keep no name of
+  the client who made them (staff see the account's name while it exists); a name kept by an
+  older row, and the address a download came from, are blanked with the account. The audit log
+  keeps the event
   `account.deleted` (shown to staff as "Deleted their own account") and the address it came
   from.
 - **Same email again**: the address is free at once. A staff-added client with that billing

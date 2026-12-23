@@ -206,8 +206,8 @@ pub async fn redeem(
     store_downloads::ActiveModel {
         item_id: Set(item.id),
         product_file_id: Set(file.id),
+        // Without the name: it is read from the account, and goes with it.
         by_user_pid: Set(Some(user.pid)),
-        by_name: Set(user.name.clone()),
         ip: Set(ip.map(str::to_owned)),
         ..Default::default()
     }
