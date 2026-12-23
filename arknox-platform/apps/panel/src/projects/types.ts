@@ -18,6 +18,8 @@ export type Transfer = { pid: string; amount: number; reference: string; parts: 
 export type Instalment = {
   pid: string
   title: string
+  /** For a monthly service bill, its month (`2026-12`); the shown title has it written out. */
+  period?: string
   amount: number
   dueOn?: string
   covered: number

@@ -438,11 +438,20 @@ pub async fn deliver(ctx: &AppContext, reminder: Uuid, user: Uuid) -> Result<()>
     }
     let language = user.mail_language();
     let today = billing_settings::Model::today(&ctx.db).await?;
+    let periods = super::services::bill_periods(
+        &ctx.db,
+        listed.iter().map(|item| item.instalment.id).collect(),
+    )
+    .await?;
     let lines: Vec<Line> = listed
         .iter()
         .map(|item| Line {
             project: item.project.name.clone(),
-            title: item.instalment.title.clone(),
+            title: super::services::shown_title(
+                &item.instalment.title,
+                periods.get(&item.instalment.id).copied(),
+                language,
+            ),
             amount: shown(item.open_cost, &item.project.currency),
             due: item.instalment.due_on.map(|day| language.mail_date(day)),
             overdue: item.instalment.due_on.is_some_and(|day| day < today),

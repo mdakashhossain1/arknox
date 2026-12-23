@@ -79,12 +79,19 @@ pub async fn pdf(
         .ok_or_else(not_found)?;
     let client = clients::show(db, organization.pid).await?;
     let company = company::profile(db).await?;
-    let instalments: HashMap<i64, String> = instalments::Entity::find()
+    let rows = instalments::Entity::find()
         .filter(instalments::Column::ProjectId.eq(project.id))
         .all(db)
-        .await?
+        .await?;
+    let periods =
+        super::services::bill_periods(db, rows.iter().map(|row| row.id).collect()).await?;
+    let instalments: HashMap<i64, String> = rows
         .into_iter()
-        .map(|row| (row.id, row.title))
+        .map(|row| {
+            let title =
+                super::services::shown_title(&row.title, periods.get(&row.id).copied(), language);
+            (row.id, title)
+        })
         .collect();
     let lines = payment_allocations::Model::of_payment(db, payment.id)
         .await?

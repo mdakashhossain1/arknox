@@ -448,6 +448,7 @@ async fn notice_day<C: ConnectionTrait>(db: &C, notice_id: i64) -> Result<NaiveD
 
 #[derive(FromQueryResult)]
 struct Planned {
+    id: i64,
     title: String,
     amount: i64,
     due_on: Option<NaiveDate>,
@@ -474,7 +475,7 @@ async fn created<C: ConnectionTrait>(
         .ok_or(ModelError::EntityNotFound)?;
     let planned = Planned::find_by_statement(Statement::from_sql_and_values(
         db.get_database_backend(),
-        "SELECT i.title, i.amount, i.due_on, coalesce(( \
+        "SELECT i.id, i.title, i.amount, i.due_on, coalesce(( \
              SELECT sum(a.amount) FROM payment_allocations a WHERE a.instalment_id = i.id \
          ), 0)::bigint AS covered \
          FROM instalments i WHERE i.project_id = $1 AND i.removed_at IS NULL \
@@ -483,10 +484,16 @@ async fn created<C: ConnectionTrait>(
     ))
     .all(db)
     .await?;
+    let periods =
+        super::services::bill_periods(db, planned.iter().map(|row| row.id).collect()).await?;
     let schedule: Vec<Line> = planned
         .into_iter()
         .map(|row| Line {
-            title: row.title,
+            title: super::services::shown_title(
+                &row.title,
+                periods.get(&row.id).copied(),
+                language,
+            ),
             amount: shown(row.amount, &project.currency),
             due: row.due_on.map(|day| language.mail_date(day)),
             paid: row.covered >= row.amount,

@@ -13,7 +13,7 @@ import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
 import { api, recordableMethods, referencedMethods, type Payment, type PaymentMethod, type Project } from '../../data'
 import { ledger, minorUnits, taxOf, today, type InstalmentLine } from '../../data/projectMath'
-import { formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
+import { billTitle, formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
 
@@ -112,7 +112,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
             setAmount(next ? next.remaining : unchosen)
           }}
           items={[
-            ...open.map((item) => ({ value: item.pid, label: `${item.title} · ${money(item.remaining)}` })),
+            ...open.map((item) => ({ value: item.pid, label: `${billTitle(item.title, item.period)} · ${money(item.remaining)}` })),
             open.length > 0
               ? { value: 'unscheduled', label: `${m.payment_oldest_first()} · ${money(unchosen)}` }
               : { value: 'unscheduled', label: `${m.payment_unscheduled()} · ${money(books.unscheduled)}` },
@@ -230,7 +230,7 @@ function SplitInstalment({ project, line, onClose, onDone }: Props & { line: Ins
   return (
     <FormDialog
       title={m.instalment_split()}
-      description={m.instalment_split_hint({ title: line.title, amount: money(line.amount) })}
+      description={m.instalment_split_hint({ title: billTitle(line.title, line.period), amount: money(line.amount) })}
       submitLabel={m.instalment_split()}
       done={m.saved()}
       blocked={!amount || !!error}
@@ -245,7 +245,7 @@ function SplitInstalment({ project, line, onClose, onDone }: Props & { line: Ins
       <DateField label={m.column_due()} value={due} onValueChange={setDue} />
       <Lines
         rows={[
-          [line.title, money(Math.max(0, left))],
+          [billTitle(line.title, line.period), money(Math.max(0, left))],
           [title, money(amount ?? 0)],
         ]}
       />
@@ -257,7 +257,7 @@ function RemoveInstalment({ project, line, onClose, onDone }: Props & { line: In
   return (
     <FormDialog
       title={m.instalment_remove()}
-      description={m.instalment_remove_hint({ title: line.title, amount: formatMoney(line.amount, project.currency) })}
+      description={m.instalment_remove_hint({ title: billTitle(line.title, line.period), amount: formatMoney(line.amount, project.currency) })}
       submitLabel={m.instalment_remove()}
       done={m.saved()}
       destructive

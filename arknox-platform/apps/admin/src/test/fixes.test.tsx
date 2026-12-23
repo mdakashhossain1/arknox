@@ -7,7 +7,7 @@ import { FileField } from '../components/FileField'
 import { targetParts } from '../components/eventTarget'
 import { api, type Quotation, type SalesDefaults, type Session, type Staff } from '../data'
 import { acceptOf, fileProblem, fileRuleHint, fileRules } from '../files'
-import { formatDueDate, formatMoney, formatRate } from '../format'
+import { billTitle, formatDueDate, formatMoney, formatRate } from '../format'
 import { Bank } from '../pages/settings/company/Signature'
 import { m } from '../paraglide/messages'
 import { showsSampleData } from '../shell/sample'
@@ -209,4 +209,17 @@ test('money in Arabic keeps its currency sign whole and the amount isolated', ()
     overwriteGetLocale(before)
   }
   expect(formatMoney(250_000, 'USD')).toBe('$2,500.00')
+})
+
+test('a monthly service bill names its month in the staff language, other titles stay', () => {
+  expect(billTitle('Monthly SEO 2026-12', '2026-12')).toBe('Monthly SEO December 2026')
+  expect(billTitle('Monthly SEO 2026-12')).toBe('Monthly SEO 2026-12')
+  expect(billTitle('Renamed by staff', '2026-12')).toBe('Renamed by staff')
+  const before = getLocale
+  overwriteGetLocale(() => 'ar')
+  try {
+    expect(billTitle('Monthly SEO 2026-12', '2026-12')).not.toContain('2026-12')
+  } finally {
+    overwriteGetLocale(before)
+  }
 })

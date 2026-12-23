@@ -335,6 +335,8 @@ export type Client = { pid: string; name: string; email: string; customer: boole
 export type Instalment = {
   pid: string
   title: string
+  /** For a monthly service bill, its month (`2026-12`); show the title with `billTitle`. */
+  period?: string
   amount: number
   due?: string
   held?: boolean
@@ -432,7 +434,7 @@ export type NewProjectInput = {
 }
 
 type ProjectRef = { projectPid: string; project: string; client: string; currency: string }
-export type DueItem = ProjectRef & { instalmentPid: string; title: string; due: string; remaining: number; overdue: boolean }
+export type DueItem = ProjectRef & { instalmentPid: string; title: string; period?: string; due: string; remaining: number; overdue: boolean }
 /** The screenshot or PDF a client sent with a transfer. */
 export type TransferFile = { name: string; contentType: string }
 /** `amount` is before tax; `amount + tax` was claimed. `duplicate`: another transfer or payment has the reference. */
@@ -440,6 +442,7 @@ export type Transfer = ProjectRef & {
   pid: string
   instalmentPid?: string
   instalment?: string
+  instalmentPeriod?: string
   duplicate?: boolean
   file?: TransferFile
   amount: number

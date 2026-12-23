@@ -6,7 +6,7 @@ use sea_orm::{FromQueryResult, QueryOrder, Statement, Value};
 use uuid::Uuid;
 
 use crate::{
-    billing::deposits,
+    billing::{deposits, services},
     controllers::contains_pattern,
     dtos::{
         billing::{
@@ -281,6 +281,8 @@ struct Records {
     changes: Vec<project_changes::Model>,
     /// Receipt numbers by payment id.
     receipts: HashMap<i64, receipts::Model>,
+    /// The month of each monthly service bill, by instalment id.
+    periods: HashMap<i64, NaiveDate>,
 }
 
 impl Records {
@@ -299,9 +301,13 @@ impl Records {
         let receipts =
             receipts::Model::of_payments(db, payments.iter().map(|payment| payment.id).collect())
                 .await?;
+        let instalments = instalments::Model::live_of(db, ids.clone()).await?;
+        let periods =
+            services::bill_periods(db, instalments.iter().map(|row| row.id).collect()).await?;
         Ok(Self {
             receipts,
-            instalments: instalments::Model::live_of(db, ids.clone()).await?,
+            periods,
+            instalments,
             allocations: payment_allocations::Entity::find()
                 .filter(payment_allocations::Column::ProjectId.is_in(ids.clone()))
                 .all(db)
@@ -314,6 +320,13 @@ impl Records {
             payments,
             entries,
         })
+    }
+
+    fn period(&self, instalment_id: i64) -> Option<String> {
+        self.periods
+            .get(&instalment_id)
+            .copied()
+            .map(services::month_key)
     }
 
     fn covered(&self, instalment_id: i64) -> i64 {
@@ -437,6 +450,7 @@ impl Records {
         PanelInstalmentResponse {
             pid: instalment.pid.to_string(),
             title: instalment.title.clone(),
+            period: self.period(instalment.id),
             amount: instalment.amount,
             due_on: instalment.due_on.map(|day| day.to_string()),
             covered,
@@ -586,6 +600,7 @@ pub async fn project<C: ConnectionTrait>(
             .map(|instalment| InstalmentResponse {
                 pid: instalment.pid.to_string(),
                 title: instalment.title.clone(),
+                period: records.period(instalment.id),
                 amount: instalment.amount,
                 due: instalment.due_on.map(|day| day.to_string()),
                 held: records.held(instalment),
@@ -981,6 +996,7 @@ pub async fn overview<C: ConnectionTrait>(
             currency: project.currency.clone(),
             instalment_pid: instalment.pid.to_string(),
             title: instalment.title.clone(),
+            period: records.period(instalment.id),
             due: day.to_string(),
             remaining,
             overdue: day < today,

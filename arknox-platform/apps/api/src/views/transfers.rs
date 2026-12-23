@@ -9,7 +9,10 @@ use sea_orm::{ExprTrait, QueryOrder, QuerySelect};
 
 use super::billing::directory;
 use crate::{
-    billing::transfers::{self, PENDING, REJECTED},
+    billing::{
+        services,
+        transfers::{self, PENDING, REJECTED},
+    },
     dtos::{
         billing::{
             DepositTransferResponse, PanelDepositResponse, PanelTransferResponse,
@@ -49,8 +52,16 @@ pub async fn panel_transfers<C: ConnectionTrait>(
         else {
             continue;
         };
-        let parts = transfers::parts(db, project, transfer.instalment_id, transfer.amount)
-            .await?
+        let parts = transfers::parts(db, project, transfer.instalment_id, transfer.amount).await?;
+        let periods = services::bill_periods(
+            db,
+            parts
+                .iter()
+                .filter_map(|part| part.instalment.as_ref().map(|i| i.id))
+                .collect(),
+        )
+        .await?;
+        let parts = parts
             .into_iter()
             .map(|part| TransferPartResponse {
                 instalment_pid: part.instalment.as_ref().map(|i| i.pid.to_string()),
@@ -59,6 +70,11 @@ pub async fn panel_transfers<C: ConnectionTrait>(
                     .as_ref()
                     .map(|i| i.title.clone())
                     .unwrap_or_default(),
+                period: part
+                    .instalment
+                    .as_ref()
+                    .and_then(|i| periods.get(&i.id).copied())
+                    .map(services::month_key),
                 amount: part.covered.amount,
                 settles: part.settles,
             })
@@ -183,6 +199,7 @@ pub async fn project_transfers<C: ConnectionTrait>(db: &C) -> Result<Vec<Transfe
         .map(|project| (project.id, project))
         .collect();
     let instalment_ids: Vec<i64> = rows.iter().filter_map(|row| row.instalment_id).collect();
+    let periods = services::bill_periods(db, instalment_ids.clone()).await?;
     let instalments: HashMap<i64, instalments::Model> = instalments::Entity::find()
         .filter(instalments::Column::Id.is_in(instalment_ids))
         .all(db)
@@ -210,6 +227,9 @@ pub async fn project_transfers<C: ConnectionTrait>(db: &C) -> Result<Vec<Transfe
                 .map_or_else(String::new, |client| client.name.clone()),
             instalment_pid: instalment.map(|instalment| instalment.pid.to_string()),
             instalment: instalment.map(|instalment| instalment.title.clone()),
+            instalment_period: instalment
+                .and_then(|instalment| periods.get(&instalment.id).copied())
+                .map(services::month_key),
             amount: row.amount,
             tax: row.tax,
         });

@@ -23,7 +23,7 @@ import { EmptyState } from '../../components/states'
 import { InstalmentBadge } from '../../components/status'
 import { api, type Payment, type Project } from '../../data'
 import { ledger, type InstalmentLine } from '../../data/projectMath'
-import { formatDueDate, formatMoney } from '../../format'
+import { billTitle, formatDueDate, formatMoney } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { errorCode } from '../../useLoad'
@@ -55,7 +55,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
     line.remaining <= 0 ? (
       locked
     ) : (
-      <RowMenu name={line.title}>
+      <RowMenu name={billTitle(line.title, line.period)}>
         <MenuItem onClick={() => setTask({ kind: 'record', line })}>
           <Icon icon={Money01Icon} />
           {m.payment_record()}
@@ -104,7 +104,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
   )
 
   const schedule: ColumnDef<InstalmentLine>[] = [
-    { id: 'title', header: m.column_instalment(), enableSorting: false, cell: ({ row }) => <span className="font-semibold">{row.original.title}</span> },
+    { id: 'title', header: m.column_instalment(), enableSorting: false, cell: ({ row }) => <span className="font-semibold">{billTitle(row.original.title, row.original.period)}</span> },
     { id: 'state', header: m.column_status(), enableSorting: false, cell: ({ row }) => state(row.original) },
     { id: 'due', header: m.column_due(), enableSorting: false, cell: ({ row }) => due(row.original) },
     { id: 'amount', header: m.column_amount(), enableSorting: false, cell: ({ row }) => money(row.original.amount) },
@@ -181,7 +181,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
             <div className="flex items-start gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">{line.title}</span>
+                  <span className="font-semibold">{billTitle(line.title, line.period)}</span>
                   {money(line.amount)}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">

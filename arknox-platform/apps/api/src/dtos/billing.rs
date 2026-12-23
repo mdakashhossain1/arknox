@@ -200,6 +200,11 @@ pub struct ChangeResponse {
 pub struct InstalmentResponse {
     pub pid: String,
     pub title: String,
+    /// For a monthly service bill, its month (`2027-01`); the title ends with it unless
+    /// staff renamed the bill, and the apps write the month out in the reader's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub period: Option<String>,
     #[ts(type = "number")]
     pub amount: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -251,6 +256,11 @@ pub struct DueItemResponse {
     pub currency: String,
     pub instalment_pid: String,
     pub title: String,
+    /// For a monthly service bill, its month (`2027-01`); the title ends with it unless
+    /// staff renamed the bill, and the apps write the month out in the reader's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub period: Option<String>,
     pub due: String,
     #[ts(type = "number")]
     pub remaining: i64,
@@ -375,6 +385,11 @@ pub struct FromBalanceResponse {
 pub struct PanelInstalmentResponse {
     pub pid: String,
     pub title: String,
+    /// For a monthly service bill, its month (`2027-01`); the title ends with it unless
+    /// staff renamed the bill, and the apps write the month out in the reader's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub period: Option<String>,
     #[ts(type = "number")]
     pub amount: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -646,6 +661,11 @@ pub struct RateRejectInput {
 pub struct TransferPartResponse {
     pub instalment_pid: Option<String>,
     pub title: String,
+    /// For a monthly service bill, its month (`2027-01`); the title ends with it unless
+    /// staff renamed the bill, and the apps write the month out in the reader's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub period: Option<String>,
     #[ts(type = "number")]
     pub amount: i64,
     pub settles: bool,
@@ -731,6 +751,10 @@ pub struct TransferResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub instalment: Option<String>,
+    /// For a monthly service bill, its month (`2027-01`), as on instalments.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instalment_period: Option<String>,
     #[ts(type = "number")]
     pub amount: i64,
     #[ts(type = "number")]

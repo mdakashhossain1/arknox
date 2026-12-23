@@ -1,6 +1,6 @@
 export type Due = { pid: string; title: string; dueOn?: string; open: number }
 
-export type Part = { instalmentPid: string | null; title: string; amount: number; settles: boolean }
+export type Part = { instalmentPid: string | null; title: string; period?: string; amount: number; settles: boolean }
 
 export function splitPayment(dues: Due[], amount: number): Part[] {
   const parts: Part[] = []

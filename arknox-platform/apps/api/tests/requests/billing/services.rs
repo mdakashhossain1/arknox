@@ -112,6 +112,18 @@ async fn a_service_bills_once_a_month_and_mails_a_pay_link() {
             assert_eq!(bills(&ctx).await, 1);
             assert_eq!(audits(&ctx, "service_billed").await, 1);
 
+            // The bill's title keeps its month without a language; the API gives the month
+            // so the apps write it out for the reader.
+            let month = &today[..7];
+            let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+            let instalment = &projects[0]["instalments"][0];
+            assert_eq!(instalment["title"], format!("Monthly SEO {month}"));
+            assert_eq!(instalment["period"], month);
+            let books = ok(owner
+                .get(&server, &admin(&format!("projects/{project}")))
+                .await);
+            assert_eq!(books["instalments"][0]["period"], month);
+
             // The client sees the service and its open bill.
             let seen = ok(client.get(&server, &org(&organization, "services")).await);
             assert_eq!(seen[0]["bills"][0]["status"], "open");

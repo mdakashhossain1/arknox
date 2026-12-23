@@ -55,6 +55,18 @@ export const formatMonth = ({ year, month }: { year: number; month: number }) =>
     Date.UTC(year, month - 1),
   )
 
+/**
+ * A monthly service bill's title as people read it. The server keeps it without a language
+ * (`Monthly SEO 2026-12`) and gives its `period` (`2026-12`); the month is written out here.
+ * Any other title, or one staff renamed, is kept as it is.
+ */
+export function billTitle(title: string, period?: string) {
+  const suffix = period ? ` ${period}` : ''
+  const [year, month] = (period ?? '').split('-').map(Number)
+  if (!suffix || !title.endsWith(suffix) || !year || !month) return title
+  return `${title.slice(0, -suffix.length)} ${formatMonth({ year, month })}`
+}
+
 export const formatPercent = (ratio: number) =>
   new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 2 }).format(ratio)
 

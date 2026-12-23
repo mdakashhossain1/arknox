@@ -15,6 +15,18 @@ export const formatDay = (value: string) =>
 export const formatMonth = (year: number, month: number) =>
   new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, 1))
 
+/**
+ * A monthly service bill's title as people read it. The server keeps it without a language
+ * (`Monthly SEO 2026-12`) and gives its `period` (`2026-12`); the month is written out here.
+ * Any other title, or one staff renamed, is kept as it is. Edit forms keep the stored title.
+ */
+export function billTitle(title: string, period?: string) {
+  const suffix = period ? ` ${period}` : ''
+  const [year, month] = (period ?? '').split('-').map(Number)
+  if (!suffix || !title.endsWith(suffix) || !year || !month) return title
+  return `${title.slice(0, -suffix.length)} ${formatMonth(year, month)}`
+}
+
 export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()).format(value)
 
 /** First-strong isolates, the plain-text form of `<bdi>`. */

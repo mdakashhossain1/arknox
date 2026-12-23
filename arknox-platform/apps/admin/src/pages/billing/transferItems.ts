@@ -1,7 +1,7 @@
 import { api, type Transfer } from '../../data'
 import { balanceHref, type BalanceDeposit } from '../../data/balance'
 import type { HostingTransferRow } from '../../data/hosting'
-import { formatExchange, formatList, formatMonth } from '../../format'
+import { billTitle, formatExchange, formatList, formatMonth } from '../../format'
 import { m } from '../../paraglide/messages'
 import type { TransferItem } from './Transfers'
 
@@ -14,7 +14,7 @@ export function transferItems(projects: Transfer[], hosting: HostingTransferRow[
       total: transfer.amount + transfer.tax,
       title: transfer.project,
       href: `/projects/${transfer.projectPid}`,
-      detail: transfer.instalment ?? m.transfer_oldest_first(),
+      detail: transfer.instalment ? billTitle(transfer.instalment, transfer.instalmentPeriod) : m.transfer_oldest_first(),
       openFile: transfer.file ? () => api.transferFile(transfer.pid) : undefined,
       decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>
         api.decideTransfer(transfer.pid, decision, reason, received, code),

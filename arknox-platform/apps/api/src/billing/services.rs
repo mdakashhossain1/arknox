@@ -6,6 +6,8 @@
 //! bank transfer or a payment staff record. `service_bills` holds one row per service and
 //! month, so a month is never billed twice; the daily job also bills months it missed.
 
+use std::collections::HashMap;
+
 use chrono::{Datelike, Months, NaiveDate, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, QueryOrder, QuerySelect};
@@ -23,6 +25,7 @@ use crate::models::{
 };
 use crate::{
     money::{gross, is_amount, minor_digits},
+    pdf::labels::Language,
     staff_access::not_found,
 };
 
@@ -411,9 +414,50 @@ pub async fn delete(txn: &DatabaseTransaction, actor: Actor<'_>, service: Servic
     Ok(())
 }
 
-/// The instalment title of a month's bill, such as `Monthly SEO 2027-01`.
+/// A bill's month as stored in its title and given next to it by the API: `2027-01`.
+#[must_use]
+pub fn month_key(period: NaiveDate) -> String {
+    period.format("%Y-%m").to_string()
+}
+
+/// The month each service bill among `instalment_ids` is for.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn bill_periods<C: ConnectionTrait>(
+    db: &C,
+    instalment_ids: Vec<i64>,
+) -> Result<HashMap<i64, NaiveDate>> {
+    if instalment_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(service_bills::Entity::find()
+        .filter(service_bills::Column::InstalmentId.is_in(instalment_ids))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|bill| (bill.instalment_id, bill.period))
+        .collect())
+}
+
+/// A service bill's title as people read it: the stored, language-neutral
+/// `Monthly SEO 2027-01` with its month written out in `language` (`Monthly SEO January
+/// 2027`). Any other title, and a bill whose title staff changed, is kept as it is.
+#[must_use]
+pub fn shown_title(title: &str, period: Option<NaiveDate>, language: Language) -> String {
+    period
+        .and_then(|period| {
+            let name = title.strip_suffix(&month_key(period))?.strip_suffix(' ')?;
+            Some(format!("{name} {}", language.mail_month(period)))
+        })
+        .unwrap_or_else(|| title.to_owned())
+}
+
+/// The instalment title of a month's bill, such as `Monthly SEO 2027-01`. Stored without a
+/// language; [`shown_title`] writes the month out for people.
 fn bill_title(service: &Service, period: NaiveDate) -> String {
-    let month = period.format("%Y-%m").to_string();
+    let month = month_key(period);
     let room = 120 - month.chars().count() - 1;
     let name: String = service.name.chars().take(room).collect();
     format!("{} {month}", name.trim())
@@ -623,6 +667,7 @@ mod tests {
     use chrono::NaiveDate;
 
     use super::{bill_day_from, period_of};
+    use crate::pdf::labels::Language;
 
     fn day(text: &str) -> NaiveDate {
         NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
@@ -635,6 +680,36 @@ mod tests {
         assert_eq!(bill_day_from(10, day("2027-01-11")), day("2027-02-10"));
         assert_eq!(bill_day_from(28, day("2027-12-29")), day("2028-01-28"));
         assert_eq!(bill_day_from(1, day("2027-02-01")), day("2027-02-01"));
+    }
+
+    #[test]
+    fn a_bill_title_shows_its_month_in_the_language() {
+        let period = Some(day("2026-12-01"));
+        assert_eq!(
+            super::shown_title("Monthly SEO 2026-12", period, Language::En),
+            "Monthly SEO December 2026"
+        );
+        assert_ne!(
+            super::shown_title("Monthly SEO 2026-12", period, Language::Ar),
+            "Monthly SEO 2026-12"
+        );
+        assert!(
+            super::shown_title("Monthly SEO 2026-12", period, Language::Hi)
+                .starts_with("Monthly SEO ")
+        );
+        // Edited by staff, or not a bill: kept as it is.
+        assert_eq!(
+            super::shown_title("SEO for December", period, Language::En),
+            "SEO for December"
+        );
+        assert_eq!(
+            super::shown_title("Monthly SEO 2026-12", None, Language::En),
+            "Monthly SEO 2026-12"
+        );
+        assert_eq!(
+            super::shown_title("Monthly SEO2026-12", period, Language::En),
+            "Monthly SEO2026-12"
+        );
     }
 
     #[test]

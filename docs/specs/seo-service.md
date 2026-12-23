@@ -91,6 +91,17 @@ Services
 7. Amount limit: the platform's general money limit, not the old 10,00,000 INR cap.
 8. Ending a service does not close its project; open bills stay owed.
 
+## Bill names (23 Dec 2026)
+
+A month's bill is stored as an instalment titled with the service's name and the month in a
+language-neutral form (`Monthly SEO 2026-12`). People never read that form: the API gives
+`period` (`2026-12`) next to the title of every service bill (panel and admin instalments,
+Billing > Due, transfer parts and Approvals as `instalmentPeriod`), and the panel, the admin,
+the mails (new project, payment reminder) and the receipt PDF write the month out in the
+reader's language (`Monthly SEO December 2026`, Hindi and Arabic month names). A bill staff
+renamed is shown as they typed it. Balance history lines keep the text written when the money
+moved.
+
 ## API
 
 Staff, `/api/v1/admin/services` (Billing permission):

@@ -7,7 +7,7 @@ import { FilterSelect } from '../../components/FilterSelect'
 import { EmptyState } from '../../components/states'
 import { InstalmentBadge } from '../../components/status'
 import type { DueItem } from '../../data'
-import { formatDueDate, formatMoney } from '../../format'
+import { billTitle, formatDueDate, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
 
 export function Due({ items }: { items: DueItem[] }) {
@@ -27,7 +27,7 @@ export function Due({ items }: { items: DueItem[] }) {
   // Reminders wait for email.
   const columns: ColumnDef<DueItem>[] = [
     { id: 'project', accessorKey: 'project', header: m.column_project(), cell: ({ row }) => project(row.original) },
-    { id: 'title', header: m.column_instalment(), enableSorting: false, cell: ({ row }) => row.original.title },
+    { id: 'title', header: m.column_instalment(), enableSorting: false, cell: ({ row }) => billTitle(row.original.title, row.original.period) },
     { id: 'due', accessorKey: 'due', header: m.column_due(), cell: ({ row }) => formatDueDate(row.original.due) },
     { id: 'state', header: m.column_status(), enableSorting: false, cell: ({ row }) => state(row.original) },
     { id: 'remaining', accessorKey: 'remaining', header: m.column_amount(), cell: ({ row }) => amount(row.original) },
@@ -60,7 +60,7 @@ export function Due({ items }: { items: DueItem[] }) {
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
               {state(item)}
-              <span>{item.title}</span>
+              <span>{billTitle(item.title, item.period)}</span>
               <span>{formatDueDate(item.due)}</span>
             </div>
           </div>

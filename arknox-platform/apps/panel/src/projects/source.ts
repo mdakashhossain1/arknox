@@ -1,4 +1,5 @@
 import { api, apiForm } from '../api'
+import { billTitle } from '../format'
 import type { GatewayOrder } from '../balance/types'
 import type { BankAccount, NewTransfer, Project, ProjectNotification, ProjectsSource } from './types'
 
@@ -15,10 +16,22 @@ export function transferForm({ amount, reference, instalment, file }: NewTransfe
 
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 
+/** Writes out the month of monthly service bills, in the reader's language. */
+function withMonths(project: Project): Project {
+  return {
+    ...project,
+    instalments: project.instalments.map((item) => ({ ...item, title: billTitle(item.title, item.period) })),
+    transfers: project.transfers.map((transfer) => ({
+      ...transfer,
+      parts: transfer.parts.map((part) => ({ ...part, title: billTitle(part.title, part.period) })),
+    })),
+  }
+}
+
 export const projectsSource: ProjectsSource = {
   // `{ on: false }`, with no numbers, until staff show the account to clients.
   bankAccount: (orgPid) => api<BankAccount>(`${base(orgPid)}/bank-account`),
-  projects: (orgPid) => api<Project[]>(`${base(orgPid)}/projects`),
+  projects: async (orgPid) => (await api<Project[]>(`${base(orgPid)}/projects`)).map(withMonths),
   notifications: (orgPid) => api<ProjectNotification[]>(`${base(orgPid)}/notifications`),
   markRead: async (orgPid, pids) => {
     await api(`${base(orgPid)}/notifications/read`, 'POST', { pids })
