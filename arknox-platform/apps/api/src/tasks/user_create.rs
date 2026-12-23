@@ -41,18 +41,13 @@ impl Task for UserCreate {
             Ok(user) => {
                 tracing::info!(
                     message = "User created successfully",
-                    user_email = &register_params.email,
                     user_pid = user.pid.to_string(),
                     "user created via task"
                 );
                 user
             }
             Err(err) => {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not create user via task"
-                );
+                tracing::error!(message = err.to_string(), "could not create user via task");
                 return Err(Error::string(&format!("Failed to create user. err: {err}")));
             }
         };
@@ -71,7 +66,6 @@ impl Task for UserCreate {
         let (user, job) = queued.await.map_err(|err| {
             tracing::error!(
                 message = err.to_string(),
-                user_email = &register_params.email,
                 "could not set email verification"
             );
             Error::string("Failed to set email verification")
@@ -83,7 +77,6 @@ impl Task for UserCreate {
 
         tracing::info!(
             message = "User creation task completed successfully",
-            user_email = &register_params.email,
             user_pid = user.pid.to_string(),
             "user creation task finished"
         );

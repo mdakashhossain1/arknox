@@ -21,11 +21,6 @@ impl Task for UserDelete {
 
         let user_to_delete = users::Model::find_by_pid(&app_context.db, input).await?;
 
-        println!(
-            "User to delete:\nUsername: {}\nEmail: {}\nPID: {}",
-            user_to_delete.name, user_to_delete.email, user_to_delete.pid
-        );
-
         if !force_flag {
             println!(
                 "Are you sure you want to delete the user {}\n({})\nwith pid '{}'?\nType 'yes' and hit enter to confirm",
@@ -53,8 +48,6 @@ impl Task for UserDelete {
             }
         }
 
-        let user_name = user_to_delete.name.clone();
-        let user_email = user_to_delete.email.clone();
         let user_pid = user_to_delete.pid;
         // The same deletion a client makes from the panel, without the mail: memberships,
         // organizations the person alone belonged to, the photo and every session go;
@@ -86,12 +79,7 @@ impl Task for UserDelete {
         txn.commit().await?;
         account_deletion::after_erase(app_context, &locked, photo).await?;
         println!("User deleted successfully!");
-        tracing::info!(
-            pid = user_pid.to_string(),
-            username = user_name,
-            email = user_email,
-            "User deleted"
-        );
+        tracing::info!(pid = user_pid.to_string(), "User deleted");
 
         Ok(())
     }
