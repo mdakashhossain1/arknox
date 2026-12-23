@@ -169,16 +169,19 @@ pub async fn deliver_code(ctx: &AppContext, pid: Uuid) -> Result<()> {
         return Ok(());
     };
     txn.commit().await?;
-    jobs::without_detail(
-        AccountMailer::send_delete_code(
-            ctx,
-            &user.email,
-            &user.name,
-            &digits,
-            user.mail_language(),
-        )
-        .await,
+    let sent = AccountMailer::send_delete_code(
+        ctx,
+        &user.email,
+        &user.name,
+        &digits,
+        user.mail_language(),
     )
+    .await;
+    if sent.is_err() {
+        // Otherwise the next run finds the code issued and the person never gets one.
+        code.withdraw(&ctx.db).await?;
+    }
+    jobs::without_detail(sent)
 }
 
 fn wrong_password() -> Error {

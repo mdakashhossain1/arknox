@@ -47,7 +47,8 @@ export function GoogleNotice() {
   const location = useLocation()
   const params = new URLSearchParams(location.search)
   const error = params.get('google_error')
-  if (error) return <FormError error={(problems[error] ?? m.google_error_failed)()} />
+  // Own keys only, so an address such as `?google_error=constructor` cannot reach the object's prototype.
+  if (error) return <FormError error={(Object.hasOwn(problems, error) ? problems[error] : m.google_error_failed)()} />
   if (params.get('google') === 'no_account') {
     return (
       <Alert variant="info">

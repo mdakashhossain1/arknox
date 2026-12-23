@@ -63,3 +63,8 @@ test('the CSV quotes every field and keeps formulas from running', () => {
   const csv = toCsv(['Date', 'For'], [['2026-12-20', '=SUM(A1)'], ['2026-12-21', 'Say "hi"']])
   expect(csv).toBe('\uFEFF"Date","For"\r\n"2026-12-20","\'=SUM(A1)"\r\n"2026-12-21","Say ""hi"""\r\n')
 })
+
+test('a reversal\'s negative amount stays a number in the CSV, while a formula after a minus does not run', () => {
+  const csv = toCsv(['Amount', 'Reference'], [['-1180.00', '-2+3+cmd|calc'], ['-5', '-']])
+  expect(csv).toBe('\uFEFF"Amount","Reference"\r\n"-1180.00","\'-2+3+cmd|calc"\r\n"-5","\'-"\r\n')
+})

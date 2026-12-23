@@ -610,3 +610,66 @@ async fn a_file_must_be_an_image_or_a_pdf() {
     })
     .await;
 }
+
+async fn stored(ctx: &AppContext) -> usize {
+    ctx.storage
+        .list(std::path::Path::new("files"), true)
+        .await
+        .map_or(0, |entries| entries.len())
+}
+
+#[tokio::test]
+#[serial]
+async fn a_refused_report_keeps_no_file() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        open_transfers(&server, &ctx, &mut owner).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let pid = project(&server, &mut owner, &organization, "Site", "INR", 1_000_000).await;
+        let before = stored(&ctx).await;
+        let rows = count(&ctx, "files").await;
+
+        // More than is open: refused after the file was read, and its bytes go.
+        let too_much = form(1_000_001, "UTR 9")
+            .add_part("file", Part::bytes(PDF.to_vec()).file_name("proof.pdf"));
+        report(&server, &mut client, &organization, &pid, too_much)
+            .await
+            .refused(400, "invalid_amount");
+        assert_eq!(stored(&ctx).await, before);
+        assert_eq!(count(&ctx, "files").await, rows);
+
+        // One waiting already: the second report's file goes too.
+        ok(report(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            form(1_000, "UTR 10"),
+        )
+        .await);
+        let second = form(1_000, "UTR 11")
+            .add_part("file", Part::bytes(PDF.to_vec()).file_name("proof.pdf"));
+        report(&server, &mut client, &organization, &pid, second)
+            .await
+            .refused(409, "transfer_pending");
+        assert_eq!(stored(&ctx).await, before);
+
+        // An accepted report keeps its file.
+        let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
+        let listed = waiting(&server, &mut finance).await;
+        let first = listed[0]["pid"].as_str().unwrap().to_owned();
+        ok(finance
+            .post(
+                &server,
+                &admin(&format!("bank-transfers/{first}/reject")),
+                json!({ "reason": "Not in our account" }),
+            )
+            .await);
+        let with_file = form(1_000, "UTR 12")
+            .add_part("file", Part::bytes(PDF.to_vec()).file_name("proof.pdf"));
+        ok(report(&server, &mut client, &organization, &pid, with_file).await);
+        assert_eq!(stored(&ctx).await, before + 1);
+    })
+    .await;
+}

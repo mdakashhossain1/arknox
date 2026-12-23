@@ -33,9 +33,11 @@ export const paymentsSource = {
     `/api/v1${base(orgPid)}/projects/${encodeURIComponent(projectPid)}/payments/${encodeURIComponent(paymentPid)}/receipt`,
 }
 
-/** One CSV field: quoted, with quotes doubled, and a leading formula sign neutralised. */
+/** One CSV field: quoted, with quotes doubled, and a leading formula sign neutralised. A plain number, such
+ * as a reversal's negative amount, stays a number. */
 function field(value: string) {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  const number = /^-?\d+(\.\d+)?$/.test(value)
+  const safe = !number && /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
   return `"${safe.replaceAll('"', '""')}"`
 }
 

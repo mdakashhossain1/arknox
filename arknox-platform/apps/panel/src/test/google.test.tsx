@@ -39,6 +39,13 @@ test('no Google button while it is off, and a problem from Google is said in wor
   expect(screen.queryByRole('link', { name: m.google_continue() })).toBeNull()
 })
 
+test('a made-up problem code in the address shows the general problem, not a crash', async () => {
+  serve({ 'GET /platform': () => [200, withGoogle] })
+  window.history.pushState(null, '', '/login?google_error=constructor')
+  render(<App />)
+  expect(await screen.findByText(m.google_error_failed())).toBeTruthy()
+})
+
 test('an existing account is linked with its password', async () => {
   let sent: unknown
   serve({

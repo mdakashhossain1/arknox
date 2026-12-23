@@ -166,6 +166,32 @@ impl Model {
         Ok(row.map(|row| (row, code)))
     }
 
+    /// Takes back a code whose message could not be sent, so the job's next run makes and
+    /// sends a new one instead of finding the row issued and sending nothing. A code that was
+    /// ended, used or issued again meanwhile is left alone.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn withdraw<C: ConnectionTrait>(&self, db: &C) -> Result<()> {
+        let Some(hash) = self.code_hash.as_deref() else {
+            return Ok(());
+        };
+        Entity::update_many()
+            .col_expr(Column::CodeHash, Expr::value(sea_orm::Value::String(None)))
+            .col_expr(
+                Column::ExpiresAt,
+                Expr::value(sea_orm::Value::ChronoDateTimeWithTimeZone(None)),
+            )
+            .col_expr(Column::Attempts, Expr::value(0))
+            .filter(Column::Id.eq(self.id))
+            .filter(Column::CodeHash.eq(hash))
+            .filter(Column::UsedAt.is_null())
+            .exec(db)
+            .await?;
+        Ok(())
+    }
+
     /// Checks a code against the person's live code of this kind. The guess is counted
     /// before the code is compared, in its own statement, so a wrong guess counts even when
     /// the caller's change is not made.
