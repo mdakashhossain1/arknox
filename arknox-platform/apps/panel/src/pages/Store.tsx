@@ -1,20 +1,22 @@
 import { Delete02Icon, Invoice01Icon, ShoppingBag02Icon, ShoppingCart01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '../api'
 import { balanceSource } from '../balance/source'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
+import { taxOn } from '../projects/totals'
 import { useSource } from '../projects/useSource'
 import { storeError } from '../store/errors'
 import { readCart, storeSource, writeCart, type StoreProduct } from '../store/source'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
-import { usePanel } from '../shell/panel'
+import { canManage, usePanel } from '../shell/panel'
 
 const loadProducts = () => storeSource.products()
 
@@ -28,7 +30,9 @@ export function Store() {
   const [cart, setCart] = useState<string[]>(() => readCart(org))
   const [pay, setPay] = useState<'balance' | 'later'>('later')
   const [busy, setBusy] = useState(false)
-  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [problem, setProblem] = useState('')
+  // One request key per cart and way to pay, so trying the same order again places one.
+  const request = useRef<{ what: string; key: string } | undefined>(undefined)
 
   useEffect(() => writeCart(org, cart), [org, cart])
 
@@ -44,22 +48,41 @@ export function Store() {
   const chosen = (data ?? []).filter((product) => cart.includes(product.pid))
   const currency = chosen[0]?.currency
   const mixed = chosen.some((product) => product.currency !== currency)
-  const total = chosen.reduce((sum, product) => sum + product.gross, 0)
+  // Tax is worked out once, on the sum, as the server charges it.
+  const beforeTax = chosen.reduce((sum, product) => sum + product.price, 0)
+  const total = beforeTax + taxOn(beforeTax, chosen[0]?.taxRateBp ?? 0)
   const available = wallet.data?.balances.find((money) => money.currency === currency)?.amount ?? 0
 
-  const toggle = (pid: string) => setCart((items) => (items.includes(pid) ? items.filter((item) => item !== pid) : [...items, pid]))
+  function toggle(pid: string) {
+    setProblem('')
+    setCart((items) => (items.includes(pid) ? items.filter((item) => item !== pid) : [...items, pid]))
+  }
+
+  function keyFor(what: string) {
+    if (request.current?.what !== what) request.current = { what, key: crypto.randomUUID() }
+    return request.current.key
+  }
 
   async function checkout() {
+    const products = chosen.map((product) => product.pid)
     setBusy(true)
+    setProblem('')
     try {
-      const placed = await storeSource.place(org, chosen.map((product) => product.pid), pay, key)
+      const placed = await storeSource.place(
+        org,
+        { products, pay, expectedTotal: total, currency: currency! },
+        keyFor([pay, ...products.toSorted()].join()),
+      )
       setCart([])
-      setKey(crypto.randomUUID())
+      await navigate(`/o/${org}/store/orders/${placed.pid}`)
       notify(m.store_order_placed())
-      void navigate(`/o/${org}/store/orders/${placed.pid}`)
     } catch (cause) {
-      notify(storeError(cause))
+      setProblem(storeError(cause))
+      const code = cause instanceof ApiError ? cause.code : undefined
+      if (code === 'price_changed' || code === 'not_found') reload()
+      if (code === 'idempotency_mismatch') request.current = undefined
       orders.reload()
+      wallet.reload()
     } finally {
       setBusy(false)
     }
@@ -129,7 +152,14 @@ export function Store() {
                     <bdi className="text-xl tabular-nums">{formatMoney(total, currency!)}</bdi>
                   </p>
                 )}
-                <RadioGroup value={pay} onValueChange={(value) => setPay(value as 'balance' | 'later')} className="gap-3">
+                <RadioGroup
+                  value={pay}
+                  onValueChange={(value) => {
+                    setPay(value as 'balance' | 'later')
+                    setProblem('')
+                  }}
+                  className="gap-3"
+                >
                   <Label className="flex items-start gap-2">
                     <Radio value="balance" disabled={available < total} />
                     <span className="flex flex-col gap-0.5">
@@ -152,6 +182,12 @@ export function Store() {
                 </Button>
                 <p className="text-xs text-muted-foreground">{m.store_tax_sample_note()}</p>
               </>
+            )}
+            {/* Beside the button: on a phone the top of the page is far out of sight. */}
+            {problem && (
+              <p role="alert" className="text-sm font-semibold text-destructive-foreground">
+                {problem}
+              </p>
             )}
           </section>
         </div>
@@ -199,18 +235,48 @@ function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduc
   )
 }
 
-/** Where the website's Buy button lands: the product goes in the cart of the current organization. */
+/**
+ * Where the website's Buy button lands: the product goes in the cart of the current organization,
+ * or of the first one the person may buy for.
+ */
 export function StoreAdd() {
-  const { current } = usePanel()
+  const { current, organizations, openNewOrganization, notify } = usePanel()
   const { slug } = useParams()
   const navigate = useNavigate()
-  const { data, failed } = useSource('catalog', loadProducts)
+  const { data, failed, reload } = useSource('catalog', loadProducts)
+  const org = current && canManage(current) ? current : organizations.find(canManage)
+  const orgPid = org?.pid
+
   useEffect(() => {
-    if (!current || !(data || failed)) return
-    const product = data?.find((item) => item.slug === slug)
-    if (product) writeCart(current.pid, [...readCart(current.pid), product.pid])
-    void navigate(`/o/${current.pid}/store`, { replace: true })
-  }, [current, data, failed, slug, navigate])
+    if (!orgPid || !data) return
+    const product = data.find((item) => item.slug === slug)
+    if (product) writeCart(orgPid, [...readCart(orgPid), product.pid])
+    void Promise.resolve(navigate(`/o/${orgPid}/store`, { replace: true })).then(() => {
+      if (!product) notify(m.store_product_gone())
+    })
+  }, [orgPid, data, slug, navigate, notify])
+
+  if (!org) {
+    return (
+      <Page title={m.menu_store()}>
+        <div className={surface}>
+          <Message icon={ShoppingBag02Icon} title={organizations.length ? m.store_managers_only() : m.organization_none()}>
+            <p className="px-6 text-muted-foreground">
+              {organizations.length ? m.store_managers_only_text() : m.store_needs_organization()}
+            </p>
+            <Button onClick={openNewOrganization}>{m.organization_new()}</Button>
+          </Message>
+        </div>
+      </Page>
+    )
+  }
+  if (failed) {
+    return (
+      <Page title={m.menu_store()}>
+        <LoadFailure message={m.error_generic()} onRetry={reload} />
+      </Page>
+    )
+  }
   return (
     <div role="status" aria-label={m.loading()} className="grid flex-1 place-items-center py-16">
       <Skeleton className="h-24 w-72 rounded-xl" />
