@@ -1,0 +1,44 @@
+---
+import ContactBand from '../../../components/ContactBand.astro';
+import PageHeader from '../../../components/PageHeader.astro';
+import { directionOf } from '../../../data/blog';
+import { content } from '../../../data/content';
+import { localePath, localePaths } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+import { getLocale } from '../../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const locale = getLocale();
+const { portfolio } = await content(locale);
+---
+
+<Base title={m.portfolio_title()} description={m.portfolio_description()}>
+  <PageHeader title={m.portfolio_heading()} lead={portfolio.length ? m.portfolio_lead_items() : m.portfolio_lead()} />
+  {portfolio.length > 0 && (
+    <ul class="wrap grid gap-6 py-16 sm:grid-cols-2 lg:grid-cols-3">
+      {portfolio.map((item) => {
+        const other = item.lang !== locale;
+        return (
+          <li class="reveal">
+            <article class="relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-page transition hover:-translate-y-0.5 hover:border-accent focus-within:border-accent">
+              <img src={item.images[0].src} alt="" width="640" height="480" loading="lazy" decoding="async" class="aspect-[4/3] w-full bg-surface object-cover" />
+              <div class="flex flex-1 flex-col p-6" lang={other ? item.lang : undefined} dir={other ? directionOf(item.lang) : undefined}>
+                {item.client && <p class="text-sm font-semibold text-accent"><bdi>{item.client}</bdi></p>}
+                <h2 class="mt-1 text-xl font-bold"><a href={localePath(`/portfolio/${item.slug}`)} class="after:absolute after:inset-0 focus:outline-none">{item.title}</a></h2>
+                {item.description && <p class="mt-2 line-clamp-3 text-muted">{item.description}</p>}
+                {item.tags.length > 0 && (
+                  <ul class="mt-auto flex flex-wrap gap-2 pt-4">
+                    {item.tags.map((tag) => <li class="rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted"><bdi>{tag}</bdi></li>)}
+                  </ul>
+                )}
+              </div>
+            </article>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+  <ContactBand />
+</Base>

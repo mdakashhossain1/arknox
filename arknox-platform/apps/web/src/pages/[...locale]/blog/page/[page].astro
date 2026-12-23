@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BlogList from '../../../../components/content/BlogList.astro';
+import { blogPath, pageCount, pageOf } from '../../../../data/blog';
+import { content } from '../../../../data/content';
+import { localeParams } from '../../../../i18n';
+import Base from '../../../../layouts/Base.astro';
+import { m } from '../../../../paraglide/messages';
+import { getLocale } from '../../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    const pages = pageCount((await content(locale)).posts);
+    for (let page = 2; page <= pages; page++) paths.push({ params: { locale: param, page: String(page) } });
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const page = Number(Astro.params.page);
+const { posts, categories } = await content(getLocale());
+const number = new Intl.NumberFormat(getLocale()).format(page);
+---
+
+<Base title={m.blog_page_title({ page: number })} description={m.blog_description()} feed>
+  <BlogList heading={m.blog_heading()} posts={pageOf(posts, page)} page={page} pages={pageCount(posts)} path={blogPath} categories={categories} />
+</Base>

@@ -1,0 +1,50 @@
+---
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import Icon from '../Icon.astro';
+
+interface Props {
+  page: number;
+  pages: number;
+  /** The address of a page, without the language. */
+  path: (page: number) => string;
+}
+
+const { page, pages, path } = Astro.props;
+const numbers = Array.from({ length: pages }, (_, index) => index + 1).filter(
+  (number) => number === 1 || number === pages || Math.abs(number - page) <= 1,
+);
+const format = new Intl.NumberFormat();
+---
+
+{pages > 1 && (
+  <nav aria-label={m.pagination_label()} class="mt-12 flex flex-wrap items-center justify-center gap-2">
+    {page > 1 && (
+      <a href={localePath(path(page - 1))} rel="prev" class="btn-ghost px-4 py-2">
+        <Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.pagination_previous()}
+      </a>
+    )}
+    <ul class="flex flex-wrap items-center gap-2">
+      {numbers.map((number, index) => (
+        <>
+          {index > 0 && number - numbers[index - 1] > 1 && <li aria-hidden="true" class="px-1 text-muted">…</li>}
+          <li>
+            <a
+              href={localePath(path(number))}
+              aria-current={number === page ? 'page' : undefined}
+              aria-label={m.pagination_page({ page: format.format(number) })}
+              class="flex size-10 items-center justify-center rounded-lg border border-line font-semibold hover:border-accent aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-on-accent"
+            >
+              {format.format(number)}
+            </a>
+          </li>
+        </>
+      ))}
+    </ul>
+    {page < pages && (
+      <a href={localePath(path(page + 1))} rel="next" class="btn-ghost px-4 py-2">
+        {m.pagination_next()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" />
+      </a>
+    )}
+  </nav>
+)}

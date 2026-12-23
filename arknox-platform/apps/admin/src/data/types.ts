@@ -89,6 +89,9 @@ export const auditActions = [
   'organization_deleted',
   'google_linked',
   'phone_verified',
+  'content_published',
+  'content_unpublished',
+  'content_deleted',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -195,6 +198,10 @@ export const errorCodes = [
   'weak_password',
   'invalid_name',
   'invalid_request',
+  'slug_taken',
+  'invalid_slug',
+  'image_required',
+  'group_not_empty',
   'last_owner',
   'not_yourself',
   'already_revoked',

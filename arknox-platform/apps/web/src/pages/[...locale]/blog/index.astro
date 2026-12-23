@@ -1,0 +1,17 @@
+---
+import BlogList from '../../../components/content/BlogList.astro';
+import { blogPath, pageCount, pageOf } from '../../../data/blog';
+import { content } from '../../../data/content';
+import { localePaths } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+import { getLocale } from '../../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const { posts, categories } = await content(getLocale());
+---
+
+<Base title={m.blog_title()} description={m.blog_description()} noindex={posts.length === 0} feed={posts.length > 0}>
+  <BlogList heading={m.blog_heading()} lead={m.blog_lead()} posts={pageOf(posts, 1)} page={1} pages={pageCount(posts)} path={blogPath} categories={categories} />
+</Base>

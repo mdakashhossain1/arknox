@@ -1,14 +1,25 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import TestimonialCard from '../../components/content/TestimonialCard.astro';
+import { content } from '../../data/content';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
+
+// Only what staff entered in the admin and switched on; nothing is made up here.
+const { testimonials } = await content(getLocale());
 ---
 
-<Base title={m.testimonials_title()} description={m.testimonials_description()} noindex>
-  <PageHeader title={m.footer_testimonials()} lead={m.testimonials_lead()} />
+<Base title={m.testimonials_title()} description={m.testimonials_description()} noindex={testimonials.length === 0}>
+  <PageHeader title={m.footer_testimonials()} lead={testimonials.length ? m.testimonials_lead_items() : m.testimonials_lead()} />
+  {testimonials.length > 0 && (
+    <ul class="wrap grid gap-6 py-16 md:grid-cols-2 lg:grid-cols-3">
+      {testimonials.map((item) => <li class="reveal"><TestimonialCard item={item} /></li>)}
+    </ul>
+  )}
   <ContactBand />
 </Base>

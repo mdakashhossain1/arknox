@@ -1,0 +1,114 @@
+---
+import Icon from '../../components/Icon.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import { localePath, localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const labels = {
+  page: m.search_kind_page(),
+  post: m.search_kind_post(),
+  portfolio: m.search_kind_portfolio(),
+  faq: m.search_kind_faq(),
+};
+---
+
+<Base title={m.search_title()} description={m.search_description()} noindex>
+  <PageHeader title={m.search_heading()} />
+  <div class="wrap max-w-3xl py-12">
+    <form action={localePath('/search')} method="get" role="search" class="flex gap-2">
+      <label for="search-query" class="sr-only">{m.search_label()}</label>
+      <div class="relative flex-1">
+        <Icon name="search" class="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
+        <input id="search-query" name="q" type="search" required maxlength="100" autocomplete="off" placeholder={m.search_placeholder()} class="field ps-10" />
+      </div>
+      <button type="submit" class="btn-primary">{m.search_button()}</button>
+    </form>
+    <div
+      id="search-results"
+      data-index={localePath('/search-index.json')}
+      data-locale={getLocale()}
+      data-labels={JSON.stringify(labels)}
+      data-count={m.search_results({ count: '{count}' })}
+      data-none={m.search_none()}
+      data-failed={m.search_failed()}
+      class="mt-8"
+    >
+      <p id="search-status" role="status" class="text-muted">{m.search_hint()}</p>
+      <ol id="search-list" class="mt-6 space-y-4"></ol>
+    </div>
+    <noscript><p class="mt-6 text-muted">{m.search_noscript()}</p></noscript>
+  </div>
+</Base>
+
+<script>
+  type Entry = { k: 'page' | 'post' | 'portfolio' | 'faq'; t: string; u: string; d: string; w: string };
+
+  const root = document.getElementById('search-results')!;
+  const status = document.getElementById('search-status')!;
+  const results = document.getElementById('search-list')!;
+  const input = document.getElementById('search-query') as HTMLInputElement;
+  const labels = JSON.parse(root.dataset.labels ?? '{}') as Record<Entry['k'], string>;
+  const locale = root.dataset.locale ?? 'en';
+  const fold = (value: string) => value.normalize('NFKC').toLocaleLowerCase(locale);
+
+  function score(entry: Entry, terms: string[]) {
+    const title = fold(entry.t);
+    const text = fold(entry.d);
+    const words = fold(entry.w);
+    let total = 0;
+    for (const term of terms) {
+      const found = (title.includes(term) ? 4 : 0) + (text.includes(term) ? 2 : 0) + (words.includes(term) ? 1 : 0);
+      if (!found) return 0;
+      total += found;
+    }
+    return total;
+  }
+
+  function show(entries: Entry[], query: string) {
+    const terms = fold(query).split(/\s+/).filter(Boolean).slice(0, 8);
+    const found = entries
+      .map((entry) => ({ entry, rank: score(entry, terms) }))
+      .filter((item) => item.rank > 0)
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, 50);
+    results.replaceChildren();
+    const count = new Intl.NumberFormat(locale).format(found.length);
+    status.textContent = found.length ? (root.dataset.count ?? '').replace('{count}', count) : (root.dataset.none ?? '');
+    for (const { entry } of found) {
+      const item = document.createElement('li');
+      item.className = 'rounded-lg border border-line p-5 hover:border-accent';
+      const kind = document.createElement('p');
+      kind.className = 'text-xs font-semibold tracking-wide text-accent uppercase';
+      kind.textContent = labels[entry.k] ?? '';
+      const link = document.createElement('a');
+      link.className = 'mt-1 block text-lg font-bold hover:text-accent';
+      link.href = entry.u;
+      link.textContent = entry.t;
+      item.append(kind, link);
+      if (entry.d) {
+        const text = document.createElement('p');
+        text.className = 'mt-1 line-clamp-2 text-muted';
+        text.textContent = entry.d;
+        item.append(text);
+      }
+      results.append(item);
+    }
+  }
+
+  const query = (new URLSearchParams(location.search).get('q') ?? '').trim().slice(0, 100);
+  input.value = query;
+  if (query) {
+    fetch(root.dataset.index ?? '')
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then((entries: Entry[]) => show(entries, query))
+      .catch(() => {
+        status.textContent = root.dataset.failed ?? '';
+      });
+  } else {
+    input.focus();
+  }
+</script>

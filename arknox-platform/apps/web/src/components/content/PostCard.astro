@@ -1,0 +1,37 @@
+---
+import { directionOf, postPath, readableDate } from '../../data/blog';
+import type { Post } from '../../data/content';
+import { localePath } from '../../i18n';
+import { getLocale } from '../../paraglide/runtime';
+import Icon from '../Icon.astro';
+
+interface Props {
+  post: Post;
+  /** Heading level of the title: h2 in a list, h3 under a section heading. */
+  level?: 2 | 3;
+}
+
+const { post, level = 2 } = Astro.props;
+const locale = getLocale();
+const other = post.lang !== locale;
+const Heading = level === 2 ? 'h2' : 'h3';
+---
+
+<article class="relative flex flex-col overflow-hidden rounded-lg border border-line bg-page transition hover:-translate-y-0.5 hover:border-accent focus-within:border-accent">
+  {post.cover ? (
+    <img src={post.cover.src} alt="" width="640" height="360" loading="lazy" decoding="async" class="aspect-video w-full bg-surface object-cover" />
+  ) : (
+    <div class="flex aspect-video items-center justify-center bg-tint text-accent"><Icon name="news" class="size-12" /></div>
+  )}
+  <div class="flex flex-1 flex-col p-6" lang={other ? post.lang : undefined} dir={other ? directionOf(post.lang) : undefined}>
+    {post.category && <p class="text-sm font-semibold text-accent" lang={post.category.lang}>{post.category.name}</p>}
+    <Heading class="mt-2 text-xl leading-snug font-bold">
+      <a href={localePath(postPath(post.slug))} class="after:absolute after:inset-0 focus:outline-none">{post.title}</a>
+    </Heading>
+    {post.excerpt && <p class="mt-2 line-clamp-3 text-muted">{post.excerpt}</p>}
+    <p class="mt-auto flex items-center gap-2 pt-4 text-sm text-muted" lang={locale} dir={other ? 'auto' : undefined}>
+      <Icon name="calendar" class="size-4" />
+      <time datetime={post.publishedAt}>{readableDate(post.publishedAt, locale)}</time>
+    </p>
+  </div>
+</article>

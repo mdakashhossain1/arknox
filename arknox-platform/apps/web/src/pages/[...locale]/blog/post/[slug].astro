@@ -1,0 +1,112 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ContactBand from '../../../../components/ContactBand.astro';
+import Icon from '../../../../components/Icon.astro';
+import PostCard from '../../../../components/content/PostCard.astro';
+import { categoryPath, directionOf, postPath, readableDate } from '../../../../data/blog';
+import { content, plainText, type Post } from '../../../../data/content';
+import { site } from '../../../../data/site';
+import { localeParams, localePath } from '../../../../i18n';
+import Base from '../../../../layouts/Base.astro';
+import { m } from '../../../../paraglide/messages';
+import { baseLocale, getLocale } from '../../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    for (const post of (await content(locale)).posts) paths.push({ params: { locale: param, slug: post.slug }, props: { post } });
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const { post } = Astro.props as { post: Post };
+const locale = getLocale();
+const english = post.lang !== locale;
+const { posts } = await content(locale);
+const related = posts.filter((item) => item.slug !== post.slug && post.category && item.category?.slug === post.category.slug).slice(0, 3);
+const description = post.seoDescription || post.excerpt || plainText(post.body).slice(0, 157);
+const url = new URL(localePath(postPath(post.slug), english ? baseLocale : locale), Astro.site).href;
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description,
+      inLanguage: post.lang,
+      datePublished: post.publishedAt,
+      dateModified: post.updatedAt,
+      author: { '@type': 'Person', name: post.author },
+      publisher: { '@type': 'Organization', name: 'Arknox Technology', logo: new URL('/assets/images/log.svg', Astro.site).href },
+      mainEntityOfPage: url,
+      ...(post.cover ? { image: new URL(post.cover.src, Astro.site).href } : {}),
+      ...(post.tags.length ? { keywords: post.tags.join(', ') } : {}),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: site.name, item: new URL(localePath('/'), Astro.site).href },
+        { '@type': 'ListItem', position: 2, name: m.nav_blog(), item: new URL(localePath('/blog'), Astro.site).href },
+        { '@type': 'ListItem', position: 3, name: post.title, item: url },
+      ],
+    },
+  ],
+};
+---
+
+<Base
+  title={`${post.seoTitle || post.title} | ${site.name}`}
+  description={description}
+  englishContent={english}
+  alternates={post.languages}
+  type="article"
+  image={post.cover?.src}
+  feed
+>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <article>
+    <header class="border-b border-line bg-surface">
+      <div class="wrap max-w-3xl py-12 md:py-16">
+        <nav aria-label={m.breadcrumb()} class="text-sm text-muted">
+          <ol class="flex flex-wrap items-center gap-2">
+            <li><a href={localePath('/blog')} class="hover:text-accent">{m.nav_blog()}</a></li>
+            {post.category && (
+              <>
+                <li aria-hidden="true">/</li>
+                <li><a href={localePath(categoryPath(post.category.slug))} lang={post.category.lang} class="hover:text-accent">{post.category.name}</a></li>
+              </>
+            )}
+          </ol>
+        </nav>
+        <h1 class="mt-4 text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined}>{post.title}</h1>
+        {post.excerpt && <p class="mt-4 text-lg text-muted" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined}>{post.excerpt}</p>}
+        <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+          <span class="inline-flex items-center gap-2"><Icon name="user" class="size-4" /><bdi>{post.author}</bdi></span>
+          <span class="inline-flex items-center gap-2"><Icon name="calendar" class="size-4" /><time datetime={post.publishedAt}>{readableDate(post.publishedAt, locale)}</time></span>
+        </p>
+        {english && <p class="mt-6 rounded-lg border border-line bg-page px-4 py-3 text-sm">{m.blog_english_only()}</p>}
+      </div>
+    </header>
+    <div class="wrap max-w-3xl py-12">
+      {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-10 aspect-video w-full rounded-lg bg-surface object-cover" />}
+      <div class="prose-post" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined} set:html={post.body} />
+      {post.tags.length > 0 && (
+        <ul class="mt-10 flex flex-wrap gap-2" aria-label={m.blog_tags()}>
+          {post.tags.map((tag) => <li class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm text-muted"><Icon name="tag" class="size-3.5" /><bdi>{tag}</bdi></li>)}
+        </ul>
+      )}
+      <a href={localePath('/blog')} class="btn-ghost mt-10"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
+    </div>
+  </article>
+  {related.length > 0 && (
+    <section class="border-t border-line bg-surface py-14">
+      <div class="wrap">
+        <h2 class="h2">{m.blog_related()}</h2>
+        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {related.map((item) => <PostCard post={item} level={3} />)}
+        </div>
+      </div>
+    </section>
+  )}
+  <ContactBand />
+</Base>

@@ -13,9 +13,17 @@ interface Props {
   description: string;
   noindex?: boolean;
   englishContent?: boolean;
+  /** The languages the page is written in, for hreflang; all of them when left out. */
+  alternates?: readonly string[];
+  /** `article` for a blog post. */
+  type?: 'website' | 'article';
+  /** An image of this site for link previews, such as a post's cover. */
+  image?: string;
+  /** Adds the blog's RSS feed in this language. */
+  feed?: boolean;
 }
 
-const { title, description, noindex = false, englishContent = false } = Astro.props;
+const { title, description, noindex = false, englishContent = false, alternates = locales, type = 'website', image, feed = false } = Astro.props;
 const locale = getLocale();
 const path = pagePath(Astro.url.pathname);
 const urlFor = (target: string) => new URL(localePath(path, target), Astro.site).href;
@@ -40,20 +48,23 @@ const organization = {
     <title>{title}</title>
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
-    {!noindex && !englishContent && locales.map((item) => <link rel="alternate" hreflang={item} href={urlFor(item)} />)}
-    {!noindex && !englishContent && <link rel="alternate" hreflang="x-default" href={urlFor(baseLocale)} />}
-    <meta property="og:type" content="website" />
+    {!noindex && !englishContent && alternates.length > 1 && locales.filter((item) => alternates.includes(item)).map((item) => <link rel="alternate" hreflang={item} href={urlFor(item)} />)}
+    {!noindex && !englishContent && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={urlFor(baseLocale)} />}
+    {feed && <link rel="alternate" type="application/rss+xml" title={m.blog_rss_title()} href={localePath('/blog/rss.xml')} />}
+    <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL('/android-icon-192x192.png', Astro.site).href} />
+    <meta property="og:image" content={new URL(image ?? '/android-icon-192x192.png', Astro.site).href} />
+    {image && <meta name="twitter:card" content="summary_large_image" />}
     <meta name="theme-color" content="#f25c05" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="apple-touch-icon" href="/apple-icon-180x180.png" />
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(organization)} />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(organization).replaceAll('<', '\\u003c')} />
+    <slot name="head" />
   </head>
   <body class="font-sans antialiased">
     <a

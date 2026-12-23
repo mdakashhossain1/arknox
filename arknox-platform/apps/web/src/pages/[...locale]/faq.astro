@@ -1,31 +1,52 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import { directionOf } from '../../data/blog';
+import { content, type FaqGroup } from '../../data/content';
 import { faqs } from '../../data/faqs';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
-const items = faqs.map((faq) => ({ question: faq.question(), answer: faq.answer() }));
+const locale = getLocale();
+// Questions written in the admin; until there are any, the ones kept in this repository.
+const written = (await content(locale)).faq;
+const groups: (FaqGroup & { heading: boolean })[] = written.length
+  ? written.map((group) => ({ ...group, heading: written.length > 1 }))
+  : [{ lang: locale, name: '', heading: false, items: faqs.map((faq) => ({ lang: locale, question: faq.question(), answer: faq.answer() })) }];
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: items.map((faq) => ({ '@type': 'Question', name: faq.question, acceptedAnswer: { '@type': 'Answer', text: faq.answer } })),
+  mainEntity: groups.flatMap((group) => group.items).map((faq) => ({ '@type': 'Question', name: faq.question, acceptedAnswer: { '@type': 'Answer', text: faq.answer } })),
 };
+const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
+let number = 0;
 ---
 
 <Base title={m.faq_title()} description={m.faq_description()}>
   <PageHeader title={m.faq_heading()} />
-  <div class="wrap max-w-3xl space-y-3 py-16">
-    {items.map((faq) => (
-      <details class="rounded-lg bg-surface p-5">
-        <summary class="cursor-pointer font-bold">{faq.question}</summary>
-        <p class="mt-3 text-muted">{faq.answer}</p>
-      </details>
+  <div class="wrap max-w-3xl space-y-12 py-16">
+    {groups.map((group) => (
+      <section class="space-y-3">
+        {group.heading && <h2 class="mb-5 text-2xl font-bold" {...other(group.lang)}>{group.name}</h2>}
+        {group.items.map((faq) => (
+          <details id={`faq-${++number}`} class="group rounded-lg bg-surface p-5" {...other(faq.lang)}>
+            <summary class="cursor-pointer font-bold">{faq.question}</summary>
+            <p class="mt-3 whitespace-pre-line text-muted">{faq.answer}</p>
+          </details>
+        ))}
+      </section>
     ))}
   </div>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <ContactBand />
 </Base>
+
+<script>
+  // A link to one question (from search) opens it.
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target instanceof HTMLDetailsElement) target.open = true;
+</script>

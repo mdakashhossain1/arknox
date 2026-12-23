@@ -1,0 +1,57 @@
+---
+import { categoryPath } from '../../data/blog';
+import type { CategoryCount, Post } from '../../data/content';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import Icon from '../Icon.astro';
+import PageHeader from '../PageHeader.astro';
+import Pagination from './Pagination.astro';
+import PostCard from './PostCard.astro';
+
+interface Props {
+  heading: string;
+  lead?: string;
+  posts: Post[];
+  page: number;
+  pages: number;
+  path: (page: number) => string;
+  categories: CategoryCount[];
+  /** The category shown, if any. */
+  current?: string;
+}
+
+const { heading, lead, posts, page, pages, path, categories, current } = Astro.props;
+---
+
+<PageHeader title={heading} lead={lead} />
+<div class="wrap py-14">
+  {categories.length > 0 && (
+    <nav aria-label={m.blog_categories()} class="mb-10 flex flex-wrap items-center gap-2">
+      <a href={localePath('/blog')} aria-current={!current ? 'page' : undefined} class="rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:border-accent aria-[current=page]:border-accent aria-[current=page]:bg-tint aria-[current=page]:text-accent">
+        {m.blog_all()}
+      </a>
+      {categories.map((item) => (
+        <a href={localePath(categoryPath(item.slug))} aria-current={current === item.slug ? 'page' : undefined} lang={item.lang} class="rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:border-accent aria-[current=page]:border-accent aria-[current=page]:bg-tint aria-[current=page]:text-accent">
+          {item.name}
+        </a>
+      ))}
+    </nav>
+  )}
+  {posts.length > 0 ? (
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  ) : (
+    <div class="mx-auto max-w-md rounded-lg bg-surface p-10 text-center">
+      <Icon name="news" class="size-10 text-accent" />
+      <p class="mt-4 text-lg font-bold">{m.blog_empty()}</p>
+      <p class="mt-2 text-muted">{m.blog_empty_text()}</p>
+    </div>
+  )}
+  <Pagination page={page} pages={pages} path={path} />
+  {posts.length > 0 && (
+    <p class="mt-10 text-center">
+      <a href={localePath('/blog/rss.xml')} class="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-accent"><Icon name="rss" class="size-4" />{m.blog_rss()}</a>
+    </p>
+  )}
+</div>

@@ -104,6 +104,9 @@ const STAFF_ACTIONS: &[&str] = &[
     "quotation_accepted",
     "quotation_sent",
     "quotation_link_changed",
+    "content_published",
+    "content_unpublished",
+    "content_deleted",
 ];
 
 #[must_use]

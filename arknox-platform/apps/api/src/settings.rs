@@ -44,6 +44,11 @@ pub struct Settings {
     /// Text messages; off unless a driver is named. See `crate::sms`.
     #[serde(default)]
     pub sms: crate::sms::SmsSettings,
+    /// Called (an empty `POST`) after a change to what the public website shows, so the
+    /// static site rebuilds. Empty or missing: nothing is called, and the admin says the
+    /// site updates on its next build. A secret; never returned. See `docs/specs/content.md`.
+    #[serde(default)]
+    pub content_deploy_hook: Option<Hidden>,
 }
 
 /// Where Google sign-in sends the person, trades the code and finds its signing keys.
@@ -396,6 +401,12 @@ impl Settings {
     pub fn razorpay(&self, environment: &Environment) -> Option<&Razorpay> {
         (self.razorpay.enabled && self.razorpay.problem(environment).is_none())
             .then_some(&self.razorpay)
+    }
+
+    /// The website's deploy hook, when one is set.
+    #[must_use]
+    pub fn content_deploy_hook(&self) -> Option<&str> {
+        set(self.content_deploy_hook.as_ref().map(|secret| &secret.0)).map(str::trim)
     }
 
     #[must_use]

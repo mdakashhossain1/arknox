@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BlogList from '../../../../../components/content/BlogList.astro';
+import { categoryPath, pageCount, pageOf } from '../../../../../data/blog';
+import { content } from '../../../../../data/content';
+import { localeParams } from '../../../../../i18n';
+import Base from '../../../../../layouts/Base.astro';
+import { m } from '../../../../../paraglide/messages';
+import { getLocale } from '../../../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    for (const category of (await content(locale)).categories) paths.push({ params: { locale: param, category: category.slug } });
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const slug = Astro.params.category;
+const { posts, categories } = await content(getLocale());
+const category = categories.find((item) => item.slug === slug)!;
+const inCategory = posts.filter((post) => post.category?.slug === slug);
+---
+
+<Base title={m.blog_category_title({ name: category.name })} description={m.blog_category_description({ name: category.name })} feed>
+  <BlogList heading={category.name} lead={m.blog_category_lead()} posts={pageOf(inCategory, 1)} page={1} pages={pageCount(inCategory)} path={(page) => categoryPath(category.slug, page)} categories={categories} current={category.slug} />
+</Base>
