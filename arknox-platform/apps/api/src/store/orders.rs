@@ -21,6 +21,7 @@ use crate::{
         audit_logs, billing_profiles, billing_settings, instalments, organizations,
         payment_allocations, projects, users,
     },
+    money::gross,
     staff_access::not_found,
 };
 
@@ -53,7 +54,7 @@ impl State {
 }
 
 /// What the order's bill has received.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy)]
 pub struct Paid {
     /// Before tax.
     pub amount: i64,
@@ -61,6 +62,8 @@ pub struct Paid {
     pub cost: i64,
     /// When the last money came in, once all of it is paid.
     pub at: Option<DateTime<FixedOffset>>,
+    /// Money came in and all of it was taken back since.
+    pub returned: bool,
 }
 
 /// What the order's bill has received, and when it was paid in full.
@@ -69,28 +72,34 @@ pub struct Paid {
 ///
 /// On a database error.
 pub async fn paid<C: ConnectionTrait>(db: &C, order: &Order) -> Result<Paid> {
-    let instalment = instalments::Entity::find_by_id(order.instalment_id)
-        .one(db)
-        .await?
-        .ok_or(ModelError::EntityNotFound)?;
     let rows = payment_allocations::Entity::find()
-        .filter(payment_allocations::Column::InstalmentId.eq(instalment.id))
+        .filter(payment_allocations::Column::ProjectId.eq(order.project_id))
         .all(db)
         .await?;
-    let covered = payment_allocations::Model::sum(&rows);
-    let at = (covered.amount >= instalment.amount)
-        .then(|| {
-            rows.iter()
-                .filter(|row| row.amount > 0)
-                .map(|row| row.created_at)
-                .max()
-        })
-        .flatten();
-    Ok(Paid {
-        amount: covered.amount,
-        cost: covered.cost(),
-        at,
-    })
+    Ok(Paid::of(order, &rows))
+}
+
+impl Paid {
+    /// From everything paid on the order's project, which holds nothing but the order. It is
+    /// paid in full once that is what the order costs, however its bill was cut.
+    #[must_use]
+    pub fn of<'a>(
+        order: &Order,
+        rows: impl IntoIterator<Item = &'a payment_allocations::Model> + Clone,
+    ) -> Self {
+        let covered = payment_allocations::Model::sum(rows.clone());
+        let last = rows
+            .into_iter()
+            .filter(|row| row.amount > 0)
+            .map(|row| row.created_at)
+            .max();
+        Self {
+            amount: covered.amount,
+            cost: covered.cost(),
+            at: last.filter(|_| covered.amount >= order.subtotal),
+            returned: last.is_some() && covered.amount == 0,
+        }
+    }
 }
 
 /// How the order stands, from its status and its bill.
@@ -156,6 +165,9 @@ pub struct NewOrder<'a> {
     pub ip: Option<&'a str>,
     pub products: Vec<Uuid>,
     pub pay: &'a str,
+    /// What the client was shown, with tax and in which currency; checked when given.
+    pub expected_total: Option<i64>,
+    pub expected_currency: Option<&'a str>,
 }
 
 #[derive(FromQueryResult)]
@@ -175,8 +187,8 @@ async fn held(
         .all(txn)
         .await?;
     let items = store_order_items::Entity::find()
-        .filter(store_order_items::Column::OrderId.is_in(orders.iter().map(|order| order.id)))
-        .filter(store_order_items::Column::ProductId.is_in(products.iter().copied()))
+        .filter(store_order_items::Column::OrderId.eq_any(orders.iter().map(|order| order.id)))
+        .filter(store_order_items::Column::ProductId.eq_any(products.iter().copied()))
         .all(txn)
         .await?;
     Ok(items
@@ -205,7 +217,7 @@ async fn buyable(
         return Err(invalid("invalid_request"));
     }
     let products = store_products::Entity::find()
-        .filter(store_products::Column::Pid.is_in(wanted.iter().copied()))
+        .filter(store_products::Column::Pid.eq_any(wanted.iter().copied()))
         .filter(store_products::Column::Status.eq("active"))
         .order_by_asc(store_products::Column::Id)
         .all(txn)
@@ -241,10 +253,10 @@ async fn open_bill(
     number: &str,
     currency: &str,
     subtotal: i64,
+    tax_rate_bp: i32,
     products: &[store_products::Model],
 ) -> Result<(projects::Model, instalments::Model)> {
     let organization = new.organization;
-    let settings = billing_settings::Model::get(txn).await?;
     let today = billing_settings::Model::today(txn).await?;
     let titles: Vec<&str> = products
         .iter()
@@ -256,11 +268,12 @@ async fn open_bill(
         description: Set(titles.join(", ").chars().take(2000).collect()),
         currency: Set(currency.to_owned()),
         initial_amount: Set(subtotal),
-        tax_rate_bp: Set(settings.tax_rate_bp),
+        tax_rate_bp: Set(tax_rate_bp),
         status: Set("ongoing".to_owned()),
         request_key: Set(Uuid::new_v4()),
+        // Without the name: it is read from the account, and goes with it.
         by_pid: Set(new.user.pid),
-        by_name: Set(new.user.name.clone()),
+        by_name: Set(String::new()),
         ..Default::default()
     }
     .insert(txn)
@@ -277,6 +290,28 @@ async fn open_bill(
     Ok((project, instalment))
 }
 
+/// Whether `order` is what this request asks for: the same client, products and way to pay.
+async fn same_as(txn: &DatabaseTransaction, order: &Order, new: &NewOrder<'_>) -> Result<bool> {
+    if order.organization_id != new.organization.id
+        || order.pay.as_deref().is_some_and(|pay| pay != new.pay)
+    {
+        return Ok(false);
+    }
+    let items = store_order_items::Entity::find()
+        .filter(store_order_items::Column::OrderId.eq(order.id))
+        .all(txn)
+        .await?;
+    let ordered: BTreeSet<Uuid> = store_products::Entity::find()
+        .filter(store_products::Column::Id.eq_any(items.iter().map(|item| item.product_id)))
+        .all(txn)
+        .await?
+        .into_iter()
+        .map(|product| product.pid)
+        .collect();
+    let wanted: BTreeSet<Uuid> = new.products.iter().copied().collect();
+    Ok(wanted.len() == new.products.len() && wanted == ordered)
+}
+
 /// Places an order for products on sale and answers its public id. Paying now takes the
 /// whole order with tax from the balance, or places nothing.
 ///
@@ -284,7 +319,9 @@ async fn open_bill(
 ///
 /// `invalid_request` (no products, too many, repeated, or an unknown way to pay),
 /// `not_found` (a product is not on sale), `mixed_currency`, `already_owned`, `order_open`,
-/// `insufficient_balance`, `organization_suspended` or `idempotency_mismatch`.
+/// `price_changed` (the total or currency is not what the client was shown),
+/// `insufficient_balance`, `organization_suspended` or `idempotency_mismatch` (the key placed
+/// another order).
 pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> Result<Uuid> {
     let organization = new.organization;
     billing_profiles::Model::lock(txn, organization.id).await?;
@@ -293,7 +330,7 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
         .one(txn)
         .await?
     {
-        return if found.organization_id == organization.id {
+        return if same_as(txn, &found, &new).await? {
             Ok(found.pid)
         } else {
             Err(conflict("idempotency_mismatch"))
@@ -303,6 +340,14 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
         return Err(conflict("organization_suspended"));
     }
     let (products, currency, subtotal) = buyable(txn, organization.id, &new).await?;
+    let tax_rate_bp = billing_settings::Model::get(txn).await?.tax_rate_bp;
+    if new
+        .expected_total
+        .is_some_and(|total| total != gross(subtotal, tax_rate_bp))
+        || new.expected_currency.is_some_and(|code| code != currency)
+    {
+        return Err(conflict("price_changed"));
+    }
     let number = Number::find_by_statement(Statement::from_string(
         txn.get_database_backend(),
         "SELECT nextval('store_order_number') AS number",
@@ -312,8 +357,16 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
     .ok_or(ModelError::EntityNotFound)?
     .number;
     let number = format!("SO-{number:05}");
-    let (project, instalment) =
-        open_bill(txn, &new, &number, &currency, subtotal, &products).await?;
+    let (project, instalment) = open_bill(
+        txn,
+        &new,
+        &number,
+        &currency,
+        subtotal,
+        tax_rate_bp,
+        &products,
+    )
+    .await?;
     let order = store_orders::ActiveModel {
         number: Set(number.clone()),
         organization_id: Set(organization.id),
@@ -323,8 +376,9 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
         subtotal: Set(subtotal),
         status: Set("open".to_owned()),
         request_key: Set(key),
+        pay: Set(Some(new.pay.to_owned())),
         by_user_pid: Set(new.user.pid),
-        by_name: Set(new.user.name.clone()),
+        by_name: Set(String::new()),
         ..Default::default()
     }
     .insert(txn)
@@ -370,8 +424,8 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
 ///
 /// # Errors
 ///
-/// `order_closed` for a cancelled or refunded order, `already_paid`, `transfer_pending` or
-/// `insufficient_balance`.
+/// `order_closed` for a cancelled or refunded order or one whose bill was taken off,
+/// `already_paid`, `transfer_pending` or `insufficient_balance`.
 pub async fn pay_from_balance(txn: &DatabaseTransaction, order: &Order) -> Result<()> {
     if order.status != "open" {
         return Err(conflict("order_closed"));
@@ -383,21 +437,23 @@ pub async fn pay_from_balance(txn: &DatabaseTransaction, order: &Order) -> Resul
     let instalment = instalments::Entity::find_by_id(order.instalment_id)
         .one(txn)
         .await?
-        .ok_or(ModelError::EntityNotFound)?;
+        .filter(|instalment| instalment.removed_at.is_none())
+        .ok_or_else(|| conflict("order_closed"))?;
     billing::pay_from_balance(txn, &project, &instalment).await
 }
 
 /// Staff change an order's status.
 ///
-/// Cancelling is for an order nothing was paid for, and
-/// takes its bill off the project; refunded is a record only (money is returned through
-/// billing, by a reversal or a balance refund) and stops downloads; a refunded order can be
-/// opened again. Cancelled is final.
+/// Cancelling is for an order nothing was paid for, and takes its bill off the project.
+/// Refunded is for an order that was paid; it is a record only (money is returned through
+/// billing, by a reversal before or after, or a balance refund) and stops downloads. Once its
+/// payments are reversed nothing is owed on it any more. A refunded order that is still paid
+/// can be opened again. Cancelled is final.
 ///
 /// # Errors
 ///
-/// `invalid_request`, `already_paid` (cancel a paid order), `not_paid` (refund an unpaid
-/// one), `order_closed` (change a cancelled one).
+/// `invalid_request`, `already_paid` (cancel a paid order), `not_paid` (refund one that never
+/// was), `order_closed` (change a cancelled one, or open one whose money was returned).
 pub async fn set_status(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -420,25 +476,15 @@ pub async fn set_status(
     let paid = paid(txn, &order).await?;
     match status {
         "cancelled" if paid.amount > 0 => return Err(conflict("already_paid")),
-        "refunded" if paid.at.is_none() && order.status == "open" => {
+        "refunded" if paid.at.is_none() && !paid.returned => {
             return Err(conflict("not_paid"));
         }
+        // Its bill is gone, so nobody could pay it again.
+        "open" if paid.at.is_none() => return Err(conflict("order_closed")),
         _ => {}
     }
-    if status == "cancelled" {
-        let project = projects::Entity::find_by_id(order.project_id)
-            .one(txn)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-        let instalment = instalments::Entity::find_by_id(order.instalment_id)
-            .one(txn)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-        let project = billing::projects::locked(txn, project.pid).await?;
-        billing::projects::remove_instalment(txn, actor, &project, instalment.pid).await?;
-        // The project total cannot drop to zero; the client's panel leaves out the project
-        // of a cancelled order instead (`views::billing::panel_projects`).
-        billing::projects::set_status(txn, actor, project, "completed").await?;
+    if status == "cancelled" || (status == "refunded" && paid.returned) {
+        billing::projects::close_store_bill(txn, actor, order.project_id).await?;
     }
     let was = order.status.clone();
     let number = order.number.clone();

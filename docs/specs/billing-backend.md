@@ -325,13 +325,13 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | POST `/projects` | Billing | `NewProjectInput` | `{pid}` | `invalid_name`, `invalid_amount`, `invalid_currency`, `over_unscheduled`, `client_exists`, `reference_required`, `reference_used` |
 | GET `/projects/{pid}` | Billing | | `Project` | |
 | PATCH `/projects/{pid}` | Billing | `{name, description}` | | `invalid_name` |
-| POST `/projects/{pid}/status` | Billing | `{status}` | | |
-| POST `/projects/{pid}/amount-changes` | Billing | `{delta, reason}` | | `invalid_amount`, `below_paid`, `below_scheduled` |
-| POST `/projects/{pid}/instalments` | Billing | `{title, amount, due?}` | | `invalid_amount`, `over_unscheduled` |
+| POST `/projects/{pid}/status` | Billing | `{status}` | | `service_project` |
+| POST `/projects/{pid}/amount-changes` | Billing | `{delta, reason}` | | `invalid_amount`, `below_paid`, `below_scheduled`, `store_order_bill` |
+| POST `/projects/{pid}/instalments` | Billing | `{title, amount, due?}` | | `invalid_amount`, `over_unscheduled`, `store_order_bill` |
 | PUT `/projects/{pid}/instalments/{ipid}` | Billing | `{title, amount, due?}` | | above, `already_paid`, `below_paid` |
-| POST `/projects/{pid}/instalments/{ipid}/split` | Billing | `{title, amount, due?}` | | `already_paid`, `below_paid`, `invalid_amount` |
-| DELETE `/projects/{pid}/instalments/{ipid}` | Billing | | | `already_paid`, `below_paid` |
-| POST `/projects/{pid}/payments` | Billing | `PaymentInput` | | `invalid_amount`, `invalid_currency`, `already_paid`, `reference_required`, `reference_used` |
+| POST `/projects/{pid}/instalments/{ipid}/split` | Billing | `{title, amount, due?}` | | `already_paid`, `below_paid`, `invalid_amount`, `store_order_bill` |
+| DELETE `/projects/{pid}/instalments/{ipid}` | Billing | | | `already_paid`, `below_paid`, `store_order_bill` |
+| POST `/projects/{pid}/payments` | Billing | `PaymentInput` | | `invalid_amount`, `invalid_date`, `invalid_currency`, `already_paid`, `reference_required`, `reference_used` |
 | GET `/billing` | Billing | | `BillingOverview` | |
 | GET `/balances` | Billing | | `BalanceSummary[]` | |
 | GET `/balances/{client}` | Billing | | `ClientBalance` | |
@@ -355,11 +355,12 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | :--- | :--- | :--- |
 | `invalid_request`, `invalid_name`, `invalid_amount`, `invalid_code` | 400 | |
 | `reference_required` | 400 | |
-| `invalid_currency` | 400 | yes |
+| `invalid_currency`, `invalid_date` | 400 | yes |
 | `forbidden` | 403 | |
 | `not_found` | 404 | |
 | `already_paid`, `below_paid`, `below_scheduled`, `over_unscheduled`, `insufficient_balance` | 409 | |
 | `client_exists`, `reference_used`, `idempotency_mismatch` | 409 | yes |
+| `store_order_bill`, `service_project` | 409 | yes |
 | `already_decided` (a held exchange rate, decision 13) | 409 | yes |
 | `too_many_attempts` | 429 | |
 

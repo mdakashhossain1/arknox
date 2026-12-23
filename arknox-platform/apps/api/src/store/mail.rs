@@ -56,8 +56,8 @@ struct Line {
     price: String,
 }
 
-/// Writes and sends the order mail. Does nothing when the order or person is gone, or the
-/// person no longer manages the organization.
+/// Writes and sends the order mail. Does nothing when the order or person is gone, the order
+/// was cancelled or refunded, or the person no longer manages the organization.
 ///
 /// # Errors
 ///
@@ -70,6 +70,10 @@ pub async fn deliver(ctx: &AppContext, order: Uuid, user: Uuid) -> Result<()> {
     else {
         return Ok(());
     };
+    // "Thank you for your order" is wrong once it is cancelled or refunded.
+    if order.status != "open" {
+        return Ok(());
+    }
     let Some(user) = User::find_by_public_id(&ctx.db, user).await? else {
         return Ok(());
     };

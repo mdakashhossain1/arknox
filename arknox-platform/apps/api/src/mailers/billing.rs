@@ -112,6 +112,16 @@ impl ProjectMail {
     }
 }
 
+/// A store order's project, whose stored name is English, as mail and documents name it.
+#[must_use]
+pub fn store_order_label(number: &str, language: Language) -> String {
+    match language {
+        Language::En => format!("Store order {number}"),
+        Language::Hi => format!("स्टोर ऑर्डर {number}"),
+        Language::Ar => format!("طلب المتجر {number}"),
+    }
+}
+
 /// How a payment was made, in the mail's language. Gateways keep their brand names.
 #[must_use]
 pub fn method_label(method: &str, language: Language) -> String {

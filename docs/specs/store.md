@@ -31,10 +31,21 @@ order and are logged"; "Only ... active products are in the sitemap"), `controll
 - Refunded is a status only: no money moves (return money through billing: a payment
   reversal or a balance refund). It stops downloads. Cancelled is for an unpaid order: its
   instalment is removed, its project completed, and the client's panel leaves that project
-  out (a project total cannot drop to zero). Cancelled is final; refunded can be reopened.
+  out (a project total cannot drop to zero). Cancelled is final; refunded can be reopened
+  while its bill is still paid.
+- Money returned by a payment reversal, before or after the order is marked refunded, leaves
+  nothing owed on a refunded order: its bill is taken off and its project completed as on
+  cancelling (a bill still partly paid is cut to what is paid), so auto-pay, reminders and the
+  panel leave it alone. Such an order cannot be reopened (`order_closed`); the client orders
+  again. An order that was paid and whose payment was reversed can be marked refunded or
+  cancelled; one that was never paid only cancelled.
+- The bill of an order is changed only through the order: changing the amount or adding,
+  editing, splitting or removing an instalment on its project is refused (`store_order_bill`).
+  The order counts as paid once its project received what the order costs.
 - External file links (old Google Drive / Dropbox redirects) are not carried over.
 - The order confirmation mail goes to the organization's owners and admins with a checked
-  address, in their language, with a link to the order in the panel (public ids only). The
+  address, in their language, with a link to the order in the panel (public ids only). It is
+  not sent for an order cancelled or refunded in the meantime. The
   billing "payment received" mail follows when it is paid.
 
 ## Flow
@@ -98,8 +109,10 @@ Store                                                         [ My orders ]
 ## Decisions (defaults the owner can change)
 
 1. Download limits: 5 downloads per file, within 30 days of payment; set per product
-   (1-100 downloads, 1-3650 days) and copied into the order when it is placed.
-2. A download link lasts 5 minutes and works once.
+   (1-100 downloads, 1-3650 days) and copied into the order when it is placed. Each item has
+   its own last day (`downloadsUntil` on the item; the order's own is the first of them).
+2. A download link lasts 5 minutes and works once. It is used, and the download counted, only
+   when the file could be read. The daily clean-up deletes links that ended over a day ago.
 3. File types: PDF, PNG, JPEG, DOCX, XLSX and ZIP (not an Office macro file), up to 25 MB;
    pictures PNG or JPEG up to 10 MB and 4000 px. The upload body limit for product files is
    25 MB plus form overhead; the hosting front must allow it.
@@ -107,7 +120,8 @@ Store                                                         [ My orders ]
 5. A product in an unpaid order cannot be ordered again (`order_open`); the client pays that
    order or staff cancel it. A suspended organization cannot place orders.
 6. Tax: the billing settings' tax rate (a sample until the CA decides), added at checkout;
-   prices are stored before tax. The website shows prices with that sample tax.
+   prices are stored before tax. The website shows prices with that sample tax. An order's tax
+   is worked out on the sum of its prices, rounded half up once.
 7. Store screens are under the Billing permission (Owner and Finance).
 8. Order numbers `SO-00001` from a sequence (separate from receipt numbers).
 9. Staff downloads are logged (download log and audit `store_file_downloaded`) but not counted.
@@ -122,15 +136,32 @@ Store                                                         [ My orders ]
 
 Public: `GET /api/v1/store/products?lang=en|hi|ar`, `GET /api/v1/store/products/{slug}`,
 `GET /api/v1/store/images/{pid}`, `GET /api/v1/store/downloads/{token}` (rate limited).
+Each product carries `taxRateBp`, so a cart can show the total the server will charge. A picture
+is answered only while its product is on sale, and may then be cached for a year like the
+website's other pictures (its bytes never change under its address).
 
 Client (Owner/Admin): `GET /api/v1/organizations/{pid}/store/orders`, `GET .../orders/{order}`,
-`POST .../orders` (Idempotency-Key; `{products, pay: balance|later}`), `POST .../orders/{order}/pay`,
+`POST .../orders` (Idempotency-Key; `{products, pay: balance|later, expectedTotal?, currency?}`),
+`POST .../orders/{order}/pay`,
 `POST .../orders/{order}/items/{item}/files/{file}/link` (the last three rate limited).
 The two `GET`s take `?lang=en|hi|ar` (23 Dec 2026): an order line keeps its product's title in
 every language it had when the order was placed (`store_order_items.title_hi`, `title_ar`;
 lines placed before got the product's translations of that day) and shows it in that language,
 else in English. The order mail uses the client's mail language the same way; staff screens
 show the English title as recorded.
+
+`expectedTotal` (with tax, in minor units) and `currency` are what the client was shown; when sent
+and different from what would be charged, nothing is placed (`price_changed`). A repeated
+Idempotency-Key answers the order it placed; with other products or another `pay` it is
+`idempotency_mismatch`. The note of a status change is for staff: only their answers carry it.
+
+Who placed an order or downloaded a file is kept as the account's public id. Staff see the name
+the account has now, and none once the account is deleted (`account-extras.md`).
+
+The order's project is named in English in the database. Every answer that names a project
+(projects, payments, notices, balance entries, transfers, the payment report) also gives
+`storeOrder` (`SO-00001`) for such a project, and the apps, the mail and the receipt PDF write
+"Store order SO-00001" in the reader's language.
 
 Staff, `/api/v1/admin/store` (Billing): categories (`GET`, `POST`, `PUT/DELETE /{pid}`),
 products (`GET`, `POST`, `GET/PUT /{pid}`, `POST /{pid}/status`, `POST /{pid}/images`,
@@ -142,7 +173,7 @@ Error codes: `invalid_slug`, `slug_taken`, `invalid_name`, `invalid_summary`,
 `file_type`, `file_too_large`, `mixed_currency`, `already_owned`, `order_open`,
 `insufficient_balance`, `transfer_pending`, `already_paid`, `order_closed`, `not_paid`,
 `download_expired`, `download_limit`, `organization_suspended`, `idempotency_mismatch`,
-`not_found`.
+`price_changed`, `store_order_bill`, `not_found`.
 
 Audit: `store_order_placed` (client), `store_catalog_changed`, `store_product_created`,
 `store_product_updated`, `store_product_status_changed`, `store_order_status_changed`,

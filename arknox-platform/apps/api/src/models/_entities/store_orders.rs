@@ -25,6 +25,8 @@ pub struct Model {
     pub status_note: Option<String>,
     #[sea_orm(unique)]
     pub request_key: Uuid,
+    /// How the client chose to pay when placing it; missing on orders placed before it was kept.
+    pub pay: Option<String>,
     pub by_user_pid: Uuid,
     pub by_name: String,
 }

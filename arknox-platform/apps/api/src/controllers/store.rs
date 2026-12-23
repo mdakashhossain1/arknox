@@ -93,7 +93,7 @@ async fn image(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result
         .one(&ctx.db)
         .await?
         .ok_or_else(not_found)?;
-    files::inline(&ctx, &file).await
+    files::public_image(&ctx, &file).await
 }
 
 async fn organization(
@@ -162,6 +162,8 @@ async fn place(
             ip: ip.as_deref(),
             products,
             pay: &input.pay,
+            expected_total: input.expected_total,
+            expected_currency: input.currency.as_deref(),
         };
         let pid = orders::place(&txn, new, key).await?;
         txn.commit().await?;
@@ -217,8 +219,10 @@ async fn redeem(
 ) -> Result<Response> {
     let txn = ctx.db.begin().await?;
     let file = downloads::redeem(&txn, &token, ip.as_deref()).await?;
+    // Counted only once its bytes were read; otherwise the link stays good.
+    let response = files::download(&ctx, &file).await?;
     txn.commit().await?;
-    files::download(&ctx, &file).await
+    Ok(response)
 }
 
 /// The catalog and pictures, for the website at build time and for the panel.

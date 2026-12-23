@@ -956,6 +956,13 @@ async fn reverse_one(
         .filter(bank_references::Column::PaymentId.eq(original.id))
         .exec(txn)
         .await?;
+    // A refunded store order is not owed again when its money is returned this way.
+    let refunded = super::projects::store_order(txn, project.id)
+        .await?
+        .is_some_and(|order| order.status == "refunded");
+    if refunded {
+        super::projects::close_store_bill(txn, actor, project.id).await?;
+    }
 
     let entry = balance_entries::Model::of_payment(txn, original.id).await?;
     let received = received_for(project, original, entry.as_ref());

@@ -303,6 +303,15 @@ pub fn routes(ctx: &AppContext) -> Routes {
             route,
         )
     };
+    // A description may be up to 100,000 characters in each language.
+    let long = |route| {
+        gate_with_limit(
+            ctx,
+            Gate::Allowed(Permission::Billing),
+            (2 * 1024 * 1024, "invalid_description"),
+            route,
+        )
+    };
     Routes::new()
         .prefix("/api/v1/admin/store")
         .add(
@@ -313,8 +322,8 @@ pub fn routes(ctx: &AppContext) -> Routes {
             "/categories/{pid}",
             billing(put(update_category).delete(delete_category)),
         )
-        .add("/products", billing(get(products).post(create_product)))
-        .add("/products/{pid}", billing(get(product).put(update_product)))
+        .add("/products", long(get(products).post(create_product)))
+        .add("/products/{pid}", long(get(product).put(update_product)))
         .add("/products/{pid}/status", billing(post(product_status)))
         .add(
             "/products/{pid}/images",

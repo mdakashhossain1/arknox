@@ -65,7 +65,8 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   (`jobs.cleanup`) deletes `done` jobs that finished more than 90 days ago, oldest first,
   at most 10,000 a day. Queued, running and failed jobs are never deleted; failed ones stay
   for staff. A `unique_key` stops a repeat only while its row exists, so keys must not come
-  round again after 90 days; date them, as the daily run does.
+  round again after 90 days; date them, as the daily run does. The same job deletes store
+  download links that ended over a day ago.
 - Mail is a job too. Account mail (`mail.account_verify`, `mail.account_reset`) names the
   user and staff mail (`mail.staff_link`, `mail.staff_code_locked`) names the staff member,
   by `pid` only. The handler reads the address, and the current token or lock end, when it
