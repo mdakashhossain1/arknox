@@ -13,6 +13,8 @@ type Props = {
   label: string
   value?: string
   onValueChange: (value: string | undefined) => void
+  /** Choosing the selected day again keeps it, where it would empty an optional date. */
+  required?: boolean
   max?: string
   error?: string
   className?: string
@@ -26,7 +28,7 @@ const toDate = (value: string) => {
 const toValue = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-export function DateField({ label, value, onValueChange, max, error, className }: Props) {
+export function DateField({ label, value, onValueChange, required, max, error, className }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const selected = value ? toDate(value) : undefined
@@ -51,7 +53,7 @@ export function DateField({ label, value, onValueChange, max, error, className }
             defaultMonth={selected}
             disabled={max ? { after: toDate(max) } : undefined}
             onSelect={(date) => {
-              onValueChange(date && toValue(date))
+              if (date || !required) onValueChange(date && toValue(date))
               setOpen(false)
             }}
           />

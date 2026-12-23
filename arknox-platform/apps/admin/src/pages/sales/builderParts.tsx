@@ -238,7 +238,7 @@ export function Schedule({
                     onValueChange={(due) => set({ due })}
                     items={dueKinds.map((value) => ({ value, label: dueKindLabel[value]() }))}
                   />
-                  {stage.due === 'date' && <DateField label={m.column_due()} value={stage.date} onValueChange={(date) => set({ date })} error={problem?.date && m.field_required()} />}
+                  {stage.due === 'date' && <DateField label={m.column_due()} required value={stage.date} onValueChange={(date) => set({ date })} error={problem?.date && m.field_required()} />}
                 </div>
               </div>
             </li>

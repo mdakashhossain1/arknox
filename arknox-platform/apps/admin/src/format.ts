@@ -31,6 +31,10 @@ export function billTitle(title: string, period?: string) {
 export const projectName = ({ name, storeOrder }: { name: string; storeOrder?: string }) =>
   storeOrder ? m.store_order_number({ number: storeOrder }) : name
 
+/** Who made a project: the server gives no name for its own work or for a deleted client's store order. */
+export const projectCreator = ({ createdBy, storeOrder }: { createdBy: string; storeOrder?: string }) =>
+  createdBy || (storeOrder ? m.deleted_account() : m.by_system())
+
 /** The month of a server period such as `2026-12`, written out. */
 export function formatPeriod(period: string) {
   const [year, month] = period.split('-').map(Number)
@@ -57,8 +61,11 @@ function currencyText(format: Intl.NumberFormat, value: number) {
   )
 }
 
-export const formatMoney = (amount: number, currency: string, options?: Intl.NumberFormatOptions) =>
-  currencyText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }), amount / minorUnits(currency))
+/** An amount without a currency, which the server gives only where nothing was entered, is a plain number. */
+export const formatMoney = (amount: number, currency: string | undefined, options?: Intl.NumberFormatOptions) =>
+  currency
+    ? currencyText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }), amount / minorUnits(currency))
+    : new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2, ...options }).format(amount / minorUnits())
 
 /** A day without a time. `locale` formats it for a document in another language than the UI. */
 export const formatDueDate = (value: string, locale: string = getLocale()) =>

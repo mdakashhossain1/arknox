@@ -36,7 +36,7 @@ export function SalesHeader({ tab, children }: { tab: 'leads' | 'quotations'; ch
   )
 }
 
-export function Money({ amount, currency }: { amount: number; currency: string }) {
+export function Money({ amount, currency }: { amount: number; currency?: string }) {
   return <bdi className="tabular-nums">{formatMoney(amount, currency)}</bdi>
 }
 

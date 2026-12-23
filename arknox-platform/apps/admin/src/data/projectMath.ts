@@ -1,7 +1,8 @@
 import type { Instalment, Project } from './types'
 
-export const minorUnits = (currency: string) =>
-  10 ** (new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2)
+/** Two decimals without a currency, as the server leaves it out where there is no amount. */
+export const minorUnits = (currency?: string) =>
+  currency ? 10 ** (new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2) : 100
 
 /** Today in the browser's time zone, for sample data and hints only. A date sent to the server starts from the
  * company's billing day: `project.billingDay`, or `today` of the sales defaults. */
@@ -11,6 +12,12 @@ export const today = () => new Date().toLocaleDateString('en-CA')
 export function share(amount: number, part: number, whole: number) {
   const divisor = BigInt(whole)
   return Number((BigInt(Math.round(amount)) * BigInt(Math.round(part)) + divisor / 2n) / divisor)
+}
+
+/** The bill of a cancelled store order, or of a refunded one whose money was returned: nothing is asked for what is unpaid. */
+export const closedStoreBill = (project: Project) => {
+  const { total, paid, pending } = ledger(project)
+  return !!project.storeOrder && pending === 0 && paid < total
 }
 
 export const taxOf = (amount: number, rate: number) => share(amount, rate, 10_000)

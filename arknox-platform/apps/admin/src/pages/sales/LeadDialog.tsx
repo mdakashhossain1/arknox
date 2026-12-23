@@ -27,7 +27,7 @@ export function LeadDialog({ lead, onClose, onSaved }: Props) {
     phone: lead?.phone ?? '',
     country: lead?.country ?? '',
     value: lead?.value ?? 0,
-    currency: lead?.currency ?? 'INR',
+    currency: lead?.currency || 'INR',
     clientPid: lead?.client?.pid,
   }))
   const set = (changes: Partial<LeadInput>) => setInput((current) => ({ ...current, ...changes }))

@@ -121,7 +121,7 @@ function blank({ defaults, lead }: Loaded, clientPid: string): QuoteDocument {
   return {
     clientPid,
     title: lead?.title ?? '',
-    currency: lead?.currency ?? 'INR',
+    currency: lead?.currency || 'INR',
     validUntil: addDays(15, defaults.today),
     language: 'en',
     lines: [blankLine()],
@@ -209,13 +209,19 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
     void navigate(`/sales/quotations/${pid}/edit`, { replace: true })
   }
 
+  const intentOf = (event: FormEvent) => ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? 'save'
+
+  // Before the form's own check, which stops at a field already marked: everything wrong shows at once.
+  function mark(event: FormEvent) {
+    setTried(intentOf(event) !== 'save')
+    setChecked(refused)
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
-    const intent = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? 'save'
+    const intent = intentOf(event)
     setFailure(undefined)
-    setTried(intent !== 'save')
     if (!client) return setTried(true)
-    setChecked(refused)
     if (refused || (intent === 'send' && missing.length)) return
     setBusy(intent)
     try {
@@ -234,7 +240,8 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
 
   function closeDialog() {
     setDialog(undefined)
-    if (!data.quote && quote) moveToSaved(quote.pid)
+    // A sent quotation is already on its way to its own page.
+    if (!data.quote && quote && !bypass.current) moveToSaved(quote.pid)
   }
 
   const number = quote?.number
@@ -269,7 +276,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
 
   return (
     <>
-      <Form className="flex flex-col gap-4" onSubmit={submit}>
+      <Form className="flex flex-col gap-4" onSubmitCapture={mark} onSubmit={submit}>
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -371,7 +378,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 </div>
                 <TextField name="title" label={m.quote_column_title()} dir="auto" required pattern=".*\S.*" maxLength={150} value={document.title} onValueChange={(title) => set({ title })} />
                 <CurrencyField name="currency" label={m.currency()} value={document.currency} onValueChange={(currency) => setDocument((current) => inCurrency(current, currency))} />
-                <DateField label={m.quote_valid_until()} value={document.validUntil} onValueChange={(validUntil) => set({ validUntil: validUntil ?? '' })} />
+                <DateField label={m.quote_valid_until()} required value={document.validUntil} onValueChange={(validUntil) => set({ validUntil: validUntil ?? '' })} />
                 <div className="flex flex-col gap-1.5">
                   <SelectField
                     name="language"
