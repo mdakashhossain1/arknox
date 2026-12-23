@@ -384,7 +384,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 </div>
               </div>
             </BuilderCard>
-            <Items lines={document.lines} currency={document.currency} problems={shown?.quantities} onChange={(lines) => set({ lines })} />
+            <Items lines={document.lines} currency={document.currency} problems={shown?.quantities} details={problems.details} onChange={(lines) => set({ lines })} />
             <Schedule stages={document.stages} currency={document.currency} base={totals.taxable} problems={shown?.stages} onChange={(stages) => set({ stages })} />
             <Sections sections={document.sections} onChange={(sections) => set({ sections })} />
             <BuilderCard

@@ -10,14 +10,18 @@ const storeErrors: Record<string, () => string> = {
   price_changed: m.store_error_price,
   idempotency_mismatch: m.store_error_changed,
   not_paid: m.store_downloads_after_payment,
-  order_closed: m.store_error_closed,
+  order_closed: m.store_order_closed,
   already_paid: m.store_error_paid,
   transfer_pending: m.store_error_transfer,
   download_expired: m.store_error_expired,
   download_limit: m.store_error_limit,
 }
 
-export function storeError(cause: unknown) {
+/** Codes that mean something else than in the cart. */
+export const payErrors = { not_found: m.store_order_closed }
+export const downloadErrors = { not_found: m.store_file_gone, order_closed: m.store_error_closed }
+
+export function storeError(cause: unknown, special: typeof storeErrors = {}) {
   const code = cause instanceof ApiError ? cause.code : undefined
-  return (code && storeErrors[code]?.()) || errorText(cause)
+  return (code && (special[code] ?? storeErrors[code])?.()) || errorText(cause)
 }

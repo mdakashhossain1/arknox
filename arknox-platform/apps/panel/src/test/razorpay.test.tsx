@@ -265,6 +265,42 @@ test('after money is added, bills are read again too, and once more when auto-pa
   expect(wallet).toHaveBeenCalledTimes(before + 2)
 })
 
+test('a balance that cannot be read after the payment leaves the paid message open', async () => {
+  serve('owner', { wallet: offered() })
+  const opened = stubCheckout()
+  vi.spyOn(balanceSource, 'openGatewayOrder').mockResolvedValue(order())
+  vi.spyOn(balanceSource, 'gatewayOrder').mockResolvedValue(order(true))
+  const wallet = vi.spyOn(balanceSource, 'wallet')
+  await payInBalance()
+  await vi.waitFor(() => expect(opened).toHaveLength(1))
+  wallet.mockRejectedValueOnce(new ApiError(503, ''))
+  opened[0].handler()
+  await vi.advanceTimersByTimeAsync(CONFIRM_EVERY_MS)
+  const paid = m.pay_gateway_paid({ amount: formatMoney(500_000, 'INR') })
+  expect(await screen.findByText(paid)).toBeTruthy()
+  const before = wallet.mock.calls.length
+  await vi.advanceTimersByTimeAsync(2_500)
+  await vi.waitFor(() => expect(wallet).toHaveBeenCalledTimes(before + 1))
+  expect(screen.getByText(paid)).toBeTruthy()
+})
+
+test('an amount typed with a decimal comma is paid as typed, and the field is not rewritten', async () => {
+  serve('owner', { wallet: offered() })
+  window.history.pushState(null, '', path)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const amount = dialog.getByLabelText<HTMLInputElement>(m.balance_add_label({ currency: 'INR' }))
+  await user.clear(amount)
+  await user.type(amount, '1,50')
+  expect(amount.value).toBe('1,50')
+  expect(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(150, 'INR'), gateway: 'Razorpay' }) })).toBeTruthy()
+  await user.clear(amount)
+  await user.type(amount, '1.2.3')
+  expect(dialog.getByRole<HTMLButtonElement>('button', { name: m.pay() }).disabled).toBe(true)
+})
+
 test('a dialog closed while the payment is confirmed still updates the page', async () => {
   serve('owner', { wallet: offered() })
   const opened = stubCheckout()

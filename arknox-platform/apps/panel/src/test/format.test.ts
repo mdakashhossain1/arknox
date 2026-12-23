@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { toE164 } from '../account/phone'
-import { amountText, asciiDigits } from '../digits'
+import { amountText, amountValue, asciiDigits } from '../digits'
 import { billTitle, formatMoney, formatRate, isolate } from '../format'
 import { getLocale, overwriteGetLocale } from '../paraglide/runtime'
 
@@ -32,8 +32,22 @@ test('a small exchange rate keeps its digits', () => {
 
 test('digits typed on an Arabic, Persian or Hindi keyboard are read as ASCII', () => {
   expect(asciiDigits('٠١٢٩ ۰۱۲۹ ०१२९ 0129')).toBe('0129 0129 0129 0129')
-  expect(amountText('٥٠٠٫٢٥')).toBe('500.25')
+  expect(amountText('٥٠٠٫٢٥')).toBe('500٫25')
   expect(toE164('AE', '٠٥٠ ١٢٣ ٤٥٦٧')).toBe('+971501234567')
+})
+
+test.each([
+  ['1,50', 1.5],
+  ['1,000', 1000],
+  ['1,00,000', 100_000],
+  ['1,00,000.50', 100_000.5],
+  ['12٫5', 12.5],
+  ['١٢٫٥', 12.5],
+  ['١٬٠٠٠٫٥', 1000.5],
+  ['1.2.3', NaN],
+  ['1.000,50', NaN],
+])('an amount typed as %s is read as %s', (typed, value) => {
+  expect(amountValue(amountText(typed))).toBe(value)
 })
 
 test('a monthly service bill names its month in the reader language', () => {

@@ -57,7 +57,7 @@ export function Details({ project, reload }: { project: Project; reload: () => v
         onSave={async () => {
           const next = { name: draft.name.trim(), description: draft.description.trim() }
           await api.saveProjectDetails(project.pid, next)
-          commit(next)
+          commit(next, draft)
           reload()
         }}
       >

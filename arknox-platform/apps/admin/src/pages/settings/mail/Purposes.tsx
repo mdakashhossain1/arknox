@@ -75,7 +75,7 @@ export function Purposes({ mail, reload, onOpenTab }: MailProps) {
         onSave={() =>
           ask(async (code) => {
             await api.saveMailPurposes(assignments(draft), code)
-            commit(draft)
+            commit(draft, draft)
             reload()
           })
         }

@@ -99,7 +99,7 @@ export function SignatureCard({ signature, reload }: { signature: Signature; rel
         onSave={() =>
           ask(async (code) => {
             await api.saveSignature({ ...draft, upload, remove: remove && !upload }, code)
-            commit(draft)
+            commit(draft, draft)
             setUpload(undefined)
             setRemove(false)
             setRound((value) => value + 1)
@@ -146,7 +146,7 @@ export function DefaultTerms({ terms, reload }: { terms: string; reload: () => v
       dirty={dirty}
       onSave={async () => {
         await api.saveDefaultTerms(draft.terms)
-        commit(draft)
+        commit(draft, draft)
         reload()
       }}
     >

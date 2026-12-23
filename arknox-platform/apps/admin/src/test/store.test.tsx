@@ -20,7 +20,7 @@ const person = (role: StaffRole): Staff => ({
 type Call = { method: string; path: string; search: string; body?: unknown }
 type Reply = { status?: number; body?: unknown }
 
-function serve(role: StaffRole, routes: Record<string, Reply | ((call: Call) => Reply)>) {
+function serve(role: StaffRole, routes: Record<string, Reply | ((call: Call) => Reply | Promise<Reply>)>) {
   const calls: Call[] = []
   const session: Session = { step: 'ready', staff: person(role), expiresAt: Date.now() + 30 * 60_000 }
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -28,7 +28,7 @@ function serve(role: StaffRole, routes: Record<string, Reply | ((call: Call) => 
     const call = { method: init?.method ?? 'GET', path: path!, search, body: init?.body && JSON.parse(init.body as string) }
     calls.push(call)
     const route = routes[`${call.method} ${path}`] ?? (path === '/auth/session' ? { body: session } : { status: 404, body: { error: 'not_found' } })
-    const reply = typeof route === 'function' ? route(call) : route
+    const reply = typeof route === 'function' ? await route(call) : route
     return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status ?? 200 })
   })
   return (method: string, path: string) => calls.filter((call) => call.method === method && call.path === path)
@@ -168,6 +168,58 @@ test('putting a product on sale keeps what is typed, and saving refreshes the he
   await user.click(screen.getByRole('button', { name: m.save() }))
   expect(await screen.findByRole('heading', { name: 'SEO starter kit 2' })).toBeDefined()
   expect(sent('PUT', `/store/products/${product.pid}`)).toHaveLength(1)
+})
+
+test('a reload takes the changes someone else made and keeps the ones typed here', async () => {
+  const hindi = { hi: '<p>पुराना</p>' }
+  const before: Product = { ...product, title: { en: 'SEO starter kit', hi: 'किट' }, description: { en: '<p>Old text</p>', ...hindi } }
+  let current = before
+  const sent = serve('finance', {
+    [`GET /store/products/${product.pid}`]: () => ({ body: current }),
+    'GET /store/categories': { body: [] },
+    [`POST /store/products/${product.pid}/status`]: () => {
+      // Meanwhile someone else changed the price, the Hindi title and the English description.
+      current = { ...before, status: 'active', price: 250_000, title: { en: 'SEO starter kit', hi: 'नई किट' }, description: { en: '<p>New text</p>', ...hindi }, updatedAt: '2026-12-21T10:00:00Z' }
+      return { body: {} }
+    },
+    [`PUT /store/products/${product.pid}`]: { body: {} },
+  })
+  const user = open(`/store/products/${product.pid}`)
+  await user.type((await screen.findAllByLabelText(m.store_title()))[0]!, ' 2')
+  expect(await screen.findByText('Old text')).toBeDefined()
+  await user.click(screen.getByRole('button', { name: m.store_put_on_sale_action() }))
+  expect(await screen.findByText('New text')).toBeDefined()
+  expect(screen.queryByText('Old text')).toBeNull()
+  await user.click(screen.getByRole('button', { name: m.save() }))
+  await waitFor(() => expect(sent('PUT', `/store/products/${product.pid}`)).toHaveLength(1))
+  expect(sent('PUT', `/store/products/${product.pid}`)[0]!.body).toMatchObject({
+    title: { en: 'SEO starter kit 2', hi: 'नई किट' },
+    price: 250_000,
+    description: { en: '<p>New text</p>', ...hindi },
+  })
+})
+
+test('text typed while a save runs stays as a change', async () => {
+  let answer = () => {}
+  let current = product
+  serve('finance', {
+    [`GET /store/products/${product.pid}`]: () => ({ body: current }),
+    'GET /store/categories': { body: [] },
+    [`PUT /store/products/${product.pid}`]: async ({ body }) => {
+      await new Promise<void>((resolve) => (answer = resolve))
+      current = { ...current, ...(body as object), updatedAt: '2026-12-21T11:00:00Z' }
+      return { body: {} }
+    },
+  })
+  const user = open(`/store/products/${product.pid}`)
+  const title = (await screen.findAllByLabelText<HTMLInputElement>(m.store_title()))[0]!
+  await user.type(title, ' 2')
+  await user.click(screen.getByRole('button', { name: m.save() }))
+  await user.type(title, ' and more')
+  answer()
+  expect(await screen.findByRole('heading', { name: 'SEO starter kit 2' })).toBeDefined()
+  expect(title.value).toBe('SEO starter kit 2 and more')
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: m.save() }).disabled).toBe(false)
 })
 
 test("an order shows its tax plainly and each item's own download end", async () => {

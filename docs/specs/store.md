@@ -62,6 +62,8 @@ Staff (Billing permission), Store in the admin app:
   Since 23 Dec 2026 the product page and the category dialog use the content editors' language
   tabs (each language in its own name, a dot on a written translation, the same "not machine
   translated" hint), with one field per language, not separate Hindi and Arabic fields.
+  When the product page is read again, fields nobody touched there take the server's values
+  (per language) and typed ones stay.
 - Orders: list; an order shows client, totals, items with files and download counts,
   receipts' bill, the download log; actions: Open bill (its project), Cancel (unpaid),
   Mark refunded (paid), Reopen (refunded), each with a note.

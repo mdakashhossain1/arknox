@@ -28,7 +28,7 @@ function Google({ settings, reload }: Props) {
   const save = () =>
     ask(async (code) => {
       await api.saveGoogle(draft, code)
-      commit({ ...draft, clientSecret: undefined })
+      commit({ ...draft, clientSecret: undefined }, draft)
       reload()
     })
 
@@ -91,7 +91,7 @@ function BotCheckCard({ settings, reload }: Props) {
   const save = () =>
     ask(async (code) => {
       await api.saveBotCheck(draft, code)
-      commit({ ...draft, secretKey: undefined })
+      commit({ ...draft, secretKey: undefined }, draft)
       reload()
     })
 

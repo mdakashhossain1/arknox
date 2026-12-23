@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 
 type State<T> = { key: string; data?: T; failed?: boolean; cause?: unknown }
 
-/** Reads `load(key)`, again on `reload`. `load` must keep its identity between renders. */
+/**
+ * Reads `load(key)`, again on `reload`; data already read stays until newer data comes, so an
+ * open dialog survives a failed read. `load` must keep its identity between renders.
+ */
 export function useSource<T>(key: string | undefined, load: (key: string) => Promise<T>) {
   const [state, setState] = useState<State<T>>()
   const [attempt, setAttempt] = useState(0)
@@ -21,7 +24,10 @@ export function useSource<T>(key: string | undefined, load: (key: string) => Pro
   }, [key, load, attempt])
 
   const reload = useCallback(() => {
-    setState((last) => (last?.failed ? undefined : last))
+    setState((last) => {
+      if (!last?.failed) return last
+      return last.data === undefined ? undefined : { key: last.key, data: last.data }
+    })
     setAttempt((count) => count + 1)
   }, [])
 

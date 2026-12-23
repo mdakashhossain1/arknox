@@ -10,7 +10,7 @@ import { formatDateTime, formatDay, formatMoney, formatNumber } from '../format'
 import { getLocale } from '../paraglide/runtime'
 import { m } from '../paraglide/messages'
 import { useSource } from '../projects/useSource'
-import { storeError } from '../store/errors'
+import { downloadErrors, payErrors, storeError } from '../store/errors'
 import { storeSource, type OrderState, type StoreOrder } from '../store/source'
 import { LoadFailure, Message, NotFound, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
@@ -126,7 +126,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
       await storeSource.payFromBalance(org, order.pid)
       notify(m.store_paid_now())
     } catch (cause) {
-      setProblem({ at: 'pay', text: storeError(cause) })
+      setProblem({ at: 'pay', text: storeError(cause, payErrors) })
     } finally {
       reload()
       setBusy(undefined)
@@ -141,8 +141,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
       window.location.assign(link.url)
       setTimeout(reload, 1500)
     } catch (cause) {
-      const gone = cause instanceof ApiError && cause.code === 'not_found'
-      setProblem({ at: file, text: gone ? m.store_file_gone() : storeError(cause) })
+      setProblem({ at: file, text: storeError(cause, downloadErrors) })
       reload()
     } finally {
       setBusy(undefined)

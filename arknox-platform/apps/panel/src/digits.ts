@@ -15,5 +15,15 @@ export const codeDigits = {
   normalizeValue: (text: string) => asciiDigits(text).replace(/\D/g, ''),
 } as const
 
-/** What an amount field keeps of the typed text: ASCII digits and a decimal point. */
-export const amountText = (text: string) => asciiDigits(text).replaceAll('\u066b', '.').replace(/[^\d.]/g, '')
+/**
+ * What an amount field keeps of the typed text: ASCII digits and the marks people write in
+ * numbers. The marks stay as typed; `amountValue` reads them.
+ */
+export const amountText = (text: string) => asciiDigits(text).replace(/[^\d.,\u066b\u066c]/g, '')
+
+/**
+ * The number an amount field holds, or NaN. A comma before groups of digits separates
+ * thousands (1,000 or 1,00,000); any other comma is a decimal point (1,50).
+ */
+export const amountValue = (text: string) =>
+  Number(text.replace(/[,\u066c](?=\d{2,3}[,\u066c]|\d{3}(?!\d))/g, '').replace(/[,\u066b]/g, '.'))

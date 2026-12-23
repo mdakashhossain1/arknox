@@ -137,6 +137,24 @@ test('paying an order a transfer waits for says why beside the button', async ()
   expect((await screen.findByRole('alert')).textContent).toBe(m.store_error_transfer())
 })
 
+test.each(['order_closed', 'not_found'])('paying an order that answers %s says it is closed, not that a download failed', async (code) => {
+  const { user } = open(`/o/o1/store/orders/${paid.pid}`, {
+    [orderPath]: { status: 200, body: { ...paid, state: 'awaiting_payment', receipts: [] } },
+    [`POST /organizations/o1/store/orders/${paid.pid}/pay`]: { status: code === 'not_found' ? 404 : 409, body: { error: code } },
+  })
+  await user.click(await screen.findByRole('button', { name: m.store_pay_balance() }))
+  expect((await screen.findByRole('alert')).textContent).toBe(m.store_order_closed())
+})
+
+test('downloading from an order closed meanwhile keeps the download text', async () => {
+  const { user } = open(`/o/o1/store/orders/${paid.pid}`, {
+    [orderPath]: { status: 200, body: paid },
+    [`POST /organizations/o1/store/orders/${paid.pid}/items/${paid.items[0]!.pid}/files/${paid.items[0]!.files[0]!.pid}/link`]: { status: 409, body: { error: 'order_closed' } },
+  })
+  await user.click(await screen.findByRole('button', { name: m.store_download() }))
+  expect((await screen.findByRole('alert')).textContent).toBe(m.store_error_closed())
+})
+
 test('the cart is taxed once on its sum, a changed price is said beside the button, and the key follows the order', async () => {
   const cheap = { ...kit, price: 50, gross: 59 }
   const other = { ...ads, price: 47, gross: 55 }

@@ -49,21 +49,49 @@ export function unscheduled(document: QuoteDocument, taxable: number) {
   return taxable - stageAmounts(document.stages, taxable).reduce((sum, amount) => sum + amount, 0)
 }
 
-export type StageProblem = { date?: true; amount?: 'zero' | 'decimals' }
-export type QuoteProblems = { discount: boolean; over: boolean; quantities: Record<string, 'zero' | 'decimals'>; stages: Record<string, StageProblem> }
+export type NumberProblem = 'zero' | 'decimals' | 'large'
+export type StageProblem = { date?: true; amount?: NumberProblem }
+/** What an item's details have too much of, and how much there is. */
+export type DetailsProblem = { kind: 'text' | 'lines'; count: number }
+export type QuoteProblems = {
+  discount: boolean
+  over: boolean
+  quantities: Record<string, NumberProblem>
+  details: Record<string, DetailsProblem>
+  stages: Record<string, StageProblem>
+}
 
-const numberProblem = (value: number) => (value < 0.01 ? 'zero' : tooPrecise(value) ? 'decimals' : undefined)
+/** The server's limits for one item (docs/specs/sales-backend.md). */
+export const maxQuantity = 1_000_000
+export const maxDetailsText = 2_000
+export const maxDetailsLines = 40
+
+const numberProblem = (value: number, max: number): NumberProblem | undefined =>
+  value < 0.01 ? 'zero' : value > max ? 'large' : tooPrecise(value) ? 'decimals' : undefined
+
+function detailsProblem(html: string): DetailsProblem | undefined {
+  if (!html) return
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  const text = [...(body.textContent ?? '')].length
+  if (text > maxDetailsText) return { kind: 'text', count: text }
+  // The editor puts a paragraph in every list item; the two are one line.
+  const lines = body.querySelectorAll('p, h2, h3, li, br').length - body.querySelectorAll('li > p:first-child').length
+  if (lines > maxDetailsLines) return { kind: 'lines', count: lines }
+}
 
 /** What the server would refuse in a draft, by the row it is in, so the builder can mark the field. */
 export function quoteProblems(document: QuoteDocument, totals: QuoteTotals): QuoteProblems {
   const quantities: QuoteProblems['quantities'] = {}
+  const details: QuoteProblems['details'] = {}
   for (const line of document.lines) {
-    const problem = numberProblem(line.quantity)
+    const problem = numberProblem(line.quantity, maxQuantity)
     if (problem) quantities[line.pid] = problem
+    const long = detailsProblem(line.details)
+    if (long) details[line.pid] = long
   }
   const stages: QuoteProblems['stages'] = {}
   for (const stage of document.stages) {
-    const amount = stage.basis === 'percent' ? numberProblem(stage.percent) : stage.amount > 0 ? undefined : 'zero'
+    const amount = stage.basis === 'percent' ? numberProblem(stage.percent, 100) : stage.amount > 0 ? undefined : 'zero'
     const date = stage.due === 'date' && !stage.date
     if (amount || date) stages[stage.pid] = { ...(amount && { amount }), ...(date && { date: true }) }
   }
@@ -73,12 +101,13 @@ export function quoteProblems(document: QuoteDocument, totals: QuoteTotals): Quo
     discount: document.discount > 0 && document.discount >= totals.subtotal,
     over: amounts.reduce((sum, amount) => sum + amount, 0) > totals.taxable || amounts.some((amount) => amount < 0),
     quantities,
+    details,
     stages,
   }
 }
 
-export const hasProblems = ({ discount, over, quantities, stages }: QuoteProblems) =>
-  discount || over || Object.keys(quantities).length > 0 || Object.keys(stages).length > 0
+export const hasProblems = ({ discount, over, quantities, details, stages }: QuoteProblems) =>
+  discount || over || [quantities, details, stages].some((rows) => Object.keys(rows).length > 0)
 
 export const addDays = (days: number, from = today()) =>
   new Date(new Date(`${from}T00:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10)
