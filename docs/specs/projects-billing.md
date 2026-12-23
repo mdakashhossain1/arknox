@@ -262,7 +262,7 @@ Turning it on or off asks for the authenticator code (Owner only).
 
 | Method and path | Who | Request | Errors |
 | :--- | :--- | :--- | :--- |
-| POST `/api/v1/organizations/{org}/projects/{pid}/transfers` | Owner, Admin | multipart `amount`, `reference`, `instalment?`, `file?`; `Idempotency-Key` | `forbidden`, `not_found`, `transfers_off`, `transfer_pending`, `invalid_amount`, `already_paid`, `reference_required`, `invalid_request`, `file_type`, `file_too_large`, `idempotency_mismatch` |
+| POST `/api/v1/organizations/{org}/projects/{pid}/transfers` | Owner, Admin | multipart `amount`, `reference`, `instalment?`, `file?`; `Idempotency-Key` | `forbidden`, `not_found`, `transfers_off`, `transfer_pending`, `project_closed`, `invalid_amount`, `already_paid`, `reference_required`, `invalid_request`, `file_type`, `file_too_large`, `idempotency_mismatch` |
 | POST `/api/v1/organizations/{org}/balance/transfers` | Owner, Admin | multipart `amount`, `currency`, `reference`, `file?`; `Idempotency-Key` | as above, `invalid_currency` |
 | GET `/api/v1/admin/billing` | Billing | `transfers`: every waiting project transfer, then the 50 newest decided | |
 | GET `/api/v1/admin/bank-transfers/deposits` | Billing | the same for balance transfers | |
@@ -283,7 +283,8 @@ none is deleted.
    without a code (the claim was capped by what was owed when it was reported).
 2. The rejection reason is shown to the client.
 3. One waiting transfer per project and one for the balance at a time.
-4. A transfer may be reported for a completed project (it may still owe money); online payment
+4. A transfer may be reported for a completed project (it may still owe money), but not for the
+   project of a cancelled or refunded store order (`project_closed`, 409); online payment
    stays closed there.
 5. The screenshot is optional.
 6. Rejected balance transfers stay on the balance page for 30 days.

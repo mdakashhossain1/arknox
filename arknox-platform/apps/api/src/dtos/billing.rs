@@ -115,6 +115,7 @@ pub struct ProjectSummaryResponse {
     pub total: i64,
     #[ts(type = "number")]
     pub paid: i64,
+    /// Before tax; nothing for a cancelled or refunded store order.
     #[ts(type = "number")]
     pub pending: i64,
     #[ts(type = "number")]
@@ -263,6 +264,9 @@ pub struct ProjectResponse {
     pub created_by: String,
     #[ts(type = "number")]
     pub agreed_amount: i64,
+    /// What is still to be paid before tax; nothing for a cancelled or refunded store order.
+    #[ts(type = "number")]
+    pub pending: i64,
     pub tax_rate: i32,
     pub changes: Vec<ChangeResponse>,
     pub instalments: Vec<InstalmentResponse>,

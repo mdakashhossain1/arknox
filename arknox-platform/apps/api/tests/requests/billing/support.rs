@@ -243,6 +243,38 @@ pub async fn set_auto_pay(server: &TestServer, client: &mut Browser, pid: &str, 
         .await);
 }
 
+/// Fills in the bank account, shows it to clients and lets them report transfers.
+pub async fn open_transfers(server: &TestServer, ctx: &AppContext, owner: &mut Browser) {
+    let bank = json!({
+        "on": false,
+        "holder": "Arknox Technology",
+        "bankName": "State Bank of India",
+        "accountNumber": "392100004821",
+        "ifsc": "SBIN0001234",
+        "upiId": "",
+        "swift": "",
+        "instructions": "",
+        "code": fresh_code(ctx).await,
+    });
+    ok(owner
+        .put(server, &admin("settings/bank-transfer"), bank)
+        .await);
+    ok(owner
+        .patch(
+            server,
+            &admin("settings/bank-transfer/clients"),
+            json!({ "show": true, "code": fresh_code(ctx).await }),
+        )
+        .await);
+    ok(owner
+        .put(
+            server,
+            &admin("bank-transfers/switch"),
+            json!({ "on": true, "code": fresh_code(ctx).await }),
+        )
+        .await);
+}
+
 pub fn line<'a>(items: &'a Value, key: &str, value: &str) -> &'a Value {
     items
         .as_array()

@@ -9,6 +9,7 @@ use arknox_api::{
 };
 use axum_test::multipart::{MultipartForm, Part};
 use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
+use migration::{Migrator, MigratorTrait};
 use sea_orm::{
     ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Statement, TransactionTrait,
 };
@@ -19,8 +20,8 @@ use uuid::Uuid;
 use crate::requests::{
     admin::support::{environment, Browser},
     billing::support::{
-        admin, audits, balance, cash, change_balance, credit, customer, detail, fresh_code, line,
-        number, ok, org, owner, record, set_auto_pay,
+        admin, audits, balance, cash, change_balance, credit, customer, day, detail, fresh_code,
+        instalment, line, number, ok, open_transfers, org, owner, project, record, set_auto_pay,
     },
     mailbox::{mail_texts, sent},
 };
@@ -949,6 +950,7 @@ async fn a_refunded_order_returned_in_parts_is_never_owed_again() {
         let mut owner = owner(&server, &ctx).await;
         let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
         let (mut client, organization) = customer(&server, CLIENT).await;
+        open_transfers(&server, &ctx, &mut owner).await;
         let order = ordered(
             &server,
             &mut owner,
@@ -960,6 +962,7 @@ async fn a_refunded_order_returned_in_parts_is_never_owed_again() {
         .await;
         let project = order["projectPid"].as_str().unwrap();
         let bill = order["instalmentPid"].as_str().unwrap();
+        assert_eq!(pending(&server, &mut owner, project).await, 100_000);
         for part in [40_000, 60_000] {
             ok(record(&server, &mut owner, project, cash(&ctx, bill, part).await).await);
         }
@@ -974,11 +977,189 @@ async fn a_refunded_order_returned_in_parts_is_never_owed_again() {
         change(&server, &mut owner, &order, "open")
             .await
             .refused(409, "order_closed");
+        // The money returned is owed nowhere, and nobody can pay it again.
+        assert_eq!(pending(&server, &mut owner, project).await, 0);
+        assert_eq!(
+            ok(client.get(&server, &org(&organization, "projects")).await),
+            json!([])
+        );
+        transfer(&server, &mut client, &organization, project)
+            .await
+            .refused(409, "project_closed");
         // Then the other: no bill is left.
         reverse(&server, &ctx, &mut owner, &order).await;
         let books = detail(&server, &mut owner, project).await;
         assert_eq!(books["instalments"], json!([]));
         assert_eq!(books["status"], "completed");
+        assert_eq!(pending(&server, &mut owner, project).await, 0);
+        transfer(&server, &mut client, &organization, project)
+            .await
+            .refused(409, "project_closed");
+    })
+    .await;
+}
+
+/// What staff see as still to be paid on the client's only project: on its own page, in the
+/// list, on the client's page and in the list of clients, which all agree.
+async fn pending(server: &TestServer, staff: &mut Browser, project: &str) -> i64 {
+    let books = detail(server, staff, project).await;
+    let pending = books["pending"].as_i64().unwrap();
+    let status = books["status"].as_str().unwrap();
+    let client = books["client"]["pid"].as_str().unwrap();
+    for path in [
+        format!("projects?status={status}&sort=pending"),
+        format!("clients/{client}/projects"),
+    ] {
+        let listed = ok(staff.get(server, &admin(&path)).await);
+        let rows = listed.get("items").unwrap_or(&listed);
+        assert_eq!(line(rows, "pid", project)["pending"], pending, "{path}");
+    }
+    let clients = ok(staff.get(server, &admin("clients/list")).await);
+    let owed = if pending == 0 {
+        json!([])
+    } else {
+        json!([{ "currency": "INR", "amount": pending }])
+    };
+    assert_eq!(line(&clients["items"], "pid", client)["owed"], owed);
+    pending
+}
+
+/// A client reports a bank transfer for a project.
+async fn transfer(
+    server: &TestServer,
+    client: &mut Browser,
+    organization: &str,
+    project: &str,
+) -> crate::requests::admin::support::Answer {
+    let form = MultipartForm::new()
+        .add_text("amount", "1000")
+        .add_text("reference", "UTR 1");
+    let path = org(organization, &format!("projects/{project}/transfers"));
+    client.form_once(server, &path, Uuid::new_v4(), form).await
+}
+
+#[tokio::test]
+#[serial]
+async fn a_completed_project_that_is_no_store_order_still_takes_a_transfer() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        open_transfers(&server, &ctx, &mut owner).await;
+        let site = project(&server, &mut owner, &organization, "Site", "INR", 5_000).await;
+        ok(owner
+            .post(
+                &server,
+                &admin(&format!("projects/{site}/status")),
+                json!({ "status": "completed" }),
+            )
+            .await);
+        assert_eq!(pending(&server, &mut owner, &site).await, 5_000);
+        ok(transfer(&server, &mut client, &organization, &site).await);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn auto_pay_leaves_the_money_a_reversal_of_a_refunded_order_takes_back() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        set_auto_pay(&server, &mut client, &organization, false).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "later",
+        )
+        .await;
+        let project_pid = order["projectPid"].as_str().unwrap();
+        // Twice the price came in: the other half is in the balance.
+        let bill = order["instalmentPid"].as_str().unwrap();
+        let mut body = cash(&ctx, bill, 200_000).await;
+        body["code"] = json!(fresh_code(&ctx).await);
+        ok(record(&server, &mut owner, project_pid, body).await);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 118_000);
+        ok(change(&server, &mut owner, &order, "refunded").await);
+        ok(owner
+            .post(
+                &server,
+                &admin(&format!("projects/{project_pid}/status")),
+                json!({ "status": "on_hold" }),
+            )
+            .await);
+        // Another bill is due by the time the payment is reversed.
+        let site = project(&server, &mut owner, &organization, "Site", "INR", 50_000).await;
+        let today = day(&ctx, 0).await;
+        instalment(&server, &mut owner, &site, "Design", 50_000, Some(&today)).await;
+        sql(&ctx, "UPDATE billing_profiles SET auto_pay_projects = true").await;
+
+        reverse(&server, &ctx, &mut owner, &order).await;
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        let books = detail(&server, &mut owner, project_pid).await;
+        assert_eq!(books["status"], "completed");
+        assert_eq!(books["instalments"], json!([]));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn orders_closed_before_their_bills_were_are_put_right() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let mut orders = Vec::new();
+        for (slug, paid) in [("none", 0), ("part", 40_000), ("whole", 100_000)] {
+            let (product, _) = on_sale(&server, &mut owner, slug, 100_000).await;
+            let order = ordered(
+                &server,
+                &mut owner,
+                &mut client,
+                &organization,
+                &[&product],
+                "later",
+            )
+            .await;
+            let project = order["projectPid"].as_str().unwrap().to_owned();
+            let bill = order["instalmentPid"].as_str().unwrap();
+            if paid > 0 {
+                let entry = cash(&ctx, bill, paid).await;
+                ok(record(&server, &mut owner, &project, entry).await);
+            }
+            orders.push(project);
+        }
+        sql(&ctx, "UPDATE store_orders SET status = 'refunded'").await;
+        let migrations = Migrator::migrations();
+        let at = migrations
+            .iter()
+            .position(|m| m.name() == "m20261224_000103_closed_order_bills")
+            .unwrap();
+        let steps = u32::try_from(migrations.len() - at).unwrap();
+        Migrator::down(&ctx.db, Some(steps)).await.unwrap();
+        Migrator::up(&ctx.db, None).await.unwrap();
+
+        for (project, status, amounts) in [
+            (&orders[0], "completed", vec![]),
+            (&orders[1], "completed", vec![40_000]),
+            (&orders[2], "ongoing", vec![100_000]),
+        ] {
+            let books = detail(&server, &mut owner, project).await;
+            assert_eq!(books["status"], status);
+            let left: Vec<i64> = books["instalments"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|bill| bill["amount"].as_i64().unwrap())
+                .collect();
+            assert_eq!(left, amounts);
+        }
     })
     .await;
 }

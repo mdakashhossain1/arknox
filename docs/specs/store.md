@@ -36,7 +36,11 @@ order and are logged"; "Only ... active products are in the sitemap"), `controll
 - Money returned by a payment reversal, before or after the order is marked refunded, leaves
   nothing owed on a refunded order: its bill is taken off and its project completed as on
   cancelling (a bill still partly paid is cut to what is paid), so auto-pay, reminders and the
-  panel leave it alone. Such an order cannot be reopened (`order_closed`); the client orders
+  panel leave it alone. A cancelled or refunded order counts as nothing pending wherever staff
+  see what a client owes (the client list, the project lists and the project page, `pending`).
+  The panel shows the project of a refunded order only while it is still paid in full, and a
+  bank transfer reported for a closed order is refused (`project_closed`). Closing a bill never
+  runs auto-pay. Such an order cannot be reopened (`order_closed`); the client orders
   again. An order that was paid and whose payment was reversed can be marked refunded or
   cancelled; one that was never paid only cancelled.
 - The bill of an order is changed only through the order: changing the amount or adding,
@@ -173,7 +177,7 @@ Error codes: `invalid_slug`, `slug_taken`, `invalid_name`, `invalid_summary`,
 `file_type`, `file_too_large`, `mixed_currency`, `already_owned`, `order_open`,
 `insufficient_balance`, `transfer_pending`, `already_paid`, `order_closed`, `not_paid`,
 `download_expired`, `download_limit`, `organization_suspended`, `idempotency_mismatch`,
-`price_changed`, `store_order_bill`, `not_found`.
+`price_changed`, `store_order_bill`, `project_closed`, `not_found`.
 
 Audit: `store_order_placed` (client), `store_catalog_changed`, `store_product_created`,
 `store_product_updated`, `store_product_status_changed`, `store_order_status_changed`,

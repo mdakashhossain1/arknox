@@ -15,7 +15,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::{
-    billing::{invalid, Actor},
+    billing::{invalid, projects::PENDING, Actor},
     controllers::{coded_error, contains_pattern},
     dtos::{
         sales::{ClientResponse, ClientSummaryResponse, ListPage, MatchResponse},
@@ -378,10 +378,10 @@ pub async fn list<C: ConnectionTrait>(
          (SELECT count(*) FROM projects p WHERE p.organization_id = o.id) AS projects, \
          (SELECT coalesce(json_agg(json_build_object('currency', x.currency, 'amount', x.owed) \
                  ORDER BY x.currency), '[]'::json) \
-          FROM (SELECT p.currency, sum(t.total - t.paid)::bigint AS owed \
+          FROM (SELECT p.currency, sum({PENDING})::bigint AS owed \
                 FROM projects p JOIN project_totals t ON t.project_id = p.id \
                 WHERE p.organization_id = o.id GROUP BY p.currency \
-                HAVING sum(t.total - t.paid) > 0) x) AS owed, \
+                HAVING sum({PENDING}) > 0) x) AS owed, \
          {NAME_HIT} AS name_hit, {EMAIL_HIT} AS email_hit, {PREFIX_HIT} AS prefix_hit \
          {filter} ORDER BY {order} {direction}, o.pid LIMIT $4 OFFSET $5"
     );

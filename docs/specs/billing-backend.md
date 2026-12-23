@@ -345,7 +345,9 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
   (has a member). A new client in `NewProjectInput` creates an organization with
   `billing_email` and no member; an email already in use is `client_exists`.
 - `Project`, `ProjectPage`, `ClientBalance`, `BalanceSummary` are the types in `apps/admin`.
-  `agreedAmount` is the first amount. `messages` come from notices (channel `notification`).
+  `agreedAmount` is the first amount. `pending` is what is still to be paid before tax, worked out
+  as in the project lists (0 for a cancelled or refunded store order, `store.md`). `messages`
+  come from notices (channel `notification`).
 - `BillingOverview.transfers` is `[]` and `bankTransfer.on` is false in this slice. `due` lists
   ongoing projects.
 - Ledger lists are returned whole for now; add a cursor before they grow large.

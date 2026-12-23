@@ -6,7 +6,7 @@ use sea_orm::{FromQueryResult, QueryOrder, QuerySelect, Statement, Value};
 use uuid::Uuid;
 
 use crate::{
-    billing::{deposits, services},
+    billing::{deposits, projects::PENDING, services},
     controllers::contains_pattern,
     dtos::{
         billing::{
@@ -28,6 +28,7 @@ use crate::{
         receipts,
     },
     settings::Razorpay,
+    store::orders::Paid,
 };
 
 pub(super) async fn directory<C: ConnectionTrait>(
@@ -625,6 +626,27 @@ pub(crate) async fn store_order_numbers<C: ConnectionTrait>(
         .collect())
 }
 
+#[derive(FromQueryResult)]
+struct PendingRow {
+    pending: i64,
+}
+
+/// What is still to be paid on a project before tax, as the lists show it.
+async fn pending<C: ConnectionTrait>(db: &C, project_id: i64) -> Result<i64> {
+    let row = PendingRow::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        format!(
+            "SELECT {PENDING} AS pending FROM projects p \
+             JOIN project_totals t ON t.project_id = p.id WHERE p.id = $1"
+        ),
+        [project_id.into()],
+    ))
+    .one(db)
+    .await?
+    .ok_or(ModelError::EntityNotFound)?;
+    Ok(row.pending)
+}
+
 async fn notices<C: ConnectionTrait>(
     db: &C,
     project_ids: Vec<i64>,
@@ -647,6 +669,7 @@ pub async fn project<C: ConnectionTrait>(
     let records = Records::load(db, std::slice::from_ref(&project)).await?;
     let client = client_of(db, project.organization_id).await?;
     let today = billing_settings::Model::today(db).await?;
+    let pending = pending(db, project.id).await?;
     let notices = notices(db, vec![project.id]).await?;
     let delivery = Delivery::load(db, &notices).await?;
     let messages = notices
@@ -701,6 +724,7 @@ pub async fn project<C: ConnectionTrait>(
         created_at: timestamp(project.created_at),
         created_by,
         agreed_amount: project.initial_amount,
+        pending,
         tax_rate: project.tax_rate_bp,
         changes: records
             .changes
@@ -849,7 +873,7 @@ impl SortKey {
             Self::Client => "lower(o.name)",
             Self::Total => "t.total",
             Self::Paid => "t.paid",
-            Self::Pending => "t.total - t.paid",
+            Self::Pending => PENDING,
             Self::NextDue => "t.next_due",
         }
     }
@@ -873,6 +897,7 @@ struct SummaryRow {
     client: String,
     total: i64,
     paid: i64,
+    pending: i64,
     overdue: i64,
     next_due: Option<NaiveDate>,
     store_order: Option<String>,
@@ -888,7 +913,7 @@ impl SummaryRow {
             client: self.client,
             total: self.total,
             paid: self.paid,
-            pending: self.total - self.paid,
+            pending: self.pending,
             overdue: self.overdue,
             next_due: self.next_due.map(|day| day.to_string()),
             store_order: self.store_order,
@@ -930,7 +955,7 @@ pub async fn project_page<C: ConnectionTrait>(
     let direction = if query.descending { "DESC" } else { "ASC" };
     let sql = format!(
         "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
-         t.overdue, t.next_due, {STORE_ORDER} {LISTED} \
+         {PENDING} AS pending, t.overdue, t.next_due, {STORE_ORDER} {LISTED} \
          ORDER BY {} {direction} NULLS LAST, p.id LIMIT $3 OFFSET $4",
         query.sort.column()
     );
@@ -981,7 +1006,7 @@ pub async fn client_projects<C: ConnectionTrait>(
 ) -> Result<Vec<ProjectSummaryResponse>> {
     let sql = format!(
         "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
-         t.overdue, t.next_due, {STORE_ORDER} \
+         {PENDING} AS pending, t.overdue, t.next_due, {STORE_ORDER} \
          FROM projects p JOIN organizations o ON o.id = p.organization_id \
          JOIN project_totals t ON t.project_id = p.id WHERE p.organization_id = $1 \
          ORDER BY CASE p.status WHEN 'ongoing' THEN 0 WHEN 'on_hold' THEN 1 ELSE 2 END, p.id DESC"
@@ -1196,24 +1221,24 @@ pub async fn panel_projects<C: ConnectionTrait>(
 ) -> Result<Vec<PanelProjectResponse>> {
     let projects = projects::Model::of_organization(db, organization_id).await?;
     let records = Records::load(db, &projects).await?;
-    // A store order that was cancelled, or refunded with its money returned, has no bill any
-    // more; its project is left out (`store.md`).
+    // Nothing is owed on a store order that was cancelled or refunded; unless it is still paid
+    // in full, its project would show the money returned as owed and is left out (`store.md`).
     let closed: HashSet<i64> = store_orders::Entity::find()
         .filter(store_orders::Column::OrganizationId.eq(organization_id))
         .filter(store_orders::Column::Status.ne("open"))
         .all(db)
         .await?
         .into_iter()
+        .filter(|order| {
+            let rows = records.allocations.iter();
+            let rows = rows.filter(|row| row.project_id == order.project_id);
+            Paid::of(order, rows).at.is_none()
+        })
         .map(|order| order.project_id)
-        .collect();
-    let billed: HashSet<i64> = records
-        .instalments
-        .iter()
-        .map(|row| row.project_id)
         .collect();
     let projects: Vec<projects::Model> = projects
         .into_iter()
-        .filter(|project| !closed.contains(&project.id) || billed.contains(&project.id))
+        .filter(|project| !closed.contains(&project.id))
         .collect();
     let today = billing_settings::Model::today(db).await?;
     let mut transfers = super::transfers::panel_transfers(db, &projects).await?;

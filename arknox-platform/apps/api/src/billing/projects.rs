@@ -28,6 +28,10 @@ use crate::{
 
 pub const STATUSES: [&str; 3] = ["ongoing", "on_hold", "completed"];
 const DESCRIPTION_LIMIT: usize = 10_000;
+/// What is still to be paid on project `p` with totals `t`, before tax. A store order that was
+/// cancelled or refunded owes nothing, whatever its project's total says (`store.md`).
+pub const PENDING: &str = "(CASE WHEN EXISTS (SELECT 1 FROM store_orders closed \
+    WHERE closed.project_id = p.id AND closed.status <> 'open') THEN 0 ELSE t.total - t.paid END)";
 
 #[derive(Clone, Copy)]
 pub enum ClientRef<'a> {
@@ -413,9 +417,13 @@ pub async fn close_store_bill(
             instalments_changed(txn, actor, &project, &change, covered).await?;
         }
     }
-    // The project total cannot drop to zero; the client's panel leaves out the project of an
-    // order that owes nothing instead (`views::billing::panel_projects`).
-    set_status(txn, actor, project, "completed").await
+    // The project total cannot drop to zero; what is pending counts as nothing instead (see
+    // [`PENDING`]). Auto-pay is not run: this may be the middle of a reversal, whose money is
+    // not back out of the balance yet.
+    if project.status == "completed" {
+        return Ok(());
+    }
+    write_status(txn, actor, project, "completed").await
 }
 
 /// Refuses to complete the project of a monthly service that still bills: the next bill
@@ -451,12 +459,26 @@ pub async fn set_status(
     if status == "completed" {
         refuse_running_service(txn, &project).await?;
     }
-    let was = project.status.clone();
+    let (held, organization_id) = (project.status == "on_hold", project.organization_id);
+    write_status(txn, actor, project, status).await?;
+    if held {
+        settle(txn, organization_id).await?;
+    }
+    Ok(())
+}
+
+/// Writes a project's new status with its audit row, and nothing else.
+async fn write_status(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: Model,
+    status: &str,
+) -> Result<()> {
+    let change = format!("{}>{status}", project.status);
     let mut row = project.into_active_model();
     row.status = Set(status.to_owned());
     row.updated_at = Set(Utc::now().into());
     let project = row.update(txn).await?;
-    let change = format!("{was}>{status}");
     record_event(
         txn,
         actor,
@@ -466,11 +488,7 @@ pub async fn set_status(
         None,
         None,
     )
-    .await?;
-    if was == "on_hold" {
-        settle(txn, project.organization_id).await?;
-    }
-    Ok(())
+    .await
 }
 
 /// Adds to or takes from the agreed amount; the first amount stays as it was.

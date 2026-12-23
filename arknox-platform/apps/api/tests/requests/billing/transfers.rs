@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::support::{
     admin, audits, balance, cash, count, covered, credit, customer, day, detail, fresh_code,
-    instalment, line, number, ok, org, owner, project, record, staff,
+    instalment, line, number, ok, open_transfers, org, owner, project, record, staff,
 };
 use crate::requests::{
     admin::support::{environment, Answer, Browser},
@@ -26,38 +26,6 @@ async fn sql(ctx: &AppContext, statement: &str) {
         .execute_unprepared(statement)
         .await
         .unwrap_or_else(|error| panic!("{statement}: {error}"));
-}
-
-/// Fills in the bank account, shows it to clients and lets them report transfers.
-async fn open_transfers(server: &TestServer, ctx: &AppContext, owner: &mut Browser) {
-    let bank = json!({
-        "on": false,
-        "holder": "Arknox Technology",
-        "bankName": "State Bank of India",
-        "accountNumber": "392100004821",
-        "ifsc": "SBIN0001234",
-        "upiId": "",
-        "swift": "",
-        "instructions": "",
-        "code": fresh_code(ctx).await,
-    });
-    ok(owner
-        .put(server, &admin("settings/bank-transfer"), bank)
-        .await);
-    ok(owner
-        .patch(
-            server,
-            &admin("settings/bank-transfer/clients"),
-            json!({ "show": true, "code": fresh_code(ctx).await }),
-        )
-        .await);
-    ok(owner
-        .put(
-            server,
-            &admin("bank-transfers/switch"),
-            json!({ "on": true, "code": fresh_code(ctx).await }),
-        )
-        .await);
 }
 
 fn form(amount: i64, reference: &str) -> MultipartForm {

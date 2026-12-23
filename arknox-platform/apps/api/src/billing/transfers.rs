@@ -208,8 +208,9 @@ pub async fn parts<C: ConnectionTrait>(
 ///
 /// # Errors
 ///
-/// What [`Report::check`] answers, `transfer_pending`, `already_paid`,
-/// `invalid_amount` (more than is open), `not_found` or `idempotency_mismatch`.
+/// What [`Report::check`] answers, `transfer_pending`, `already_paid`, `project_closed` (the
+/// project of a cancelled or refunded store order), `invalid_amount` (more than is open),
+/// `not_found` or `idempotency_mismatch`.
 pub async fn report(
     txn: &DatabaseTransaction,
     report: &Report<'_>,
@@ -237,6 +238,13 @@ pub async fn report(
             .one(txn)
             .await?
             .ok_or_else(not_found)?;
+        // Any other completed project may still owe money, and takes a transfer.
+        if super::projects::store_order(txn, project.id)
+            .await?
+            .is_some_and(|order| order.status != "open")
+        {
+            return Err(conflict("project_closed"));
+        }
         if let Some(instalment) = instalment {
             let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
             if covered.amount >= instalment.amount {
