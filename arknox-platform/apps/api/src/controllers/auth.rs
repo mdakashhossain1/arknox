@@ -198,7 +198,9 @@ async fn send_account_mail(ctx: &AppContext, user_id: i64, mail: AccountMail) ->
         AccountMail::Verification => NewJob::account_verify(user.pid),
         AccountMail::Reset => NewJob::account_reset(user.pid),
     };
-    if !jobs::may_mail(&txn, &job).await? {
+    // An email check link works for days, so the last one of this hour always does.
+    let link_works = mail == AccountMail::Verification || user.reset_link_works();
+    if !jobs::may_mail(&txn, &job, link_works).await? {
         return Ok(());
     }
     let user = user.into_active_model();

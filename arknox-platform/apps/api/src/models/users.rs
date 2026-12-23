@@ -11,7 +11,10 @@ use uuid::Uuid;
 
 pub use super::_entities::users::{self, ActiveModel, Entity, Model};
 use super::{api_keys, audit_logs, organizations};
-use crate::identity::{check_password, hash_new_password, new_token, token_hash};
+use crate::{
+    identity::{check_password, hash_new_password, new_token, token_hash},
+    initializers::rate_limit::bucket,
+};
 
 pub const RESET_TOKEN_EXPIRATION_MIN: i64 = 30;
 pub const PASSWORD_FAILURE_LIMIT: u64 = 5;
@@ -19,9 +22,13 @@ pub const PASSWORD_FAILURE_WINDOW_MIN: i64 = 15;
 /// How long the link of the email check mail works.
 pub const VERIFICATION_TOKEN_HOURS: i64 = 48;
 /// Wrong sign-in passwords in [`PASSWORD_FAILURE_WINDOW_MIN`] before even the right one is
-/// refused.
+/// refused. Counted for the account, or for the address alone where the person is known to
+/// sign in from it.
 pub const SIGN_IN_FAILURE_LIMIT: u64 = 10;
+/// How long an address someone signed in from is known as theirs.
+const KNOWN_ADDRESS_DAYS: i64 = 90;
 const PASSWORD_CHANGE_FAILED: &str = "auth.password_change_failed";
+const SIGNED_IN: &str = "auth.login";
 const SIGN_IN_FAILED: &str = "auth.login_failed";
 /// Wrong passwords before one of these do not count any more.
 const NEW_PASSWORD: [&str; 2] = ["auth.password_reset", "auth.password_changed"];
@@ -218,6 +225,13 @@ impl Model {
         Ok((issued.rows_affected == 1).then_some(token))
     }
 
+    /// Whether the reset mail asked for last is recent enough for its link to work.
+    #[must_use]
+    pub fn reset_link_works(&self) -> bool {
+        let live = Utc::now() - Duration::minutes(RESET_TOKEN_EXPIRATION_MIN);
+        self.reset_sent_at.is_some_and(|at| at > live)
+    }
+
     /// The person a reset link was mailed to, while it works, locking the row when `db` is a
     /// transaction.
     ///
@@ -352,7 +366,8 @@ impl Model {
 
     /// Checks the password of someone signing in and records a wrong one. After
     /// [`SIGN_IN_FAILURE_LIMIT`] wrong ones the right password is refused too, with the same
-    /// answer; a new password starts the count again.
+    /// answer; a new password starts the count again. An address the person signed in from
+    /// lately has a count of its own, so wrong passwords from elsewhere do not keep them out.
     ///
     /// The count is read under a short row lock after the password is checked, so of any
     /// number of parallel guesses only those within the limit get a true answer.
@@ -374,7 +389,7 @@ impl Model {
         let since = audit_logs::Model::last_at(&txn, self.id, &NEW_PASSWORD)
             .await?
             .map_or_else(Self::failure_window, |at| at.max(Self::failure_window()));
-        let failures = audit_logs::Model::count_since(&txn, self.id, SIGN_IN_FAILED, since).await?;
+        let failures = self.sign_in_failures(&txn, ip, since).await?;
         let open = failures < SIGN_IN_FAILURE_LIMIT;
         if open && !correct {
             audit_logs::Model::record(&txn, None, Some(self.id), SIGN_IN_FAILED, ip).await?;
@@ -382,6 +397,31 @@ impl Model {
         txn.commit().await?;
         // The password may have been changed while the old one was being checked.
         Ok(open && correct && now.password == self.password)
+    }
+
+    /// The wrong sign-in passwords that count for a request from `ip`: those from there when
+    /// the person signed in from there lately, else all of them.
+    async fn sign_in_failures<C: ConnectionTrait>(
+        &self,
+        db: &C,
+        ip: Option<&str>,
+        since: DateTime<Utc>,
+    ) -> ModelResult<u64> {
+        // As the rate limit counts: an IPv6 subscriber holds a whole /64.
+        let network = |ip: &str| ip.parse().ok().map(bucket);
+        if let Some(here) = ip.and_then(network) {
+            let lately = Utc::now() - Duration::days(KNOWN_ADDRESS_DAYS);
+            let from_here = |addresses: Vec<String>| {
+                let same = addresses.iter().filter(|ip| network(ip) == Some(here));
+                same.count() as u64
+            };
+            let addresses =
+                |action, since| audit_logs::Model::addresses_since(db, self.id, action, since);
+            if from_here(addresses(SIGNED_IN, lately).await?) > 0 {
+                return Ok(from_here(addresses(SIGN_IN_FAILED, since).await?));
+            }
+        }
+        audit_logs::Model::count_since(db, self.id, SIGN_IN_FAILED, since).await
     }
 
     /// Asynchronously creates a user with a password and saves it to the

@@ -124,7 +124,8 @@ fn short(error: &str) -> String {
 }
 
 impl Model {
-    /// How many jobs of this kind and arguments were written in the last `seconds`.
+    /// How many jobs of this kind and arguments were written in the last `seconds`. With
+    /// `useful`, those that failed or were replaced before they ran are left out.
     ///
     /// # Errors
     ///
@@ -134,13 +135,23 @@ impl Model {
         kind: &str,
         args: &Json,
         seconds: i64,
+        useful: bool,
     ) -> Result<u64, DbErr> {
-        Entity::find()
+        let written = Entity::find()
             .filter(Column::Kind.eq(kind))
             .filter(Column::Args.eq(args.clone()))
-            .filter(Column::CreatedAt.gt(Utc::now() - Duration::seconds(seconds)))
-            .count(db)
-            .await
+            .filter(Column::CreatedAt.gt(Utc::now() - Duration::seconds(seconds)));
+        let written = if useful {
+            // A failed job that a newer one replaced is `done` with this note.
+            written.filter(Column::Status.ne("failed")).filter(
+                sea_orm::Condition::any()
+                    .add(Column::LastError.is_null())
+                    .add(Column::LastError.ne("superseded")),
+            )
+        } else {
+            written
+        };
+        written.count(db).await
     }
 
     /// Writes a job row, normally inside the caller's transaction. With a `unique_key`

@@ -843,6 +843,47 @@ async fn account_mails_have_a_pause_and_an_hourly_limit_per_person() {
 
 #[tokio::test]
 #[serial]
+async fn a_person_whose_reset_link_ended_can_ask_for_another_in_the_same_hour() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let run = |sql: &'static str| async { ctx.db.execute_unprepared(sql).await.unwrap() };
+        run("DELETE FROM jobs").await;
+        let start = mails(&ctx).len();
+        for attempt in 0..7 {
+            ask(&request, "forgot", attempt).await;
+            forget_last_mail(&ctx).await;
+        }
+        assert_eq!(mails(&ctx).len(), start + 5);
+
+        // Mails that failed, also ones a newer one replaced, went to nobody.
+        run(
+            "UPDATE jobs SET status = 'failed', last_error = 'mail_send_failed' \
+             WHERE id = (SELECT max(id) FROM jobs)",
+        )
+        .await;
+        for attempt in 10..12 {
+            ask(&request, "forgot", attempt).await;
+            forget_last_mail(&ctx).await;
+        }
+        assert_eq!(mails(&ctx).len(), start + 6);
+
+        // Once the last link has ended there is a new one, up to ten an hour; the pause stays.
+        for attempt in 20..28 {
+            run("UPDATE users SET reset_sent_at = now() - interval '31 minutes'").await;
+            ask(&request, "forgot", attempt).await;
+            let sent = mails(&ctx).len();
+            run("UPDATE users SET reset_sent_at = now() - interval '31 minutes'").await;
+            ask(&request, "forgot", attempt).await;
+            assert_eq!(mails(&ctx).len(), sent);
+            forget_last_mail(&ctx).await;
+        }
+        assert_eq!(mails(&ctx).len(), start + 11);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn ten_wrong_passwords_close_sign_in_until_a_reset() {
     request::<App, _, _>(|request, ctx| async move {
         register(&request, EMAIL).await;
@@ -882,6 +923,67 @@ async fn ten_wrong_passwords_close_sign_in_until_a_reset() {
 
 #[tokio::test]
 #[serial]
+async fn wrong_passwords_from_elsewhere_do_not_keep_a_person_out_where_they_sign_in() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let user = user_by_email(&ctx).await;
+        let sign_in = |password: &'static str, ip: &'static str| {
+            user.check_sign_in(&ctx.db, password, Some(ip))
+        };
+        let home = "2001:db8:1:2::10";
+        request
+            .post("/api/v1/auth/login")
+            .add_header("x-test-client-ip", home)
+            .json(&json!({ "email": EMAIL, "password": PASSWORD }))
+            .await
+            .assert_status_ok();
+        for _ in 0..10 {
+            assert!(!sign_in("wrong-password-here", "203.0.113.9").await.unwrap());
+        }
+        for new in ["203.0.113.9", "198.51.100.7", "2001:db8:1:3::10"] {
+            assert!(!sign_in(PASSWORD, new).await.unwrap(), "{new}");
+        }
+        // The same IPv6 network under another address is the same place.
+        for known in [home, "2001:db8:1:2::77"] {
+            assert!(sign_in(PASSWORD, known).await.unwrap(), "{known}");
+        }
+
+        // There the count is of its own, and closes too, also for guesses at once.
+        for _ in 0..8 {
+            assert!(!sign_in("wrong-password-here", home).await.unwrap());
+        }
+        let guess = || sign_in("wrong-password-here", home);
+        let _ = Box::pin(async { tokio::join!(guess(), guess(), guess(), guess(), guess()) }).await;
+        assert_eq!(failed_sign_ins(&ctx).await, 20);
+        assert!(!sign_in(PASSWORD, home).await.unwrap());
+
+        // Only an address signed in from in the last 90 days is known.
+        for (ip, days) in [("198.51.100.8", 89), ("198.51.100.9", 91)] {
+            ctx.db
+                .execute_unprepared(&format!(
+                    "INSERT INTO audit_logs (pid, user_id, action, ip, created_at) \
+                     VALUES (gen_random_uuid(), {}, 'auth.login', '{ip}', \
+                     now() - interval '{days} days')",
+                    user.id
+                ))
+                .await
+                .unwrap();
+            assert_eq!(sign_in(PASSWORD, ip).await.unwrap(), days < 90, "{ip}");
+        }
+    })
+    .await;
+}
+
+async fn failed_sign_ins(ctx: &AppContext) -> usize {
+    audit_actions(&ctx.db)
+        .await
+        .into_iter()
+        .filter(|action| action == "auth.login_failed")
+        .count()
+}
+
+#[tokio::test]
+#[serial]
 async fn parallel_sign_in_guesses_cannot_pass_the_limit() {
     request::<App, _, _>(|request, ctx| async move {
         register(&request, EMAIL).await;
@@ -894,12 +996,7 @@ async fn parallel_sign_in_guesses_cannot_pass_the_limit() {
         }
         let guess = || user.check_sign_in(&ctx.db, "wrong-password-here", None);
         let _ = Box::pin(async { tokio::join!(guess(), guess(), guess(), guess(), guess()) }).await;
-        let failed = audit_actions(&ctx.db)
-            .await
-            .into_iter()
-            .filter(|action| action == "auth.login_failed")
-            .count();
-        assert_eq!(failed, 10);
+        assert_eq!(failed_sign_ins(&ctx).await, 10);
         assert!(!user.check_sign_in(&ctx.db, PASSWORD, None).await.unwrap());
     })
     .await;

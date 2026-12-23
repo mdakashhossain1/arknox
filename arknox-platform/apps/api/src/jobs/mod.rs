@@ -29,9 +29,11 @@ use crate::{
 pub const MAX_ATTEMPTS: i32 = 5;
 /// A queued job not sent for this long is sent again by the sweep.
 const SWEEP_QUIET_MINUTES: i32 = 60;
-/// How soon the same account mail may be asked for again, and how often in an hour.
+/// How soon the same account mail may be asked for again.
 pub const MAIL_QUIET_SECONDS: i64 = 60;
+/// How many account mails may go out in an hour while the last one's link works, and at all.
 pub const MAILS_PER_HOUR: u64 = 5;
+pub const MOST_MAILS_PER_HOUR: u64 = 10;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
 /// Days a `done` job is kept before the daily clean-up deletes it.
@@ -245,14 +247,23 @@ pub async fn enqueue_replacing<C: ConnectionTrait>(db: &C, job: NewJob) -> Resul
 /// Whether another copy of a mail that anybody may ask for can go out now.
 ///
 /// Not within [`MAIL_QUIET_SECONDS`] of the last one to the person `job` names, and at most
-/// [`MAILS_PER_HOUR`] an hour. Lock the person's row first, so two requests at once cannot both pass.
+/// [`MAILS_PER_HOUR`] an hour while the last link still works (`link_works`), so nobody is left
+/// without a link; never more than [`MOST_MAILS_PER_HOUR`]. Mails that failed do not count for
+/// the hour. Lock the person's row first, so two requests at once cannot both pass.
 ///
 /// # Errors
 ///
 /// On a database error.
-pub async fn may_mail<C: ConnectionTrait>(db: &C, job: &NewJob) -> Result<bool> {
-    let written = |seconds| jobs::Model::written_within(db, job.kind.name(), &job.args, seconds);
-    Ok(written(MAIL_QUIET_SECONDS).await? == 0 && written(60 * 60).await? < MAILS_PER_HOUR)
+pub async fn may_mail<C: ConnectionTrait>(db: &C, job: &NewJob, link_works: bool) -> Result<bool> {
+    let written = |seconds, useful| {
+        jobs::Model::written_within(db, job.kind.name(), &job.args, seconds, useful)
+    };
+    let most = if link_works {
+        MAILS_PER_HOUR
+    } else {
+        MOST_MAILS_PER_HOUR
+    };
+    Ok(written(MAIL_QUIET_SECONDS, false).await? == 0 && written(60 * 60, true).await? < most)
 }
 
 /// Hands a committed job to the configured delivery. A lost hand-over is sent again by

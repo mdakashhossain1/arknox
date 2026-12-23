@@ -267,6 +267,29 @@ impl Model {
             .await?)
     }
 
+    /// The address of each time the person did `action` since then, where one was recorded.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn addresses_since<C: ConnectionTrait>(
+        db: &C,
+        user_id: i64,
+        action: &str,
+        since: DateTime<Utc>,
+    ) -> ModelResult<Vec<String>> {
+        Ok(Entity::find()
+            .select_only()
+            .column(Column::Ip)
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::Action.eq(action))
+            .filter(Column::CreatedAt.gte(since))
+            .filter(Column::Ip.is_not_null())
+            .into_tuple()
+            .all(db)
+            .await?)
+    }
+
     /// When the person last did one of `actions`.
     ///
     /// # Errors

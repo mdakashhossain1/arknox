@@ -29,9 +29,13 @@ the panel at `/verify-email#<token>`.
 
 - Sign-in: after 10 wrong passwords in 15 minutes even the right one gets the usual "invalid
   credentials" answer. A password reset or change starts the count again, so a person who is
-  shut out gets in with "Forgot password".
+  shut out gets in with "Forgot password". An address (for IPv6 its /64 network) the person
+  signed in from in the last 90 days has a count of its own: only the wrong passwords from there
+  count there, also 10 in 15 minutes. Anywhere else all of the account's count together.
 - Reset and email check mails (`forgot`, `resend-verification-mail` and the signed-in
-  `verification`): at most one a minute and five an hour of each. The answer is always the same
+  `verification`): at most one a minute and five an hour of each. Once the last reset link has
+  ended (30 minutes) another can be asked for in the same hour, up to ten. Mails that failed do
+  not count for the hour. The answer is always the same
   `200`; when nothing is sent, the last link keeps working. `resend-verification-mail` takes the
   bot check like `forgot`.
 - Changes to organizations and API keys are rate limited per address. A person owns at most 20
