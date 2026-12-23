@@ -56,7 +56,7 @@ A draft grouping of what exists today. The user decides what is kept, merged or 
 
 ## Open
 
-- Emails and API error responses are English only; the API should return error codes.
+- Mails to staff are English only; mails to clients go out in English, Hindi or Arabic.
 - Tax: GST and tax outside India, pending the user's CA.
 - International payment gateway (India first; see Decisions).
 - The panel screens need an approved text wireframe before the rebuild. New screens' text

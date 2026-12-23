@@ -83,7 +83,7 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   (`billing.reminders:<date>`), which mails reminders while they are on, and each reminder mail
   is a `mail.payment_reminder` job naming the reminder and the person. Bank transfer decisions
   are mailed by `mail.bank_transfer` jobs. See `projects-billing.md`.
-- Development: `cargo loco task jobs schedule:daily`, `schedule:sweep` or
+- Development: `cargo run -- task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 
 Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`,
@@ -93,7 +93,7 @@ Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS
 ## Not built yet
 
 - Retrying a failed job from the staff screen (the Operations screen shows them, read only).
-  Until then: `cargo loco task jobs retry:<job pid>`.
+  Until then: `cargo run -- task jobs retry:<job pid>`.
 - The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
   service account, audience ending in `/schedules`) are created at deploy time.
 - Failed rows are kept until staff retry them; there is no clean-up for them yet.
@@ -154,5 +154,5 @@ last error (cut to 300 characters), and "Retrying from this screen comes later".
 - Index `jobs_status_newest_idx (status, created_at DESC, id DESC)` serves the list
   (migration `m20261221_000007_jobs_list_index`).
 - Counts in these screens use each language's plural forms (Paraglide variants; Arabic has six).
-- No Retry button yet (a later decision); until then `cargo loco task jobs retry:<job pid>`, with
+- No Retry button yet (a later decision); until then `cargo run -- task jobs retry:<job pid>`, with
   the reference from the sheet.
