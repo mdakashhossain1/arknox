@@ -6,7 +6,7 @@ use arknox_api::{
     staff_access::Role,
 };
 use loco_rs::{app::AppContext, config, mailer::Args, testing::prelude::*, TestServer};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde_json::{json, Value};
 use serial_test::serial;
 use tokio::{
@@ -910,6 +910,23 @@ async fn a_local_test_server_gets_the_mail_without_the_password() {
         assert!(!seen.contains(PASSWORD), "{seen}");
         let state = settings(&mut browser, &server).await;
         assert_eq!(state["connections"][0]["lastSend"]["ok"], true);
+
+        // The server took the mail but the note of it fails: it counts as sent, so a job does
+        // not send it again.
+        ctx.db
+            .execute_unprepared(
+                "ALTER TABLE mail_connections RENAME COLUMN last_send_ok TO last_send_was_ok",
+            )
+            .await
+            .unwrap();
+        let args = Args {
+            to: OWNER.to_owned(),
+            locals: json!({ "fromAddress": row.from_address, "connection": connection.name }),
+            ..Default::default()
+        };
+        email::send_through(&ctx, &row, &connection, test_template(), args)
+            .await
+            .unwrap();
     })
     .await;
 }
