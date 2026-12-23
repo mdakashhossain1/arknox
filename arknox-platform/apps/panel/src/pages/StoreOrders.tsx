@@ -23,8 +23,12 @@ const stateLabel = {
 }
 const stateVariant = { awaiting_payment: 'warning', paid: 'success', cancelled: 'secondary', refunded: 'info' } as const
 
-function StateBadge({ state }: { state: OrderState }) {
-  return <Badge variant={stateVariant[state]}>{stateLabel[state]()}</Badge>
+function StateBadge({ state, className }: { state: OrderState; className?: string }) {
+  return (
+    <Badge variant={stateVariant[state]} className={className}>
+      {stateLabel[state]()}
+    </Badge>
+  )
 }
 
 export function StoreOrders() {
@@ -49,10 +53,11 @@ export function StoreOrders() {
                 to={`/o/${org}/store/orders/${order.pid}`}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 -outline-offset-2! hover:bg-stage/60 sm:grid-cols-[1fr_1.5fr_auto_auto_1.25rem] sm:px-6"
               >
-                <bdi dir="ltr" className="font-bold">{order.number}</bdi>
+                <bdi dir="ltr" className="justify-self-start font-bold">{order.number}</bdi>
                 <span className="truncate text-muted-foreground max-sm:hidden">{order.items.map((item) => item.title).join(', ')}</span>
                 <bdi className="tabular-nums">{formatMoney(order.total, order.currency)}</bdi>
-                <StateBadge state={order.state} />
+                {/* On a phone it wraps under the number; it keeps its own width there. */}
+                <StateBadge state={order.state} className="justify-self-start" />
                 <HugeiconsIcon icon={ArrowRight01Icon} className="hidden size-5 text-muted-foreground sm:block rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </li>
