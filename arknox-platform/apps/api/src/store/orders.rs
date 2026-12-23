@@ -1,0 +1,456 @@
+//! Orders.
+//!
+//! An order owns one billing project with one instalment due the day it is placed,
+//! so it is paid like any bill: from the balance, online through Razorpay or by a reported
+//! bank transfer on that project, or by a payment staff record. Whether an order is paid is
+//! read from that instalment; nothing here moves money except [`pay_from_balance`].
+
+use std::collections::BTreeSet;
+
+use chrono::{DateTime, Duration, FixedOffset, Utc};
+use loco_rs::prelude::*;
+use sea_orm::{
+    ActiveValue::Set, DatabaseTransaction, FromQueryResult, QueryOrder, QuerySelect, Statement,
+};
+
+use super::{mail, pick};
+use crate::{
+    billing::{self, conflict, invalid, notices, Actor},
+    models::{
+        _entities::{store_order_items, store_orders, store_products},
+        audit_logs, billing_profiles, billing_settings, instalments, organizations,
+        payment_allocations, projects, users,
+    },
+    staff_access::not_found,
+};
+
+pub use store_orders::Model as Order;
+
+/// Most products in one order.
+pub const MOST_ITEMS: usize = 20;
+pub const PAY_NOW: &str = "balance";
+pub const PAY_LATER: &str = "later";
+
+/// How an order stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    AwaitingPayment,
+    Paid,
+    Cancelled,
+    Refunded,
+}
+
+impl State {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::AwaitingPayment => "awaiting_payment",
+            Self::Paid => "paid",
+            Self::Cancelled => "cancelled",
+            Self::Refunded => "refunded",
+        }
+    }
+}
+
+/// What the order's bill has received.
+#[derive(Debug, Clone, Copy)]
+pub struct Paid {
+    /// Before tax.
+    pub amount: i64,
+    /// With tax.
+    pub cost: i64,
+    /// When the last money came in, once all of it is paid.
+    pub at: Option<DateTime<FixedOffset>>,
+}
+
+/// What the order's bill has received, and when it was paid in full.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn paid<C: ConnectionTrait>(db: &C, order: &Order) -> Result<Paid> {
+    let instalment = instalments::Entity::find_by_id(order.instalment_id)
+        .one(db)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let rows = payment_allocations::Entity::find()
+        .filter(payment_allocations::Column::InstalmentId.eq(instalment.id))
+        .all(db)
+        .await?;
+    let covered = payment_allocations::Model::sum(&rows);
+    let at = (covered.amount >= instalment.amount)
+        .then(|| {
+            rows.iter()
+                .filter(|row| row.amount > 0)
+                .map(|row| row.created_at)
+                .max()
+        })
+        .flatten();
+    Ok(Paid {
+        amount: covered.amount,
+        cost: covered.cost(),
+        at,
+    })
+}
+
+/// How the order stands, from its status and its bill.
+#[must_use]
+pub fn state(order: &Order, paid: &Paid) -> State {
+    match order.status.as_str() {
+        "cancelled" => State::Cancelled,
+        "refunded" => State::Refunded,
+        _ if paid.at.is_some() => State::Paid,
+        _ => State::AwaitingPayment,
+    }
+}
+
+/// Until when an item's files can be downloaded: its days counted from payment.
+#[must_use]
+pub fn downloads_until(
+    paid_at: DateTime<FixedOffset>,
+    item: &store_order_items::Model,
+) -> DateTime<FixedOffset> {
+    paid_at + Duration::days(i64::from(item.download_days))
+}
+
+/// An order of an organization by its public id.
+///
+/// # Errors
+///
+/// `not_found`, also for another organization's order.
+pub async fn of_organization<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+    pid: Uuid,
+) -> Result<Order> {
+    store_orders::Entity::find()
+        .filter(store_orders::Column::Pid.eq(pid))
+        .filter(store_orders::Column::OrganizationId.eq(organization_id))
+        .one(db)
+        .await?
+        .ok_or_else(not_found)
+}
+
+/// An order by its public id, its row locked after its organization's billing profile.
+///
+/// # Errors
+///
+/// `not_found`.
+pub async fn locked(txn: &DatabaseTransaction, pid: Uuid) -> Result<Order> {
+    let order = store_orders::Entity::find()
+        .filter(store_orders::Column::Pid.eq(pid))
+        .one(txn)
+        .await?
+        .ok_or_else(not_found)?;
+    billing_profiles::Model::lock(txn, order.organization_id).await?;
+    store_orders::Entity::find_by_id(order.id)
+        .lock_exclusive()
+        .one(txn)
+        .await?
+        .ok_or_else(not_found)
+}
+
+pub struct NewOrder<'a> {
+    pub organization: &'a organizations::Model,
+    pub user: &'a users::Model,
+    pub ip: Option<&'a str>,
+    pub products: Vec<Uuid>,
+    pub pay: &'a str,
+}
+
+#[derive(FromQueryResult)]
+struct Number {
+    number: i64,
+}
+
+/// The products the organization already has in an order that is open (paid or not).
+async fn held(
+    txn: &DatabaseTransaction,
+    organization_id: i64,
+    products: &[i64],
+) -> Result<Vec<(i64, Order)>> {
+    let orders = store_orders::Entity::find()
+        .filter(store_orders::Column::OrganizationId.eq(organization_id))
+        .filter(store_orders::Column::Status.eq("open"))
+        .all(txn)
+        .await?;
+    let items = store_order_items::Entity::find()
+        .filter(store_order_items::Column::OrderId.is_in(orders.iter().map(|order| order.id)))
+        .filter(store_order_items::Column::ProductId.is_in(products.iter().copied()))
+        .all(txn)
+        .await?;
+    Ok(items
+        .into_iter()
+        .filter_map(|item| {
+            orders
+                .iter()
+                .find(|order| order.id == item.order_id)
+                .map(|order| (item.product_id, order.clone()))
+        })
+        .collect())
+}
+
+/// The products of a new order, their one currency and what they cost before tax.
+async fn buyable(
+    txn: &DatabaseTransaction,
+    organization_id: i64,
+    new: &NewOrder<'_>,
+) -> Result<(Vec<store_products::Model>, String, i64)> {
+    let wanted: BTreeSet<Uuid> = new.products.iter().copied().collect();
+    if wanted.is_empty()
+        || wanted.len() != new.products.len()
+        || wanted.len() > MOST_ITEMS
+        || ![PAY_NOW, PAY_LATER].contains(&new.pay)
+    {
+        return Err(invalid("invalid_request"));
+    }
+    let products = store_products::Entity::find()
+        .filter(store_products::Column::Pid.is_in(wanted.iter().copied()))
+        .filter(store_products::Column::Status.eq("active"))
+        .order_by_asc(store_products::Column::Id)
+        .all(txn)
+        .await?;
+    if products.len() != wanted.len() {
+        return Err(not_found());
+    }
+    let currency = products[0].currency.clone();
+    if products.iter().any(|product| product.currency != currency) {
+        return Err(invalid("mixed_currency"));
+    }
+    let ids: Vec<i64> = products.iter().map(|product| product.id).collect();
+    if let Some((_, order)) = held(txn, organization_id, &ids).await?.into_iter().next() {
+        let paid = paid(txn, &order).await?;
+        return Err(conflict(if paid.at.is_some() {
+            "already_owned"
+        } else {
+            "order_open"
+        }));
+    }
+    let subtotal = products
+        .iter()
+        .try_fold(0_i64, |sum, product| sum.checked_add(product.price))
+        .filter(|sum| crate::money::is_amount(*sum))
+        .ok_or_else(|| invalid("invalid_amount"))?;
+    Ok((products, currency, subtotal))
+}
+
+/// The project and instalment an order is paid through, due today.
+async fn open_bill(
+    txn: &DatabaseTransaction,
+    new: &NewOrder<'_>,
+    number: &str,
+    currency: &str,
+    subtotal: i64,
+    products: &[store_products::Model],
+) -> Result<(projects::Model, instalments::Model)> {
+    let organization = new.organization;
+    let settings = billing_settings::Model::get(txn).await?;
+    let today = billing_settings::Model::today(txn).await?;
+    let titles: Vec<&str> = products
+        .iter()
+        .map(|product| product.title_en.as_str())
+        .collect();
+    let project = projects::ActiveModel {
+        organization_id: Set(organization.id),
+        name: Set(format!("Store order {number}")),
+        description: Set(titles.join(", ").chars().take(2000).collect()),
+        currency: Set(currency.to_owned()),
+        initial_amount: Set(subtotal),
+        tax_rate_bp: Set(settings.tax_rate_bp),
+        status: Set("ongoing".to_owned()),
+        request_key: Set(Uuid::new_v4()),
+        by_pid: Set(new.user.pid),
+        by_name: Set(new.user.name.clone()),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    let instalment = instalments::ActiveModel {
+        project_id: Set(project.id),
+        title: Set(number.to_owned()),
+        amount: Set(subtotal),
+        due_on: Set(Some(today)),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    Ok((project, instalment))
+}
+
+/// Places an order for products on sale and answers its public id. Paying now takes the
+/// whole order with tax from the balance, or places nothing.
+///
+/// # Errors
+///
+/// `invalid_request` (no products, too many, repeated, or an unknown way to pay),
+/// `not_found` (a product is not on sale), `mixed_currency`, `already_owned`, `order_open`,
+/// `insufficient_balance`, `organization_suspended` or `idempotency_mismatch`.
+pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> Result<Uuid> {
+    let organization = new.organization;
+    billing_profiles::Model::lock(txn, organization.id).await?;
+    if let Some(found) = store_orders::Entity::find()
+        .filter(store_orders::Column::RequestKey.eq(key))
+        .one(txn)
+        .await?
+    {
+        return if found.organization_id == organization.id {
+            Ok(found.pid)
+        } else {
+            Err(conflict("idempotency_mismatch"))
+        };
+    }
+    if organization.suspended_at.is_some() {
+        return Err(conflict("organization_suspended"));
+    }
+    let (products, currency, subtotal) = buyable(txn, organization.id, &new).await?;
+    let number = Number::find_by_statement(Statement::from_string(
+        txn.get_database_backend(),
+        "SELECT nextval('store_order_number') AS number",
+    ))
+    .one(txn)
+    .await?
+    .ok_or(ModelError::EntityNotFound)?
+    .number;
+    let number = format!("SO-{number:05}");
+    let (project, instalment) =
+        open_bill(txn, &new, &number, &currency, subtotal, &products).await?;
+    let order = store_orders::ActiveModel {
+        number: Set(number.clone()),
+        organization_id: Set(organization.id),
+        project_id: Set(project.id),
+        instalment_id: Set(instalment.id),
+        currency: Set(currency.clone()),
+        subtotal: Set(subtotal),
+        status: Set("open".to_owned()),
+        request_key: Set(key),
+        by_user_pid: Set(new.user.pid),
+        by_name: Set(new.user.name.clone()),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?;
+    for product in &products {
+        store_order_items::ActiveModel {
+            order_id: Set(order.id),
+            product_id: Set(product.id),
+            title: Set(pick("en", &product.title_en, None, None).to_owned()),
+            price: Set(product.price),
+            download_limit: Set(product.download_limit),
+            download_days: Set(product.download_days),
+            ..Default::default()
+        }
+        .insert(txn)
+        .await?;
+    }
+    if new.pay == PAY_NOW {
+        billing::pay_from_balance(txn, &project, &instalment).await?;
+    }
+    audit_logs::Model::record_change(
+        txn,
+        organization.id,
+        new.user.id,
+        "store.order_placed",
+        format!("{number}; {currency} {subtotal}"),
+        new.ip,
+    )
+    .await?;
+    for user in notices::recipients(txn, organization.id).await? {
+        notices::remember(
+            crate::jobs::enqueue(txn, crate::jobs::NewJob::store_order(order.pid, user)).await?,
+        );
+    }
+    // Auto-pay, when it is on, pays a bill due today from the balance.
+    billing::settle(txn, organization.id).await?;
+    Ok(order.pid)
+}
+
+/// Pays an order that waits for payment, in full from the balance.
+///
+/// # Errors
+///
+/// `order_closed` for a cancelled or refunded order, `already_paid`, `transfer_pending` or
+/// `insufficient_balance`.
+pub async fn pay_from_balance(txn: &DatabaseTransaction, order: &Order) -> Result<()> {
+    if order.status != "open" {
+        return Err(conflict("order_closed"));
+    }
+    let project = projects::Entity::find_by_id(order.project_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let instalment = instalments::Entity::find_by_id(order.instalment_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    billing::pay_from_balance(txn, &project, &instalment).await
+}
+
+/// Staff change an order's status.
+///
+/// Cancelling is for an order nothing was paid for, and
+/// takes its bill off the project; refunded is a record only (money is returned through
+/// billing, by a reversal or a balance refund) and stops downloads; a refunded order can be
+/// opened again. Cancelled is final.
+///
+/// # Errors
+///
+/// `invalid_request`, `already_paid` (cancel a paid order), `not_paid` (refund an unpaid
+/// one), `order_closed` (change a cancelled one).
+pub async fn set_status(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    order: Order,
+    status: &str,
+    note: &str,
+) -> Result<()> {
+    let note = note.trim();
+    if !["open", "cancelled", "refunded"].contains(&status)
+        || !(3..=500).contains(&note.chars().count())
+    {
+        return Err(invalid("invalid_request"));
+    }
+    if order.status == status {
+        return Ok(());
+    }
+    if order.status == "cancelled" {
+        return Err(conflict("order_closed"));
+    }
+    let paid = paid(txn, &order).await?;
+    match status {
+        "cancelled" if paid.amount > 0 => return Err(conflict("already_paid")),
+        "refunded" if paid.at.is_none() && order.status == "open" => {
+            return Err(conflict("not_paid"));
+        }
+        _ => {}
+    }
+    if status == "cancelled" {
+        let project = projects::Entity::find_by_id(order.project_id)
+            .one(txn)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        let instalment = instalments::Entity::find_by_id(order.instalment_id)
+            .one(txn)
+            .await?
+            .ok_or(ModelError::EntityNotFound)?;
+        let project = billing::projects::locked(txn, project.pid).await?;
+        billing::projects::remove_instalment(txn, actor, &project, instalment.pid).await?;
+        // The project total cannot drop to zero; the client's panel leaves out the project
+        // of a cancelled order instead (`views::billing::panel_projects`).
+        billing::projects::set_status(txn, actor, project, "completed").await?;
+    }
+    let was = order.status.clone();
+    let number = order.number.clone();
+    let organization_id = order.organization_id;
+    let mut row = order.into_active_model();
+    row.status = Set(status.to_owned());
+    row.status_note = Set(Some(note.to_owned()));
+    row.updated_at = Set(Utc::now().into());
+    row.update(txn).await?;
+    let mut event = actor.event("store_order_status_changed", Some(organization_id));
+    event.target = Some(format!("{number} {was}>{status}"));
+    event.reason = Some(note.to_owned());
+    audit_logs::Model::record_staff(txn, event).await?;
+    Ok(())
+}
+
+pub use mail::deliver;

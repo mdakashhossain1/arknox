@@ -7,6 +7,8 @@ import { m } from '../paraglide/messages'
 import { hostingSource } from '../hosting/sample'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
+import { servicesSource } from '../services/source'
+import { storeSource } from '../store/source'
 import { productGroups, type Product, type ProductId } from '../products'
 import { canManage, usePanel } from '../shell/panel'
 
@@ -19,7 +21,7 @@ const columns: Record<number, string> = {
 
 export function ProductMap() {
   const { current } = usePanel()
-  const hidden: ProductId[] = current && !canManage(current) ? ['projects', 'hosting', 'balance'] : []
+  const hidden: ProductId[] = current && !canManage(current) ? ['projects', 'services', 'store', 'hosting', 'balance'] : []
   const groups = productGroups.map((group) => ({
     ...group,
     products: group.products.filter((product) => !hidden.includes(product.id)),
@@ -69,6 +71,8 @@ function Contents({ product, state, live }: { product: Product; state: string; l
 function Place({ product }: { product: Product }) {
   if (product.id === 'keys') return <KeysPlace product={product} />
   if (product.id === 'projects') return <ProjectsPlace product={product} />
+  if (product.id === 'services') return <ServicesPlace product={product} />
+  if (product.id === 'store') return <StorePlace product={product} />
   if (product.id === 'hosting') return <HostingPlace product={product} />
   if (product.id === 'balance') return <BalancePlace product={product} />
   return <Planned product={product} />
@@ -113,6 +117,30 @@ function ProjectsPlace({ product }: { product: Product }) {
   }
 
   return <OpenPlace to={`/o/${current.pid}/projects`} product={product} state={state} />
+}
+
+function ServicesPlace({ product }: { product: Product }) {
+  const { current } = usePanel()
+  const { data, failed } = useSource(current?.pid, servicesSource.services)
+  if (!current) return <Planned product={product} />
+
+  let state = failed ? m.load_failed() : m.loading()
+  if (data) state = m.services_active({ count: formatNumber(data.filter((service) => service.status === 'active').length) })
+
+  return <OpenPlace to={`/o/${current.pid}/services`} product={product} state={state} />
+}
+
+const loadCatalog = () => storeSource.products()
+
+function StorePlace({ product }: { product: Product }) {
+  const { current } = usePanel()
+  const { data, failed } = useSource('catalog', loadCatalog)
+  if (!current) return <Planned product={product} />
+
+  let state = failed ? m.load_failed() : m.loading()
+  if (data) state = m.store_products_count({ count: formatNumber(data.length) })
+
+  return <OpenPlace to={`/o/${current.pid}/store`} product={product} state={state} />
 }
 
 function HostingPlace({ product }: { product: Product }) {

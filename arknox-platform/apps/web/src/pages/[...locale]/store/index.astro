@@ -1,0 +1,60 @@
+---
+import Icon from '../../../components/store/StoreIcon.astro';
+import PageHeader from '../../../components/PageHeader.astro';
+import { catalog, money, picturePaths } from '../../../data/store';
+import { localePath, localePaths } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+import { getLocale } from '../../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const locale = getLocale();
+const products = await catalog(locale);
+const covers = await Promise.all(products.map(async (item) => (await picturePaths(item.images.slice(0, 1)))[0]));
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: products.map((item, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    url: new URL(localePath(`/store/${item.slug}`, locale), Astro.site).href,
+    name: item.title,
+  })),
+};
+---
+
+<Base title={m.store_title()} description={m.store_description()}>
+  <PageHeader title={m.store_heading()} lead={m.store_lead()} />
+  <div class="wrap py-16">
+    {products.length === 0 ? (
+      <div class="rounded-lg bg-surface p-10 text-center">
+        <Icon name="shopping-bag-02" class="mx-auto size-10 text-accent" />
+        <p class="mt-4 text-lg font-bold">{m.store_soon()}</p>
+        <p class="mt-2 text-muted">{m.store_soon_text()}</p>
+      </div>
+    ) : (
+      <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {products.map((item, index) => (
+          <li class="reveal">
+            <a href={localePath(`/store/${item.slug}`, locale)} class="group flex h-full flex-col overflow-hidden rounded-lg bg-surface transition hover:-translate-y-0.5">
+              {covers[index] ? (
+                <img src={covers[index]} alt="" loading="lazy" class="aspect-[4/3] w-full object-cover" />
+              ) : (
+                <div class="grid aspect-[4/3] place-items-center bg-page"><Icon name="shopping-bag-02" class="size-10 text-muted" /></div>
+              )}
+              <div class="flex flex-1 flex-col gap-2 p-6">
+                {item.category && <span class="text-sm font-bold text-accent">{item.category.name}</span>}
+                <h2 class="text-xl font-bold group-hover:underline">{item.title}</h2>
+                {item.summary && <p class="text-muted">{item.summary}</p>}
+                <p class="mt-auto pt-2 text-lg font-bold"><bdi>{money(item.gross, item.currency, locale)}</bdi></p>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+    <p class="mt-8 text-sm text-muted">{m.store_tax_note()}</p>
+  </div>
+  {products.length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />}
+</Base>

@@ -7,6 +7,7 @@ import {
   Invoice01Icon,
   Money03Icon,
   News01Icon,
+  RepeatIcon,
   ServerStack01Icon,
   Settings01Icon,
   Store01Icon,
@@ -24,7 +25,9 @@ export const pages = (role: StaffRole) => [
     ? [
         { to: '/sales', label: m.nav_sales, icon: Money03Icon },
         { to: '/projects', label: m.nav_projects, icon: Folder01Icon },
+        { to: '/services', label: m.nav_services, icon: RepeatIcon },
         { to: '/billing', label: m.nav_billing, icon: Invoice01Icon },
+        { to: '/store', label: m.nav_store, icon: Store01Icon },
         { to: '/hosting', label: m.nav_hosting, icon: CloudServerIcon },
       ]
     : []),
@@ -40,6 +43,5 @@ export const pages = (role: StaffRole) => [
 ]
 
 export const planned = [
-  { label: m.nav_store, icon: Store01Icon },
   { label: m.nav_hr, icon: Briefcase01Icon },
 ]

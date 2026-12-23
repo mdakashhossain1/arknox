@@ -39,6 +39,7 @@ export const footerLinks = [
       { href: '/about', label: m.footer_about },
       { href: '/services', label: m.nav_services },
       { href: '/portfolio', label: m.nav_portfolio },
+      { href: '/store', label: m.nav_store },
       { href: '/testimonials', label: m.footer_testimonials },
       { href: '/certificate', label: m.footer_certificates },
       { href: '/faq', label: m.footer_faqs },

@@ -1,0 +1,17 @@
+---
+// Hugeicons stroke-rounded icons for the store pages, by their Hugeicons name.
+import { icons } from '@iconify-json/hugeicons';
+
+interface Props {
+  name: 'shopping-bag-02' | 'shopping-cart-01' | 'download-04' | 'file-02';
+  class?: string;
+}
+
+const { name, class: className = 'size-5' } = Astro.props;
+const icon = icons.icons[name];
+if (!icon) throw new Error(`Unknown icon: ${name}`);
+---
+
+<span class:list={['inline-block shrink-0', className]} aria-hidden="true">
+  <svg class="size-full" viewBox="0 0 24 24" set:html={icon.body} />
+</span>

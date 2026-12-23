@@ -21,6 +21,7 @@ const kindLabel = {
   reminder: m.message_reminder,
   payment_due: m.message_reminder,
   transfer_rejected: m.message_transfer_rejected,
+  service_bill: m.message_service_bill,
 }
 
 // Each notice in the client's panel, with the mail sent for it to the client's owners and admins.

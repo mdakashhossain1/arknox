@@ -22,6 +22,10 @@ static transfer_en: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided
 static transfer_hi: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/hi");
 static transfer_ar: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/ar");
 
+static service_bill_en: Dir<'_> = include_dir!("src/mailers/billing/service_bill/en");
+static service_bill_hi: Dir<'_> = include_dir!("src/mailers/billing/service_bill/hi");
+static service_bill_ar: Dir<'_> = include_dir!("src/mailers/billing/service_bill/ar");
+
 static reminder_en: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/en");
 static reminder_hi: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/hi");
 static reminder_ar: Dir<'_> = include_dir!("src/mailers/billing/payment_reminder/ar");
@@ -55,14 +59,17 @@ pub enum ProjectMail {
     AmountChanged,
     PaymentReceived,
     PaymentReversed,
+    /// A monthly service's new bill, with a link to pay it.
+    ServiceBill,
 }
 
 impl ProjectMail {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Created,
         Self::AmountChanged,
         Self::PaymentReceived,
         Self::PaymentReversed,
+        Self::ServiceBill,
     ];
 
     /// The notice kind as stored in `project_notices.kind`.
@@ -73,6 +80,7 @@ impl ProjectMail {
             Self::AmountChanged => "amount_changed",
             Self::PaymentReceived => "payment_received",
             Self::PaymentReversed => "payment_reversed",
+            Self::ServiceBill => "service_bill",
         }
     }
 
@@ -97,6 +105,9 @@ impl ProjectMail {
             (Self::PaymentReversed, Language::En) => &reversed_en,
             (Self::PaymentReversed, Language::Hi) => &reversed_hi,
             (Self::PaymentReversed, Language::Ar) => &reversed_ar,
+            (Self::ServiceBill, Language::En) => &service_bill_en,
+            (Self::ServiceBill, Language::Hi) => &service_bill_hi,
+            (Self::ServiceBill, Language::Ar) => &service_bill_ar,
         }
     }
 }

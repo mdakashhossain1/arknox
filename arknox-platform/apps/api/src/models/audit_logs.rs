@@ -39,6 +39,7 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("auth.google_linked", "google_linked"),
     ("auth.phone_verified", "phone_verified"),
     ("organization.deleted", "organization_deleted"),
+    ("store.order_placed", "store_order_placed"),
 ];
 
 /// Staff events are stored under the staff app's own names.
@@ -107,6 +108,17 @@ const STAFF_ACTIONS: &[&str] = &[
     "content_published",
     "content_unpublished",
     "content_deleted",
+    "service_created",
+    "service_updated",
+    "service_status_changed",
+    "service_deleted",
+    "service_billed",
+    "store_catalog_changed",
+    "store_product_created",
+    "store_product_updated",
+    "store_product_status_changed",
+    "store_order_status_changed",
+    "store_file_downloaded",
 ];
 
 #[must_use]

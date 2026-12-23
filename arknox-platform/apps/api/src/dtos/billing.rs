@@ -861,3 +861,94 @@ pub struct RazorpayStatus {
     #[ts(type = "number")]
     pub project_unpaid_30d: i64,
 }
+
+/// A new monthly service for a client organization (`seo-service.md`).
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NewServiceInput {
+    pub client_pid: String,
+    pub name: String,
+    pub currency: String,
+    #[ts(type = "number")]
+    pub monthly_amount: i64,
+    /// `YYYY-MM-DD`.
+    pub starts_on: String,
+    pub billing_day: i16,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceEditInput {
+    pub name: String,
+    #[ts(type = "number")]
+    pub monthly_amount: i64,
+    pub billing_day: i16,
+    /// Also re-price the latest bill when nothing of it is paid yet.
+    #[serde(default)]
+    pub apply_to_open_bill: bool,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceQuery {
+    pub client: Option<String>,
+    pub status: Option<String>,
+}
+
+/// One month's bill of a service. Amounts are in the service's currency, in minor units;
+/// `amount` and `paid` are before tax, `gross` with it.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceBillResponse {
+    pub pid: String,
+    /// The first day of the month billed, `YYYY-MM-DD`.
+    pub period: String,
+    pub bill_on: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due_on: Option<String>,
+    #[ts(type = "number")]
+    pub amount: i64,
+    #[ts(type = "number")]
+    pub gross: i64,
+    #[ts(type = "number")]
+    pub paid: i64,
+    /// `open`, `paid` or `removed` (taken off the project by staff).
+    pub status: String,
+    pub instalment_pid: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceResponse {
+    pub pid: String,
+    pub name: String,
+    pub client: ClientResponse,
+    pub currency: String,
+    #[ts(type = "number")]
+    pub monthly_amount: i64,
+    pub tax_rate_bp: i32,
+    pub billing_day: i16,
+    pub due_days: i16,
+    pub starts_on: String,
+    /// The next bill date while the service is active or paused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub next_bill_on: Option<String>,
+    /// `active`, `paused` or `ended`.
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ended_on: Option<String>,
+    /// The project that holds the bills, once the first bill is made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project_pid: Option<String>,
+    /// What the open bills still cost, with tax.
+    #[ts(type = "number")]
+    pub owed: i64,
+    pub open_bills: u32,
+    pub created_at: String,
+    pub by: String,
+    pub bills: Vec<ServiceBillResponse>,
+}

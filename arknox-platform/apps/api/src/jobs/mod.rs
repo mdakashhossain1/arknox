@@ -106,10 +106,14 @@ pub enum Kind {
     MailBirthday,
     /// The SMS code that checks a profile phone number, named by its row.
     SmsPhoneCode,
+    /// Makes the bills of monthly services that are due.
+    BillingServices,
+    /// A store order's confirmation mailed to one of the client's owners or admins.
+    MailStoreOrder,
 }
 
 impl Kind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -127,6 +131,8 @@ impl Kind {
         Self::Birthdays,
         Self::MailBirthday,
         Self::SmsPhoneCode,
+        Self::BillingServices,
+        Self::MailStoreOrder,
     ];
 
     #[must_use]
@@ -149,6 +155,8 @@ impl Kind {
             Self::Birthdays => "birthdays",
             Self::MailBirthday => "mail.birthday",
             Self::SmsPhoneCode => "sms.phone_code",
+            Self::BillingServices => "billing.services",
+            Self::MailStoreOrder => "mail.store_order",
         }
     }
 
@@ -177,6 +185,8 @@ impl Kind {
             Self::Birthdays => crate::birthdays::queue_today(ctx).await.map(drop),
             Self::MailBirthday => mail::birthday(ctx, args).await,
             Self::SmsPhoneCode => mail::phone_code(ctx, args).await,
+            Self::BillingServices => crate::billing::services::run(ctx).await,
+            Self::MailStoreOrder => mail::store_order(ctx, args).await,
         }
     }
 }
@@ -461,6 +471,8 @@ impl Schedule {
             Self::Daily => {
                 let today = billing_settings::Model::today(&ctx.db).await?;
                 vec![
+                    // Before auto-pay, so a new bill auto-pay can pay is paid the same day.
+                    NewJob::new(Kind::BillingServices).unique(format!("billing.services:{today}")),
                     NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}")),
                     NewJob::new(Kind::JobsCleanup).unique(format!("jobs.cleanup:{today}")),
                     // After auto-pay in the queue; a bill auto-pay pays is no longer listed

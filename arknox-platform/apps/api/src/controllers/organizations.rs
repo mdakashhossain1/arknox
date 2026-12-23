@@ -30,7 +30,7 @@ impl NameParams {
     }
 }
 
-pub(super) async fn manageable(
+pub(crate) async fn manageable(
     ctx: &AppContext,
     pid: Uuid,
     user: &users::Model,

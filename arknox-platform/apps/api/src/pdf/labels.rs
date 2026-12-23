@@ -58,6 +58,17 @@ impl Language {
             .replace(&placeholder("year"), &day.year().to_string())
     }
 
+    /// A month as mail in this language writes it, such as "January 2027".
+    #[must_use]
+    pub fn mail_month(self, day: chrono::NaiveDate) -> String {
+        use chrono::Datelike;
+        let month = usize::try_from(day.month0())
+            .ok()
+            .and_then(|index| self.labels().months.get(index))
+            .map_or_else(|| day.month().to_string(), Clone::clone);
+        format!("{month} {}", day.year())
+    }
+
     /// # Panics
     ///
     /// When a label file built into the binary is not valid; a test reads all of them.
@@ -167,5 +178,7 @@ mod tests {
         assert_eq!(Language::En.mail_date(day), "19 December 2026");
         assert_eq!(Language::Hi.mail_date(day), "19 दिसंबर 2026");
         assert_eq!(Language::Ar.mail_date(day), "19 ديسمبر 2026");
+        assert_eq!(Language::En.mail_month(day), "December 2026");
+        assert_eq!(Language::Hi.mail_month(day), "दिसंबर 2026");
     }
 }

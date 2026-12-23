@@ -3,3 +3,4 @@ pub mod common;
 pub mod email;
 pub mod sales;
 pub mod staff;
+pub mod store;

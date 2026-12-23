@@ -12,5 +12,6 @@ mod receipts;
 mod reminders;
 mod reversal;
 mod review;
+mod services;
 pub mod support;
 mod transfers;

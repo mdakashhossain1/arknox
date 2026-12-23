@@ -9,6 +9,7 @@ pub mod payments;
 pub mod projects;
 pub mod receipts;
 pub mod reminders;
+pub mod services;
 pub mod transfers;
 
 use std::collections::BTreeSet;
@@ -281,6 +282,47 @@ pub async fn settle(txn: &DatabaseTransaction, organization_id: i64) -> Result<(
         }
     }
     Ok(())
+}
+
+/// Pays one instalment in full from the balance in its own currency, whatever the auto-pay
+/// switch says: the client asked for it, as at a store checkout.
+///
+/// # Errors
+///
+/// `already_paid`, `transfer_pending` when a reported bank transfer waits on it, or
+/// `insufficient_balance` when the balance does not cover all of it with tax.
+pub async fn pay_from_balance(
+    txn: &DatabaseTransaction,
+    project: &project_rows::Model,
+    instalment: &instalments::Model,
+) -> Result<()> {
+    let organization_id = project.organization_id;
+    billing_profiles::Model::lock(txn, organization_id).await?;
+    if transfers::reserved(txn, organization_id)
+        .await?
+        .contains(&instalment.id)
+    {
+        return Err(conflict("transfer_pending"));
+    }
+    let deduction = Deduction {
+        organization_id,
+        project,
+        instalment,
+        today: billing_settings::Model::today(txn).await?,
+    };
+    let (open, covered) = deduction.open(txn).await?;
+    if open <= 0 {
+        return Err(conflict("already_paid"));
+    }
+    let available =
+        balance_entries::Model::balance(txn, organization_id, &project.currency).await?;
+    let whole = covered.next(open, project.tax_rate_bp);
+    if whole.cost() > available.min(MAX_OPERATION) {
+        return Err(conflict("insufficient_balance"));
+    }
+    deduction
+        .pay(txn, whole, &project.currency, whole.cost(), None)
+        .await
 }
 
 /// Only bills in this currency are paid from balances in other currencies (`balance.md`).
