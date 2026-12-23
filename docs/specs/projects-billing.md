@@ -153,6 +153,16 @@ money fills the chosen instalment first, then the project's oldest unpaid instal
 not, and whatever is left goes to the client's balance. Details in `payments-razorpay.md`,
 "Paying a project".
 
+### Staff recording a payment without an instalment (23 Dec 2026)
+
+Admin Record payment with no instalment chosen ("Oldest unpaid first") follows the same rule:
+the money fills the project's oldest unpaid instalments, due or not, then the part not scheduled
+yet (written as a new instalment titled from the request), and whatever is left goes to the
+balance with the staff member's code. It is one payment row with one allocation per
+instalment. Before, it went only to the part not scheduled yet and answered `already_paid`
+while scheduled instalments were open. Decision the owner can change: instalments a waiting
+bank transfer has reserved are filled too, since staff see the waiting transfer.
+
 ## Reporting a bank transfer (built 21 Dec 2026 without approval, owner reviews later)
 
 Old rule kept (legacy `PaymentController::submit`, admin "Approve offline payments"): a client

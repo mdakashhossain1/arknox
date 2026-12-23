@@ -46,7 +46,8 @@ pub struct PaymentEntry<'a> {
     pub date: NaiveDate,
     pub method: &'a str,
     pub reference: Option<&'a str>,
-    /// Without one, the payment is for the part not scheduled yet.
+    /// Without one, the payment fills the oldest unpaid instalments, then the part not
+    /// scheduled yet.
     pub instalment: Option<Uuid>,
     pub title: Option<&'a str>,
     pub charged: Option<Charged<'a>>,
@@ -152,11 +153,24 @@ pub(super) async fn insert_payment(
     part: Covered,
     new: NewPayment<'_>,
 ) -> Result<project_payments::Model> {
+    insert_split_payment(txn, project, &[(instalment_id, part)], new).await
+}
+
+/// One payment row covering several instalments, one allocation per `(instalment id, part)`.
+async fn insert_split_payment(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    parts: &[(i64, Covered)],
+    new: NewPayment<'_>,
+) -> Result<project_payments::Model> {
+    let total = parts
+        .iter()
+        .fold(Covered::default(), |sum, (_, part)| sum.and(*part));
     let mut row = project_payments::ActiveModel {
         project_id: Set(project.id),
         currency: Set(project.currency.clone()),
-        amount: Set(part.amount),
-        tax: Set(part.tax),
+        amount: Set(total.amount),
+        tax: Set(total.tax),
         tax_rate_bp: Set(project.tax_rate_bp),
         method: Set(new.method.to_owned()),
         reference: Set(new.reference),
@@ -174,16 +188,18 @@ pub(super) async fn insert_payment(
         row.fx_at = Set(Some(charged.at));
     }
     let payment = row.insert(txn).await?;
-    allocation_rows::ActiveModel {
-        payment_id: Set(payment.id),
-        instalment_id: Set(instalment_id),
-        project_id: Set(project.id),
-        amount: Set(part.amount),
-        tax: Set(part.tax),
-        ..Default::default()
+    for (instalment_id, part) in parts {
+        allocation_rows::ActiveModel {
+            payment_id: Set(payment.id),
+            instalment_id: Set(*instalment_id),
+            project_id: Set(project.id),
+            amount: Set(part.amount),
+            tax: Set(part.tax),
+            ..Default::default()
+        }
+        .insert(txn)
+        .await?;
     }
-    .insert(txn)
-    .await?;
     Ok(payment)
 }
 
@@ -259,11 +275,29 @@ pub async fn replayed<C: ConnectionTrait>(
     }
 }
 
-async fn target(
+/// Where a staff entry's money goes, before any row is written.
+struct Plan {
+    /// Existing instalments and the part of each this money covers.
+    parts: Vec<(instalments::Model, Covered)>,
+    /// Money for the part of the project not scheduled yet: a new instalment of this
+    /// amount (before tax) is written for it.
+    unscheduled: i64,
+}
+
+impl Plan {
+    fn filled(&self) -> i64 {
+        self.parts.iter().map(|(_, part)| part.amount).sum::<i64>() + self.unscheduled
+    }
+}
+
+/// With a chosen instalment, the money covers it. Without one, it fills the oldest unpaid
+/// instalments first, due or not (`projects-billing.md`, "Paying any amount"), then the
+/// part not scheduled yet; whatever is left is extra for the balance.
+async fn plan(
     txn: &DatabaseTransaction,
     project: &projects::Model,
     entry: &PaymentEntry<'_>,
-) -> Result<(Option<instalments::Model>, Covered, i64)> {
+) -> Result<Plan> {
     if let Some(pid) = entry.instalment {
         let instalment = instalments::Model::find_live(txn, project.id, pid)
             .await?
@@ -273,17 +307,45 @@ async fn target(
         if open <= 0 {
             return Err(conflict("already_paid"));
         }
-        return Ok((Some(instalment), covered, open));
+        let part = covered.next(entry.amount.min(open), project.tax_rate_bp);
+        return Ok(Plan {
+            parts: vec![(instalment, part)],
+            unscheduled: 0,
+        });
+    }
+    let mut live = instalments::Model::live_of(txn, vec![project.id]).await?;
+    live.sort_by_key(|instalment| {
+        (
+            instalment.due_on.is_none(),
+            instalment.due_on,
+            instalment.created_at,
+            instalment.id,
+        )
+    });
+    let mut left = entry.amount;
+    let mut parts = Vec::new();
+    for instalment in live {
+        if left == 0 {
+            break;
+        }
+        let covered = payment_allocations::Model::covered(txn, instalment.id).await?;
+        let open = instalment.amount - covered.amount;
+        if open <= 0 {
+            continue;
+        }
+        let take = left.min(open);
+        left -= take;
+        parts.push((instalment, covered.next(take, project.tax_rate_bp)));
     }
     let totals = project_totals::Entity::find_by_id(project.id)
         .one(txn)
         .await?
         .ok_or(ModelError::EntityNotFound)?;
-    let unscheduled = totals.total - totals.scheduled;
-    if unscheduled <= 0 {
+    let unscheduled = left.min((totals.total - totals.scheduled).max(0));
+    if parts.is_empty() && unscheduled == 0 {
         return Err(conflict("already_paid"));
     }
-    Ok((None, Covered::default(), unscheduled))
+    Ok(Plan { parts, unscheduled })
 }
 
 /// Records money received for a project and runs auto-pay. Money above what the target owes goes to
@@ -319,10 +381,19 @@ pub(super) async fn record_only(
     if entry.date > billing_settings::Model::today(txn).await? {
         return Err(invalid("invalid_amount"));
     }
-    let (instalment, covered, open) = target(txn, project, &entry).await?;
-    let part = covered.next(entry.amount.min(open), project.tax_rate_bp);
-    let extra = extra_of(entry.amount, open, project.tax_rate_bp);
-    let received = part.cost() + extra;
+    let plan = plan(txn, project, &entry).await?;
+    let filled = plan.filled();
+    let Plan {
+        mut parts,
+        unscheduled,
+    } = plan;
+    let extra = extra_of(entry.amount, filled, project.tax_rate_bp);
+    let fresh = Covered::default().next(unscheduled, project.tax_rate_bp);
+    let received = parts
+        .iter()
+        .fold(fresh, |sum, (_, part)| sum.and(*part))
+        .cost()
+        + extra;
     let back = if extra == 0 {
         0
     } else {
@@ -331,20 +402,28 @@ pub(super) async fn record_only(
     if back > 0 && !entry.verified {
         return Err(invalid("invalid_code"));
     }
-    let instalment = if let Some(instalment) = instalment {
-        instalment
-    } else {
-        instalments::ActiveModel {
+    if unscheduled > 0 {
+        let instalment = instalments::ActiveModel {
             project_id: Set(project.id),
             title: Set(title(entry.title.unwrap_or_default())?.to_owned()),
-            amount: Set(part.amount),
+            amount: Set(unscheduled),
             due_on: Set(Some(entry.date)),
             unscheduled: Set(true),
             ..Default::default()
         }
         .insert(txn)
-        .await?
-    };
+        .await?;
+        parts.push((instalment, fresh));
+    }
+    let titles = parts
+        .iter()
+        .map(|(instalment, _)| instalment.title.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let allocations: Vec<(i64, Covered)> = parts
+        .iter()
+        .map(|(instalment, part)| (instalment.id, *part))
+        .collect();
 
     let reference = entry
         .reference
@@ -353,11 +432,10 @@ pub(super) async fn record_only(
     let charged = entry
         .charged
         .map(|charged| conversion(charged, received, &project.currency));
-    let payment = insert_payment(
+    let payment = insert_split_payment(
         txn,
         project,
-        instalment.id,
-        part,
+        &allocations,
         NewPayment {
             method: entry.method,
             reference: reference.map(str::to_owned),
@@ -391,7 +469,7 @@ pub(super) async fn record_only(
                 kind: "extra",
                 amount: back,
                 payment: Some(&payment),
-                subject: Some(format!("{}: {}", project.name, instalment.title)),
+                subject: Some(format!("{}: {titles}", project.name)),
                 reason: None,
                 actor: actor.staff,
                 request_key: None,

@@ -961,6 +961,7 @@
   "column_description": "Description",
   "balance_extra_hint": "{amount} extra goes to the client's balance.",
   "payment_unscheduled": "Not yet scheduled",
+  "payment_oldest_first": "Oldest unpaid first",
   "error_owner_only": "Only an Owner can approve more than the claimed amount.",
   "amount_claimed": "Amount claimed by the client",
   "transfer_received_hint": "Enter the amount that reached the bank.",

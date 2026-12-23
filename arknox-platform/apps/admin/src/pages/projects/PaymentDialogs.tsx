@@ -52,7 +52,7 @@ function Lines({ rows }: { rows: [label: string, value: ReactNode][] }) {
 function RecordPayment({ project, line, onClose, onDone }: Props & { line?: InstalmentLine }) {
   const books = ledger(project)
   const open = books.lines.filter((item) => item.remaining > 0)
-  const start = line ?? open[0]
+  const start = open.find((item) => item.pid === line?.pid) ?? open[0]
   const [target, setTarget] = useState(start?.pid ?? 'unscheduled')
   const [amount, setAmount] = useState<number | null>(start?.remaining ?? books.unscheduled)
   const [date, setDate] = useState<string | undefined>(today())
@@ -66,7 +66,9 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
   const chosen = open.find((item) => item.pid === target)
   const money = (value: number) => formatMoney(value, project.currency)
   const tax = taxOf(amount ?? 0, project.taxRate)
-  const owed = chosen ? chosen.remaining : books.unscheduled
+  // Without a chosen instalment the server fills the oldest unpaid ones first, then the part not scheduled yet.
+  const unchosen = open.reduce((left, item) => left + item.remaining, books.unscheduled)
+  const owed = chosen ? chosen.remaining : unchosen
   const extra = (amount ?? 0) + tax - owed - taxOf(owed, project.taxRate)
   // Money beyond what is owed goes to the client's balance, which needs the staff member's code.
   const credits = (amount ?? 0) > owed
@@ -107,11 +109,13 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
           onValueChange={(value) => {
             setTarget(value)
             const next = open.find((item) => item.pid === value)
-            if (next) setAmount(next.remaining)
+            setAmount(next ? next.remaining : unchosen)
           }}
           items={[
             ...open.map((item) => ({ value: item.pid, label: `${item.title} · ${money(item.remaining)}` })),
-            ...(books.unscheduled > 0 || open.length === 0 ? [{ value: 'unscheduled', label: `${m.payment_unscheduled()} · ${money(books.unscheduled)}` }] : []),
+            open.length > 0
+              ? { value: 'unscheduled', label: `${m.payment_oldest_first()} · ${money(unchosen)}` }
+              : { value: 'unscheduled', label: `${m.payment_unscheduled()} · ${money(books.unscheduled)}` },
           ]}
         />
         <MoneyField

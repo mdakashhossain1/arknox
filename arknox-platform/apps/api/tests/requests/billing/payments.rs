@@ -171,21 +171,99 @@ async fn an_unscheduled_payment_creates_its_instalment() {
             json!({ "amount": amount, "date": today, "method": "other", "title": "Extra work" })
         };
 
-        let mut untitled = body(100);
+        // The open instalment is filled first; only the rest needs a title.
+        let mut untitled = body(700);
         untitled["title"] = json!(" ");
         record(&server, &mut owner, &pid, untitled)
             .await
             .refused(400, "invalid_request");
-        let mut over = body(500);
+        let mut over = body(1_100);
         over["reference"] = json!("\u{0930}\u{0938}\u{0940}\u{0926} 7");
         over["code"] = json!(fresh_code(&ctx).await);
         ok(record(&server, &mut owner, &pid, over).await);
         let project = detail(&server, &mut owner, &pid).await;
+        let planned = line(&project["instalments"], "title", "Planned");
+        assert_eq!(covered(&project, planned["pid"].as_str().unwrap()), 600);
         let created = line(&project["instalments"], "title", "Extra work");
         assert_eq!(created["amount"], 400);
         assert_eq!(created["due"], today.as_str());
         assert_eq!(covered(&project, created["pid"].as_str().unwrap()), 400);
+        assert_eq!(project["payments"].as_array().unwrap().len(), 1);
+        assert_eq!(project["payments"][0]["amount"], 1_000);
         assert_eq!(balance(&ctx, &client, "INR").await, 118);
+
+        record(&server, &mut owner, &pid, body(1))
+            .await
+            .refused(409, "already_paid");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_payment_without_an_instalment_fills_the_oldest_open_ones_first() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (_, client) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut owner, &client, "Site", "INR", 5_000_000).await;
+        let (soon, later, past) = (day(&ctx, 5).await, day(&ctx, 20).await, day(&ctx, -1).await);
+        let launch = instalment(&server, &mut owner, &pid, "Launch", 2_000_000, Some(&later)).await;
+        let design = instalment(&server, &mut owner, &pid, "Design", 1_000_000, Some(&soon)).await;
+        let advance =
+            instalment(&server, &mut owner, &pid, "Advance", 1_000_000, Some(&past)).await;
+        ok(record(
+            &server,
+            &mut owner,
+            &pid,
+            cash(&ctx, &advance, 1_000_000).await,
+        )
+        .await);
+        let today = day(&ctx, 0).await;
+        let body = |amount: i64| json!({ "amount": amount, "date": today, "method": "other" });
+
+        // Later instalments are still open, so this is not `already_paid`.
+        ok(record(&server, &mut owner, &pid, body(1_500_000)).await);
+        let project = detail(&server, &mut owner, &pid).await;
+        assert_eq!(covered(&project, &advance), 1_000_000);
+        assert_eq!(covered(&project, &design), 1_000_000);
+        assert_eq!(covered(&project, &launch), 500_000);
+        let payments = project["payments"].as_array().unwrap();
+        assert_eq!(payments.len(), 2);
+        let spread = payments
+            .iter()
+            .find(|payment| payment["amount"] == 1_500_000)
+            .unwrap();
+        assert_eq!(spread["tax"], 270_000);
+        assert!(spread["extra"].is_null());
+        assert_eq!(count(&ctx, "balance_entries").await, 0);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM audit_logs WHERE action = 'payment_recorded' \
+                 AND amount = 1770000",
+            )
+            .await,
+            1
+        );
+
+        // The rest of the last instalment, then the part not scheduled yet, which needs
+        // a title for the instalment it becomes.
+        record(&server, &mut owner, &pid, body(2_500_000))
+            .await
+            .refused(400, "invalid_request");
+        let mut titled = body(2_500_000);
+        titled["title"] = json!("Extra work");
+        ok(record(&server, &mut owner, &pid, titled).await);
+        let project = detail(&server, &mut owner, &pid).await;
+        assert_eq!(covered(&project, &launch), 2_000_000);
+        let created = line(&project["instalments"], "title", "Extra work");
+        assert_eq!(created["amount"], 1_000_000);
+        assert_eq!(
+            covered(&project, created["pid"].as_str().unwrap()),
+            1_000_000
+        );
+        assert_eq!(count(&ctx, "balance_entries").await, 0);
 
         record(&server, &mut owner, &pid, body(1))
             .await

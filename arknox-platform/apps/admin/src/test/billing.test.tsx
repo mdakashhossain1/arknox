@@ -200,6 +200,24 @@ test('recording a bank transfer needs a reference and sends one key however ofte
   expect(first.body).not.toHaveProperty('code')
 })
 
+test('a payment without a chosen instalment fills the oldest unpaid ones first', async () => {
+  const api = serve({
+    [`GET /projects/${projectPid}`]: { body: project() },
+    [`POST /projects/${projectPid}/payments`]: { body: {} },
+  })
+  const user = open(`/projects/${projectPid}`)
+  await user.click(await screen.findByRole('button', { name: m.payment_record() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('combobox', { name: m.payment_for() }))
+  await user.click(await screen.findByRole('option', { name: `${m.payment_oldest_first()} · ₹20,000.00` }))
+  await user.type(dialog.getByLabelText(m.payment_reference()), 'UTR-9')
+  await user.click(dialog.getByRole('button', { name: m.payment_record() }))
+  await waitFor(() => expect(api.sent('POST', `/projects/${projectPid}/payments`)).toHaveLength(1))
+  const [sent] = api.sent('POST', `/projects/${projectPid}/payments`)
+  expect(sent.body).toMatchObject({ amount: 2_000_000, method: 'bank_transfer' })
+  expect(sent.body).not.toHaveProperty('instalmentPid')
+})
+
 test('a payment above what is owed asks for the code', async () => {
   serve({ [`GET /projects/${projectPid}`]: { body: project() } })
   const user = open(`/projects/${projectPid}`)

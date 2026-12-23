@@ -947,6 +947,7 @@
   "column_description": "الوصف",
   "balance_extra_hint": "يُضاف المبلغ الزائد {amount} إلى رصيد العميل.",
   "payment_unscheduled": "غير مجدول بعد",
+  "payment_oldest_first": "الأقدم غير المدفوع أولًا",
   "error_owner_only": "المالك وحده يمكنه اعتماد مبلغ يزيد على المبلغ المذكور.",
   "amount_claimed": "المبلغ الذي ذكره العميل",
   "transfer_received_hint": "أدخل المبلغ الذي وصل إلى البنك.",
