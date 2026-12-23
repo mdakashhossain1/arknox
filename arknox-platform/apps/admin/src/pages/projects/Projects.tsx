@@ -1,7 +1,7 @@
 import { Add01Icon, Folder01Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
@@ -11,12 +11,13 @@ import { PageHeader } from '../../components/PageHeader'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { api, projectStatuses, type ProjectSortKey, type ProjectSummary } from '../../data'
-import { formatDueDate, formatMoney, formatNumber } from '../../format'
+import { formatDueDate, formatMoney, formatNumber, projectName } from '../../format'
 import { projectStatusLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
+import { useLastPage, useParamsUpdate } from '../../useParamsUpdate'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
 import { NewProject } from './NewProject'
@@ -37,7 +38,7 @@ function Money({ amount, currency }: { amount: number; currency: string }) {
 function NameCell({ project }: { project: ProjectSummary }) {
   return (
     <Link to={`/projects/${project.pid}`} className="truncate font-semibold hover:underline">
-      {project.name}
+      {projectName(project)}
     </Link>
   )
 }
@@ -58,30 +59,17 @@ function Pending({ project }: { project: ProjectSummary }) {
 function List() {
   usePageTitle(m.nav_projects())
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
+  const { params, update, page } = useParamsUpdate()
   const [creating, setCreating] = useState(false)
 
   const status = projectStatuses.find((value) => value === params.get('status')) ?? 'ongoing'
   const search = params.get('q') ?? ''
   const sort = sortKeys.find((value) => value === params.get('sort')) ?? 'nextDue'
   const descending = params.get('dir') === 'desc'
-  const page = Math.max(1, Number(params.get('page')) || 1)
   const query = { status, search, sort, descending, page, pageSize }
   const { data, error, loading, reload } = useLoad(() => api.projects(query), JSON.stringify(query))
 
-  function update(changes: Record<string, string | undefined>) {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        for (const [key, value] of Object.entries({ page: undefined, ...changes })) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
+  useLastPage({ page, pageSize, total: loading ? undefined : data?.total }, (last) => update({ page: String(last) }))
 
   const sorting: SortingState = [{ id: sort, desc: descending }]
   const due = (project: ProjectSummary) => (project.nextDue ? formatDueDate(project.nextDue) : '—')

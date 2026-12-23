@@ -12,16 +12,17 @@ import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
 import { api, type ErrorCode } from '../data'
 import type { BalanceChange, BalanceLine, ClientBalance } from '../data/balance'
-import { formatDate, formatMoney, formatMonth } from '../format'
+import { billTitle, formatDate, formatMoney, formatMonth, projectName } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
 import { BalanceChangeDialog } from './BalanceChangeDialog'
 
-function describe({ kind, subject = '', period }: BalanceLine) {
-  const named = period ? `${subject} · ${formatMonth(period.year, period.month)}` : subject
-  if (kind === 'deposit') return `${m.balance_kind_deposit()} · ${named}`
+function describe({ kind, subject = '', period, billPeriod, storeOrder }: BalanceLine) {
+  const name = projectName({ name: billTitle(subject, billPeriod), storeOrder })
+  const named = period ? `${name} · ${formatMonth(period.year, period.month)}` : name
+  if (kind === 'deposit') return named ? `${m.balance_kind_deposit()} · ${named}` : m.balance_kind_deposit()
   if (kind === 'extra') return m.balance_kind_extra({ subject: named })
   if (kind === 'hosting') return m.balance_kind_hosting({ subject: named })
   if (kind === 'project') return m.balance_kind_project({ subject: named })

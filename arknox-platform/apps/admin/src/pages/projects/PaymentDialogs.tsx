@@ -11,9 +11,11 @@ import { MethodName } from '../../components/MethodName'
 import { MoneyField } from '../../components/MoneyField'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
+import { supportedCurrencies } from '../../data/rates'
 import { api, recordableMethods, referencedMethods, type Payment, type PaymentMethod, type Project } from '../../data'
-import { ledger, minorUnits, taxOf, today, type InstalmentLine } from '../../data/projectMath'
-import { billTitle, formatDueDate, formatExchange, formatMoney, formatRate } from '../../format'
+import { ledger, minorUnits, paymentNumber, taxOf, type InstalmentLine } from '../../data/projectMath'
+import { errorMessage } from '../../errorMessage'
+import { billTitle, formatDueDate, formatExchange, formatMoney, formatRate, projectName } from '../../format'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
 
@@ -55,7 +57,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
   const start = open.find((item) => item.pid === line?.pid) ?? open[0]
   const [target, setTarget] = useState(start?.pid ?? 'unscheduled')
   const [amount, setAmount] = useState<number | null>(start?.remaining ?? books.unscheduled)
-  const [date, setDate] = useState<string | undefined>(today())
+  const [date, setDate] = useState<string | undefined>(project.billingDay)
   const [method, setMethod] = useState<PaymentMethod>('bank_transfer')
   const [reference, setReference] = useState('')
   const [foreign, setForeign] = useState(false)
@@ -63,6 +65,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
   const [charged, setCharged] = useState<number | null>(null)
   const [code, setCode] = useState('')
   const [key] = useState(() => crypto.randomUUID())
+  const [otherCurrencies] = useState(() => supportedCurrencies.filter((code) => code !== project.currency))
   const chosen = open.find((item) => item.pid === target)
   const money = (value: number) => formatMoney(value, project.currency)
   const tax = taxOf(amount ?? 0, project.taxRate)
@@ -141,7 +144,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
         {foreign && (
           <div className="flex flex-col gap-2">
             <div className="grid gap-4 sm:grid-cols-2">
-              <CurrencyField name="charged_currency" label={m.payment_charged_currency()} value={chargedCurrency} onValueChange={setChargedCurrency} />
+              <CurrencyField name="charged_currency" label={m.payment_charged_currency()} value={chargedCurrency} onValueChange={setChargedCurrency} codes={otherCurrencies} />
               <MoneyField name="charged" label={m.payment_charged()} currency={chargedCurrency} value={charged} onValueChange={setCharged} />
             </div>
             {!!charged && !!amount && (
@@ -152,7 +155,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateField label={m.column_date()} value={date} onValueChange={setDate} max={today()} />
+          <DateField label={m.column_date()} value={date} onValueChange={setDate} max={project.billingDay} />
           <SelectField
             name="method"
             label={m.payment_method()}
@@ -273,12 +276,12 @@ function RemoveInstalment({ project, line, onClose, onDone }: Props & { line: In
 function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
   const money = (value: number) => formatMoney(value, project.currency)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
 
   // The receipt in the staff member's language, saved under its number.
   async function download(number: string) {
     setBusy(true)
-    setFailed(false)
+    setFailed(undefined)
     try {
       const url = await api.receiptPdf(project.pid, payment.pid, getLocale())
       const link = document.createElement('a')
@@ -286,8 +289,8 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
       link.download = `${number}.pdf`
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailed(errorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -301,7 +304,7 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
             {m.payment_receipt()} <bdi dir="ltr">{payment.receipt ?? payment.number}</bdi>
           </DialogTitle>
           <DialogDescription>
-            {project.client.name} · {project.name}
+            {project.client.name} · {projectName(project)}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel className="flex flex-col gap-4">
@@ -310,8 +313,8 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
               [m.column_date(), formatDueDate(payment.date)],
               [m.payment_method(), <MethodName key="method" method={payment.method} />],
               ...(payment.reference ? ([[m.payment_reference(), payment.reference]] as [string, string][]) : []),
-              ...(payment.reverses ? ([[m.column_receipt(), m.payment_reversal_of({ number: payment.reverses })]] as [string, string][]) : []),
-              ...(payment.reversedBy ? ([[m.column_receipt(), m.payment_reversed_by({ number: payment.reversedBy })]] as [string, string][]) : []),
+              ...(payment.reverses ? ([[m.column_receipt(), m.payment_reversal_of({ number: paymentNumber(project, payment.reverses) })]] as [string, string][]) : []),
+              ...(payment.reversedBy ? ([[m.column_receipt(), m.payment_reversed_by({ number: paymentNumber(project, payment.reversedBy) })]] as [string, string][]) : []),
               ...(payment.reason ? ([[m.reason_label(), payment.reason]] as [string, string][]) : []),
               [m.amount_before_tax(), money(payment.amount)],
               [m.tax_at({ rate: formatRate(payment.taxRate) }), money(payment.tax)],
@@ -328,7 +331,7 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
           {payment.by && <p className="text-muted-foreground text-xs">{m.payment_recorded_by({ name: payment.by })}</p>}
         </DialogPanel>
         <DialogFooter>
-          {failed && <p className="me-auto self-center text-destructive-foreground text-sm">{m.error_network()}</p>}
+          {failed && <p className="me-auto self-center text-destructive-foreground text-sm">{failed}</p>}
           <DialogClose render={<Button variant="outline" />}>{m.close()}</DialogClose>
           {payment.receipt && (
             <Button loading={busy} onClick={() => void download(payment.receipt!)}>

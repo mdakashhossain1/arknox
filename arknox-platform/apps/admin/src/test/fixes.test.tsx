@@ -95,13 +95,11 @@ test('a due date can be written in the language of the document', () => {
 })
 
 test('the sample data badge shows only on pages that still read sample data', () => {
-  for (const path of ['/', '/clients', '/clients/x', '/sales', '/sales/quotations', '/settings', '/settings/general', '/settings/sign-in', '/settings/company', '/settings/email', '/settings/payments', '/operations', '/projects', '/staff', '/audit', '/account']) {
-    expect(showsSampleData(path, ''), path).toBe(false)
+  for (const path of ['/', '/clients', '/clients/x', '/sales', '/sales/quotations', '/settings', '/settings/general', '/settings/sign-in', '/settings/company', '/settings/email', '/settings/payments', '/operations', '/projects', '/billing', '/staff', '/audit', '/account']) {
+    expect(showsSampleData(path), path).toBe(false)
   }
-  expect(showsSampleData('/billing', '?tab=due')).toBe(false)
-  expect(showsSampleData('/billing', '?tab=approvals')).toBe(true)
   for (const path of ['/hosting', '/hosting/x', '/settings/tax']) {
-    expect(showsSampleData(path, ''), path).toBe(true)
+    expect(showsSampleData(path), path).toBe(true)
   }
 })
 

@@ -8,6 +8,7 @@ import {
   PlayIcon,
   Scissor01Icon,
   SquareLock02Icon,
+  Undo02Icon,
 } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
@@ -15,6 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MenuItem, MenuSeparator } from '@/components/ui/menu'
 import { toastManager } from '@/components/ui/toast'
+import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { DataTable } from '../../components/DataTable'
 import { Icon } from '../../components/Icon'
 import { MethodName } from '../../components/MethodName'
@@ -22,15 +24,19 @@ import { RowMenu } from '../../components/RowMenu'
 import { EmptyState } from '../../components/states'
 import { InstalmentBadge } from '../../components/status'
 import { api, type Payment, type Project } from '../../data'
-import { ledger, type InstalmentLine } from '../../data/projectMath'
+import { ledger, paymentNumber, type InstalmentLine } from '../../data/projectMath'
 import { billTitle, formatDueDate, formatMoney } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
+import { can } from '../../permissions'
+import { useStaff } from '../../session'
 import { errorCode } from '../../useLoad'
 import { PaymentDialog, type PaymentTask } from './PaymentDialogs'
 
 export function Payments({ project, reload }: { project: Project; reload: () => void }) {
+  const { role } = useStaff()
   const [task, setTask] = useState<PaymentTask>()
+  const [reversal, setReversal] = useState<Action>()
   const books = ledger(project)
   const money = (amount: number) => <bdi className="whitespace-nowrap tabular-nums">{formatMoney(amount, project.currency)}</bdi>
 
@@ -70,20 +76,24 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
             {m.instalment_release()}
           </MenuItem>
         )}
-        <MenuSeparator />
-        <MenuItem onClick={() => setTask({ kind: 'instalment', line })}>
-          <Icon icon={PencilEdit02Icon} />
-          {m.instalment_edit()}
-        </MenuItem>
-        <MenuItem onClick={() => setTask({ kind: 'split', line })}>
-          <Icon icon={Scissor01Icon} />
-          {m.instalment_split()}
-        </MenuItem>
-        {line.paid === 0 && (
-          <MenuItem variant="destructive" onClick={() => setTask({ kind: 'remove', line })}>
-            <Icon icon={Delete02Icon} />
-            {m.instalment_remove()}
-          </MenuItem>
+        {!project.storeOrder && (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={() => setTask({ kind: 'instalment', line })}>
+              <Icon icon={PencilEdit02Icon} />
+              {m.instalment_edit()}
+            </MenuItem>
+            <MenuItem onClick={() => setTask({ kind: 'split', line })}>
+              <Icon icon={Scissor01Icon} />
+              {m.instalment_split()}
+            </MenuItem>
+            {line.paid === 0 && (
+              <MenuItem variant="destructive" onClick={() => setTask({ kind: 'remove', line })}>
+                <Icon icon={Delete02Icon} />
+                {m.instalment_remove()}
+              </MenuItem>
+            )}
+          </>
         )}
       </RowMenu>
     )
@@ -98,8 +108,8 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
   const number = (payment: Payment) => (
     <span className="flex flex-col">
       <bdi dir="ltr">{payment.receipt ?? payment.number}</bdi>
-      {payment.reverses && <span className="text-muted-foreground text-xs">{m.payment_reversal_of({ number: payment.reverses })}</span>}
-      {payment.reversedBy && <span className="text-muted-foreground text-xs">{m.payment_reversed_by({ number: payment.reversedBy })}</span>}
+      {payment.reverses && <span className="text-muted-foreground text-xs">{m.payment_reversal_of({ number: paymentNumber(project, payment.reverses) })}</span>}
+      {payment.reversedBy && <span className="text-muted-foreground text-xs">{m.payment_reversed_by({ number: paymentNumber(project, payment.reversedBy) })}</span>}
     </span>
   )
 
@@ -123,6 +133,34 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
       <Icon icon={Invoice01Icon} />
       {m.payment_receipt()}
     </Button>
+  )
+
+  function reverse(payment: Payment) {
+    // One key while the dialog is open, so trying again after a wrong code or a lost answer reverses once.
+    const key = crypto.randomUUID()
+    setReversal({
+      title: m.payment_reverse_title({ number: payment.receipt ?? payment.number }),
+      description: m.payment_reverse_description(),
+      submitLabel: m.payment_reverse_submit(),
+      destructive: true,
+      code: true,
+      done: m.payment_reversed_done(),
+      run: (input) => api.reversePayment(project.pid, payment.pid, input, key),
+    })
+  }
+
+  const paymentActions = (payment: Payment) => (
+    <span className="flex items-center justify-end gap-1">
+      {receipt(payment)}
+      {can(role, 'adjust_balance') && !payment.reverses && !payment.reversedBy && (
+        <RowMenu name={payment.receipt ?? payment.number}>
+          <MenuItem variant="destructive" onClick={() => reverse(payment)}>
+            <Icon icon={Undo02Icon} />
+            {m.payment_reverse()}
+          </MenuItem>
+        </RowMenu>
+      )}
+    </span>
   )
 
   const received: ColumnDef<Payment>[] = [
@@ -150,8 +188,8 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
       id: 'actions',
       header: () => <span className="sr-only">{m.column_actions()}</span>,
       enableSorting: false,
-      meta: { className: 'w-28 text-end' },
-      cell: ({ row }) => receipt(row.original),
+      meta: { className: 'w-36 text-end' },
+      cell: ({ row }) => paymentActions(row.original),
     },
   ]
 
@@ -159,12 +197,17 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-semibold text-base">{m.payments_schedule()}</h2>
+          <div className="flex flex-col gap-1">
+            <h2 className="font-semibold text-base">{m.payments_schedule()}</h2>
+            {project.storeOrder && <p className="text-muted-foreground text-sm">{m.error_store_order_bill()}</p>}
+          </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={books.unscheduled === 0} onClick={() => setTask({ kind: 'instalment' })}>
-              <Icon icon={Add01Icon} />
-              {m.instalment_add()}
-            </Button>
+            {!project.storeOrder && (
+              <Button variant="outline" disabled={books.unscheduled === 0} onClick={() => setTask({ kind: 'instalment' })}>
+                <Icon icon={Add01Icon} />
+                {m.instalment_add()}
+              </Button>
+            )}
             <Button disabled={books.pending === 0} onClick={() => setTask({ kind: 'record' })}>
               <Icon icon={Money01Icon} />
               {m.payment_record()}
@@ -196,7 +239,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
             </div>
           )}
         />
-        {books.unscheduled > 0 && (
+        {books.unscheduled > 0 && !project.storeOrder && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 text-sm">
             <span className="text-muted-foreground">{m.money_unscheduled({ amount: formatMoney(books.unscheduled, project.currency) })}</span>
             <Button variant="outline" size="sm" onClick={() => setTask({ kind: 'instalment' })}>
@@ -226,13 +269,14 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
                 </span>
                 <span className="text-muted-foreground text-xs">{number(payment)}</span>
               </div>
-              {receipt(payment)}
+              {paymentActions(payment)}
             </div>
           )}
         />
       </section>
 
       {task && <PaymentDialog task={task} project={project} onClose={() => setTask(undefined)} onDone={reload} />}
+      <ActionDialog action={reversal} onClose={() => setReversal(undefined)} onDone={reload} />
     </div>
   )
 }

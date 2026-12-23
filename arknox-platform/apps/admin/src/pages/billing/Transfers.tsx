@@ -13,6 +13,7 @@ import { MoneyField } from '../../components/MoneyField'
 import { Icon } from '../../components/Icon'
 import { MethodName } from '../../components/MethodName'
 import { EmptyState } from '../../components/states'
+import { errorMessage } from '../../errorMessage'
 import { formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
 import { useStaff } from '../../session'
@@ -111,7 +112,7 @@ export function Transfers({ transfers, reload }: { transfers: TransferItem[]; re
 
 /** The client's screenshot or PDF, opened in a new tab on request; a placeholder when none was sent. */
 function Proof({ transfer }: { transfer: TransferItem }) {
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const box =
     'flex h-32 shrink-0 flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 p-3 text-center text-muted-foreground text-xs sm:w-32'
   if (!transfer.openFile) {
@@ -135,18 +136,18 @@ function Proof({ transfer }: { transfer: TransferItem }) {
           if (tab) tab.opener = null
           try {
             const url = await open()
-            setFailed(false)
+            setFailed(undefined)
             if (tab) tab.location.href = url
             else window.location.assign(url)
-          } catch {
+          } catch (error) {
             tab?.close()
-            setFailed(true)
+            setFailed(errorMessage(error))
           }
         }}
       >
         {m.transfer_view_screenshot()}
       </Button>
-      {failed && <span className="text-destructive-foreground">{m.error_network()}</span>}
+      {failed && <span className="text-destructive-foreground">{failed}</span>}
     </div>
   )
 }

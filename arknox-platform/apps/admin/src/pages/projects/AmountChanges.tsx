@@ -3,7 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { DataTable } from '../../components/DataTable'
@@ -13,8 +13,9 @@ import { MoneyField } from '../../components/MoneyField'
 import { EmptyState } from '../../components/states'
 import { api, type Project } from '../../data'
 import { ledger } from '../../data/projectMath'
-import { formatDate, formatMoney } from '../../format'
+import { formatDate, formatMoney, formatPeriod } from '../../format'
 import { m } from '../../paraglide/messages'
+import { reasonGiven, reasonLimit } from '../../reason'
 
 type Row = { pid: string; at: string; by: string; delta: number; total: number; reason?: string; agreed: boolean }
 
@@ -24,6 +25,7 @@ export function AmountChanges({ project, reload }: { project: Project; reload: (
     { pid: project.pid, at: project.createdAt, by: project.createdBy, delta: project.agreedAmount, total: project.agreedAmount, agreed: true },
     ...project.changes.map((change, index) => ({
       ...change,
+      reason: change.billPeriod ? m.bill_for_month({ month: formatPeriod(change.billPeriod) }) : change.reason,
       total: project.changes.slice(0, index + 1).reduce((sum, item) => sum + item.delta, project.agreedAmount),
       agreed: false,
     })),
@@ -63,11 +65,13 @@ export function AmountChanges({ project, reload }: { project: Project; reload: (
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground text-sm">{m.amount_changes_hint()}</p>
-        <Button variant="outline" onClick={() => setChanging(true)}>
-          <Icon icon={Edit02Icon} />
-          {m.amount_change()}
-        </Button>
+        <p className="text-muted-foreground text-sm">{project.storeOrder ? m.error_store_order_bill() : m.amount_changes_hint()}</p>
+        {!project.storeOrder && (
+          <Button variant="outline" onClick={() => setChanging(true)}>
+            <Icon icon={Edit02Icon} />
+            {m.amount_change()}
+          </Button>
+        )}
       </div>
       <DataTable
         label={m.tab_amount_changes()}
@@ -120,7 +124,7 @@ function ChangeAmount({ project, onClose, onDone }: { project: Project; onClose:
       description={m.amount_change_hint()}
       submitLabel={m.amount_change()}
       done={m.amount_changed()}
-      blocked={!amount || !!error || !reason.trim()}
+      blocked={!amount || !!error || !reasonGiven(reason)}
       onClose={onClose}
       onSubmit={async () => {
         await api.changeAmount(project.pid, delta, reason.trim(), key)
@@ -144,7 +148,8 @@ function ChangeAmount({ project, onClose, onDone }: { project: Project; onClose:
       />
       <Field name="reason">
         <FieldLabel>{m.reason()}</FieldLabel>
-        <Textarea required dir="auto" value={reason} onChange={(event) => setReason(event.target.value)} />
+        <Textarea required dir="auto" maxLength={reasonLimit} value={reason} onChange={(event) => setReason(event.target.value)} />
+        <FieldDescription>{m.transfer_reason_hint()}</FieldDescription>
         <FieldError match="valueMissing">{m.field_required()}</FieldError>
       </Field>
     </FormDialog>

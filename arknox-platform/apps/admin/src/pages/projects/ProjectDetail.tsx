@@ -14,7 +14,7 @@ import { EmptyState, LoadFailure } from '../../components/states'
 import { ProjectStatusBadge } from '../../components/status'
 import { api, type Project, type ProjectStatus } from '../../data'
 import { ledger } from '../../data/projectMath'
-import { formatMoney, formatNumber, formatRate } from '../../format'
+import { formatMoney, formatNumber, formatRate, projectName } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
@@ -40,7 +40,7 @@ export function ProjectDetail() {
 function Page() {
   const { pid = '' } = useParams()
   const { data, error, reload } = useLoad(() => api.project(pid), pid)
-  usePageTitle(data?.name ?? m.nav_projects())
+  usePageTitle(data ? projectName(data) : m.nav_projects())
 
   const crumbs = (
     <Breadcrumb>
@@ -50,7 +50,7 @@ function Page() {
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          <BreadcrumbPage>{data?.name ?? '…'}</BreadcrumbPage>
+          <BreadcrumbPage>{data ? projectName(data) : '…'}</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>
@@ -121,7 +121,7 @@ function Folder({ project, reload, crumbs }: { project: Project; reload: () => v
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="font-semibold text-2xl tracking-tight">{project.name}</h1>
+              <h1 className="font-semibold text-2xl tracking-tight">{projectName(project)}</h1>
               <ProjectStatusBadge status={project.status} />
             </div>
             <p className="text-muted-foreground text-sm">{project.client.name}</p>

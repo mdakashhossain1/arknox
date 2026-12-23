@@ -7,21 +7,25 @@ import { MethodName } from '../../components/MethodName'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState } from '../../components/states'
 import type { HistoryItem } from '../../data'
-import { formatDueDate, formatExchange, formatMoney } from '../../format'
+import { formatDueDate, formatExchange, formatMoney, projectName } from '../../format'
 import { m } from '../../paraglide/messages'
 
 const pageSize = 10
 
 export function History({ items }: { items: HistoryItem[] }) {
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const [wanted, setPage] = useState(1)
   const needle = search.trim().toLowerCase()
-  const rows = items.filter((item) => [item.project, item.client, item.payment.number].some((value) => value.toLowerCase().includes(needle)))
+  const name = (item: HistoryItem) => projectName({ name: item.project, storeOrder: item.storeOrder })
+  const rows = items.filter((item) =>
+    [name(item), item.client, item.payment.receipt ?? '', item.payment.number].some((value) => value.toLowerCase().includes(needle)),
+  )
+  const page = Math.min(wanted, Math.max(1, Math.ceil(rows.length / pageSize)))
 
   const project = (item: HistoryItem) => (
     <div className="flex min-w-0 flex-col">
       <Link to={`/projects/${item.projectPid}`} className="truncate font-semibold hover:underline">
-        {item.project}
+        {name(item)}
       </Link>
       <span className="truncate text-muted-foreground text-xs">{item.client}</span>
     </div>
@@ -79,7 +83,7 @@ export function History({ items }: { items: HistoryItem[] }) {
               {credited(item)}
             </div>
             <span className="text-muted-foreground text-xs">
-              {formatDueDate(item.payment.date)} · <bdi dir="ltr">{item.payment.number}</bdi> · <MethodName method={item.payment.method} />
+              {formatDueDate(item.payment.date)} · <bdi dir="ltr">{item.payment.receipt ?? item.payment.number}</bdi> · <MethodName method={item.payment.method} />
             </span>
             {item.payment.charged && <div className="text-sm">{charged(item)}</div>}
           </div>

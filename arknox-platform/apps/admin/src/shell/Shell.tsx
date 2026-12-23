@@ -25,8 +25,8 @@ export function Shell() {
   const [open, setOpen] = useState(() => localStorage.getItem(sidebarKey) !== 'closed')
   const [finding, setFinding] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
-  const { pathname, search } = useLocation()
-  const sample = showsSampleData(pathname, search)
+  const { pathname } = useLocation()
+  const sample = showsSampleData(pathname)
   const mobile = useMediaQuery('max-md')
 
   useEffect(() => {

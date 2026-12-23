@@ -1,32 +1,23 @@
 import { api, type Transfer } from '../../data'
 import { balanceHref, type BalanceDeposit } from '../../data/balance'
-import type { HostingTransferRow } from '../../data/hosting'
-import { billTitle, formatExchange, formatList, formatMonth } from '../../format'
+import { billTitle, projectName } from '../../format'
 import { m } from '../../paraglide/messages'
 import type { TransferItem } from './Transfers'
 
 const bankReference = (reference: string) => reference.replace(/\s+/g, '').toLowerCase()
 
-export function transferItems(projects: Transfer[], hosting: HostingTransferRow[], deposits: BalanceDeposit[]): TransferItem[] {
+/** Transfers waiting for a decision. Hosting transfers join them once hosting is real. */
+export function transferItems(projects: Transfer[], deposits: BalanceDeposit[]): TransferItem[] {
   const items = [
     ...projects.map((transfer) => ({
       ...transfer,
       total: transfer.amount + transfer.tax,
-      title: transfer.project,
+      title: projectName({ name: transfer.project, storeOrder: transfer.storeOrder }),
       href: `/projects/${transfer.projectPid}`,
       detail: transfer.instalment ? billTitle(transfer.instalment, transfer.instalmentPeriod) : m.transfer_oldest_first(),
       openFile: transfer.file ? () => api.transferFile(transfer.pid) : undefined,
       decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>
         api.decideTransfer(transfer.pid, decision, reason, received, code),
-    })),
-    ...hosting.map((transfer) => ({
-      ...transfer,
-      total: transfer.amount,
-      title: new URL(transfer.url).host,
-      href: `/hosting/${transfer.sitePid}`,
-      detail: `${formatList(transfer.periods.map(({ year, month }) => formatMonth(year, month)))} · ${formatExchange(transfer.rate, 'USD', transfer.currency)}`,
-      decide: (decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string) =>
-        api.decideHostingTransfer(transfer.pid, decision, reason, received, code),
     })),
     ...deposits.map((deposit) => ({
       ...deposit,
