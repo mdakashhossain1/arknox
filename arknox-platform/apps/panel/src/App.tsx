@@ -27,6 +27,7 @@ import { Store, StoreAdd } from './pages/Store'
 import { StoreOrderPage, StoreOrders } from './pages/StoreOrders'
 import { m } from './paraglide/messages'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
+import { Crash } from './shell/Crash'
 import { NotFound } from './shell/Page'
 import { canManage, usePanel } from './shell/panel'
 import { PlatformGate } from './platform/PlatformGate'
@@ -45,8 +46,9 @@ export default function App() {
             <QuotePage />
           </Suspense>
         ),
+        errorElement: <Crash />,
       },
-      { path: '*', element: <Screens /> },
+      { path: '*', element: <Screens />, errorElement: <Crash /> },
     ]),
   )
   return (
