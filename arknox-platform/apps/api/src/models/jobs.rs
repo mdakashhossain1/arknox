@@ -1,5 +1,6 @@
 //! The job outbox. Delivery and handlers live in `crate::jobs`.
 
+use chrono::{Duration, Utc};
 use sea_orm::{
     entity::prelude::*, FromQueryResult, Order, PaginatorTrait, QueryOrder, QuerySelect, Statement,
 };
@@ -123,6 +124,25 @@ fn short(error: &str) -> String {
 }
 
 impl Model {
+    /// How many jobs of this kind and arguments were written in the last `seconds`.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn written_within<C: ConnectionTrait>(
+        db: &C,
+        kind: &str,
+        args: &Json,
+        seconds: i64,
+    ) -> Result<u64, DbErr> {
+        Entity::find()
+            .filter(Column::Kind.eq(kind))
+            .filter(Column::Args.eq(args.clone()))
+            .filter(Column::CreatedAt.gt(Utc::now() - Duration::seconds(seconds)))
+            .count(db)
+            .await
+    }
+
     /// Writes a job row, normally inside the caller's transaction. With a `unique_key`
     /// that is already taken, nothing is written and the existing job's pid is returned.
     ///

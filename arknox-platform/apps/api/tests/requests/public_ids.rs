@@ -1,8 +1,9 @@
-use arknox_api::{app::App, models::users};
+use arknox_api::app::App;
 use loco_rs::testing::prelude::*;
 use serde_json::{json, Value};
 use serial_test::serial;
 
+use super::mailbox::link_token;
 use super::prepare_data::{sign_in, PASSWORD};
 
 const EMAIL: &str = "person@example.org";
@@ -78,12 +79,14 @@ async fn no_response_exposes_a_row_id() {
             .json(&json!({ "email": EMAIL, "password": PASSWORD })));
         ok!(request.get("/api/v1/auth/current"));
         ok!(request.post("/api/v1/auth/verification"));
-        let user = users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap();
-        ok!(request.get(&format!(
-            "/api/v1/auth/verify/{}",
-            user.email_verification_token.unwrap()
-        )));
-        checked!(request.get("/api/v1/auth/verify/unknown"));
+        ok!(request
+            .post("/api/v1/auth/verify")
+            .add_header("x-test-client-ip", "203.0.113.9")
+            .json(&json!({ "token": link_token(&ctx, "verify-email") })));
+        checked!(request
+            .post("/api/v1/auth/verify")
+            .add_header("x-test-client-ip", "203.0.113.9")
+            .json(&json!({ "token": "unknown" })));
         ok!(request
             .patch("/api/v1/auth/current")
             .json(&json!({ "name": "New Name" })));
@@ -130,10 +133,9 @@ async fn no_response_exposes_a_row_id() {
         ok!(request
             .post("/api/v1/auth/forgot")
             .json(&json!({ "email": EMAIL })));
-        let user = users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap();
         ok!(request
             .post("/api/v1/auth/reset")
-            .json(&json!({ "token": user.reset_token.unwrap(), "password": PASSWORD })));
+            .json(&json!({ "token": link_token(&ctx, "reset-password"), "password": PASSWORD })));
 
         sign_in(&mut request, &ctx, "second@example.org").await;
         checked!(request.get(&keys_url));

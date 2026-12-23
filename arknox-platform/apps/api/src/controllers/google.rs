@@ -106,7 +106,7 @@ async fn callback(
     };
     let answer = match google_sign_in::finish(&ctx, &flow, code, ip.as_deref()).await? {
         Outcome::SignedIn(user) => {
-            let session = session.renew().set_user_id(user.pid.to_string());
+            let session = session.renew().set_user_id(user.session_id());
             (session, Redirect::to("/")).into_response()
         }
         Outcome::NeedsLink(pending) => {
@@ -153,7 +153,7 @@ async fn link(
             let session = session
                 .remove(LINK_KEY)
                 .renew()
-                .set_user_id(user.pid.to_string());
+                .set_user_id(user.session_id());
             Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
         }
         Err(LinkRefusal::WrongPassword) => Err(coded_error(

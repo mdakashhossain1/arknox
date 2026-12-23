@@ -12,9 +12,10 @@ use serde_json::json;
 use super::{refused, staff_name, weak_password, Body};
 use crate::{
     dtos::staff::{timestamp, AccountResponse, BackupCodesResponse, SessionResponse},
+    identity::{check_password, hash_new_password},
     models::{
         audit_logs::{self, StaffEvent},
-        staff::{check_password, hash_new_password, is_weak_password, ATTEMPT_LIMIT},
+        staff::{is_weak_password, ATTEMPT_LIMIT},
         staff_backup_codes, staff_sessions,
     },
     staff_access::{gate, keys, step_up, CurrentStaff, Gate, SESSION_KEY},

@@ -1,20 +1,17 @@
 use rand::random;
 use std::ops::RangeInclusive;
-use tokio::task::spawn_blocking;
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::{Duration, Utc};
-use loco_rs::{hash, prelude::*};
+use loco_rs::prelude::*;
 use sea_orm::{sea_query::Expr, DbBackend, QueryOrder, QuerySelect, SqlErr, Statement};
 use totp_rs::{Algorithm, Builder, Secret, Totp, TotpError};
 use uuid::Uuid;
 use validator::ValidateEmail;
-use zxcvbn::{zxcvbn, Score};
 
 pub use super::_entities::staff::{self, ActiveModel, Column, Entity, Model};
 use super::{staff_backup_codes, staff_sessions};
 use crate::{
-    identity::{token_hash, verify_password_or_waste},
+    identity::{is_guessable, new_token, token_hash},
     secrets::Keyring,
     staff_access::Role,
 };
@@ -59,29 +56,9 @@ pub fn is_email(email: &str) -> bool {
 /// # Errors
 ///
 /// When the blocking task cannot run.
-pub async fn hash_new_password(password: String) -> Result<String> {
-    spawn_blocking(move || hash::hash_password(&password))
-        .await
-        .map_err(Error::msg)?
-}
-
-/// # Errors
-///
-/// When the blocking task cannot run.
 pub async fn is_weak_password(password: &str, name: &str, email: &str) -> Result<bool> {
-    if !PASSWORD_LENGTH.contains(&password.chars().count()) {
-        return Ok(true);
-    }
-    let password = password.to_owned();
-    let mut known = vec![name.to_owned(), email.to_owned(), "arknox".to_owned()];
-    known.extend(name.split_whitespace().map(str::to_owned));
-    known.extend(email.split('@').next().map(str::to_owned));
-    spawn_blocking(move || {
-        let known: Vec<&str> = known.iter().map(String::as_str).collect();
-        zxcvbn(&password, &known).score() < Score::Three
-    })
-    .await
-    .map_err(Error::msg)
+    Ok(!PASSWORD_LENGTH.contains(&password.chars().count())
+        || is_guessable(password, name, email).await?)
 }
 
 #[must_use]
@@ -108,15 +85,6 @@ fn unreadable_secret() -> ModelError {
 pub struct Enrolment {
     pub secret: String,
     pub uri: String,
-}
-
-/// # Errors
-///
-/// When the blocking task cannot run.
-pub async fn check_password(password: String, stored: Option<String>) -> Result<bool> {
-    spawn_blocking(move || verify_password_or_waste(&password, stored.as_deref()))
-        .await
-        .map_err(Error::msg)
 }
 
 fn unused_step(step: i64) -> Condition {
@@ -433,7 +401,7 @@ impl Model {
     ///
     /// On a database error.
     pub async fn issue_link<C: ConnectionTrait>(&self, db: &C) -> ModelResult<String> {
-        let token = URL_SAFE_NO_PAD.encode(random::<[u8; 32]>());
+        let token = new_token();
         let expires = Utc::now() + Duration::hours(LINK_HOURS);
         Entity::update_many()
             .col_expr(Column::LinkTokenHash, Expr::value(token_hash(&token)))

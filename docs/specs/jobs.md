@@ -68,10 +68,10 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   round again after 90 days; date them, as the daily run does.
 - Mail is a job too. Account mail (`mail.account_verify`, `mail.account_reset`) names the
   user and staff mail (`mail.staff_link`, `mail.staff_code_locked`) names the staff member,
-  by `pid` only. The handler reads the address, and the current token or lock end, when it
-  writes the mail, and sends nothing when the mail is no longer wanted (address already
-  checked, reset link expired, invite accepted, lock over). The job row is written in the
-  same transaction as the new token. `JobWorker` is the only Loco worker; nothing else is
+  by `pid` only. The handler reads the address, makes the link's token or reads the lock end
+  when it writes the mail, and sends nothing when the mail is no longer wanted (address already
+  checked, reset request too old, invite accepted, lock over). Only a hash of a token is
+  stored. The job row is written in the same transaction as the request. `JobWorker` is the only Loco worker; nothing else is
   queued on Loco directly.
 - Project mail (`mail.project_notice`) names a notice and a user by `pid`. Billing code
   writes these jobs deep inside shared money commands, so the caller runs its work inside

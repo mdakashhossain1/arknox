@@ -207,6 +207,25 @@ impl Model {
             .await?)
     }
 
+    /// When the person last did one of `actions`.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn last_at<C: ConnectionTrait>(
+        db: &C,
+        user_id: i64,
+        actions: &[&str],
+    ) -> ModelResult<Option<DateTime<Utc>>> {
+        Ok(Entity::find()
+            .filter(Column::UserId.eq(user_id))
+            .filter(Column::Action.is_in(actions.iter().copied()))
+            .order_by_desc(Column::CreatedAt)
+            .one(db)
+            .await?
+            .map(|row| row.created_at.to_utc()))
+    }
+
     /// # Errors
     ///
     /// When the row cannot be written.

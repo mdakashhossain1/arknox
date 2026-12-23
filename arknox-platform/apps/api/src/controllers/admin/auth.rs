@@ -13,14 +13,11 @@ use crate::{
     dtos::staff::{
         AuthenticatorResponse, BackupCodesResponse, InviteResponse, SessionResponse, VerifyResponse,
     },
-    identity::normalize_email,
+    identity::{check_password, hash_new_password, normalize_email},
     initializers::rate_limit::{self, ClientAddress},
     models::{
         audit_logs::{self, StaffEvent},
-        staff::{
-            self, check_password, hash_new_password, is_weak_password, ATTEMPT_LIMIT,
-            PASSWORD_LENGTH,
-        },
+        staff::{self, is_weak_password, ATTEMPT_LIMIT, PASSWORD_LENGTH},
         staff_backup_codes,
         staff_sessions::{self, Step},
     },

@@ -1,6 +1,7 @@
 //! Mail jobs. A job names the person by public id only; the address, and any token
 //! the mail carries, are read when the mail is written, so no secret or personal data
-//! waits in the job row or in a delivery.
+//! waits in the job row or in a delivery. A link's token is made here and only its hash
+//! is stored.
 //!
 //! Each handler checks that the mail is still wanted and does nothing otherwise, so a
 //! job that runs again sends at most another copy of a current, valid message.
@@ -27,13 +28,13 @@ impl NewJob {
         }
     }
 
-    /// The email check mail for a customer account, with its current link.
+    /// The email check mail for a customer account, with a new link.
     #[must_use]
     pub fn account_verify(user: Uuid) -> Self {
         Self::naming(Kind::MailAccountVerify, USER, user)
     }
 
-    /// The password reset mail for a customer account, with its current link.
+    /// The password reset mail for a customer account, with a new link.
     #[must_use]
     pub fn account_reset(user: Uuid) -> Self {
         Self::naming(Kind::MailAccountReset, USER, user)
@@ -86,25 +87,22 @@ pub(super) async fn account_verify(ctx: &AppContext, args: &Value) -> Result<()>
     let Some(user) = users::Model::find_by_public_id(&ctx.db, named(args, USER)?).await? else {
         return Ok(());
     };
-    if user.email_verified_at.is_some() {
-        return Ok(());
-    }
-    let Some(token) = user.email_verification_token.as_deref() else {
+    let Some(token) = user.issue_verification_token(&ctx.db).await? else {
         return Ok(());
     };
-    without_detail(AuthMailer::send_welcome(ctx, &user.email, token, user.mail_language()).await)
+    without_detail(AuthMailer::send_welcome(ctx, &user.email, &token, user.mail_language()).await)
 }
 
 pub(super) async fn account_reset(ctx: &AppContext, args: &Value) -> Result<()> {
     let Some(user) = users::Model::find_by_public_id(&ctx.db, named(args, USER)?).await? else {
         return Ok(());
     };
-    let Some(token) = user.live_reset_token() else {
+    let Some(token) = user.issue_reset_token(&ctx.db).await? else {
         return Ok(());
     };
     let name = user.email_verified_at.map(|_| user.name.as_str());
     without_detail(
-        AuthMailer::send_reset(ctx, &user.email, name, token, user.mail_language()).await,
+        AuthMailer::send_reset(ctx, &user.email, name, &token, user.mail_language()).await,
     )
 }
 

@@ -1,5 +1,6 @@
 use arknox_api::{
     app::App,
+    identity::token_hash,
     jobs::{self, Outcome},
     models::_entities::{api_keys as api_key_rows, audit_logs, jobs as job_rows, memberships},
     models::{
@@ -27,10 +28,10 @@ use sea_orm::{
 use serde_json::{json, Value};
 use serial_test::serial;
 
-use super::mailbox::{last_mail_text, mails};
+use super::mailbox::{last_mail_text, link_token, mails};
 use std::time::{Duration as StdDuration, Instant};
 
-use super::prepare_data::{register, sign_in, verify_email, PASSWORD};
+use super::prepare_data::{forget_last_mail, register, sign_in, verify_email, PASSWORD};
 
 const EMAIL: &str = "person@example.org";
 
@@ -170,16 +171,7 @@ async fn logout_ends_the_session_on_the_server() {
 async fn password_reset_signs_out_existing_sessions() {
     request::<App, _, _>(|mut request, ctx| async move {
         sign_in(&mut request, &ctx, EMAIL).await;
-        request
-            .post("/api/v1/auth/forgot")
-            .json(&serde_json::json!({ "email": EMAIL }))
-            .await
-            .assert_status_ok();
-        let token = users::Model::find_by_email(&ctx.db, EMAIL)
-            .await
-            .unwrap()
-            .reset_token
-            .unwrap();
+        let token = requested_reset_token(&request, &ctx).await;
 
         request
             .post("/api/v1/auth/reset")
@@ -514,6 +506,15 @@ async fn production_needs_a_client_address_source_and_a_panel_url() {
         .await
         .unwrap();
     boot_production(folder, &[panel, direct]).await.unwrap();
+    for list in ["x-forwarded-for", "X-Forwarded-For", "forwarded"] {
+        let refused = boot_production(folder, &[panel, ("CLIENT_IP_HEADER", list)])
+            .await
+            .unwrap_err();
+        assert!(refused.to_string().contains("one address"), "{list}");
+    }
+    let plain = ("PANEL_URL", "http://panel.example.org");
+    let refused = boot_production(folder, &[plain, direct]).await.unwrap_err();
+    assert!(refused.to_string().contains("PANEL_URL"));
 
     assert!(production_config(folder, &[direct]).is_err());
     let refused = boot_production(folder, &[direct, ("PANEL_URL", "\"\"")])
@@ -566,12 +567,13 @@ async fn user_by_email(ctx: &AppContext) -> users::Model {
 }
 
 async fn requested_reset_token(request: &TestServer, ctx: &AppContext) -> String {
+    forget_last_mail(ctx).await;
     request
         .post("/api/v1/auth/forgot")
         .json(&json!({ "email": EMAIL }))
         .await
         .assert_status_ok();
-    user_by_email(ctx).await.reset_token.unwrap()
+    link_token(ctx, "reset-password")
 }
 
 async fn assert_reset_refused(request: &TestServer, token: &str) {
@@ -673,7 +675,6 @@ async fn keys_after_reset(request: &TestServer, ctx: &AppContext, verified: bool
 async fn resetting_a_never_verified_account_verifies_it_and_revokes_its_keys() {
     request::<App, _, _>(|request, ctx| async move {
         assert_eq!(keys_after_reset(&request, &ctx, false).await, [false, true]);
-        assert!(user_by_email(&ctx).await.email_verification_token.is_none());
         assert!(audit_actions(&ctx.db)
             .await
             .contains(&"api_key.revoked".to_owned()));
@@ -692,28 +693,310 @@ async fn resetting_a_verified_account_keeps_its_keys() {
 
 #[tokio::test]
 #[serial]
-async fn the_mail_link_verifies_the_address_once() {
+async fn the_mail_link_verifies_the_address_of_the_signed_in_person() {
     request::<App, _, _>(|mut request, ctx| async move {
         sign_in(&mut request, &ctx, EMAIL).await;
         let current: Value = request.get("/api/v1/auth/current").await.json();
         assert_eq!(current["email_verified"], false);
 
-        let token = user_by_email(&ctx).await.email_verification_token.unwrap();
-        let url = format!("/api/v1/auth/verify/{token}");
-        request.get(&url).await.assert_status_ok();
+        let token = link_token(&ctx, "verify-email");
+        assert_verify(&request, json!({ "token": token }), 200, None).await;
         let current: Value = request.get("/api/v1/auth/current").await.json();
         assert_eq!(current["email_verified"], true);
 
-        for url in [url.as_str(), "/api/v1/auth/verify/unknown"] {
-            let refused = request.get(url).expect_failure().await;
-            refused.assert_status_bad_request();
+        // Opening the link again, also signed out, changes nothing and is no error.
+        let verified_at = user_by_email(&ctx).await.email_verified_at;
+        request.clear_cookies();
+        assert_verify(&request, json!({ "token": token }), 200, None).await;
+        assert_eq!(user_by_email(&ctx).await.email_verified_at, verified_at);
+        assert_verify(
+            &request,
+            json!({ "token": "unknown" }),
+            400,
+            Some("invalid_verification_token"),
+        )
+        .await;
+    })
+    .await;
+}
+
+/// Posts to `/verify` and checks the status and the error code.
+async fn assert_verify(request: &TestServer, body: Value, status: u16, code: Option<&str>) {
+    let response = request.post("/api/v1/auth/verify").json(&body).await;
+    assert_eq!(
+        response.status_code().as_u16(),
+        status,
+        "{}",
+        response.text()
+    );
+    assert_eq!(response.json::<Value>()["error"].as_str(), code);
+}
+
+#[tokio::test]
+#[serial]
+async fn the_mail_link_alone_does_not_verify_an_account_someone_else_opened() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        register(&request, EMAIL).await;
+        let token = link_token(&ctx, "verify-email");
+        let with = |password: &str| json!({ "token": token, "password": password });
+        let link = json!({ "token": token });
+        assert_verify(&request, link.clone(), 409, Some("sign_in_needed")).await;
+        assert_verify(&request, with(""), 409, Some("sign_in_needed")).await;
+        assert_verify(
+            &request,
+            with("wrong-password-here"),
+            400,
+            Some("wrong_password"),
+        )
+        .await;
+        assert!(audit_actions(&ctx.db)
+            .await
+            .contains(&"auth.login_failed".to_owned()));
+        // Somebody else's session does not help.
+        sign_in(&mut request, &ctx, "stranger@example.org").await;
+        assert_verify(&request, link, 409, Some("sign_in_needed")).await;
+        assert!(user_by_email(&ctx).await.email_verified_at.is_none());
+
+        assert_verify(&request, with(PASSWORD), 200, None).await;
+        assert!(user_by_email(&ctx).await.email_verified_at.is_some());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_verification_link_ends_after_two_days() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, EMAIL).await;
+        let body = json!({ "token": link_token(&ctx, "verify-email") });
+        let mut user = user_by_email(&ctx).await.into_active_model();
+        user.email_verification_sent_at = Set(Some((Utc::now() - Duration::hours(49)).into()));
+        user.update(&ctx.db).await.unwrap();
+        assert_verify(&request, body, 400, Some("invalid_verification_token")).await;
+        assert!(user_by_email(&ctx).await.email_verified_at.is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn only_hashes_of_link_tokens_are_stored() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let reset = requested_reset_token(&request, &ctx).await;
+        let user = user_by_email(&ctx).await;
+        assert_eq!(user.reset_token_hash, Some(token_hash(&reset)));
+        assert_eq!(
+            user.email_verification_token_hash,
+            Some(token_hash(&link_token(&ctx, "verify-email")))
+        );
+    })
+    .await;
+}
+
+/// Asks for a mail through one of the open forms, from its own address.
+async fn ask(request: &TestServer, form: &str, attempt: u8) {
+    request
+        .post(&format!("/api/v1/auth/{form}"))
+        .add_header("x-test-client-ip", format!("203.0.113.{attempt}"))
+        .json(&json!({ "email": EMAIL }))
+        .await
+        .assert_status_ok();
+}
+
+#[tokio::test]
+#[serial]
+async fn account_mails_have_a_pause_and_an_hourly_limit_per_person() {
+    request::<App, _, _>(|request, ctx| async move {
+        for form in ["forgot", "resend-verification-mail"] {
+            ctx.db
+                .execute_unprepared("DELETE FROM jobs; DELETE FROM users")
+                .await
+                .unwrap();
+            register(&request, EMAIL).await;
+            ctx.db.execute_unprepared("DELETE FROM jobs").await.unwrap();
+            let start = mails(&ctx).len();
+
+            ask(&request, form, 0).await;
+            assert_eq!(mails(&ctx).len(), start + 1, "{form}");
+            let links = user_by_email(&ctx).await;
+            ask(&request, form, 1).await;
+            assert_eq!(mails(&ctx).len(), start + 1, "{form} twice in a minute");
+            // The link that did go out still works.
+            let now = user_by_email(&ctx).await;
+            assert_eq!(now.reset_token_hash, links.reset_token_hash);
+            assert_eq!(now.reset_sent_at, links.reset_sent_at);
             assert_eq!(
-                refused.json::<Value>()["error"],
-                "invalid_verification_token"
+                now.email_verification_token_hash,
+                links.email_verification_token_hash
             );
+
+            for attempt in 2..8 {
+                forget_last_mail(&ctx).await;
+                ask(&request, form, attempt).await;
+            }
+            assert_eq!(mails(&ctx).len(), start + 5, "{form} in an hour");
         }
     })
     .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn ten_wrong_passwords_close_sign_in_until_a_reset() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let login = |password: &'static str, attempt: u8| {
+            request
+                .post("/api/v1/auth/login")
+                .add_header("x-test-client-ip", format!("203.0.113.{attempt}"))
+                .json(&json!({ "email": EMAIL, "password": password }))
+        };
+        let mut refusals = Vec::new();
+        for attempt in 0..10 {
+            refusals.push(login("wrong-password-here", attempt).await.text());
+        }
+        let locked = login(PASSWORD, 20).await;
+        locked.assert_status_unauthorized();
+        assert!(refusals.iter().all(|text| *text == locked.text()));
+        // The link check counts and closes with sign-in.
+        let token = link_token(&ctx, "verify-email");
+        assert_verify(
+            &request,
+            json!({ "token": token, "password": PASSWORD }),
+            400,
+            Some("wrong_password"),
+        )
+        .await;
+
+        let token = requested_reset_token(&request, &ctx).await;
+        request
+            .post("/api/v1/auth/reset")
+            .json(&json!({ "token": token, "password": "a-brand-new-password" }))
+            .await
+            .assert_status_ok();
+        login("a-brand-new-password", 21).await.assert_status_ok();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn parallel_sign_in_guesses_cannot_pass_the_limit() {
+    request::<App, _, _>(|request, ctx| async move {
+        register(&request, EMAIL).await;
+        let user = user_by_email(&ctx).await;
+        for _ in 0..8 {
+            assert!(!user
+                .check_sign_in(&ctx.db, "wrong-password-here", None)
+                .await
+                .unwrap());
+        }
+        let guess = || user.check_sign_in(&ctx.db, "wrong-password-here", None);
+        let _ = Box::pin(async { tokio::join!(guess(), guess(), guess(), guess(), guess()) }).await;
+        let failed = audit_actions(&ctx.db)
+            .await
+            .into_iter()
+            .filter(|action| action == "auth.login_failed")
+            .count();
+        assert_eq!(failed, 10);
+        assert!(!user.check_sign_in(&ctx.db, PASSWORD, None).await.unwrap());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_session_ends_when_the_password_it_was_opened_with_does() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, EMAIL).await;
+        request.get("/api/v1/auth/current").await.assert_status_ok();
+        // As when a reset lands while this sign-in is still being answered: the session is
+        // not in the store yet when the others are ended.
+        user.clone()
+            .into_active_model()
+            .reset_password(&ctx.db, "a-brand-new-password")
+            .await
+            .unwrap();
+        request
+            .get("/api/v1/auth/current")
+            .await
+            .assert_status_unauthorized();
+        // The check of the old password was under way too.
+        assert!(!user.check_sign_in(&ctx.db, PASSWORD, None).await.unwrap());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn sign_up_says_when_the_address_is_not_valid_and_hides_a_taken_one() {
+    request::<App, _, _>(|request, ctx| async move {
+        for email in ["", "not-an-address", "a b@example.org"] {
+            let refused = request
+                .post("/api/v1/auth/register")
+                .json(&json!({ "name": "Test User", "email": email, "password": PASSWORD }))
+                .await;
+            refused.assert_status_bad_request();
+            assert_eq!(refused.json::<Value>()["error"], "invalid_email", "{email}");
+        }
+        register(&request, EMAIL).await;
+        let sent = mails(&ctx).len();
+        register(&request, EMAIL).await;
+        assert_eq!(mails(&ctx).len(), sent);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_strong_password_of_ten_characters_is_enough_for_a_client() {
+    request::<App, _, _>(|request, ctx| async move {
+        let short = "vT9#qLw2!z";
+        request
+            .post("/api/v1/auth/register")
+            .json(&json!({ "name": "Test User", "email": EMAIL, "password": short }))
+            .await
+            .assert_status_ok();
+        assert!(user_by_email(&ctx).await.verify_password(short));
+
+        // A reset checks against the person's own name and address too.
+        let token = requested_reset_token(&request, &ctx).await;
+        let own = json!({ "token": token, "password": "person@example.org" });
+        let refused = request.post("/api/v1/auth/reset").json(&own).await;
+        refused.assert_status_bad_request();
+        assert_eq!(refused.json::<Value>()["error"], "weak_password");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn answers_about_an_address_take_the_same_time() {
+    let config = production_config(
+        "arknox-production-answer-floor",
+        &[
+            ("PANEL_URL", "https://panel.example.org"),
+            ("CLIENT_IP_DIRECT", "true"),
+        ],
+    )
+    .unwrap();
+    let boot = App::boot(StartMode::ServerOnly, &Environment::Production, config)
+        .await
+        .unwrap();
+    let request = TestServer::new(boot.router.unwrap()).unwrap();
+    for (form, body) in [
+        ("forgot", json!({ "email": EMAIL })),
+        ("resend-verification-mail", json!({ "email": EMAIL })),
+        ("login", json!({ "email": EMAIL, "password": PASSWORD })),
+    ] {
+        let started = Instant::now();
+        request
+            .post(&format!("/api/v1/auth/{form}"))
+            .json(&body)
+            .await;
+        assert!(started.elapsed() >= StdDuration::from_millis(500), "{form}");
+    }
 }
 
 #[tokio::test]
@@ -727,22 +1010,34 @@ async fn a_signed_in_user_can_ask_for_the_verification_mail_again() {
             .assert_status_unauthorized();
         sign_in(&mut request, &ctx, EMAIL).await;
         let sent = mails(&ctx).len();
+        let first = link_token(&ctx, "verify-email");
 
+        // Not twice in a minute; the first link keeps working.
         request
             .post("/api/v1/auth/verification")
             .await
             .assert_status_ok();
-        let token = user_by_email(&ctx).await.email_verification_token.unwrap();
-        assert_eq!(mails(&ctx).len(), sent + 1);
-        assert!(mails(&ctx)[sent].contains(&format!("/verify-email#{token}")));
+        assert_eq!(mails(&ctx).len(), sent);
+        assert!(users::Model::find_by_verification_token(&ctx.db, &first)
+            .await
+            .unwrap()
+            .is_some());
 
+        forget_last_mail(&ctx).await;
+        request
+            .post("/api/v1/auth/verification")
+            .await
+            .assert_status_ok();
+        assert_eq!(mails(&ctx).len(), sent + 1);
+        assert_ne!(link_token(&ctx, "verify-email"), first);
+
+        forget_last_mail(&ctx).await;
         verify_email(&ctx, EMAIL).await;
         request
             .post("/api/v1/auth/verification")
             .await
             .assert_status_ok();
         assert_eq!(mails(&ctx).len(), sent + 1);
-        assert!(user_by_email(&ctx).await.email_verification_token.is_none());
     })
     .await;
 }
@@ -777,7 +1072,7 @@ async fn mail_links_point_to_the_panel_and_hide_unverified_names() {
             .json(&json!({ "name": name, "email": EMAIL, "password": PASSWORD }))
             .await
             .assert_status_ok();
-        let verification = user_by_email(&ctx).await.email_verification_token.unwrap();
+        let verification = link_token(&ctx, "verify-email");
         let reset = requested_reset_token(&request, &ctx).await;
 
         let sent = mails(&ctx);
@@ -895,6 +1190,11 @@ fn the_production_session_cookie_is_https_only() {
     .unwrap();
     let config = Config::from_folder(&Environment::Production, &folder).unwrap();
     assert!(CookieOptions::from_config(&config).secure);
+    let session = config.auth.unwrap().session.unwrap();
+    assert_eq!(
+        session.cookie_name.as_deref(),
+        Some("__Host-arknox_session")
+    );
 }
 
 #[tokio::test]
@@ -984,6 +1284,7 @@ async fn signing_up_without_a_known_language_writes_mail_in_english() {
         assert_eq!(user_by_email(&ctx).await.language, "en");
         let welcome = last_mail_text(&ctx);
         assert!(welcome.contains("Welcome to Arknox."), "{welcome}");
+        assert!(welcome.contains("If you did not sign up"), "{welcome}");
         assert!(welcome.contains(r#"<html lang="en""#), "{welcome}");
     })
     .await;

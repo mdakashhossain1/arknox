@@ -321,7 +321,7 @@ pub async fn after_erase(
     if let Some(photo) = &photo {
         crate::files::discard(ctx, photo).await;
     }
-    session_store::sign_out_everywhere(ctx, &user.pid.to_string()).await?;
+    session_store::sign_out_everywhere(ctx, &user.session_id()).await?;
     Ok(())
 }
 

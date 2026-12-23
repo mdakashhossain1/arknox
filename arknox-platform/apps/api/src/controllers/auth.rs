@@ -1,4 +1,4 @@
-use std::ops::RangeInclusive;
+use std::{future::Future, ops::RangeInclusive, time::Duration};
 
 use axum::{
     extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
@@ -9,10 +9,12 @@ use loco_rs::{
         session::{CurrentUser, Session},
         session_store,
     },
+    environment::Environment,
     prelude::*,
 };
 use sea_orm::TransactionTrait;
 use serde::{Deserialize, Serialize};
+use tokio::time::{sleep_until, Instant};
 
 use super::coded_error;
 use crate::{
@@ -22,11 +24,12 @@ use crate::{
     clients,
     controllers::admin::read_form,
     files::{self, Kind, AVATAR_UPLOAD_LIMIT},
-    identity::{clean_name, normalize_email, verify_password_or_waste},
+    identity::{check_password, clean_name, is_guessable, normalize_email},
     initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
     models::{
         audit_logs,
+        staff::is_email,
         users::{self, LoginParams, PasswordCheck, RegisterParams},
     },
     pdf::labels::Language,
@@ -35,10 +38,21 @@ use crate::{
 };
 
 const PASSWORD_LENGTH: RangeInclusive<usize> = 10..=128;
+/// No answer that depends on whether an address has an account comes sooner, so its timing
+/// does not tell.
+const ANSWER_FLOOR: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct EmailParams {
     pub email: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct VerifyParams {
+    pub token: String,
+    /// The account's password, when the browser is not signed in to it.
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -91,7 +105,7 @@ pub struct PasswordParams {
     pub password: String,
 }
 
-fn check_password(password: &str) -> Result<()> {
+fn check_length(password: &str) -> Result<()> {
     if PASSWORD_LENGTH.contains(&password.chars().count()) {
         Ok(())
     } else {
@@ -99,11 +113,11 @@ fn check_password(password: &str) -> Result<()> {
     }
 }
 
-/// The same strength rule staff passwords follow: long enough and not easy to guess from
-/// common passwords, the person's name or address.
+/// Long enough, and like staff passwords not easy to guess from common passwords, the
+/// person's name or address.
 async fn check_strength(password: &str, name: &str, email: &str) -> Result<()> {
-    check_password(password)?;
-    if crate::models::staff::is_weak_password(password, name, email).await? {
+    check_length(password)?;
+    if is_guessable(password, name, email).await? {
         return Err(coded_error(
             StatusCode::BAD_REQUEST,
             "weak_password",
@@ -120,6 +134,19 @@ fn check_name(name: &str) -> Result<String> {
     )
 }
 
+/// Holds the answer of `work` back until [`ANSWER_FLOOR`] has passed. Tests do not wait.
+async fn unhurried(
+    ctx: &AppContext,
+    work: impl Future<Output = Result<Response>> + Send,
+) -> Result<Response> {
+    let earliest = Instant::now() + ANSWER_FLOOR;
+    let answer = work.await;
+    if ctx.environment != Environment::Test {
+        sleep_until(earliest).await;
+    }
+    answer
+}
+
 #[debug_handler]
 async fn register(
     State(ctx): State<AppContext>,
@@ -129,71 +156,130 @@ async fn register(
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
     params.email = normalize_email(&params.email);
+    if !is_email(&params.email) {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_email",
+            "the email address is not valid",
+        ));
+    }
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;
 
-    let user = match users::Model::create_with_password(&ctx.db, &params).await {
-        Ok(user) => user,
-        Err(err) => {
+    unhurried(&ctx, async {
+        match users::Model::create_with_password(&ctx.db, &params).await {
+            Ok(user) => send_account_mail(&ctx, user.id, AccountMail::Verification).await?,
             // Same answer as success, so the form cannot be used to find accounts.
-            tracing::info!(error = err.to_string(), "could not register user");
-            return format::json(());
+            Err(ModelError::EntityAlreadyExists) => {}
+            Err(err) => return Err(err.into()),
         }
-    };
-    send_verification_mail(&ctx, user).await?;
-    format::json(())
+        format::json(())
+    })
+    .await
 }
 
-/// Sets a new email check link and queues its mail in the same transaction. A mail
-/// that cannot be handed over now is sent by the sweep, and the answer stays the same,
-/// so the forms cannot be used to find accounts.
-async fn send_verification_mail(ctx: &AppContext, user: users::Model) -> Result<()> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AccountMail {
+    Verification,
+    Reset,
+}
+
+/// Asks for a mail with a new link, unless one went out just now or too many did this hour:
+/// then nothing changes and the last link keeps working. The answer is the same either way,
+/// so the forms cannot be used to find accounts. A mail that cannot be handed over now is
+/// sent by the sweep.
+async fn send_account_mail(ctx: &AppContext, user_id: i64, mail: AccountMail) -> Result<()> {
     let txn = ctx.db.begin().await?;
-    let user = user
-        .into_active_model()
-        .set_email_verification_sent(&txn)
-        .await?;
-    let job = jobs::enqueue(&txn, NewJob::account_verify(user.pid)).await?;
+    let Some(user) = users::Model::lock(&txn, user_id).await? else {
+        return Ok(());
+    };
+    let job = match mail {
+        AccountMail::Verification if user.email_verified_at.is_some() => return Ok(()),
+        AccountMail::Verification => NewJob::account_verify(user.pid),
+        AccountMail::Reset => NewJob::account_reset(user.pid),
+    };
+    if !jobs::may_mail(&txn, &job).await? {
+        return Ok(());
+    }
+    let user = user.into_active_model();
+    match mail {
+        AccountMail::Verification => user.set_email_verification_sent(&txn).await?,
+        AccountMail::Reset => user.set_forgot_password_sent(&txn).await?,
+    };
+    let job = jobs::enqueue_replacing(&txn, job).await?;
     txn.commit().await?;
     jobs::dispatch_soon(ctx, job).await;
     Ok(())
 }
 
+/// Marks the address checked. The link alone is not enough: whoever opens it must also be the
+/// person who opened the account, by a session or the password. Otherwise the owner of the
+/// mailbox would confirm an account that someone else opened with their address.
 #[debug_handler]
-async fn verify(State(ctx): State<AppContext>, Path(token): Path<String>) -> Result<Response> {
-    let user = match users::Model::find_by_verification_token(&ctx.db, &token).await {
-        Ok(user) => user,
-        Err(ModelError::EntityNotFound) => {
+async fn verify(
+    signed_in: Option<CurrentUser<users::Model>>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Json(params): Json<VerifyParams>,
+) -> Result<Response> {
+    let Some(user) = users::Model::find_by_verification_token(&ctx.db, &params.token).await? else {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_verification_token",
+            "the verification link is not valid or has expired",
+        ));
+    };
+    if user.email_verified_at.is_some() {
+        return format::json(());
+    }
+    let own_session = signed_in.is_some_and(|CurrentUser(person)| person.id == user.id);
+    if !own_session {
+        let Some(password) = params.password.filter(|password| !password.is_empty()) else {
+            return Err(coded_error(
+                StatusCode::CONFLICT,
+                "sign_in_needed",
+                "sign in or send the account's password",
+            ));
+        };
+        if !user
+            .check_sign_in(&ctx.db, &password, ip.as_deref())
+            .await?
+        {
             return Err(coded_error(
                 StatusCode::BAD_REQUEST,
-                "invalid_verification_token",
-                "the verification link is not valid",
+                "wrong_password",
+                "the password is wrong",
             ));
         }
-        Err(err) => return Err(err.into()),
-    };
-    let user = if user.email_verified_at.is_none() {
-        user.into_active_model().verified(&ctx.db).await?
-    } else {
-        user
-    };
-    clients::claim(&ctx.db, &user).await?;
+    }
+    let txn = ctx.db.begin().await?;
+    let user = user.into_active_model().verified(&txn).await?;
+    clients::claim(&txn, &user).await?;
+    txn.commit().await?;
     format::json(())
 }
 
 #[debug_handler]
 async fn resend_verification(
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
-    let email = normalize_email(&params.email);
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
-        return format::json(());
-    };
-    if user.email_verified_at.is_none() {
-        send_verification_mail(&ctx, user).await?;
-    }
-    format::json(())
+    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
+    mail_if_known(&ctx, &params.email, AccountMail::Verification).await
+}
+
+async fn mail_if_known(ctx: &AppContext, email: &str, mail: AccountMail) -> Result<Response> {
+    unhurried(ctx, async {
+        match users::Model::find_by_email(&ctx.db, &normalize_email(email)).await {
+            Ok(user) => send_account_mail(ctx, user.id, mail).await?,
+            Err(ModelError::EntityNotFound) => {}
+            Err(err) => return Err(err.into()),
+        }
+        format::json(())
+    })
+    .await
 }
 
 #[debug_handler]
@@ -201,9 +287,7 @@ async fn send_verification(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    if user.email_verified_at.is_none() {
-        send_verification_mail(&ctx, user).await?;
-    }
+    send_account_mail(&ctx, user.id, AccountMail::Verification).await?;
     format::json(())
 }
 
@@ -215,19 +299,7 @@ async fn forgot(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    let email = normalize_email(&params.email);
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
-        return format::json(());
-    };
-    let txn = ctx.db.begin().await?;
-    let user = user
-        .into_active_model()
-        .set_forgot_password_sent(&txn)
-        .await?;
-    let job = jobs::enqueue(&txn, NewJob::account_reset(user.pid)).await?;
-    txn.commit().await?;
-    jobs::dispatch_soon(&ctx, job).await;
-    format::json(())
+    mail_if_known(&ctx, &params.email, AccountMail::Reset).await
 }
 
 #[debug_handler]
@@ -236,25 +308,27 @@ async fn reset(
     ClientAddress(ip): ClientAddress,
     Json(params): Json<ResetParams>,
 ) -> Result<Response> {
-    // The person is known only from the token, so common passwords are what is checked here.
-    check_strength(&params.password, "", "").await?;
-    let Some(user) = users::Model::reset_password_with_token(
+    let invalid = || {
+        coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_reset_token",
+            "the reset link is not valid or has expired",
+        )
+    };
+    let before = users::Model::find_by_reset_token(&ctx.db, &params.token)
+        .await?
+        .ok_or_else(invalid)?;
+    check_strength(&params.password, &before.name, &before.email).await?;
+    let user = users::Model::reset_password_with_token(
         &ctx.db,
         &params.token,
         &params.password,
         ip.as_deref(),
     )
     .await?
-    else {
-        return Err(coded_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_reset_token",
-            "the reset link is not valid or has expired",
-        ));
-    };
-    session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
+    .ok_or_else(invalid)?;
+    session_store::sign_out_everywhere(&ctx, &before.session_id()).await?;
     // A reset proves the address too, so it claims a client staff added with it.
-    let user = users::Model::find_by_pid(&ctx.db, &user.pid.to_string()).await?;
     clients::claim(&ctx.db, &user).await?;
     format::json(())
 }
@@ -268,25 +342,25 @@ async fn login(
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    let email = normalize_email(&params.email);
-    let Ok(user) = users::Model::find_by_email(&ctx.db, &email).await else {
-        let _ = verify_password_or_waste(&params.password, None);
-        return unauthorized("invalid credentials");
-    };
-    if !user.verify_password(&params.password) {
-        audit_logs::Model::record(
-            &ctx.db,
-            None,
-            Some(user.id),
-            "auth.login_failed",
-            ip.as_deref(),
-        )
-        .await?;
-        return unauthorized("invalid credentials");
-    }
-    audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip.as_deref()).await?;
-    let session = session.renew().set_user_id(user.pid.to_string());
-    Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
+    unhurried(&ctx, async {
+        let ip = ip.as_deref();
+        let user = match users::Model::find_by_email(&ctx.db, &normalize_email(&params.email)).await
+        {
+            Ok(user) => user,
+            Err(ModelError::EntityNotFound) => {
+                check_password(params.password, None).await?;
+                return unauthorized("invalid credentials");
+            }
+            Err(err) => return Err(err.into()),
+        };
+        if !user.check_sign_in(&ctx.db, &params.password, ip).await? {
+            return unauthorized("invalid credentials");
+        }
+        audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip).await?;
+        let session = session.renew().set_user_id(user.session_id());
+        Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
+    })
+    .await
 }
 
 #[debug_handler(state = AppContext)]
@@ -300,7 +374,7 @@ async fn logout_all(
     State(ctx): State<AppContext>,
     session: Session,
 ) -> Result<Response> {
-    session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
+    session_store::sign_out_everywhere(&ctx, &user.session_id()).await?;
     Ok((session.clear(), format::json(())?).into_response())
 }
 
@@ -404,18 +478,19 @@ async fn change_password(
     session: Session,
     Json(params): Json<PasswordParams>,
 ) -> Result<Response> {
+    let wrong = || {
+        coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_current_password",
+            "the current password is wrong",
+        )
+    };
     match user
         .check_current_password(&ctx.db, &params.current_password, ip.as_deref())
         .await?
     {
         PasswordCheck::Correct => {}
-        PasswordCheck::Wrong => {
-            return Err(coded_error(
-                StatusCode::BAD_REQUEST,
-                "invalid_current_password",
-                "the current password is wrong",
-            ));
-        }
+        PasswordCheck::Wrong => return Err(wrong()),
         PasswordCheck::TooManyAttempts => {
             return Err(coded_error(
                 StatusCode::TOO_MANY_REQUESTS,
@@ -425,22 +500,28 @@ async fn change_password(
         }
     }
     check_strength(&params.password, &user.name, &user.email).await?;
-    let pid = user.pid.to_string();
-    let user_id = user.id;
-    user.into_active_model()
-        .reset_password(&ctx.db, &params.password)
+    let old_sessions = user.session_id();
+    let txn = ctx.db.begin().await?;
+    // A reset may have landed while the old password was being checked; it wins.
+    let user = users::Model::lock(&txn, user.id)
+        .await?
+        .filter(|now| now.password == user.password)
+        .ok_or_else(wrong)?
+        .into_active_model()
+        .reset_password(&txn, &params.password)
         .await?;
-    session_store::sign_out_everywhere(&ctx, &pid).await?;
     audit_logs::Model::record(
-        &ctx.db,
+        &txn,
         None,
-        Some(user_id),
+        Some(user.id),
         "auth.password_changed",
         ip.as_deref(),
     )
     .await?;
-    // The line above also dropped this session, so it gets a fresh one.
-    let session = session.renew().set_user_id(pid);
+    txn.commit().await?;
+    session_store::sign_out_everywhere(&ctx, &old_sessions).await?;
+    // The change also ended this session, so it gets a fresh one.
+    let session = session.renew().set_user_id(user.session_id());
     Ok((session, format::json(())?).into_response())
 }
 
@@ -519,6 +600,7 @@ pub fn guarded_routes() -> Routes {
         .prefix("/api/v1/auth")
         .add("/register", post(register))
         .add("/login", post(login))
+        .add("/verify", post(verify))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/password", post(change_password))
@@ -569,7 +651,6 @@ pub fn account_routes(ctx: &AppContext) -> Vec<Routes> {
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
-        .add("/verify/{token}", get(verify))
         .add("/current", get(current))
         .add("/current/avatar", get(avatar))
         .add("/account/deletion", get(deletion))

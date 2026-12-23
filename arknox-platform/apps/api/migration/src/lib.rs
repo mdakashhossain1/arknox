@@ -36,6 +36,7 @@ mod m20261221_000201_content;
 mod m20261221_000210_recurring_services;
 mod m20261221_000211_store;
 mod m20261223_000001_order_item_titles;
+mod m20261224_000001_account_link_hashes;
 
 pub struct Migrator;
 
@@ -78,6 +79,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000210_recurring_services::Migration),
             Box::new(m20261221_000211_store::Migration),
             Box::new(m20261223_000001_order_item_titles::Migration),
+            Box::new(m20261224_000001_account_link_hashes::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -7,6 +7,49 @@ verification by SMS.
 Built 21 Dec 2026 without approval, owner reviews later. Every default below is a decision
 the owner can change.
 
+## Sign-up, sign-in and account mail (23 Dec 2026)
+
+### Email check
+
+`POST /api/v1/auth/verify` with `{ token, password? }`. The link in the welcome mail still opens
+the panel at `/verify-email#<token>`.
+
+- The link proves the mailbox; a session or the password proves the person who opened the
+  account. Both are needed, because an account can be opened with somebody else's address.
+- `200` when the request comes with that account's session or the right password, and for an
+  account whose address is already checked (then nothing changes).
+- `409 sign_in_needed`: the link is good, but there is neither. The panel asks for the password
+  or offers "Forgot password?"; a reset proves the address too.
+- `400 wrong_password`; it counts with the sign-in passwords.
+- `400 invalid_verification_token`: unknown, replaced, or older than 48 hours.
+- The address and the claim of a client waiting for it (`sales-backend.md`, "Claiming") are
+  written in one transaction.
+
+### Limits per person
+
+- Sign-in: after 10 wrong passwords in 15 minutes even the right one gets the usual "invalid
+  credentials" answer. A password reset or change starts the count again, so a person who is
+  shut out gets in with "Forgot password".
+- Reset and email check mails (`forgot`, `resend-verification-mail` and the signed-in
+  `verification`): at most one a minute and five an hour of each. The answer is always the same
+  `200`; when nothing is sent, the last link keeps working. `resend-verification-mail` takes the
+  bot check like `forgot`.
+- Changes to organizations and API keys are rate limited per address. A person owns at most 20
+  organizations (`409 too_many_organizations`); an organization has at most 50 live keys
+  (`409 too_many_keys`).
+
+### Rules
+
+- Client passwords have 10 to 128 characters and may not be easy to guess from common
+  passwords, the person's name or address, also at a reset.
+- Reset (30 minutes) and email check links: the token is made when the mail is written and only
+  its hash is stored.
+- A session is tied to the password it was opened with, so it ends with that password.
+- Sign-in, sign-up and the mail forms answer in no less than half a second, so the time tells
+  nothing about an address.
+- Sign-up answers `400 invalid_email` for a malformed address; an address that already has an
+  account gets the same answer as a new one.
+
 ## 1. Delete my own account (panel, Account)
 
 Legacy: staff deleted users from the admin (`Admin:31-228`); clients could not delete
@@ -65,7 +108,8 @@ themselves. The new API had only a server task, `user:delete`.
   kept without members for staff, with all API keys revoked. In organizations with other
   members, their API keys stay: keys belong to the organization.
 - **What stays**: payment, balance, quotation and audit records. They name the account only by
-  its random public id, which now points to nothing; the audit log keeps the event
+  its random public id, which now points to nothing (also where staff sent the account a mail);
+  the audit log keeps the event
   `account.deleted` (shown to staff as "Deleted their own account") and the address it came
   from.
 - **Same email again**: the address is free at once. A staff-added client with that billing
@@ -137,7 +181,7 @@ key settings do.
   is stored encrypted with the staff keys (context `platform_settings:bot_check_secret`) and
   is shown only as "set, changed on …". The card says **Configured** or **Not configured**.
 - It is active only when required **and** both keys are set and readable. Then sign-up,
-  sign-in and forgot-password need a Turnstile token in the `cf-turnstile-response` header;
+  sign-in, forgot-password and resending the email check need a Turnstile token in the `cf-turnstile-response` header;
   the API checks it with Cloudflare (`settings.turnstile_verify_url`, with the client's
   address) and answers `400 bot_check_failed` for a missing, refused or uncheckable token
   (Cloudflare unreachable fails closed). When not active, nothing changes.

@@ -4,4 +4,6 @@ Arknox में आपका स्वागत है।
 
 {{panelUrl}}/verify-email#{{verifyToken}}
 
+अगर यह account आपने नहीं बनाया, तो इस mail को अनदेखा करें।
+
 Arknox टीम

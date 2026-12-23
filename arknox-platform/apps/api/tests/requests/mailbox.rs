@@ -11,6 +11,19 @@ pub fn mails(ctx: &AppContext) -> Vec<String> {
         .collect()
 }
 
+/// The token in the last mailed link to `page`, such as `verify-email`.
+pub fn link_token(ctx: &AppContext, page: &str) -> String {
+    let marker = format!("/{page}#");
+    mail_texts(ctx, 0)
+        .iter()
+        .rev()
+        .find_map(|mail| mail.split_once(&marker).map(|(_, rest)| rest.to_owned()))
+        .unwrap_or_else(|| panic!("no mail links to {page}"))
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect()
+}
+
 fn raw_mails(ctx: &AppContext) -> Vec<String> {
     ctx.mailer.as_ref().unwrap().deliveries().messages
 }

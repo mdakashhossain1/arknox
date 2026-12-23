@@ -74,8 +74,9 @@ A client is an `organizations` row, the same record that projects and balances a
 - Matching an email: `billing_email` first, then a **verified** user's owned organization (the
   oldest if several). An email held only by an unverified sign-up answers `email_unverified`
   rather than linking a stranger's organization to the client.
-- **Claiming.** When a user verifies an email (verify link or password reset), make them Owner
-  of the organization that has it as `billing_email` and has no members.
+- **Claiming.** When a user verifies an email (verify link with a session or the password, or a
+  password reset; `account-extras.md`, "Email check"), make them Owner of the organization that
+  has it as `billing_email` and has no members.
 - A quotation, invoice or acceptance keeps a copy of the client's details, so later edits
   change nothing already issued.
 

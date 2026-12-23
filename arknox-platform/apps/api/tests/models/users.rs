@@ -157,7 +157,7 @@ async fn can_verification_token() {
         "Expected no email verification sent timestamp"
     );
     assert!(
-        user.email_verification_token.is_none(),
+        user.email_verification_token_hash.is_none(),
         "Expected no email verification token"
     );
 
@@ -177,9 +177,18 @@ async fn can_verification_token() {
         "Expected email verification sent timestamp to be present"
     );
     assert!(
-        user.email_verification_token.is_some(),
-        "Expected email verification token to be present"
+        user.email_verification_token_hash.is_none(),
+        "The mail job makes the token"
     );
+    let token = user
+        .issue_verification_token(&boot.app_context.db)
+        .await
+        .unwrap()
+        .expect("a waiting mail gets a token");
+    let found = Model::find_by_verification_token(&boot.app_context.db, &token)
+        .await
+        .unwrap();
+    assert_eq!(found.map(|found| found.id), Some(user.id));
 }
 
 #[tokio::test]
@@ -202,7 +211,7 @@ async fn can_set_forgot_password_sent() {
         user.reset_sent_at.is_none(),
         "Expected no reset sent timestamp"
     );
-    assert!(user.reset_token.is_none(), "Expected no reset token");
+    assert!(user.reset_token_hash.is_none(), "Expected no reset token");
 
     let result = user
         .into_active_model()
@@ -220,9 +229,18 @@ async fn can_set_forgot_password_sent() {
         "Expected reset sent timestamp to be present"
     );
     assert!(
-        user.reset_token.is_some(),
-        "Expected reset token to be present"
+        user.reset_token_hash.is_none(),
+        "The mail job makes the token"
     );
+    let token = user
+        .issue_reset_token(&boot.app_context.db)
+        .await
+        .unwrap()
+        .expect("a waiting mail gets a token");
+    let found = Model::find_by_reset_token(&boot.app_context.db, &token)
+        .await
+        .unwrap();
+    assert_eq!(found.map(|found| found.id), Some(user.id));
 }
 
 #[tokio::test]

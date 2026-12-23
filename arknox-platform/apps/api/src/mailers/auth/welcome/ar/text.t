@@ -4,4 +4,6 @@
 
 {{panelUrl}}/verify-email#{{verifyToken}}
 
+إذا لم تنشئ هذا الحساب، فتجاهل هذه الرسالة.
+
 فريق Arknox

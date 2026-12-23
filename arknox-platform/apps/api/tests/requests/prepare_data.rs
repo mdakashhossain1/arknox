@@ -1,6 +1,6 @@
 use arknox_api::models::users;
 use loco_rs::{app::AppContext, TestServer};
-use sea_orm::IntoActiveModel;
+use sea_orm::{ConnectionTrait, IntoActiveModel};
 
 pub const PASSWORD: &str = "correct-horse-battery";
 
@@ -22,6 +22,14 @@ pub async fn sign_in(request: &mut TestServer, ctx: &AppContext, email: &str) ->
         .await
         .assert_status_ok();
     users::Model::find_by_email(&ctx.db, email).await.unwrap()
+}
+
+/// Lets the next account mail go at once: the same one is not sent twice in a minute.
+pub async fn forget_last_mail(ctx: &AppContext) {
+    ctx.db
+        .execute_unprepared("UPDATE jobs SET created_at = created_at - interval '2 minutes'")
+        .await
+        .unwrap();
 }
 
 pub async fn verify_email(ctx: &AppContext, email: &str) {

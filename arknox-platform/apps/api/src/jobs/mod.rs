@@ -29,6 +29,9 @@ use crate::{
 pub const MAX_ATTEMPTS: i32 = 5;
 /// A queued job not sent for this long is sent again by the sweep.
 const SWEEP_QUIET_MINUTES: i32 = 60;
+/// How soon the same account mail may be asked for again, and how often in an hour.
+pub const MAIL_QUIET_SECONDS: i64 = 60;
+pub const MAILS_PER_HOUR: u64 = 5;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
 /// Days a `done` job is kept before the daily clean-up deletes it.
@@ -237,6 +240,19 @@ pub async fn enqueue<C: ConnectionTrait>(db: &C, job: NewJob) -> Result<Uuid> {
 pub async fn enqueue_replacing<C: ConnectionTrait>(db: &C, job: NewJob) -> Result<Uuid> {
     jobs::Model::supersede(db, job.kind.name(), job.args.clone()).await?;
     enqueue(db, job).await
+}
+
+/// Whether another copy of a mail that anybody may ask for can go out now.
+///
+/// Not within [`MAIL_QUIET_SECONDS`] of the last one to the person `job` names, and at most
+/// [`MAILS_PER_HOUR`] an hour. Lock the person's row first, so two requests at once cannot both pass.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn may_mail<C: ConnectionTrait>(db: &C, job: &NewJob) -> Result<bool> {
+    let written = |seconds| jobs::Model::written_within(db, job.kind.name(), &job.args, seconds);
+    Ok(written(MAIL_QUIET_SECONDS).await? == 0 && written(60 * 60).await? < MAILS_PER_HOUR)
 }
 
 /// Hands a committed job to the configured delivery. A lost hand-over is sent again by

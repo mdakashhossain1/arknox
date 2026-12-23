@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     clients,
-    identity::{clean_name, normalize_email, verify_password_or_waste},
+    identity::{check_password, clean_name, normalize_email},
     jobs::google::{self, form, Body, Jwk, Rejected},
     models::{
         audit_logs, google_identities,
@@ -455,7 +455,7 @@ pub async fn link(
 ) -> Result<Result<users::Model, LinkRefusal>> {
     let Ok(user) = users::Model::find_by_email(&ctx.db, &pending.email).await else {
         // Same work as a real check, so the answer does not tell whether the account went.
-        let _ = verify_password_or_waste(password, None);
+        check_password(password.to_owned(), None).await?;
         return Ok(Err(LinkRefusal::Unavailable));
     };
     match user.check_current_password(&ctx.db, password, ip).await? {

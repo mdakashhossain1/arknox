@@ -6,6 +6,8 @@ use serial_test::serial;
 use crate::requests::{
     admin::support::{environment, sql, Browser},
     billing::support::{admin, audits, number, ok, owner, project, sign_up, staff},
+    mailbox::link_token,
+    prepare_data::PASSWORD,
 };
 use arknox_api::staff_access::Role;
 
@@ -139,22 +141,20 @@ async fn verifying_an_email_claims_the_client_staff_added_for_it() {
 
         sign_up(&server, "claim@example.org").await;
         assert_eq!(number(&ctx, &members).await, 0, "claimed before verifying");
-        let token: String = {
-            use sea_orm::{ConnectionTrait, Statement};
-            ctx.db
-                .query_one_raw(Statement::from_string(
-                    ctx.db.get_database_backend(),
-                    "SELECT email_verification_token FROM users WHERE email = 'claim@example.org'",
-                ))
-                .await
-                .unwrap()
-                .unwrap()
-                .try_get_by_index(0)
-                .unwrap()
-        };
+        let token = link_token(&ctx, "verify-email");
         let mut visitor = Browser::default();
+        // The mailbox alone does not hand the client to whoever opened the account.
         visitor
-            .get(&server, &format!("/api/v1/auth/verify/{token}"))
+            .post(&server, "/api/v1/auth/verify", json!({ "token": token }))
+            .await
+            .refused(409, "sign_in_needed");
+        assert_eq!(number(&ctx, &members).await, 0, "claimed without a sign-in");
+        visitor
+            .post(
+                &server,
+                "/api/v1/auth/verify",
+                json!({ "token": token, "password": PASSWORD }),
+            )
             .await
             .ok();
         assert_eq!(number(&ctx, &members).await, 1);
@@ -180,11 +180,7 @@ async fn verifying_an_email_claims_the_client_staff_added_for_it() {
             )
             .await
             .ok();
-        let token = arknox_api::models::users::Model::find_by_email(&ctx.db, "reset@example.org")
-            .await
-            .unwrap()
-            .reset_token
-            .unwrap();
+        let token = link_token(&ctx, "reset-password");
         visitor
             .post(
                 &server,
