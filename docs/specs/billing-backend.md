@@ -204,7 +204,8 @@ Every money or schedule command is one transaction, in this lock order:
 
 1. staff row, through the existing `CurrentStaff::lock` (staff routes);
 2. `billing_profiles` row of the organization, `FOR UPDATE` (insert if missing);
-3. project, then instalment, then ledger (the triggers).
+3. the bank reference of a payment or an approved transfer, when it has one;
+4. project, then instalment, then payment counter and ledger (the triggers).
 
 The lock is per organization, which is stricter than the "organization and currency" of
 `balance.md` and cannot deadlock across currencies. Money commands run under read committed (the
@@ -306,13 +307,15 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | POST `/notifications/read` | `{pids}` | `{}` | `forbidden` |
 
 - `Project`: `pid, name, status, currency, agreedAt, initialAmount, taxBasisPoints, gateways: [],
-  international: false, transfers: [], changes[{pid, at, delta, reason}], instalments[]`.
+  international: false, transfers: [], changes[{pid, at, delta, reason, billPeriod?}],
+  instalments[], storeOrder?`. `storeOrder` is on every answer that names a project (`store.md`),
+  `billPeriod` on what a monthly service's bill made (`seo-service.md`).
 - `Instalment`: `pid, title, amount, dueOn?, covered, held, overdue, paid?{at, method,
   charged{amount, currency}, exchangeRate?}, fromBalance?{amount, charged}`. `covered` is
   pre-tax. `overdue` is the server's: not fully paid and due before the billing day.
 - `Wallet`: `balances[{currency, amount}], autoPay{hosting, projects}, gateways: [],
   international: false, deposits: [], localPerUsd?, billingDay, entries[{pid, at, kind, amount,
-  currency, after, method?, subject?, period?}]`. `billingDay` is today in the billing time zone
+  currency, after, method?, subject?, period?, storeOrder?, billPeriod?}]`. `billingDay` is today in the billing time zone
   (`YYYY-MM-DD`); the balance forecast and the auto-pay question go by it.
 
 ### Staff, under `/api/v1/admin`
@@ -324,13 +327,13 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | POST `/projects` | Billing | `NewProjectInput` | `{pid}` | `invalid_name`, `invalid_amount`, `invalid_currency`, `over_unscheduled`, `client_exists`, `reference_required`, `reference_used` |
 | GET `/projects/{pid}` | Billing | | `Project` | |
 | PATCH `/projects/{pid}` | Billing | `{name, description}` | | `invalid_name` |
-| POST `/projects/{pid}/status` | Billing | `{status}` | | |
-| POST `/projects/{pid}/amount-changes` | Billing | `{delta, reason}` | | `invalid_amount`, `below_paid`, `below_scheduled` |
-| POST `/projects/{pid}/instalments` | Billing | `{title, amount, due?}` | | `invalid_amount`, `over_unscheduled` |
+| POST `/projects/{pid}/status` | Billing | `{status}` | | `service_project` |
+| POST `/projects/{pid}/amount-changes` | Billing | `{delta, reason}` | | `invalid_amount`, `below_paid`, `below_scheduled`, `store_order_bill` |
+| POST `/projects/{pid}/instalments` | Billing | `{title, amount, due?}` | | `invalid_amount`, `over_unscheduled`, `store_order_bill` |
 | PUT `/projects/{pid}/instalments/{ipid}` | Billing | `{title, amount, due?}` | | above, `already_paid`, `below_paid` |
-| POST `/projects/{pid}/instalments/{ipid}/split` | Billing | `{title, amount, due?}` | | `already_paid`, `below_paid`, `invalid_amount` |
-| DELETE `/projects/{pid}/instalments/{ipid}` | Billing | | | `already_paid`, `below_paid` |
-| POST `/projects/{pid}/payments` | Billing | `PaymentInput` | | `invalid_amount`, `invalid_currency`, `already_paid`, `reference_required`, `reference_used` |
+| POST `/projects/{pid}/instalments/{ipid}/split` | Billing | `{title, amount, due?}` | | `already_paid`, `below_paid`, `invalid_amount`, `store_order_bill` |
+| DELETE `/projects/{pid}/instalments/{ipid}` | Billing | | | `already_paid`, `below_paid`, `store_order_bill` |
+| POST `/projects/{pid}/payments` | Billing | `PaymentInput` | | `invalid_amount`, `invalid_date`, `invalid_currency`, `already_paid`, `reference_required`, `reference_used` |
 | GET `/billing` | Billing | | `BillingOverview` | |
 | GET `/balances` | Billing | | `BalanceSummary[]` | |
 | GET `/balances/{client}` | Billing | | `ClientBalance` | |
@@ -346,7 +349,10 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 - `BillingOverview.transfers` is `[]` and `bankTransfer.on` is false in this slice. `due` lists
   ongoing projects.
 - Ledger lists are returned whole for now; add a cursor before they grow large.
-- A payment `date` after today is `invalid_amount`, as the sample does.
+- A payment `date` after today is `invalid_date`. `Project.billingDay` is today in the billing time
+  zone.
+- What a payment charged in another currency is shared out over the bills it paid in proportion,
+  and the shares add up to all of it.
 
 ### Error codes
 
@@ -354,11 +360,12 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | :--- | :--- | :--- |
 | `invalid_request`, `invalid_name`, `invalid_amount`, `invalid_code` | 400 | |
 | `reference_required` | 400 | |
-| `invalid_currency` | 400 | yes |
+| `invalid_currency`, `invalid_date` | 400 | yes |
 | `forbidden` | 403 | |
 | `not_found` | 404 | |
 | `already_paid`, `below_paid`, `below_scheduled`, `over_unscheduled`, `insufficient_balance` | 409 | |
 | `client_exists`, `reference_used`, `idempotency_mismatch` | 409 | yes |
+| `store_order_bill`, `service_project` | 409 | yes |
 | `already_decided` (a held exchange rate, decision 13) | 409 | yes |
 | `too_many_attempts` | 429 | |
 
@@ -489,7 +496,8 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
   are reversed too, each as its own reversal, until the extra can be taken back. If a refund or a
   negative adjustment after the extra left the balance in that currency below the extra, nothing
   is reversed and the answer is `insufficient_balance`, even when later credits have made up the
-  difference.
+  difference. A payment that brought its own money (a gateway payment or an approved bank
+  transfer) is no such deduction and is never reversed this way.
 - Every bill a reversal leaves owed (those the payment covered and those of the reopened
   deductions) is held from auto-pay: the daily task and every trigger skip it. It stays overdue,
   payable and recordable as usual. The hold ends when the bill is fully paid or staff release it,

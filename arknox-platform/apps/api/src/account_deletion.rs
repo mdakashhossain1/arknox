@@ -271,8 +271,8 @@ pub async fn delete(
 
 /// Deletes a locked account inside the caller's transaction.
 ///
-/// Memberships, organizations it alone belonged to (see [`remove_or_close`]), open codes
-/// and the photo's row go. Answers the photo, whose bytes go once the transaction has
+/// Memberships, organizations it alone belonged to (see [`remove_or_close`]), open codes,
+/// the photo's row and the name on store orders and downloads go. Answers the photo, whose bytes go once the transaction has
 /// committed (see [`after_erase`]).
 ///
 /// # Errors
@@ -302,10 +302,30 @@ pub async fn erase_locked(
     }
     audit_logs::Model::record(txn, None, Some(user.id), "account.deleted", ip).await?;
     users::Entity::delete_by_id(user.id).exec(txn).await?;
+    // After the row went, which waits for a download still being counted for them.
+    forget_in_store(txn, user.pid).await?;
     if let Some(photo) = &photo {
         file_rows::Entity::delete_by_id(photo.id).exec(txn).await?;
     }
     Ok(photo)
+}
+
+/// Blanks the person's name and address on store orders and downloads, which stay for the
+/// money and download records and name only the public id the account had.
+async fn forget_in_store(txn: &DatabaseTransaction, pid: Uuid) -> Result<()> {
+    for sql in [
+        "UPDATE projects SET by_name = '' WHERE by_pid = $1 AND by_name <> ''",
+        "UPDATE store_orders SET by_name = '' WHERE by_user_pid = $1 AND by_name <> ''",
+        "UPDATE store_downloads SET by_name = '', ip = NULL WHERE by_user_pid = $1",
+    ] {
+        txn.execute_raw(Statement::from_sql_and_values(
+            txn.get_database_backend(),
+            sql,
+            [pid.into()],
+        ))
+        .await?;
+    }
+    Ok(())
 }
 
 /// After [`erase_locked`] committed: removes the photo's bytes and ends every session.

@@ -7,7 +7,7 @@
 //! reminders are on. The list is worked out when the mail is written, so a bill paid in
 //! between is left out, and nothing is sent when nothing is left.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{hash_map::Entry, BTreeSet, HashMap};
 
 use chrono::{Days, Duration, NaiveDate, Utc};
 use loco_rs::prelude::*;
@@ -21,6 +21,7 @@ use uuid::Uuid;
 use super::{
     conflict,
     notices::{self, recipients, remember, still_manages, Notice},
+    projects::shown_name,
     transfers, Actor,
 };
 use crate::{
@@ -443,10 +444,16 @@ pub async fn deliver(ctx: &AppContext, reminder: Uuid, user: Uuid) -> Result<()>
         listed.iter().map(|item| item.instalment.id).collect(),
     )
     .await?;
+    let mut names: HashMap<i64, String> = HashMap::new();
+    for item in &listed {
+        if let Entry::Vacant(name) = names.entry(item.project.id) {
+            name.insert(shown_name(&ctx.db, &item.project, language).await?);
+        }
+    }
     let lines: Vec<Line> = listed
         .iter()
         .map(|item| Line {
-            project: item.project.name.clone(),
+            project: names.get(&item.project.id).cloned().unwrap_or_default(),
             title: super::services::shown_title(
                 &item.instalment.title,
                 periods.get(&item.instalment.id).copied(),

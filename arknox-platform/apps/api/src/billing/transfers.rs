@@ -318,18 +318,24 @@ pub async fn reserved<C: ConnectionTrait>(db: &C, organization_id: i64) -> Resul
     Ok(reserved)
 }
 
-/// The money claimed by a waiting transfer for this project, tax included; 0 without one.
+/// What a waiting transfer for this project would pay; empty without one.
 ///
 /// # Errors
 ///
 /// On a database error.
-pub async fn claimed_for<C: ConnectionTrait>(db: &C, project_id: i64) -> Result<i64> {
-    Ok(bank_transfers::Entity::find()
-        .filter(bank_transfers::Column::ProjectId.eq(project_id))
+pub async fn waiting_parts<C: ConnectionTrait>(
+    db: &C,
+    project: &projects::Model,
+) -> Result<Vec<Part>> {
+    let waiting = bank_transfers::Entity::find()
+        .filter(bank_transfers::Column::ProjectId.eq(project.id))
         .filter(bank_transfers::Column::Status.eq(PENDING))
         .one(db)
-        .await?
-        .map_or(0, |row| row.claimed()))
+        .await?;
+    match waiting {
+        Some(transfer) => parts(db, project, transfer.instalment_id, transfer.amount).await,
+        None => Ok(Vec::new()),
+    }
 }
 
 /// Locks the transfer after the organization's money lock.
@@ -421,7 +427,10 @@ pub async fn approve(
     if (needs_code && !confirmed.code) || (received > row.claimed() && !confirmed.above_claim) {
         return Err(invalid("invalid_code"));
     }
-    keep_reference(txn, &row.reference_key).await?;
+    // Kept without its payment, so it is never released: the money stays in the balance even
+    // when a payment it made is reversed, and the same bank money must not be recorded again.
+    payments::claim_reference(txn, &row.reference_key).await?;
+    payments::keep_reference(txn, row.reference_key.clone(), None).await?;
     let project = subject_of(txn, &row).await?;
     let source_key = format!("{BANK_TRANSFER}:{}", row.pid);
     let entry = post(
@@ -544,32 +553,6 @@ pub async fn reject(
         .await?;
     }
     notices::transfer_decided(txn, organization_id, public_id, REJECTED).await
-}
-
-/// Keeps the bank reference of approved money, or refuses one already counted.
-///
-/// It is never released: the money stays in the balance even when a payment it made is
-/// reversed, so the same bank money must not be recorded again.
-async fn keep_reference(txn: &DatabaseTransaction, key: &str) -> Result<()> {
-    if bank_references::Entity::find_by_id(key.to_owned())
-        .one(txn)
-        .await?
-        .is_some()
-    {
-        return Err(conflict("reference_used"));
-    }
-    bank_references::ActiveModel {
-        reference_key: Set(key.to_owned()),
-        payment_id: Set(None),
-        ..Default::default()
-    }
-    .insert(txn)
-    .await
-    .map_err(|err| match err.sql_err() {
-        Some(SqlErr::UniqueConstraintViolation(_)) => conflict("reference_used"),
-        _ => err.into(),
-    })?;
-    Ok(())
 }
 
 /// Whether a waiting transfer's reference was already counted, or is claimed by another

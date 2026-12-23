@@ -1,9 +1,17 @@
 //! The store: catalog, orders paid through billing, and counted downloads (`store.md`).
 
-use arknox_api::app::App;
+use arknox_api::{
+    account_deletion,
+    app::App,
+    jobs,
+    models::{files, users},
+    store::orders,
+};
 use axum_test::multipart::{MultipartForm, Part};
 use loco_rs::{app::AppContext, testing::prelude::*, TestServer};
-use sea_orm::ConnectionTrait;
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Statement, TransactionTrait,
+};
 use serde_json::{json, Value};
 use serial_test::serial;
 use uuid::Uuid;
@@ -11,7 +19,8 @@ use uuid::Uuid;
 use crate::requests::{
     admin::support::{environment, Browser},
     billing::support::{
-        admin, audits, balance, cash, credit, customer, number, ok, org, owner, record,
+        admin, audits, balance, cash, change_balance, credit, customer, detail, fresh_code, line,
+        number, ok, org, owner, record, set_auto_pay,
     },
     mailbox::{mail_texts, sent},
 };
@@ -148,6 +157,7 @@ async fn the_catalog_shows_only_products_on_sale_in_the_language_asked() {
         assert_eq!(listed[0]["title"], "SEO स्टार्टर किट");
         assert_eq!(listed[0]["summary"], "Templates and checklists");
         assert_eq!(listed[0]["gross"], 118_000);
+        assert_eq!(listed[0]["taxRateBp"], 1_800);
         assert!(listed[0].get("description").is_none());
         let one = ok(anyone.get(&server, "/api/v1/store/products/seo-kit").await);
         let description = one["description"].as_str().unwrap();
@@ -165,6 +175,11 @@ async fn the_catalog_shows_only_products_on_sale_in_the_language_asked() {
         let (status, headers, bytes) = anyone.download(&server, &image).await;
         assert_eq!(status, 200);
         assert_eq!(headers["content-type"], "image/png");
+        // Kept by browsers and caches, as the website's other pictures are.
+        assert!(headers["cache-control"]
+            .to_str()
+            .unwrap()
+            .starts_with("public, max-age="));
         assert_eq!(bytes, PNG);
         // Off sale: its picture is gone from the public too.
         ok(owner
@@ -647,6 +662,723 @@ async fn pictures_and_files_larger_than_a_form_are_taken() {
             )
             .await
             .refused(413, "file_too_large");
+    })
+    .await;
+}
+
+async fn sql(ctx: &AppContext, statement: &str) {
+    ctx.db
+        .execute_unprepared(statement)
+        .await
+        .unwrap_or_else(|error| panic!("{statement}: {error}"));
+}
+
+async fn text(ctx: &AppContext, query: &str) -> Option<String> {
+    ctx.db
+        .query_one_raw(Statement::from_string(ctx.db.get_database_backend(), query))
+        .await
+        .unwrap_or_else(|error| panic!("{query}: {error}"))
+        .unwrap_or_else(|| panic!("no row: {query}"))
+        .try_get_by_index(0)
+        .unwrap()
+}
+
+/// Places an order and answers it as staff see it.
+async fn ordered(
+    server: &TestServer,
+    staff: &mut Browser,
+    client: &mut Browser,
+    organization: &str,
+    products: &[&str],
+    pay: &str,
+) -> Value {
+    let placed = ok(place(server, client, organization, products, pay).await);
+    seen(server, staff, placed["pid"].as_str().unwrap()).await
+}
+
+/// The order as staff see it now.
+async fn seen(server: &TestServer, staff: &mut Browser, order: &str) -> Value {
+    ok(staff.get(server, &store(&format!("orders/{order}"))).await)
+}
+
+async fn change(
+    server: &TestServer,
+    staff: &mut Browser,
+    order: &Value,
+    status: &str,
+) -> crate::requests::admin::support::Answer {
+    let pid = order["pid"].as_str().unwrap();
+    staff
+        .post(
+            server,
+            &store(&format!("orders/{pid}/status")),
+            json!({ "status": status, "note": "Asked by the client" }),
+        )
+        .await
+}
+
+/// Reverses the oldest payment of the order's project that still stands.
+async fn reverse(server: &TestServer, ctx: &AppContext, staff: &mut Browser, order: &Value) {
+    let project = order["projectPid"].as_str().unwrap();
+    let books = detail(server, staff, project).await;
+    let payment = books["payments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|payment| payment.get("reverses").is_none() && payment.get("reversedBy").is_none())
+        .unwrap()["pid"]
+        .as_str()
+        .unwrap();
+    ok(staff
+        .post_once(
+            server,
+            &admin(&format!("projects/{project}/payments/{payment}/reversal")),
+            Uuid::new_v4(),
+            json!({ "reason": "Money returned", "code": fresh_code(ctx).await }),
+        )
+        .await);
+}
+
+#[tokio::test]
+#[serial]
+async fn the_bill_of_an_order_is_changed_only_through_the_order() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        set_auto_pay(&server, &mut client, &organization, false).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "later",
+        )
+        .await;
+        let pid = order["pid"].as_str().unwrap();
+        let bill = order["instalmentPid"].as_str().unwrap();
+        let project = admin(&format!(
+            "projects/{}",
+            order["projectPid"].as_str().unwrap()
+        ));
+        let terms = json!({ "title": "Part", "amount": 40_000, "due": null });
+        for (path, body) in [
+            (
+                "amount-changes".to_owned(),
+                json!({ "delta": 1_000, "reason": "More" }),
+            ),
+            ("instalments".to_owned(), terms.clone()),
+            (format!("instalments/{bill}/split"), terms.clone()),
+        ] {
+            owner
+                .post_once(&server, &format!("{project}/{path}"), Uuid::new_v4(), body)
+                .await
+                .refused(409, "store_order_bill");
+        }
+        let one = format!("{project}/instalments/{bill}");
+        owner
+            .put(&server, &one, terms)
+            .await
+            .refused(409, "store_order_bill");
+        owner
+            .delete(&server, &one)
+            .await
+            .refused(409, "store_order_bill");
+
+        // An order whose bill was cut before that was refused: the small part does not open
+        // its downloads.
+        sql(&ctx, "UPDATE instalments SET amount = 40000").await;
+        sql(
+            &ctx,
+            "INSERT INTO instalments (project_id, title, amount, due_on) \
+             SELECT project_id, 'Rest', 60000, due_on FROM instalments",
+        )
+        .await;
+        ok(record(
+            &server,
+            &mut owner,
+            order["projectPid"].as_str().unwrap(),
+            cash(&ctx, bill, 40_000).await,
+        )
+        .await);
+        let shown = seen(&server, &mut owner, pid).await;
+        assert_eq!(shown["state"], "awaiting_payment");
+        change(&server, &mut owner, &order, "cancelled")
+            .await
+            .refused(409, "already_paid");
+
+        // The part returned, and the first instalment taken off already: the order cannot be
+        // paid from the balance, and cancelling leaves nothing for auto-pay to take.
+        reverse(&server, &ctx, &mut owner, &order).await;
+        sql(
+            &ctx,
+            "UPDATE instalments SET removed_at = now() WHERE title <> 'Rest'",
+        )
+        .await;
+        credit(&server, &ctx, &mut owner, &organization, 500_000).await;
+        client
+            .post(
+                &server,
+                &org(&organization, &format!("store/orders/{pid}/pay")),
+                json!({}),
+            )
+            .await
+            .refused(409, "order_closed");
+        ok(change(&server, &mut owner, &order, "cancelled").await);
+        set_auto_pay(&server, &mut client, &organization, true).await;
+        assert_eq!(balance(&ctx, &organization, "INR").await, 500_000);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM instalments WHERE removed_at IS NULL"
+            )
+            .await,
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_refunded_order_whose_money_was_returned_owes_nothing() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (first, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (second, _) = on_sale(&server, &mut owner, "ads-kit", 50_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        set_auto_pay(&server, &mut client, &organization, false).await;
+        credit(&server, &ctx, &mut owner, &organization, 177_000).await;
+
+        // Marked refunded first, then its payment reversed.
+        let one = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&first],
+            "balance",
+        )
+        .await;
+        ok(change(&server, &mut owner, &one, "refunded").await);
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        assert_eq!(projects.as_array().unwrap().len(), 1);
+        reverse(&server, &ctx, &mut owner, &one).await;
+        assert_eq!(balance(&ctx, &organization, "INR").await, 177_000);
+
+        // The payment reversed first, then marked refunded.
+        let two = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&second],
+            "later",
+        )
+        .await;
+        change(&server, &mut owner, &two, "refunded")
+            .await
+            .refused(409, "not_paid");
+        ok(client
+            .post(
+                &server,
+                &org(
+                    &organization,
+                    &format!("store/orders/{}/pay", two["pid"].as_str().unwrap()),
+                ),
+                json!({}),
+            )
+            .await);
+        reverse(&server, &ctx, &mut owner, &two).await;
+        ok(change(&server, &mut owner, &two, "refunded").await);
+
+        for order in [&one, &two] {
+            let shown = seen(&server, &mut owner, order["pid"].as_str().unwrap()).await;
+            assert_eq!(shown["state"], "refunded");
+            let books = detail(&server, &mut owner, order["projectPid"].as_str().unwrap()).await;
+            assert_eq!(books["status"], "completed");
+            assert_eq!(books["instalments"], json!([]));
+            // Nobody could pay it again.
+            change(&server, &mut owner, order, "open")
+                .await
+                .refused(409, "order_closed");
+        }
+        set_auto_pay(&server, &mut client, &organization, true).await;
+        assert_eq!(balance(&ctx, &organization, "INR").await, 177_000);
+        let projects = ok(client.get(&server, &org(&organization, "projects")).await);
+        assert_eq!(projects, json!([]));
+        let billing = ok(owner.get(&server, &admin("billing")).await);
+        assert_eq!(billing["due"], json!([]));
+
+        // Money returned from the balance instead: the bill stays paid, so it can be reopened.
+        let three = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&first],
+            "balance",
+        )
+        .await;
+        ok(change(&server, &mut owner, &three, "refunded").await);
+        ok(change_balance(
+            &server,
+            &ctx,
+            &mut owner,
+            &organization,
+            "refund",
+            "INR",
+            59_000,
+        )
+        .await);
+        ok(change(&server, &mut owner, &three, "open").await);
+        let shown = seen(&server, &mut owner, three["pid"].as_str().unwrap()).await;
+        assert_eq!(shown["state"], "paid");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_refunded_order_returned_in_parts_is_never_owed_again() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "later",
+        )
+        .await;
+        let project = order["projectPid"].as_str().unwrap();
+        let bill = order["instalmentPid"].as_str().unwrap();
+        for part in [40_000, 60_000] {
+            ok(record(&server, &mut owner, project, cash(&ctx, bill, part).await).await);
+        }
+        ok(change(&server, &mut owner, &order, "refunded").await);
+
+        // The first payment returned: only what the other one still covers is left of the bill.
+        reverse(&server, &ctx, &mut owner, &order).await;
+        let books = detail(&server, &mut owner, project).await;
+        assert_eq!(books["instalments"][0]["amount"], 60_000);
+        let billing = ok(owner.get(&server, &admin("billing")).await);
+        assert_eq!(billing["due"], json!([]));
+        change(&server, &mut owner, &order, "open")
+            .await
+            .refused(409, "order_closed");
+        // Then the other: no bill is left.
+        reverse(&server, &ctx, &mut owner, &order).await;
+        let books = detail(&server, &mut owner, project).await;
+        assert_eq!(books["instalments"], json!([]));
+        assert_eq!(books["status"], "completed");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn an_order_is_placed_only_for_the_total_shown_and_once_per_key() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        // Taxed one by one they cost a unit more than the server charges for their sum.
+        let (first, _) = on_sale(&server, &mut owner, "seo-kit", 10_003).await;
+        let (second, _) = on_sale(&server, &mut owner, "ads-kit", 10_003).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let path = org(&organization, "store/orders");
+        let body = |total: i64, currency: &str| {
+            json!({ "products": [first, second], "pay": "later",
+                "expectedTotal": total, "currency": currency })
+        };
+        for wrong in [body(23_608, "INR"), body(23_607, "USD")] {
+            client
+                .post_once(&server, &path, Uuid::new_v4(), wrong)
+                .await
+                .refused(409, "price_changed");
+        }
+        assert_eq!(number(&ctx, "SELECT count(*) FROM store_orders").await, 0);
+
+        let key = Uuid::new_v4();
+        let placed = ok(client
+            .post_once(&server, &path, key, body(23_607, "INR"))
+            .await);
+        // The same request again answers the same order, whatever the total is now.
+        let again = json!({ "products": [second, first], "pay": "later", "expectedTotal": 1 });
+        assert_eq!(
+            ok(client.post_once(&server, &path, key, again).await),
+            placed
+        );
+        for other in [
+            json!({ "products": [first], "pay": "later" }),
+            json!({ "products": [first, second], "pay": "balance" }),
+        ] {
+            client
+                .post_once(&server, &path, key, other)
+                .await
+                .refused(409, "idempotency_mismatch");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn staff_see_every_order_s_client_and_the_client_no_staff_note() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (first, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (second, _) = on_sale(&server, &mut owner, "ads-kit", 50_000).await;
+        let mut longer = product_body("ads-kit", 50_000);
+        longer["downloadDays"] = json!(90);
+        ok(owner
+            .put(&server, &store(&format!("products/{second}")), longer)
+            .await);
+        let (third, _) = on_sale(&server, &mut owner, "web-kit", 10_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 177_000).await;
+        let both = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&first, &second],
+            "balance",
+        )
+        .await;
+        let one = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&third],
+            "later",
+        )
+        .await;
+        ok(change(&server, &mut owner, &one, "cancelled").await);
+
+        let listed = ok(owner.get(&server, &store("orders")).await);
+        assert_eq!(listed.as_array().unwrap().len(), 2);
+        for order in listed.as_array().unwrap() {
+            assert_eq!(order["client"]["pid"], organization.as_str(), "{order}");
+            assert_eq!(order["placedBy"], "Asha Studio");
+        }
+        assert_eq!(listed[0]["note"], "Asked by the client");
+        let mine = ok(client
+            .get(&server, &org(&organization, "store/orders"))
+            .await);
+        for order in mine.as_array().unwrap() {
+            for hidden in ["note", "client", "placedBy"] {
+                assert!(order.get(hidden).is_none(), "{order}");
+            }
+        }
+
+        // Each item keeps its own days; the order names the first to end.
+        let shown = line(&mine, "pid", both["pid"].as_str().unwrap());
+        let until = |item: &Value| item["downloadsUntil"].as_str().unwrap().to_owned();
+        let (short, long) = (until(&shown["items"][0]), until(&shown["items"][1]));
+        assert!(short < long, "{shown}");
+        assert_eq!(until(shown), short);
+        assert!(line(&mine, "pid", one["pid"].as_str().unwrap())["items"][0]
+            .get("downloadsUntil")
+            .is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn whatever_names_an_order_s_project_gives_the_order_number() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        sql(&ctx, "UPDATE users SET language = 'hi'").await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let from = sent(&ctx);
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let number = order["number"].as_str().unwrap();
+        let project = order["projectPid"].as_str().unwrap();
+        // The payment mail names it in the client's language.
+        let mails = mail_texts(&ctx, from);
+        assert!(
+            mails
+                .iter()
+                .any(|mail| mail.contains(&format!("स्टोर ऑर्डर {number}"))),
+            "{mails:?}"
+        );
+        assert!(mails.iter().all(|mail| !mail.contains("Store order")));
+
+        let mine = |rest: &str| org(&organization, rest);
+        let projects = ok(client.get(&server, &mine("projects")).await);
+        assert_eq!(projects[0]["storeOrder"], number);
+        let notices = ok(client.get(&server, &mine("notifications")).await);
+        assert_eq!(notices[0]["storeOrder"], number);
+        let report = ok(client.get(&server, &mine("payments")).await);
+        assert_eq!(line(&report, "kind", "payment")["storeOrder"], number);
+        let wallet = ok(client.get(&server, &mine("balance")).await);
+        assert_eq!(
+            line(&wallet["entries"], "kind", "project")["storeOrder"],
+            number
+        );
+        assert!(line(&wallet["entries"], "kind", "adjustment")
+            .get("storeOrder")
+            .is_none());
+
+        let books = detail(&server, &mut owner, project).await;
+        assert_eq!(books["storeOrder"], number);
+        assert_eq!(books["createdBy"], "Asha Studio");
+        let listed = ok(owner.get(&server, &admin("projects")).await);
+        assert_eq!(listed["items"][0]["storeOrder"], number);
+        let billing = ok(owner.get(&server, &admin("billing")).await);
+        assert_eq!(billing["history"][0]["storeOrder"], number);
+        let ledger = ok(owner
+            .get(&server, &admin(&format!("balances/{organization}")))
+            .await);
+        assert_eq!(
+            line(&ledger["entries"], "kind", "project")["storeOrder"],
+            number
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_deleted_account_leaves_no_name_or_address_on_its_orders() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let pid = order["pid"].as_str().unwrap().to_owned();
+        let item = order["items"][0]["pid"].as_str().unwrap();
+        let link = ok(client
+            .post(
+                &server,
+                &org(
+                    &organization,
+                    &format!("store/orders/{pid}/items/{item}/files/{file}/link"),
+                ),
+                json!({}),
+            )
+            .await);
+        let url = link["url"].as_str().unwrap();
+        assert_eq!(client.download(&server, url).await.0, 200);
+        let staff_path = store(&format!("orders/{pid}/items/{item}/files/{file}/download"));
+        assert_eq!(owner.download(&server, &staff_path).await.0, 200);
+        let shown = seen(&server, &mut owner, &pid).await;
+        assert_eq!(
+            line(&shown["downloadLog"], "by", "client")["name"],
+            "Asha Studio"
+        );
+
+        // As rows written before the name was left out.
+        sql(&ctx, "UPDATE store_orders SET by_name = 'Asha Studio'").await;
+        sql(&ctx, "UPDATE projects SET by_name = 'Asha Studio'").await;
+        // Of a download, only a client's name and address can go, and nothing else changes.
+        for refused in [
+            "UPDATE store_downloads SET by_name = 'Someone' WHERE by_user_pid IS NOT NULL",
+            "UPDATE store_downloads SET by_name = '', ip = NULL, created_at = now() \
+             WHERE by_user_pid IS NOT NULL",
+            "UPDATE store_downloads SET by_name = '', ip = NULL WHERE by_staff_pid IS NOT NULL",
+            "DELETE FROM store_downloads",
+        ] {
+            assert!(
+                ctx.db.execute_unprepared(refused).await.is_err(),
+                "{refused}"
+            );
+        }
+
+        let user = users::Model::find_by_email(&ctx.db, CLIENT).await.unwrap();
+        let txn = ctx.db.begin().await.unwrap();
+        account_deletion::erase_locked(&txn, &user, None)
+            .await
+            .unwrap();
+        txn.commit().await.unwrap();
+
+        for table in ["store_orders", "projects"] {
+            assert_eq!(
+                text(&ctx, &format!("SELECT by_name FROM {table}")).await,
+                Some(String::new())
+            );
+        }
+        let clients = "FROM store_downloads WHERE by_user_pid IS NOT NULL";
+        assert_eq!(
+            text(&ctx, &format!("SELECT by_name {clients}")).await,
+            Some(String::new())
+        );
+        assert_eq!(text(&ctx, &format!("SELECT ip {clients}")).await, None);
+        let shown = seen(&server, &mut owner, &pid).await;
+        assert_eq!(shown["placedBy"], "");
+        assert_eq!(line(&shown["downloadLog"], "by", "client")["name"], "");
+        assert_ne!(line(&shown["downloadLog"], "by", "staff")["name"], "");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_download_counts_only_once_its_file_was_read() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let link_path = org(
+            &organization,
+            &format!(
+                "store/orders/{}/items/{}/files/{file}/link",
+                order["pid"].as_str().unwrap(),
+                order["items"][0]["pid"].as_str().unwrap()
+            ),
+        );
+        let link = ok(client.post(&server, &link_path, json!({})).await);
+        let url = link["url"].as_str().unwrap();
+
+        let stored = files::Entity::find()
+            .filter(files::Column::Kind.eq("product_file"))
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap();
+        let path = std::path::Path::new(&stored.storage_key);
+        ctx.storage.delete(path).await.unwrap();
+        assert_eq!(client.download(&server, url).await.0, 500);
+        assert_eq!(
+            number(&ctx, "SELECT count(*) FROM store_downloads").await,
+            0
+        );
+        // Back again: the same link still works, once.
+        ctx.storage
+            .upload(path, &axum::body::Bytes::from_static(ZIP))
+            .await
+            .unwrap();
+        assert_eq!(client.download(&server, url).await.0, 200);
+        assert_eq!(client.download(&server, url).await.0, 404);
+
+        // Links long past their minutes are cleaned away; newer ones are kept.
+        ok(client.post(&server, &link_path, json!({})).await);
+        sql(
+            &ctx,
+            "UPDATE store_download_links SET expires_at = now() - interval '25 hours' \
+             WHERE used_at IS NOT NULL",
+        )
+        .await;
+        jobs::cleanup(&ctx).await.unwrap();
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM store_download_links WHERE used_at IS NULL"
+            )
+            .await,
+            1
+        );
+        assert_eq!(
+            number(&ctx, "SELECT count(*) FROM store_download_links").await,
+            1
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_cancelled_or_refunded_order_is_not_mailed() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "later",
+        )
+        .await;
+        let user = users::Model::find_by_email(&ctx.db, CLIENT).await.unwrap();
+        let pid = Uuid::parse_str(order["pid"].as_str().unwrap()).unwrap();
+        let before = sent(&ctx);
+        orders::deliver(&ctx, pid, user.pid).await.unwrap();
+        assert_eq!(sent(&ctx), before + 1);
+        ok(change(&server, &mut owner, &order, "cancelled").await);
+        let before = sent(&ctx);
+        orders::deliver(&ctx, pid, user.pid).await.unwrap();
+        assert_eq!(sent(&ctx), before);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_description_may_be_as_long_as_it_is_allowed_to_be() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let mut body = product_body("seo-kit", 100_000);
+        // 99,000 characters of three bytes each, in two languages.
+        let long = format!("<p>{}</p>", "क".repeat(99_000));
+        body["description"] = json!({ "en": long, "hi": long });
+        let created = ok(owner.post(&server, &store("products"), body.clone()).await);
+        let path = store(&format!("products/{}", created["pid"].as_str().unwrap()));
+        ok(owner.put(&server, &path, body.clone()).await);
+        let shown = ok(owner.get(&server, &path).await);
+        assert_eq!(shown["description"]["hi"], long.as_str());
+
+        body["description"]["en"] = json!("a".repeat(100_001));
+        owner
+            .put(&server, &path, body.clone())
+            .await
+            .refused(400, "invalid_description");
+        body["description"]["en"] = json!("a".repeat(3 * 1024 * 1024));
+        owner
+            .put(&server, &path, body)
+            .await
+            .refused(413, "invalid_description");
     })
     .await;
 }

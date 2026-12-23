@@ -160,7 +160,9 @@ the money fills the project's oldest unpaid instalments, due or not, then the pa
 yet (written as a new instalment titled from the request), and whatever is left goes to the
 balance with the staff member's code. It is one payment row with one allocation per
 instalment. Before, it went only to the part not scheduled yet and answered `already_paid`
-while scheduled instalments were open. Decision the owner can change: instalments a waiting
+while scheduled instalments were open. A payment day still to come is refused with
+`invalid_date`; the staff project answer gives `billingDay`, today in the billing time zone, as
+the latest day to offer. Decision the owner can change: instalments a waiting
 bank transfer has reserved are filled too, since staff see the waiting transfer.
 
 ## Reporting a bank transfer (built 21 Dec 2026 without approval, owner reviews later)
@@ -221,8 +223,10 @@ Turning it on or off asks for the authenticator code (Owner only).
   taken first. `Idempotency-Key` is required; a repeat answers the same transfer, other content
   under the same key is `idempotency_mismatch`.
 - **Money waiting is reserved.** The bills a waiting transfer would pay are skipped by auto-pay
-  (`settle`), and the project's online pay limit (gateway orders) is lowered by the money it
-  claims. The panel subtracts it from what can be paid and shows the waiting row.
+  (`settle`) and cannot be paid online: an instalment the transfer pays wholly or partly is left
+  out of the project's online pay limit (gateway orders), and so is what it claims of the part
+  not scheduled yet. The panel leaves the same out and shows the waiting row. When nothing else
+  is open, an online payment is refused with `transfer_pending`.
 - **Approval** records the money that actually arrived. For a project, up to the claim needs
   `Billing`. Money for the balance only credits it, so its approval always needs an
   authenticator code (Finance included), as recording a payment that credits the balance does
@@ -483,7 +487,8 @@ Lead's defaults, no new screen; the user can change any of them.
   appears anywhere.
 - Each mail is in the recipient's language (`users.language`: English, Hindi or Arabic;
   Arabic right to left), with dates written as in that language and amounts with their
-  currency sign or code and digit groups. Payment methods are named in that language;
+  currency sign or code and digit groups. The project of a store order is named "Store order
+  SO-00001" in that language (`store.md`). Payment methods are named in that language;
   Razorpay, Cashfree and UPI keep their names. Every value people typed (names, project
   and instalment titles) is escaped in the HTML part.
 - Sent from the Billing purpose's sender. When that sender is switched off, nothing is sent

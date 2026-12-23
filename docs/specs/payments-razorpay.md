@@ -66,10 +66,12 @@ route answers 404 and the panel offers no Razorpay.
   so staff decide whether to adjust the balance. For a payment we do not know, only a log line.
 - Refund before capture (decided by the user, 2026-12-20): a payment refunded before it was
   captured was never credited, so no order names it. When the event carries the payment with
-  `captured: false` and its `order_id` names one of our orders that has no payment yet (events
-  can arrive out of order, so a captured payment's refund is never read this way), the same
-  audit row is added
+  `captured: false` and its `order_id` names one of our orders, the same audit row is added
   on that order, its target ending "before it was credited", so staff know nothing is owed back.
+- Events can arrive out of order. The refund or dispute of a captured payment that is not
+  credited yet gets the same row, its target ending "not credited yet". The credit still comes
+  when the capture does, as above; staff decide. The same event sent again adds no second row,
+  whichever way the first one read.
 - Audit `balance_deposited` (new, actor: the system) with amount, currency and the balance
   before and after; target `razorpay <payment id>`.
 - The credit is committed on its own; auto-pay then runs in a second transaction. If auto-pay
@@ -205,12 +207,12 @@ is due, and only with project auto-pay on), so a project has orders of its own.
   live instalment of this project that is not fully paid (else `not_found` or `already_paid`).
 - The amount is at least one unit of the currency (Razorpay's minimum) and at most what the
   project still owes: the open part of every live instalment with its tax, plus the part not
-  scheduled yet with its tax (that part goes to the balance as an advance). The cap is never
+  scheduled yet with its tax (that part goes to the balance as an advance), without what a
+  waiting bank transfer would pay (below). The cap is never
   below the tax on the whole open total worked out at once, as the panel works it out, so a
   rounding cent does not refuse "pay everything". Nothing owed: `already_paid`. The repeat of a
   request is answered before these checks, so "Try again" gets its order back.
-- Money waiting for staff approval would be taken off the cap; clients cannot report transfers
-  yet, so there is none. Unpaid orders are not taken off: a client who closed Razorpay's window
+- Unpaid orders are not taken off: a client who closed Razorpay's window
   may try another amount, and anything paid twice lands in the balance.
 - A completed project takes no online payment: `project_closed` (decided 2026-12-21, review
   finding). An on-hold project's unpaid instalments can still be paid. A repeat of a request
@@ -228,6 +230,9 @@ is due, and only with project auto-pay on), so a project has orders of its own.
   the chosen instalment first if it is still open, then the oldest unpaid instalments (by due
   date, undated last), due or not, held or not (a hold only stops auto-pay). Each gets the
   largest part the money covers, tax included.
+- The panel works the tax out on the whole open amount it charges, which can be a unit under the
+  tax the server records instalment by instalment. Money that covers the open amounts with that
+  tax closes them: the last one's tax is then what is left, so no unit stays owed.
 - One `project_payments` row covers them all: method `razorpay`, reference and `source_key` the
   Razorpay payment (`razorpay:<payment id>`, unique, so a repeat pays nothing twice), one
   allocation per instalment. The ledger takes its cost from the balance as a `project` entry
@@ -276,12 +281,6 @@ row now freezes both columns too.
 - Messages `pay_project_gateway_note`, `pay_project_paid`, `pay_project_slow`,
   `pay_project_closed` in en, hi and ar.
 
-### Open
-
-- For an instalment already partly paid, the panel's tax on the open part can differ by a cent
-  from the server's (which tops the recorded tax up to the tax of the whole). If the panel's
-  total is a cent short, the instalment stays a cent open; a cent over goes to the balance.
-
 ### Bills a waiting bank transfer reserved (23 Dec 2026)
 
 A reported bank transfer reserves the instalments it would pay (`projects-billing.md`,
@@ -289,7 +288,9 @@ A reported bank transfer reserves the instalments it would pay (`projects-billin
 payments now do the same: choosing a reserved instalment is refused with `transfer_pending`
 (the panel says the bill waits for the transfer's check), and the money of any project order,
 also one opened before the transfer was reported, skips reserved instalments when Razorpay
-confirms it; what does not fit elsewhere stays in the balance. Approving the transfer itself still
+confirms it; what does not fit elsewhere stays in the balance. The whole of a reserved instalment
+is left out, also when the transfer pays only a part of it, and a project with nothing else open
+answers `transfer_pending`. Approving the transfer itself still
 pays its own reserved instalments.
 
 ## Check status (2026-12-21)

@@ -10,8 +10,8 @@ use serial_test::serial;
 use uuid::Uuid;
 
 use super::support::{
-    admin, audits, balance, count, credit, customer, day, detail, fresh_code, instalment, line,
-    number, ok, org, owner, project, staff,
+    admin, audits, balance, cash, count, covered, credit, customer, day, detail, fresh_code,
+    instalment, line, number, ok, org, owner, project, record, staff,
 };
 use crate::requests::{
     admin::support::{environment, Answer, Browser},
@@ -726,6 +726,120 @@ async fn a_refused_report_keeps_no_file() {
             .add_part("file", Part::bytes(PDF.to_vec()).file_name("proof.pdf"));
         ok(report(&server, &mut client, &organization, &pid, with_file).await);
         assert_eq!(stored(&ctx).await, before + 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_reversal_leaves_alone_a_later_payment_that_brought_its_own_money() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        open_transfers(&server, &ctx, &mut owner).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let site = project(&server, &mut owner, &organization, "Site", "INR", 100_000).await;
+        let app = project(&server, &mut owner, &organization, "App", "INR", 100_000).await;
+        let wrong = instalment(&server, &mut owner, &site, "Wrong", 1_000, None).await;
+        let older = instalment(
+            &server,
+            &mut owner,
+            &site,
+            "Older",
+            1_000,
+            Some(&day(&ctx, -1).await),
+        )
+        .await;
+        let design = instalment(&server, &mut owner, &app, "Design", 5_000, None).await;
+
+        // 1,180 too much was recorded, and auto-pay spent it on the older bill.
+        let mut body = cash(&ctx, &wrong, 2_000).await;
+        body["code"] = json!(fresh_code(&ctx).await);
+        ok(record(&server, &mut owner, &site, body).await);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        // Then a bank transfer paid the other project.
+        let sent = ok(report(
+            &server,
+            &mut client,
+            &organization,
+            &app,
+            form(5_000, "UTR 5"),
+        )
+        .await);
+        let transfer = sent["pid"].as_str().unwrap();
+        ok(approve(&server, &mut owner, transfer, json!({ "received": 5_900 })).await);
+
+        let books = detail(&server, &mut owner, &site).await;
+        let first = line(&books["payments"], "method", "cash")["pid"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        ok(owner
+            .post_once(
+                &server,
+                &admin(&format!("projects/{site}/payments/{first}/reversal")),
+                Uuid::new_v4(),
+                json!({ "reason": "Recorded twice", "code": fresh_code(&ctx).await }),
+            )
+            .await);
+
+        let books = detail(&server, &mut owner, &site).await;
+        assert_eq!(covered(&books, &wrong), 0);
+        assert_eq!(covered(&books, &older), 0);
+        let books = detail(&server, &mut owner, &app).await;
+        assert_eq!(covered(&books, &design), 5_000);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_reference_recorded_and_approved_at_once_counts_once() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        open_transfers(&server, &ctx, &mut owner).await;
+        let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let (_, elsewhere) = customer(&server, "other@example.org").await;
+        for round in 1..=6 {
+            let site = project(&server, &mut owner, &organization, "Site", "INR", 9_000).await;
+            let app = project(&server, &mut owner, &elsewhere, "App", "INR", 9_000).await;
+            instalment(&server, &mut owner, &site, "Design", 9_000, None).await;
+            let due = instalment(&server, &mut owner, &app, "Design", 9_000, None).await;
+            let reference = format!("UTR {round}");
+            let sent = ok(report(
+                &server,
+                &mut client,
+                &organization,
+                &site,
+                form(9_000, &reference),
+            )
+            .await);
+            let transfer = sent["pid"].as_str().unwrap();
+            let mut body = cash(&ctx, &due, 9_000).await;
+            body["method"] = json!("bank_transfer");
+            body["reference"] = json!(reference);
+            let (approved, recorded) = tokio::join!(
+                approve(
+                    &server,
+                    &mut finance,
+                    transfer,
+                    json!({ "received": 10_620 })
+                ),
+                record(&server, &mut owner, &app, body)
+            );
+            let (won, lost) = if approved.status == 200 {
+                (approved, recorded)
+            } else {
+                (recorded, approved)
+            };
+            ok(won);
+            lost.refused(409, "reference_used");
+        }
+        assert_eq!(count(&ctx, "bank_references").await, 6);
+        assert_eq!(count(&ctx, "project_payments").await, 6);
     })
     .await;
 }

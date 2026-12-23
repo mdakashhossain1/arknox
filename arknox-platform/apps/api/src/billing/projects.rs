@@ -13,14 +13,16 @@ use super::{
 use crate::{
     controllers::coded_error,
     identity::{clean_name, normalize_email},
+    mailers::billing::store_order_label,
     models::{
-        _entities::project_changes,
+        _entities::{project_changes, recurring_services, store_orders},
         audit_logs, billing_profiles, billing_settings, instalments, organizations,
         payment_allocations, project_totals,
         projects::{self, ActiveModel, Model},
         staff::is_email,
     },
     money::{is_amount, major, minor_digits, Covered, MAX_OPERATION},
+    pdf::labels::Language,
     staff_access::not_found,
 };
 
@@ -129,6 +131,23 @@ pub async fn name_of<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<Str
     Ok(Model::find_by_pid(db, pid)
         .await?
         .map(|project| project.name))
+}
+
+/// The project's name as mail and documents show it: as staff typed it, or a store order's
+/// in `language`.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn shown_name<C: ConnectionTrait>(
+    db: &C,
+    project: &Model,
+    language: Language,
+) -> Result<String> {
+    Ok(store_order(db, project.id).await?.map_or_else(
+        || project.name.clone(),
+        |order| store_order_label(&order.number, language),
+    ))
 }
 
 /// The project, with the money lock of its organization taken.
@@ -332,9 +351,91 @@ pub async fn update_details(
     record_event(txn, actor, &project, "project_updated", "", None, None).await
 }
 
+/// Refuses to change the bill of a store order, whose one instalment is what the order costs
+/// (`store.md`). The order is cancelled or refunded in the store instead.
+async fn refuse_store_order(txn: &DatabaseTransaction, project: &Model) -> Result<()> {
+    if store_order(txn, project.id).await?.is_some() {
+        return Err(conflict("store_order_bill"));
+    }
+    Ok(())
+}
+
+/// The store order paid through this project, if any.
+pub(super) async fn store_order<C: ConnectionTrait>(
+    db: &C,
+    project_id: i64,
+) -> Result<Option<store_orders::Model>> {
+    Ok(store_orders::Entity::find()
+        .filter(store_orders::Column::ProjectId.eq(project_id))
+        .one(db)
+        .await?)
+}
+
+/// Ends the bill of a store order that is cancelled, or refunded with its money returned:
+/// nothing stays owed on the project, and it is completed.
+///
+/// An instalment nothing covers is removed; one still partly covered, whose other payments
+/// were not returned, is cut to what covers it. Safe to repeat.
+///
 /// # Errors
 ///
-/// `invalid_request` for an unknown status.
+/// On a database error.
+pub async fn close_store_bill(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project_id: i64,
+) -> Result<()> {
+    let project = projects::Entity::find_by_id(project_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    for instalment in instalments::Model::live_of(txn, vec![project.id]).await? {
+        let covered = payment_allocations::Model::covered(txn, instalment.id)
+            .await?
+            .amount;
+        if covered == 0 {
+            take_off(txn, actor, &project, instalment).await?;
+        } else if covered < instalment.amount {
+            let change = format!(
+                "cut {} to {}",
+                label(
+                    &project,
+                    &instalment.title,
+                    instalment.amount,
+                    instalment.due_on
+                ),
+                major(covered, &project.currency)
+            );
+            let mut row = instalment.into_active_model();
+            row.amount = Set(covered);
+            row.updated_at = Set(Utc::now().into());
+            row.update(txn).await?;
+            instalments_changed(txn, actor, &project, &change, covered).await?;
+        }
+    }
+    // The project total cannot drop to zero; the client's panel leaves out the project of an
+    // order that owes nothing instead (`views::billing::panel_projects`).
+    set_status(txn, actor, project, "completed").await
+}
+
+/// Refuses to complete the project of a monthly service that still bills: the next bill
+/// would be made on a completed project, which takes no online payment.
+async fn refuse_running_service(txn: &DatabaseTransaction, project: &Model) -> Result<()> {
+    let running = recurring_services::Entity::find()
+        .filter(recurring_services::Column::ProjectId.eq(project.id))
+        .filter(recurring_services::Column::Status.ne("ended"))
+        .one(txn)
+        .await?;
+    if running.is_some() {
+        return Err(conflict("service_project"));
+    }
+    Ok(())
+}
+
+/// # Errors
+///
+/// `invalid_request` for an unknown status, or `service_project` to complete the project of a
+/// monthly service that has not ended.
 pub async fn set_status(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -346,6 +447,9 @@ pub async fn set_status(
     }
     if project.status == status {
         return Ok(());
+    }
+    if status == "completed" {
+        refuse_running_service(txn, &project).await?;
     }
     let was = project.status.clone();
     let mut row = project.into_active_model();
@@ -373,7 +477,8 @@ pub async fn set_status(
 ///
 /// # Errors
 ///
-/// `invalid_amount`, `below_paid`, `below_scheduled` or `idempotency_mismatch`.
+/// `store_order_bill`, `invalid_amount`, `below_paid`, `below_scheduled` or
+/// `idempotency_mismatch`.
 pub async fn change_amount(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -382,6 +487,7 @@ pub async fn change_amount(
     reason: &str,
     key: Uuid,
 ) -> Result<()> {
+    refuse_store_order(txn, project).await?;
     if let Some(change) = project_changes::Model::find_by_request_key(txn, key).await? {
         return if change.project_id == project.id && change.delta == delta {
             Ok(())
@@ -488,7 +594,7 @@ fn label(project: &Model, title: &str, amount: i64, due: Option<NaiveDate>) -> S
 
 /// # Errors
 ///
-/// `invalid_amount`, `over_unscheduled` or `idempotency_mismatch`.
+/// `store_order_bill`, `invalid_amount`, `over_unscheduled` or `idempotency_mismatch`.
 pub async fn add_instalment(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -496,6 +602,7 @@ pub async fn add_instalment(
     terms: Terms<'_>,
     key: Uuid,
 ) -> Result<()> {
+    refuse_store_order(txn, project).await?;
     check_terms(terms)?;
     if replayed_instalment(txn, project, terms.amount, key).await? {
         return Ok(());
@@ -515,7 +622,8 @@ pub async fn add_instalment(
 
 /// # Errors
 ///
-/// `invalid_amount`, `already_paid`, `below_paid`, `over_unscheduled` or `not_found`.
+/// `store_order_bill`, `invalid_amount`, `already_paid`, `below_paid`, `over_unscheduled` or
+/// `not_found`.
 pub async fn edit_instalment(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -523,6 +631,7 @@ pub async fn edit_instalment(
     pid: Uuid,
     terms: Terms<'_>,
 ) -> Result<()> {
+    refuse_store_order(txn, project).await?;
     check_terms(terms)?;
     let (instalment, covered) = open_instalment(txn, project, pid).await?;
     if terms.amount < covered.amount {
@@ -557,7 +666,7 @@ pub async fn edit_instalment(
 ///
 /// # Errors
 ///
-/// `invalid_amount`, `already_paid`, `below_paid`, `not_found` or
+/// `store_order_bill`, `invalid_amount`, `already_paid`, `below_paid`, `not_found` or
 /// `idempotency_mismatch`.
 pub async fn split_instalment(
     txn: &DatabaseTransaction,
@@ -567,6 +676,7 @@ pub async fn split_instalment(
     part: Terms<'_>,
     key: Uuid,
 ) -> Result<()> {
+    refuse_store_order(txn, project).await?;
     check_terms(part)?;
     if replayed_instalment(txn, project, part.amount, key).await? {
         return Ok(());
@@ -603,17 +713,28 @@ pub async fn split_instalment(
 
 /// # Errors
 ///
-/// `already_paid`, `below_paid` or `not_found`.
+/// `store_order_bill`, `already_paid`, `below_paid` or `not_found`.
 pub async fn remove_instalment(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
     project: &Model,
     pid: Uuid,
 ) -> Result<()> {
+    refuse_store_order(txn, project).await?;
     let (instalment, covered) = open_instalment(txn, project, pid).await?;
     if covered.amount > 0 {
         return Err(conflict("below_paid"));
     }
+    take_off(txn, actor, project, instalment).await
+}
+
+/// Takes an instalment nothing covers off the schedule.
+async fn take_off(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    project: &Model,
+    instalment: instalments::Model,
+) -> Result<()> {
     let amount = instalment.amount;
     let change = format!(
         "removed {}",

@@ -1,6 +1,7 @@
 use arknox_api::{
     billing::{self, Posting},
-    models::{balance_entries, project_payments},
+    models::{balance_entries, instalments, project_payments},
+    views::billing::clients_by_id,
 };
 use loco_rs::Error;
 use sea_orm::{EntityTrait, TransactionTrait};
@@ -125,4 +126,22 @@ async fn an_entry_cannot_name_a_payment_of_another_organization() {
             .len(),
         1
     );
+}
+
+/// `PostgreSQL` takes at most 65,535 bound values in a statement; the lists of ids the billing
+/// pages read by can grow past that.
+#[tokio::test]
+#[serial]
+async fn records_are_read_by_more_ids_than_a_statement_may_bind() {
+    let db = database().await;
+    let ids: Vec<i64> = (1..=70_000).collect();
+    assert!(instalments::Model::live_of(&db, ids.clone())
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(project_payments::Model::of_projects(&db, ids.clone())
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(clients_by_id(&db, ids).await.unwrap().is_empty());
 }

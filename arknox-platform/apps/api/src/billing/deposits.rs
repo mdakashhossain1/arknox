@@ -3,6 +3,8 @@
 //! Opening an order changes no money. The gateway's signed webhook credits the balance,
 //! once per gateway payment, as a ledger `deposit`; auto-pay then pays what is due.
 
+use std::collections::HashSet;
+
 use chrono::Utc;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, TransactionTrait};
@@ -11,7 +13,7 @@ use uuid::Uuid;
 use super::{
     conflict,
     payments::{self, FromGateway},
-    post, with_balances, Actor, Posting,
+    post, transfers, with_balances, Actor, Posting,
 };
 use crate::{
     models::{
@@ -255,20 +257,35 @@ async fn pay_project(
     Ok(())
 }
 
-/// What a client may still pay on a project, tax included.
+/// What a client may still pay online on a project, tax included.
 ///
 /// That is the open part of every live instalment, due or not, and the part not scheduled
-/// yet, which stays in the balance as an advance. Never below the tax on the open total
-/// worked out at once, as the panel does, so a rounding cent does not refuse a payment of
-/// everything. Less the money a waiting bank transfer claims.
+/// yet, which stays in the balance as an advance. An instalment a waiting bank transfer would
+/// pay, wholly or partly, is left out until staff decide, and so is what the transfer claims
+/// of the part not scheduled yet. Never below the tax on the open total worked out at once, as
+/// the panel does, so a rounding unit does not refuse a payment of everything.
 ///
 /// # Errors
 ///
-/// On a database error.
+/// `transfer_pending` when only what a waiting transfer would pay is open, `already_paid` when
+/// nothing is, or on a database error.
 pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> Result<i64> {
     let rate = project.tax_rate_bp;
+    let mut reserved = HashSet::new();
+    let mut advance = 0_i64;
+    for part in transfers::waiting_parts(db, project).await? {
+        match part.instalment {
+            Some(instalment) => {
+                reserved.insert(instalment.id);
+            }
+            None => advance = advance.saturating_add(part.covered.amount),
+        }
+    }
     let (mut costs, mut open_total) = (0_i64, 0_i64);
     for instalment in instalments::Model::live_of(db, vec![project.id]).await? {
+        if reserved.contains(&instalment.id) {
+            continue;
+        }
         let covered = payment_allocations::Model::covered(db, instalment.id).await?;
         let open = instalment.amount - covered.amount;
         if open > 0 {
@@ -280,15 +297,18 @@ pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> R
         .one(db)
         .await?
         .ok_or(ModelError::EntityNotFound)?;
-    let unscheduled = (totals.total - totals.scheduled).max(0);
+    let unscheduled = (totals.total - totals.scheduled - advance).max(0);
     costs = costs.saturating_add(gross(unscheduled, rate));
     open_total = open_total.saturating_add(unscheduled);
-    // Money waiting for staff approval is taken off what can be paid.
-    let waiting = super::transfers::claimed_for(db, project.id).await?;
-    Ok(costs
-        .max(gross(open_total, rate))
-        .saturating_sub(waiting)
-        .max(0))
+    if open_total <= 0 {
+        let waiting = advance > 0 || !reserved.is_empty();
+        return Err(conflict(if waiting {
+            "transfer_pending"
+        } else {
+            "already_paid"
+        }));
+    }
+    Ok(costs.max(gross(open_total, rate)))
 }
 
 /// Records money the gateway took that the balance does not show, once per payment.
@@ -331,44 +351,51 @@ pub async fn flag_reversal(
     gateway: &str,
     reversal: &Reversal,
 ) -> Result<bool> {
-    let credited = gateway_orders::Entity::find()
-        .filter(gateway_orders::Column::Gateway.eq(gateway))
-        .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
-        // Two deliveries of one event at once write one row: the second waits here.
-        .lock_exclusive()
-        .one(txn)
-        .await?;
-    // A payment refunded before it was captured never reached the balance, so no order names
-    // it; the order the event names still gets the mark, so staff know nothing is owed back.
-    let early = match (&credited, &reversal.order) {
-        (None, Some(order)) => {
-            gateway_orders::Entity::find()
-                .filter(gateway_orders::Column::Gateway.eq(gateway))
-                .filter(gateway_orders::Column::GatewayOrder.eq(order.as_str()))
-                .filter(gateway_orders::Column::GatewayPayment.is_null())
-                .lock_exclusive()
-                .one(txn)
-                .await?
+    // The event can arrive before the credit, or for a payment that is never credited, so the
+    // order it names is looked for first and the credited payment only without one. The row
+    // lock makes a second delivery of the event, or the credit, wait here.
+    let named = match &reversal.order {
+        Some(order) => {
+            gateway_orders::Model::find_by_gateway_order(txn, gateway, order, true).await?
         }
-        _ => None,
+        None => None,
     };
-    let before_credit = early.is_some();
-    let Some(order) = credited.or(early) else {
-        return Ok(false);
+    let order = if let Some(order) = named {
+        order
+    } else {
+        let credited = gateway_orders::Entity::find()
+            .filter(gateway_orders::Column::Gateway.eq(gateway))
+            .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
+            .lock_exclusive()
+            .one(txn)
+            .await?;
+        let Some(order) = credited else {
+            return Ok(false);
+        };
+        order
     };
     let base = format!(
         "{gateway} {} {} of {} for order {}",
         reversal.event, reversal.id, reversal.payment, order.gateway_order
     );
-    let early = format!("{base}, before it was credited");
+    // Never captured: nothing was or will be credited. Captured: the credit may still come,
+    // and stays; staff decide.
+    let never = format!("{base}, before it was credited");
+    let early = format!("{base}, not credited yet");
     let action = "gateway_payment_reversed";
-    // One row per event and id, whichever way it was found the first time.
-    for seen in [&base, &early] {
+    // One row per event and id, however the payment stood the first time.
+    for seen in [&base, &never, &early] {
         if audit_logs::Model::exists(txn, action, seen).await? {
             return Ok(true);
         }
     }
-    let target = if before_credit { early } else { base };
+    let target = if order.gateway_payment.as_deref() == Some(reversal.payment.as_str()) {
+        base
+    } else if reversal.never_captured {
+        never
+    } else {
+        early
+    };
     let mut event = Actor::default().event(action, Some(order.organization_id));
     if crate::money::minor_digits(&reversal.currency).is_some() {
         event.amount = Some(reversal.amount);

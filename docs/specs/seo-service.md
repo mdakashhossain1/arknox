@@ -89,7 +89,9 @@ Services
 6. Delete is allowed only before the first bill (stricter than legacy, which allowed it
    while no month was paid), since a bill is a real instalment with notices.
 7. Amount limit: the platform's general money limit, not the old 10,00,000 INR cap.
-8. Ending a service does not close its project; open bills stay owed.
+8. Ending a service does not close its project; open bills stay owed. Its project can be marked
+   completed only once the service has ended (`service_project`), since a completed project takes
+   no online payment.
 
 ## Bill names (23 Dec 2026)
 
@@ -100,7 +102,10 @@ Billing > Due, transfer parts and Approvals as `instalmentPeriod`), and the pane
 the mails (new project, payment reminder) and the receipt PDF write the month out in the
 reader's language (`Monthly SEO December 2026`, Hindi and Arabic month names). A bill staff
 renamed is shown as they typed it. Balance history lines keep the text written when the money
-moved.
+moved, and give `billPeriod` (`2026-12`) next to it when the line pays or reverses one month's
+bill, so the apps write that month out too. The amount change that made room for a month's bill
+gives `billPeriod` as well, and the apps say "Bill for December 2026" in the reader's language
+instead of its stored reason.
 
 ## API
 
@@ -113,4 +118,4 @@ Client: `GET /api/v1/organizations/{pid}/services` (Owner/Admin).
 
 Error codes: `invalid_name`, `invalid_amount`, `invalid_currency`, `invalid_date`,
 `invalid_request`, `not_found`, `idempotency_mismatch`, `already_paid`, `service_ended`,
-`service_billed`.
+`service_billed`, and `service_project` when staff complete the project of a running service.

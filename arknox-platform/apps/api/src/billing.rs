@@ -207,8 +207,8 @@ pub async fn mark_read(
         .map(|project| project.id)
         .collect();
     let notices = project_notices::Entity::find()
-        .filter(project_notices::Column::Pid.is_in(pids.clone()))
-        .filter(project_notices::Column::ProjectId.is_in(projects))
+        .filter(project_notices::Column::Pid.eq_any(pids.clone()))
+        .filter(project_notices::Column::ProjectId.eq_any(projects))
         .all(txn)
         .await?;
     if notices.len() != pids.len() {

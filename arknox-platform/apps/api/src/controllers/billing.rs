@@ -227,8 +227,8 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
 /// pays the project from it, the chosen instalment first, and keeps the rest in the
 /// balance. The amount may not be above what the project still owes, tax included; what
 /// is not scheduled yet counts, and goes to the balance as an advance. A completed project
-/// is refused with `project_closed`, an instalment a waiting bank transfer has reserved
-/// with `transfer_pending`.
+/// is refused with `project_closed`; an instalment a waiting bank transfer has reserved, or a
+/// project with nothing else open, with `transfer_pending`.
 #[debug_handler]
 async fn open_project_order(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -292,9 +292,6 @@ async fn open_project_order(
         }
     }
     let payable = deposits::payable(&ctx.db, &project).await?;
-    if payable <= 0 {
-        return Err(billing::conflict("already_paid"));
-    }
     let Some(amounts) = settings.amounts(&input.currency) else {
         return Err(billing::invalid("invalid_currency"));
     };
@@ -493,6 +490,7 @@ async fn payments(
                 date: row.date.to_string(),
                 project_pid: row.project.as_ref().map(|(pid, _)| pid.to_string()),
                 project: row.project.map(|(_, name)| name),
+                store_order: row.store_order,
                 receipt: row.receipt,
                 method: row.method,
                 reference: row.reference,

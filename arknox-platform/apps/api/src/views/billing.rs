@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use chrono::{Datelike, Months, NaiveDate, Utc};
+use chrono::{Months, NaiveDate};
 use loco_rs::prelude::*;
-use sea_orm::{FromQueryResult, QueryOrder, Statement, Value};
+use sea_orm::{FromQueryResult, QueryOrder, QuerySelect, Statement, Value};
 use uuid::Uuid;
 
 use crate::{
@@ -22,7 +22,7 @@ use crate::{
         staff::{timestamp, MoneyResponse},
     },
     models::{
-        _entities::{memberships, project_changes, project_notices, users},
+        _entities::{memberships, project_changes, project_notices, store_orders, users},
         balance_entries, bank_transfers, billing_profiles, billing_settings, instalments,
         organizations, payment_allocations, payment_reminders, project_payments, projects,
         receipts,
@@ -37,8 +37,8 @@ pub(super) async fn directory<C: ConnectionTrait>(
     let mut wanted = organizations::Entity::find();
     let mut members = memberships::Entity::find().order_by_asc(memberships::Column::Id);
     if let Some(ids) = ids {
-        wanted = wanted.filter(organizations::Column::Id.is_in(ids.clone()));
-        members = members.filter(memberships::Column::OrganizationId.is_in(ids));
+        wanted = wanted.filter(organizations::Column::Id.eq_any(ids.clone()));
+        members = members.filter(memberships::Column::OrganizationId.eq_any(ids));
     }
     let members = members.all(db).await?;
     let owners: Vec<i64> = members
@@ -47,7 +47,7 @@ pub(super) async fn directory<C: ConnectionTrait>(
         .map(|row| row.user_id)
         .collect();
     let emails: HashMap<i64, String> = users::Entity::find()
-        .filter(users::Column::Id.is_in(owners))
+        .filter(users::Column::Id.eq_any(owners))
         .all(db)
         .await?
         .into_iter()
@@ -136,8 +136,48 @@ fn gateway_of(entry: &balance_entries::Model) -> Option<String> {
     Some(gateway.to_owned())
 }
 
-fn balance_line(entry: balance_entries::Model) -> BalanceLineResponse {
+/// What the payment behind a balance entry was for, for screens that write names out in the
+/// reader's language.
+#[derive(FromQueryResult)]
+struct PaidFor {
+    payment_id: i64,
+    method: String,
+    store_order: Option<String>,
+    /// The month (`2026-12`) when the payment is for one monthly service bill alone.
+    bill_period: Option<String>,
+}
+
+/// By payment id, for every balance entry of the organization that has a payment.
+async fn paid_for<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+) -> Result<HashMap<i64, PaidFor>> {
+    let rows = PaidFor::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        "SELECT p.id AS payment_id, p.method, o.number AS store_order, ( \
+             SELECT CASE WHEN count(*) = 1 THEN max(to_char(b.period, 'YYYY-MM')) END \
+             FROM payment_allocations a \
+             LEFT JOIN service_bills b ON b.instalment_id = a.instalment_id \
+             WHERE a.payment_id = p.id \
+         ) AS bill_period \
+         FROM balance_entries e JOIN project_payments p ON p.id = e.payment_id \
+         LEFT JOIN store_orders o ON o.project_id = p.project_id \
+         WHERE e.organization_id = $1",
+        [organization_id.into()],
+    ))
+    .all(db)
+    .await?;
+    Ok(rows.into_iter().map(|row| (row.payment_id, row)).collect())
+}
+
+fn balance_line(
+    entry: balance_entries::Model,
+    paid_for: &HashMap<i64, PaidFor>,
+) -> BalanceLineResponse {
+    let paid_for = entry.payment_id.and_then(|id| paid_for.get(&id));
     BalanceLineResponse {
+        store_order: paid_for.and_then(|paid| paid.store_order.clone()),
+        bill_period: paid_for.and_then(|paid| paid.bill_period.clone()),
         method: gateway_of(&entry),
         pid: entry.pid.to_string(),
         at: timestamp(entry.created_at),
@@ -164,6 +204,7 @@ pub async fn client_balance<C: ConnectionTrait>(
     organization_id: i64,
 ) -> Result<ClientBalanceResponse> {
     let history = balance_entries::Model::history(db, organization_id).await?;
+    let paid_for = paid_for(db, organization_id).await?;
     Ok(ClientBalanceResponse {
         client: client_of(db, organization_id).await?,
         balances: balances(&history),
@@ -176,7 +217,7 @@ pub async fn client_balance<C: ConnectionTrait>(
                 BalanceLineResponse {
                     reason,
                     by,
-                    ..balance_line(entry)
+                    ..balance_line(entry, &paid_for)
                 }
             })
             .collect(),
@@ -189,12 +230,20 @@ pub async fn client_balance<C: ConnectionTrait>(
 ///
 /// On a database error.
 pub async fn balance_summaries<C: ConnectionTrait>(db: &C) -> Result<Vec<BalanceSummaryResponse>> {
-    let mut ledgers: BTreeMap<i64, Vec<balance_entries::Model>> = BTreeMap::new();
-    for entry in balance_entries::Entity::find()
-        .order_by_desc(balance_entries::Column::Id)
+    // The last entry of each currency holds its balance, and the newest of them the client's
+    // latest movement.
+    let latest = balance_entries::Entity::find()
+        .distinct_on([
+            balance_entries::Column::OrganizationId,
+            balance_entries::Column::Currency,
+        ])
+        .order_by_asc(balance_entries::Column::OrganizationId)
+        .order_by_asc(balance_entries::Column::Currency)
+        .order_by_desc(balance_entries::Column::Seq)
         .all(db)
-        .await?
-    {
+        .await?;
+    let mut ledgers: BTreeMap<i64, Vec<balance_entries::Model>> = BTreeMap::new();
+    for entry in latest {
         ledgers
             .entry(entry.organization_id)
             .or_default()
@@ -203,11 +252,11 @@ pub async fn balance_summaries<C: ConnectionTrait>(db: &C) -> Result<Vec<Balance
     let mut clients = directory(db, Some(ledgers.keys().copied().collect())).await?;
     let mut summaries: Vec<BalanceSummaryResponse> = ledgers
         .into_iter()
-        .filter_map(|(organization, history)| {
+        .filter_map(|(organization, latest)| {
             Some(BalanceSummaryResponse {
                 client: clients.remove(&organization)?,
-                balances: balances(&history),
-                last_at: timestamp(history.first()?.created_at),
+                balances: balances(&latest),
+                last_at: timestamp(latest.iter().max_by_key(|entry| entry.id)?.created_at),
             })
         })
         .collect();
@@ -228,17 +277,7 @@ pub async fn wallet<C: ConnectionTrait>(
     razorpay: Option<&Razorpay>,
 ) -> Result<WalletResponse> {
     let history = balance_entries::Model::history(db, organization_id).await?;
-    let paid: Vec<i64> = history
-        .iter()
-        .filter_map(|entry| entry.payment_id)
-        .collect();
-    let methods: HashMap<i64, String> = project_payments::Entity::find()
-        .filter(project_payments::Column::Id.is_in(paid))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|payment| (payment.id, payment.method))
-        .collect();
+    let paid_for = paid_for(db, organization_id).await?;
     Ok(WalletResponse {
         balances: balances(&history),
         auto_pay: auto_pay(db, organization_id).await?,
@@ -256,11 +295,12 @@ pub async fn wallet<C: ConnectionTrait>(
             .map(|entry| {
                 let method = entry
                     .payment_id
-                    .and_then(|id| methods.get(&id).cloned())
+                    .and_then(|id| paid_for.get(&id))
+                    .map(|paid| paid.method.clone())
                     .or_else(|| gateway_of(&entry));
                 BalanceLineResponse {
                     method,
-                    ..balance_line(entry)
+                    ..balance_line(entry, &paid_for)
                 }
             })
             .collect(),
@@ -276,13 +316,22 @@ struct Records {
     instalments: Vec<instalments::Model>,
     /// Oldest first.
     payments: Vec<project_payments::Model>,
+    /// Where each payment is in `payments`, by its id.
+    positions: HashMap<i64, usize>,
+    /// The id of the reversal of a payment, by the payment's id.
+    reversals: HashMap<i64, i64>,
+    /// Oldest first.
     allocations: Vec<payment_allocations::Model>,
+    /// What each instalment has received before tax, by its id.
+    received: HashMap<i64, i64>,
     entries: HashMap<i64, balance_entries::Model>,
     changes: Vec<project_changes::Model>,
     /// Receipt numbers by payment id.
     receipts: HashMap<i64, receipts::Model>,
     /// The month of each monthly service bill, by instalment id.
     periods: HashMap<i64, NaiveDate>,
+    /// The number of the store order each project belongs to, by project id.
+    store_orders: HashMap<i64, String>,
 }
 
 impl Records {
@@ -291,7 +340,8 @@ impl Records {
         let payments = project_payments::Model::of_projects(db, ids.clone()).await?;
         let entries = balance_entries::Entity::find()
             .filter(
-                balance_entries::Column::PaymentId.is_in(payments.iter().map(|payment| payment.id)),
+                balance_entries::Column::PaymentId
+                    .eq_any(payments.iter().map(|payment| payment.id)),
             )
             .all(db)
             .await?
@@ -304,16 +354,33 @@ impl Records {
         let instalments = instalments::Model::live_of(db, ids.clone()).await?;
         let periods =
             services::bill_periods(db, instalments.iter().map(|row| row.id).collect()).await?;
+        let allocations = payment_allocations::Entity::find()
+            .filter(payment_allocations::Column::ProjectId.eq_any(ids.clone()))
+            .order_by_asc(payment_allocations::Column::Id)
+            .all(db)
+            .await?;
+        let mut received: HashMap<i64, i64> = HashMap::new();
+        for row in &allocations {
+            *received.entry(row.instalment_id).or_default() += row.amount;
+        }
         Ok(Self {
             receipts,
             periods,
             instalments,
-            allocations: payment_allocations::Entity::find()
-                .filter(payment_allocations::Column::ProjectId.is_in(ids.clone()))
-                .all(db)
-                .await?,
+            store_orders: store_order_numbers(db, ids.clone()).await?,
+            positions: payments
+                .iter()
+                .enumerate()
+                .map(|(at, payment)| (payment.id, at))
+                .collect(),
+            reversals: payments
+                .iter()
+                .filter_map(|payment| Some((payment.reverses_id?, payment.id)))
+                .collect(),
+            allocations,
+            received,
             changes: project_changes::Entity::find()
-                .filter(project_changes::Column::ProjectId.is_in(ids))
+                .filter(project_changes::Column::ProjectId.eq_any(ids))
                 .order_by_asc(project_changes::Column::Id)
                 .all(db)
                 .await?,
@@ -330,12 +397,7 @@ impl Records {
     }
 
     fn covered(&self, instalment_id: i64) -> i64 {
-        payment_allocations::Model::sum(
-            self.allocations
-                .iter()
-                .filter(|row| row.instalment_id == instalment_id),
-        )
-        .amount
+        self.received.get(&instalment_id).copied().unwrap_or(0)
     }
 
     /// Each dated instalment of a running project with money still to pay, with what is
@@ -359,13 +421,11 @@ impl Records {
     }
 
     fn payment(&self, id: i64) -> Option<&project_payments::Model> {
-        self.payments.iter().find(|payment| payment.id == id)
+        self.payments.get(*self.positions.get(&id)?)
     }
 
     fn reversal_of(&self, id: i64) -> Option<&project_payments::Model> {
-        self.payments
-            .iter()
-            .find(|payment| payment.reverses_id == Some(id))
+        self.payment(*self.reversals.get(&id)?)
     }
 
     fn payment_response(&self, payment: &project_payments::Model) -> PaymentResponse {
@@ -461,6 +521,38 @@ impl Records {
         }
     }
 
+    /// The part of `money`, what a payment took in another currency, that paid for `part` of
+    /// it. The shares of a payment's parts add up to all of it: the last one takes the rest.
+    fn share(
+        &self,
+        money: i64,
+        payment: &project_payments::Model,
+        part: &payment_allocations::Model,
+    ) -> i64 {
+        let whole = i128::from(payment.amount + payment.tax).max(1);
+        let share = |row: &payment_allocations::Model| {
+            let share = i128::from(money) * i128::from(row.amount + row.tax) / whole;
+            i64::try_from(share).unwrap_or(i64::MAX)
+        };
+        let mut rows = self
+            .allocations
+            .iter()
+            .filter(|row| row.payment_id == payment.id)
+            .peekable();
+        let mut left = money;
+        while let Some(row) = rows.next() {
+            if rows.peek().is_none() {
+                break;
+            }
+            let part_share = share(row);
+            if row.id == part.id {
+                return part_share;
+            }
+            left -= part_share;
+        }
+        left
+    }
+
     /// The money in the currency it came in when all of it came in one, else in the
     /// project's currency.
     fn paid(
@@ -491,7 +583,7 @@ impl Records {
                                 .get(&payment.id)
                                 .filter(|entry| entry.kind == "extra")
                                 .map_or(0, |entry| entry.amount);
-                            charged - kept
+                            self.share(charged - kept, payment, row)
                         })
                 })
                 .sum()
@@ -519,12 +611,26 @@ impl Records {
     }
 }
 
+/// The numbers of the store orders paid through these projects, by project id.
+pub(crate) async fn store_order_numbers<C: ConnectionTrait>(
+    db: &C,
+    project_ids: Vec<i64>,
+) -> Result<HashMap<i64, String>> {
+    Ok(store_orders::Entity::find()
+        .filter(store_orders::Column::ProjectId.eq_any(project_ids))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|order| (order.project_id, order.number))
+        .collect())
+}
+
 async fn notices<C: ConnectionTrait>(
     db: &C,
     project_ids: Vec<i64>,
 ) -> Result<Vec<project_notices::Model>> {
     Ok(project_notices::Entity::find()
-        .filter(project_notices::Column::ProjectId.is_in(project_ids))
+        .filter(project_notices::Column::ProjectId.eq_any(project_ids))
         .order_by_desc(project_notices::Column::CreatedAt)
         .order_by_desc(project_notices::Column::Id)
         .all(db)
@@ -572,15 +678,28 @@ pub async fn project<C: ConnectionTrait>(
             })
         })
         .collect();
+    // A client's name is not kept with their store order; it is read while the account exists.
+    let created_by = if project.by_name.is_empty() {
+        users::Entity::find()
+            .filter(users::Column::Pid.eq(project.by_pid))
+            .one(db)
+            .await?
+            .map(|user| user.name)
+            .unwrap_or_default()
+    } else {
+        project.by_name
+    };
     Ok(ProjectResponse {
         pid: project.pid.to_string(),
         name: project.name,
+        store_order: records.store_orders.get(&project.id).cloned(),
+        billing_day: today.to_string(),
         client,
         currency: project.currency,
         status: project.status,
         description: project.description,
         created_at: timestamp(project.created_at),
-        created_by: project.by_name,
+        created_by,
         agreed_amount: project.initial_amount,
         tax_rate: project.tax_rate_bp,
         changes: records
@@ -592,6 +711,7 @@ pub async fn project<C: ConnectionTrait>(
                 by: change.by_name.clone(),
                 delta: change.delta,
                 reason: change.reason.clone(),
+                bill_period: services::changed_for(change),
             })
             .collect(),
         instalments: records
@@ -636,7 +756,7 @@ impl Delivery {
     async fn load<C: ConnectionTrait>(db: &C, notices: &[project_notices::Model]) -> Result<Self> {
         let reminder_ids: Vec<i64> = notices.iter().filter_map(|n| n.reminder_id).collect();
         let reminders: HashMap<i64, Uuid> = payment_reminders::Entity::find()
-            .filter(payment_reminders::Column::Id.is_in(reminder_ids))
+            .filter(payment_reminders::Column::Id.eq_any(reminder_ids))
             .all(db)
             .await?
             .into_iter()
@@ -644,7 +764,7 @@ impl Delivery {
             .collect();
         let transfer_ids: Vec<i64> = notices.iter().filter_map(|n| n.transfer_id).collect();
         let transfers: HashMap<i64, Uuid> = bank_transfers::Entity::find()
-            .filter(bank_transfers::Column::Id.is_in(transfer_ids))
+            .filter(bank_transfers::Column::Id.eq_any(transfer_ids))
             .all(db)
             .await?
             .into_iter()
@@ -755,6 +875,7 @@ struct SummaryRow {
     paid: i64,
     overdue: i64,
     next_due: Option<NaiveDate>,
+    store_order: Option<String>,
 }
 
 impl SummaryRow {
@@ -770,6 +891,7 @@ impl SummaryRow {
             pending: self.total - self.paid,
             overdue: self.overdue,
             next_due: self.next_due.map(|day| day.to_string()),
+            store_order: self.store_order,
         }
     }
 }
@@ -784,6 +906,10 @@ struct StatusRow {
 struct CountRow {
     count: i64,
 }
+
+/// The number of the store order paid through project `p`.
+const STORE_ORDER: &str =
+    "(SELECT s.number FROM store_orders s WHERE s.project_id = p.id) AS store_order";
 
 const LISTED: &str = "FROM projects p JOIN organizations o ON o.id = p.organization_id \
     JOIN project_totals t ON t.project_id = p.id \
@@ -804,7 +930,7 @@ pub async fn project_page<C: ConnectionTrait>(
     let direction = if query.descending { "DESC" } else { "ASC" };
     let sql = format!(
         "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
-         t.overdue, t.next_due {LISTED} \
+         t.overdue, t.next_due, {STORE_ORDER} {LISTED} \
          ORDER BY {} {direction} NULLS LAST, p.id LIMIT $3 OFFSET $4",
         query.sort.column()
     );
@@ -853,10 +979,13 @@ pub async fn client_projects<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
 ) -> Result<Vec<ProjectSummaryResponse>> {
-    let sql = "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
-         t.overdue, t.next_due FROM projects p JOIN organizations o ON o.id = p.organization_id \
+    let sql = format!(
+        "SELECT p.pid, p.name, p.currency, p.status, o.name AS client, t.total, t.paid, \
+         t.overdue, t.next_due, {STORE_ORDER} \
+         FROM projects p JOIN organizations o ON o.id = p.organization_id \
          JOIN project_totals t ON t.project_id = p.id WHERE p.organization_id = $1 \
-         ORDER BY CASE p.status WHEN 'ongoing' THEN 0 WHEN 'on_hold' THEN 1 ELSE 2 END, p.id DESC";
+         ORDER BY CASE p.status WHEN 'ongoing' THEN 0 WHEN 'on_hold' THEN 1 ELSE 2 END, p.id DESC"
+    );
     let rows = SummaryRow::find_by_statement(Statement::from_sql_and_values(
         db.get_database_backend(),
         sql,
@@ -874,19 +1003,21 @@ struct MonthNet {
     net: i64,
 }
 
-/// Payments received per currency and UTC month for the last `months` months (6 or 12), and
+/// Payments received per currency and month for the last `months` months (6 or 12), and
 /// what is still due per currency.
 ///
 /// Revenue is every project payment of any method, a balance payment included, before tax
 /// and less reversals, by the month of its payment day. Money put on a balance is not
-/// revenue until it pays a bill, so balance entries are not read.
+/// revenue until it pays a bill, so balance entries are not read. The current month is the
+/// billing day's, in the time zone payment days are in.
 ///
 /// # Errors
 ///
 /// On a database error.
 pub async fn revenue<C: ConnectionTrait>(db: &C, months: u32) -> Result<RevenueResponse> {
     // Currencies are listed from a fixed 12 months, so the tabs stay the same at 6 or 12.
-    let this_month = Utc::now().date_naive().with_day(1).unwrap_or_default();
+    let today = billing_settings::Model::today(db).await?;
+    let this_month = services::period_of(today);
     let window: Vec<NaiveDate> = (0..12)
         .rev()
         .filter_map(|back| this_month.checked_sub_months(Months::new(back)))
@@ -935,33 +1066,38 @@ pub async fn revenue<C: ConnectionTrait>(db: &C, months: u32) -> Result<RevenueR
 
     Ok(RevenueResponse {
         currencies: currencies.into_iter().map(|(_, item)| item).collect(),
-        due: due_totals(db).await?,
+        due: due_totals(db, today).await?,
     })
 }
 
+#[derive(FromQueryResult)]
+struct DueTotal {
+    currency: String,
+    due: i64,
+    overdue: i64,
+}
+
 /// The Billing > Due list summed per currency.
-async fn due_totals<C: ConnectionTrait>(db: &C) -> Result<Vec<DueTotalResponse>> {
-    let running = projects::Entity::find()
-        .filter(projects::Column::Status.eq("ongoing"))
-        .all(db)
-        .await?;
-    let records = Records::load(db, &running).await?;
-    let today = billing_settings::Model::today(db).await?;
-    let projects: HashMap<i64, &projects::Model> = running.iter().map(|p| (p.id, p)).collect();
-    let mut totals: BTreeMap<String, (i64, i64)> = BTreeMap::new();
-    for (project, _, day, remaining) in records.open_dated(&projects) {
-        let total = totals.entry(project.currency.clone()).or_default();
-        total.0 += remaining;
-        if day < today {
-            total.1 += remaining;
-        }
-    }
-    Ok(totals
+async fn due_totals<C: ConnectionTrait>(db: &C, today: NaiveDate) -> Result<Vec<DueTotalResponse>> {
+    let rows = DueTotal::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        "SELECT p.currency, sum(i.amount - c.covered)::bigint AS due, \
+         coalesce(sum(i.amount - c.covered) FILTER (WHERE i.due_on < $1), 0)::bigint AS overdue \
+         FROM instalments i JOIN projects p ON p.id = i.project_id \
+         CROSS JOIN LATERAL (SELECT coalesce(sum(a.amount), 0) AS covered \
+             FROM payment_allocations a WHERE a.instalment_id = i.id) c \
+         WHERE p.status = 'ongoing' AND i.removed_at IS NULL AND i.due_on IS NOT NULL \
+         AND i.amount > c.covered GROUP BY p.currency ORDER BY p.currency",
+        [today.into()],
+    ))
+    .all(db)
+    .await?;
+    Ok(rows
         .into_iter()
-        .map(|(currency, (due, overdue))| DueTotalResponse {
-            currency,
-            due,
-            overdue,
+        .map(|row| DueTotalResponse {
+            currency: row.currency,
+            due: row.due,
+            overdue: row.overdue,
         })
         .collect())
 }
@@ -992,6 +1128,7 @@ pub async fn overview<C: ConnectionTrait>(
         .map(|(project, instalment, day, remaining)| DueItemResponse {
             project_pid: project.pid.to_string(),
             project: project.name.clone(),
+            store_order: records.store_orders.get(&project.id).cloned(),
             client: client_name(project),
             currency: project.currency.clone(),
             instalment_pid: instalment.pid.to_string(),
@@ -1014,6 +1151,7 @@ pub async fn overview<C: ConnectionTrait>(
             Some(HistoryItemResponse {
                 project_pid: project.pid.to_string(),
                 project: project.name.clone(),
+                store_order: records.store_orders.get(&project.id).cloned(),
                 client: client_name(project),
                 currency: project.currency.clone(),
                 payment: records.payment_response(payment),
@@ -1056,21 +1194,27 @@ pub async fn panel_projects<C: ConnectionTrait>(
     organization_id: i64,
     razorpay: Option<&Razorpay>,
 ) -> Result<Vec<PanelProjectResponse>> {
-    // A cancelled store order owes nothing; its project is left out (`store.md`).
-    let cancelled: HashSet<i64> = crate::models::_entities::store_orders::Entity::find()
-        .filter(crate::models::_entities::store_orders::Column::OrganizationId.eq(organization_id))
-        .filter(crate::models::_entities::store_orders::Column::Status.eq("cancelled"))
+    let projects = projects::Model::of_organization(db, organization_id).await?;
+    let records = Records::load(db, &projects).await?;
+    // A store order that was cancelled, or refunded with its money returned, has no bill any
+    // more; its project is left out (`store.md`).
+    let closed: HashSet<i64> = store_orders::Entity::find()
+        .filter(store_orders::Column::OrganizationId.eq(organization_id))
+        .filter(store_orders::Column::Status.ne("open"))
         .all(db)
         .await?
         .into_iter()
         .map(|order| order.project_id)
         .collect();
-    let projects: Vec<projects::Model> = projects::Model::of_organization(db, organization_id)
-        .await?
-        .into_iter()
-        .filter(|project| !cancelled.contains(&project.id))
+    let billed: HashSet<i64> = records
+        .instalments
+        .iter()
+        .map(|row| row.project_id)
         .collect();
-    let records = Records::load(db, &projects).await?;
+    let projects: Vec<projects::Model> = projects
+        .into_iter()
+        .filter(|project| !closed.contains(&project.id) || billed.contains(&project.id))
+        .collect();
     let today = billing_settings::Model::today(db).await?;
     let mut transfers = super::transfers::panel_transfers(db, &projects).await?;
     Ok(projects
@@ -1078,6 +1222,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
         .map(|project| PanelProjectResponse {
             pid: project.pid.to_string(),
             name: project.name.clone(),
+            store_order: records.store_orders.get(&project.id).cloned(),
             status: project.status.clone(),
             currency: project.currency.clone(),
             agreed_at: timestamp(project.created_at),
@@ -1100,6 +1245,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                     at: timestamp(change.created_at),
                     delta: change.delta,
                     reason: change.reason.clone(),
+                    bill_period: services::changed_for(change),
                 })
                 .collect(),
             instalments: records
@@ -1125,10 +1271,11 @@ pub async fn notifications<C: ConnectionTrait>(
             .into_iter()
             .map(|project| (project.id, project))
             .collect();
+    let orders = store_order_numbers(db, projects.keys().copied().collect()).await?;
     let notices = notices(db, projects.keys().copied().collect()).await?;
     let transfer_ids: Vec<i64> = notices.iter().filter_map(|n| n.transfer_id).collect();
     let transfers: HashMap<i64, bank_transfers::Model> = bank_transfers::Entity::find()
-        .filter(bank_transfers::Column::Id.is_in(transfer_ids))
+        .filter(bank_transfers::Column::Id.eq_any(transfer_ids))
         .all(db)
         .await?
         .into_iter()
@@ -1155,6 +1302,7 @@ pub async fn notifications<C: ConnectionTrait>(
                 read: notice.read_at.is_some(),
                 project_pid: project.pid.to_string(),
                 project_name: project.name.clone(),
+                store_order: orders.get(&project.id).cloned(),
                 currency: project.currency.clone(),
                 kind: kind.to_owned(),
                 from: notice.from_amount,

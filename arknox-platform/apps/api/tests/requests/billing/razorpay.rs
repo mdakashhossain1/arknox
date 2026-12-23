@@ -415,14 +415,15 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             1
         );
 
-        // A refund of a captured payment that arrives before its capture is not marked as
-        // before the credit; the capture still credits, and the refund is then found by payment.
+        // A refund of a captured payment that arrives before its capture is kept too, as not
+        // credited yet; the capture still credits, and the refund sent again adds nothing.
         let late = early
             .replace("rfnd_Early1", "rfnd_Late1")
             .replace("pay_Early1", "pay_Fake1")
             .replace(r#""captured":false"#, r#""captured":true"#);
         assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
-        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 2);
         let body = captured(
             "payment.captured",
             "pay_Fake1",
@@ -438,7 +439,7 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             number(
                 &ctx,
                 "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
-                AND target LIKE '%rfnd_Late1%' AND target NOT LIKE '%before it was credited'"
+                AND target LIKE '%rfnd_Late1%order_Fake1, not credited yet'"
             )
             .await,
             1
@@ -1305,6 +1306,111 @@ async fn a_completed_project_takes_no_online_payment() {
             None,
         )
         .await);
+        assert_eq!(seen.calls().len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn paying_the_rest_of_a_part_paid_instalment_closes_it() {
+    let (url, _) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 30_009).await;
+        let mut dues = Vec::new();
+        for title in ["A", "B", "C"] {
+            let due = instalment(&server, &mut staff, &pid, title, 10_003, None).await;
+            dues.push(due);
+        }
+        // 5,001 of 10,003 is paid. The tax on the other 5,002 alone is 900, a unit under what
+        // the whole instalment's tax still lacks; the panel charges 5,902.
+        ok(record(&server, &mut staff, &pid, cash(&ctx, &dues[0], 5_001).await).await);
+        let order = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            5_902,
+            Some(&dues[0]),
+        )
+        .await);
+        assert_eq!(capture(&server, "pay_Rest1", &order).await, 200);
+        let books = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&books, &dues[0]), 10_003);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+
+        // Everything at once, taxed on the total: 20,006 and 3,601, a unit under the two
+        // instalments taxed one by one.
+        let order = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            23_607,
+            None,
+        )
+        .await);
+        assert_eq!(capture(&server, "pay_Rest2", &order).await, 200);
+        let books = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&books, &dues[1]), 10_003);
+        assert_eq!(covered(&books, &dues[2]), 10_003);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn what_a_waiting_transfer_would_pay_is_not_payable_online() {
+    let (url, seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 30_000).await;
+        let (soon, later) = (day(&ctx, 1).await, day(&ctx, 30).await);
+        instalment(&server, &mut staff, &pid, "First", 10_000, Some(&soon)).await;
+        instalment(&server, &mut staff, &pid, "Second", 20_000, Some(&later)).await;
+        let waiting = |amount: i64| {
+            format!(
+                "INSERT INTO bank_transfers (organization_id, project_id, currency, amount, tax, \
+                 reference, reference_key, by_pid, request_key) \
+                 SELECT organization_id, id, 'INR', {amount}, 0, 'UTR 1', 'UTR1', \
+                 gen_random_uuid(), gen_random_uuid() FROM projects"
+            )
+        };
+        // The transfer pays a part of the first instalment, so all of that one waits.
+        ctx.db.execute_unprepared(&waiting(4_000)).await.unwrap();
+        let mut pay = async |amount: i64| {
+            pay_project(
+                &server,
+                &mut client,
+                &organization,
+                &pid,
+                Uuid::new_v4(),
+                amount,
+                None,
+            )
+            .await
+        };
+        pay(with_tax(&ctx, 20_000).await + 1)
+            .await
+            .refused(400, "invalid_amount");
+        ok(pay(with_tax(&ctx, 20_000).await).await);
+
+        // One that reaches the second leaves nothing to pay online.
+        ctx.db
+            .execute_unprepared(
+                "UPDATE bank_transfers SET status = 'rejected', reason = 'Not here', \
+                 decided_at = now(), decided_by_pid = gen_random_uuid(), decided_by_name = 'A'",
+            )
+            .await
+            .unwrap();
+        ctx.db.execute_unprepared(&waiting(10_001)).await.unwrap();
+        pay(1_000).await.refused(409, "transfer_pending");
         assert_eq!(seen.calls().len(), 1);
     })
     .await;

@@ -342,8 +342,18 @@ pub async fn send_through(
     if let Err(err) = &sent {
         tracing::warn!(connection = %connection.pid, error = %err, "mail was not sent");
     }
-    mail_connections::Model::record_send(&ctx.db, connection, sent.is_ok()).await?;
-    sent
+    let recorded = mail_connections::Model::record_send(&ctx.db, connection, sent.is_ok()).await;
+    match (sent, recorded) {
+        // As in `send_outgoing`: the server took the mail, so it is not sent again.
+        (Ok(()), Err(err)) => {
+            tracing::warn!(connection = %connection.pid, error = %err, "mail was sent, but its send was not recorded");
+            Ok(())
+        }
+        (sent, recorded) => {
+            recorded?;
+            sent
+        }
+    }
 }
 
 /// A mail written in code rather than from a template, with an optional attachment, which

@@ -56,7 +56,8 @@ From the security review, 2026-12-13:
 - Rates come from the server with a maximum age and fail closed. Credited amounts round down.
 - Gateway refunds, chargebacks and wrong approvals are reversed by new entries that reopen the
   bills they paid. The bill is owed again and the balance does not go below zero (decided by
-  the user).
+  the user). A later payment that brought its own money, through a gateway or an approved bank
+  transfer, spent none of it and is left alone.
 - Every endpoint checks the role. Clients never see staff names or internal reasons, and money
   events in activity logs are filtered by role.
 - Authenticator codes are single-use and rate-limited. Audit entries carry amount, currency and

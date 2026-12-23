@@ -431,7 +431,8 @@ pub async fn sweep(ctx: &AppContext) -> Result<usize> {
     Ok(sent)
 }
 
-/// Deletes `done` jobs older than [`KEEP_DONE_DAYS`]. Returns how many went.
+/// Deletes `done` jobs older than [`KEEP_DONE_DAYS`] and other records past their use.
+/// Returns how many jobs went.
 ///
 /// # Errors
 ///
@@ -444,6 +445,12 @@ pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
         .execute_unprepared(
             "UPDATE quotation_codes SET requested_from = NULL \
              WHERE requested_from IS NOT NULL AND created_at < now() - interval '1 day'",
+        )
+        .await?;
+    // A download link works for minutes and names the person who asked for it.
+    ctx.db
+        .execute_unprepared(
+            "DELETE FROM store_download_links WHERE expires_at < now() - interval '1 day'",
         )
         .await?;
     let runs = schedule_runs::prune(&ctx.db).await?;

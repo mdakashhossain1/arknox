@@ -189,7 +189,7 @@ async fn fields(txn: &DatabaseTransaction, input: &ProductInput) -> Result<Field
     ]
     .into_iter()
     .flatten()
-    .any(|text| text.len() > crate::rich_text::MAX_LENGTH);
+    .any(|text| text.chars().count() > crate::rich_text::MAX_LENGTH);
     if too_long {
         return Err(invalid("invalid_description"));
     }
@@ -501,7 +501,7 @@ pub async fn images_of<C: ConnectionTrait>(
     product_ids: Vec<i64>,
 ) -> Result<Vec<store_product_images::Model>> {
     Ok(store_product_images::Entity::find()
-        .filter(store_product_images::Column::ProductId.is_in(product_ids))
+        .filter(store_product_images::Column::ProductId.eq_any(product_ids))
         .order_by_asc(store_product_images::Column::Position)
         .order_by_asc(store_product_images::Column::Id)
         .all(db)

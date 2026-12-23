@@ -126,6 +126,9 @@ pub struct PublicProductResponse {
     pub files: u32,
     pub download_limit: i16,
     pub download_days: i16,
+    /// The tax rate in basis points: a cart's total is the sum of its prices with this tax,
+    /// rounded half up once.
+    pub tax_rate_bp: i32,
     pub updated_at: String,
 }
 
@@ -150,6 +153,12 @@ pub struct OrderInput {
     /// `balance` pays now from the balance; `later` leaves the bill to pay online or by
     /// bank transfer on its project.
     pub pay: String,
+    /// The total with tax the client was shown, in minor units, and its currency. When sent
+    /// and not what would be charged, nothing is placed (`price_changed`).
+    #[ts(optional, type = "number")]
+    pub expected_total: Option<i64>,
+    #[ts(optional)]
+    pub currency: Option<String>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -181,6 +190,10 @@ pub struct OrderItemResponse {
     pub price: i64,
     pub download_limit: i16,
     pub download_days: i16,
+    /// Until when this item's files can be downloaded, once paid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub downloads_until: Option<String>,
     pub files: Vec<OrderFileResponse>,
 }
 
@@ -210,6 +223,7 @@ pub struct OrderResponse {
     pub placed_at: String,
     /// `awaiting_payment`, `paid`, `cancelled` or `refunded`.
     pub state: String,
+    /// Staff only: the note of the last status change.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub note: Option<String>,
@@ -225,7 +239,7 @@ pub struct OrderResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub paid_at: Option<String>,
-    /// Until when the files can be downloaded, once paid.
+    /// Until when the first of the items can be downloaded, once paid.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub downloads_until: Option<String>,

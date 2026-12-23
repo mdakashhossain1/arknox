@@ -420,6 +420,22 @@ pub fn month_key(period: NaiveDate) -> String {
     period.format("%Y-%m").to_string()
 }
 
+/// Starts the reason of the amount change that makes room for a month's bill.
+const BILL_REASON: &str = "Bill for ";
+
+/// The month (`2027-01`) of the bill the server changed a project's amount for. A change by
+/// staff has none, whatever its reason says.
+#[must_use]
+pub fn changed_for(change: &project_changes::Model) -> Option<String> {
+    let month = change
+        .reason
+        .strip_prefix(BILL_REASON)
+        .filter(|_| change.by_pid.is_nil())?;
+    NaiveDate::parse_from_str(&format!("{month}-01"), "%Y-%m-%d")
+        .ok()
+        .map(month_key)
+}
+
 /// The month each service bill among `instalment_ids` is for.
 ///
 /// # Errors
@@ -433,7 +449,7 @@ pub async fn bill_periods<C: ConnectionTrait>(
         return Ok(HashMap::new());
     }
     Ok(service_bills::Entity::find()
-        .filter(service_bills::Column::InstalmentId.is_in(instalment_ids))
+        .filter(service_bills::Column::InstalmentId.eq_any(instalment_ids))
         .all(db)
         .await?
         .into_iter()
@@ -480,7 +496,7 @@ async fn bill_one(
         project_changes::ActiveModel {
             project_id: Set(project.id),
             delta: Set(amount),
-            reason: Set(format!("Bill for {}", period.format("%Y-%m"))),
+            reason: Set(format!("{BILL_REASON}{}", month_key(period))),
             request_key: Set(Uuid::new_v4()),
             by_pid: Set(Uuid::nil()),
             by_name: Set(String::new()),

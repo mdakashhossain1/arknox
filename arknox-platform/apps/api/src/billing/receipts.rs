@@ -5,7 +5,7 @@
 //! when the payment is written (`RCT-00001`, never reused). A receipt is drawn from the
 //! records each time it is asked for; it is not stored.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
@@ -28,6 +28,7 @@ use crate::{
     sales::render::{client_party, company_party, images},
     settings::Settings,
     staff_access::not_found,
+    views::billing::store_order_numbers,
 };
 
 fn party(snapshot: &crate::sales::render::SnapshotParty) -> Party {
@@ -121,7 +122,7 @@ pub async fn pdf(
         logo: images.first().map(|image| image.name),
         company: party(&company_party(&company)),
         client: party(&client_party(&client)),
-        project: project.name.clone(),
+        project: super::projects::shown_name(db, project, language).await?,
         lines,
         tax_rate_bp: payment.tax_rate_bp,
         method: method_label(&payment.method, language),
@@ -147,6 +148,8 @@ pub struct ReportRow {
     pub pid: Uuid,
     pub date: NaiveDate,
     pub project: Option<(Uuid, String)>,
+    /// The number of the store order the project belongs to.
+    pub store_order: Option<String>,
     pub receipt: Option<String>,
     pub method: String,
     pub reference: Option<String>,
@@ -195,7 +198,7 @@ pub async fn report<C: ConnectionTrait>(
             .map(|project| (project.id, project))
             .collect();
     let payments = project_payments::Entity::find()
-        .filter(project_payments::Column::ProjectId.is_in(projects.keys().copied()))
+        .filter(project_payments::Column::ProjectId.eq_any(projects.keys().copied()))
         .order_by_desc(project_payments::Column::PaidOn)
         .order_by_desc(project_payments::Column::Id)
         .all(db)
@@ -203,7 +206,8 @@ pub async fn report<C: ConnectionTrait>(
     let numbers =
         receipts::Model::of_payments(db, payments.iter().map(|payment| payment.id).collect())
             .await?;
-    let reversed: Vec<i64> = payments.iter().filter_map(|p| p.reverses_id).collect();
+    let orders = store_order_numbers(db, projects.keys().copied().collect()).await?;
+    let reversed: HashSet<i64> = payments.iter().filter_map(|p| p.reverses_id).collect();
     let mut spent: HashMap<String, i64> = HashMap::new();
     let mut rows = Vec::new();
     for payment in &payments {
@@ -225,6 +229,7 @@ pub async fn report<C: ConnectionTrait>(
             pid: payment.pid,
             date: payment.paid_on,
             project: Some((project.pid, project.name.clone())),
+            store_order: orders.get(&project.id).cloned(),
             receipt: numbers.get(&payment.id).map(receipts::Model::label),
             method: payment.method.clone(),
             reference: payment.reference.clone(),
@@ -255,6 +260,7 @@ pub async fn report<C: ConnectionTrait>(
                 pid: entry.pid,
                 date: day,
                 project: None,
+                store_order: None,
                 receipt: None,
                 method: entry
                     .source_key

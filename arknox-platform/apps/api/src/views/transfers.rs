@@ -7,7 +7,7 @@ use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{ExprTrait, QueryOrder, QuerySelect};
 
-use super::billing::directory;
+use super::billing::{directory, store_order_numbers};
 use crate::{
     billing::{
         services,
@@ -39,7 +39,7 @@ pub async fn panel_transfers<C: ConnectionTrait>(
 ) -> Result<HashMap<i64, Vec<PanelTransferResponse>>> {
     let ids: Vec<i64> = projects.iter().map(|project| project.id).collect();
     let waiting = bank_transfers::Entity::find()
-        .filter(bank_transfers::Column::ProjectId.is_in(ids))
+        .filter(bank_transfers::Column::ProjectId.eq_any(ids))
         .filter(bank_transfers::Column::Status.eq(PENDING))
         .order_by_asc(bank_transfers::Column::Id)
         .all(db)
@@ -192,16 +192,17 @@ pub async fn project_transfers<C: ConnectionTrait>(db: &C) -> Result<Vec<Transfe
     let rows = for_staff(db, true).await?;
     let project_ids: Vec<i64> = rows.iter().filter_map(|row| row.project_id).collect();
     let projects: HashMap<i64, projects::Model> = projects::Entity::find()
-        .filter(projects::Column::Id.is_in(project_ids))
+        .filter(projects::Column::Id.eq_any(project_ids))
         .all(db)
         .await?
         .into_iter()
         .map(|project| (project.id, project))
         .collect();
+    let orders = store_order_numbers(db, projects.keys().copied().collect()).await?;
     let instalment_ids: Vec<i64> = rows.iter().filter_map(|row| row.instalment_id).collect();
     let periods = services::bill_periods(db, instalment_ids.clone()).await?;
     let instalments: HashMap<i64, instalments::Model> = instalments::Entity::find()
-        .filter(instalments::Column::Id.is_in(instalment_ids))
+        .filter(instalments::Column::Id.eq_any(instalment_ids))
         .all(db)
         .await?
         .into_iter()
@@ -222,6 +223,7 @@ pub async fn project_transfers<C: ConnectionTrait>(db: &C) -> Result<Vec<Transfe
             decision: decision(db, row).await?,
             project_pid: project.pid.to_string(),
             project: project.name.clone(),
+            store_order: orders.get(&project.id).cloned(),
             client: clients
                 .get(&row.organization_id)
                 .map_or_else(String::new, |client| client.name.clone()),
