@@ -148,7 +148,7 @@ function BannerDialog({ banner, onClose, onSaved }: { banner?: Banner; onClose: 
             </>
           )}
         </LanguageTabs>
-        <TextField name="link" label={m.content_banner_link()} hint={m.content_banner_link_hint()} dir="ltr" maxLength={300} pattern="(/[A-Za-z0-9/_\-]*|https://.+)" value={link} onValueChange={setLink} />
+        <TextField name="link" label={m.content_banner_link()} hint={m.content_banner_link_hint()} dir="ltr" maxLength={300} pattern="(/[A-Za-z0-9\/_\-]*|https://.+)" value={link} onValueChange={setLink} />
         <div className="grid gap-4 md:grid-cols-2">
           <Field name="startsAt">
             <FieldLabel>{m.content_banner_starts()}</FieldLabel>
