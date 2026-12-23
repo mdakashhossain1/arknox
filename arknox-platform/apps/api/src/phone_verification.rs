@@ -109,10 +109,13 @@ pub async fn deliver_code(ctx: &AppContext, pid: Uuid) -> Result<()> {
         to,
         text: sms::phone_code_text(user.mail_language(), &digits, CODE_MINUTES),
     };
-    provider.send(&message).await.map_err(|err| {
+    if let Err(err) = provider.send(&message).await {
         tracing::warn!(error = %err, provider = provider.key(), "SMS could not be sent");
-        Error::Message("sms_send_failed".to_owned())
-    })
+        // Otherwise the next run finds the code issued and the person never gets one.
+        code.withdraw(&ctx.db).await?;
+        return Err(Error::Message("sms_send_failed".to_owned()));
+    }
+    Ok(())
 }
 
 /// Marks the profile number checked once the texted code is right.

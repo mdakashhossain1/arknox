@@ -292,3 +292,44 @@ async fn deletion_needs_a_session() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn a_code_whose_mail_failed_is_made_again_on_the_next_run() {
+    use arknox_api::models::account_codes;
+
+    environment();
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, EMAIL).await;
+        ask_code(&request).await;
+        let first = mailed_code(&ctx);
+        let row = account_codes::Entity::find()
+            .filter(account_codes::Column::UserId.eq(user.id))
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap();
+        // What the job does when the mail server refuses: the code is taken back.
+        row.withdraw(&ctx.db).await.unwrap();
+        let (status, body) = confirm(&request, PASSWORD, &first).await;
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (400, Some("invalid_code"))
+        );
+
+        // The job runs again and mails a fresh code, which works.
+        let before = sent(&ctx);
+        arknox_api::account_deletion::deliver_code(&ctx, row.pid)
+            .await
+            .unwrap();
+        assert_eq!(sent(&ctx), before + 1);
+        let second = mailed_code(&ctx);
+        request
+            .post("/api/v1/auth/account/deletion/confirm")
+            .json(&json!({ "password": PASSWORD, "code": second }))
+            .await
+            .assert_status_ok();
+        assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_err());
+    })
+    .await;
+}
