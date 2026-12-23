@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Slider } from '@/components/ui/slider'
+import { amountText } from '../digits'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { getLocale, getTextDirection } from '../paraglide/runtime'
@@ -51,15 +52,14 @@ export function InstalmentAmount({ full, currency, onChange }: InstalmentProps) 
           </label>
           <Input
             id={id}
-            type="number"
             inputMode="decimal"
             dir="ltr"
-            min={0}
-            step={1 / 10 ** digits}
+            autoComplete="off"
             value={typed}
             onChange={(event) => {
-              setTyped(event.target.value)
-              onChange(toPart(event.target.value))
+              const text = amountText(event.target.value)
+              setTyped(text)
+              onChange(toPart(text))
             }}
             aria-invalid={refused}
             aria-describedby={`${id}-hint`}

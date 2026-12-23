@@ -50,13 +50,25 @@ export function loadCheckout(): Promise<void> {
   return loading
 }
 
+/** The dialog was closed before the gateway's window opened; nothing is paid. */
+export class Abandoned extends Error {}
+
+function stopIfAbandoned(signal?: AbortSignal) {
+  if (signal?.aborted) throw new Abandoned('the dialog was closed')
+}
+
 /**
- * Opens Razorpay's window for `order`. Answers `done` when Razorpay reports a payment and
+ * Opens Razorpay's window for `order`, unless `signal` says the dialog closed meanwhile. Answers `done` when Razorpay reports a payment and
  * `closed` when the client closes the window. Nothing about the client is prefilled; Razorpay
  * asks for what it needs.
  */
-export async function openCheckout(order: GatewayOrder, name: string): Promise<'done' | 'closed'> {
+export async function openCheckout(
+  order: GatewayOrder,
+  name: string,
+  signal?: AbortSignal,
+): Promise<'done' | 'closed'> {
   await loadCheckout()
+  stopIfAbandoned(signal)
   const Razorpay = window.Razorpay
   if (!Razorpay) throw new Error('Razorpay checkout is missing')
   return new Promise((resolve) => {
@@ -75,22 +87,10 @@ export async function openCheckout(order: GatewayOrder, name: string): Promise<'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The dialog was closed while the payment was under way; nothing more is shown. */
-export class Abandoned extends Error {}
-
-function stopIfAbandoned(signal?: AbortSignal) {
-  if (signal?.aborted) throw new Abandoned('the dialog was closed')
-}
-
 /** Asks the server until the order is paid, for at most `CONFIRM_FOR_MS`. */
-export async function waitForPaid(
-  read: () => Promise<GatewayOrder>,
-  wait = pause,
-  signal?: AbortSignal,
-): Promise<'paid' | 'slow'> {
+export async function waitForPaid(read: () => Promise<GatewayOrder>, wait = pause): Promise<'paid' | 'slow'> {
   for (let waited = 0; waited < CONFIRM_FOR_MS; waited += CONFIRM_EVERY_MS) {
     await wait(CONFIRM_EVERY_MS)
-    stopIfAbandoned(signal)
     const order = await read().catch(() => undefined)
     if (order?.paid) return 'paid'
   }
@@ -104,7 +104,10 @@ type Steps = {
   confirming: () => void
   checkout?: typeof openCheckout
   wait?: typeof pause
-  /** Aborted when the dialog closes: no window opens and the wait stops after that. */
+  /**
+   * Aborted when the dialog closes: no window opens after that. A window already open is
+   * followed to the end, because the client may still pay in it.
+   */
   signal?: AbortSignal
 }
 
@@ -124,13 +127,13 @@ export async function payThroughGateway(
   if (order.paid) return 'paid'
   stopIfAbandoned(signal)
   const status = () => read(order.pid)
-  if ((await checkout(order, name)) === 'closed') {
+  if ((await checkout(order, name, signal)) === 'closed') {
     // Some ways to pay (a UPI app, say) finish before the window reports it; ask once.
     const now = await status().catch(() => undefined)
     return now?.paid ? 'paid' : 'closed'
   }
   confirming()
-  return waitForPaid(status, wait, signal)
+  return waitForPaid(status, wait)
 }
 
 /** Adds money through a gateway: opens the order, Razorpay's window, then waits for the server. */

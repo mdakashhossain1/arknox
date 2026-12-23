@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input'
 import { addThroughGateway } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
+import { amountText } from '../digits'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { usePanel } from '../shell/panel'
@@ -15,7 +16,7 @@ type Props = {
   suggested: number | undefined
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
-  /** A gateway payment ended, confirmed or still being confirmed; the balance may have changed. */
+  /** The balance may have changed: a gateway payment is under way or ended, or was refused. */
   onPaid: () => void
   onClose: () => void
 }
@@ -68,13 +69,11 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
           </label>
           <Input
             id={id}
-            type="number"
             inputMode="decimal"
             dir="ltr"
-            min={0}
-            step={1 / scale}
+            autoComplete="off"
             value={typed}
-            onChange={(event) => setTyped(event.target.value)}
+            onChange={(event) => setTyped(amountText(event.target.value))}
             aria-describedby={suggested ? `${id}-hint` : undefined}
           />
           {!!suggested && (

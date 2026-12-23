@@ -155,8 +155,8 @@ test('money added by bank transfer is reported for approval when staff take repo
   await user.click(await screen.findByRole('button', { name: m.balance_add() }))
   const dialog = within(await screen.findByRole('dialog'))
   await user.click(await dialog.findByRole('radio', { name: m.method_bank_transfer() }))
-  await user.clear(dialog.getByRole('spinbutton'))
-  await user.type(dialog.getByRole('spinbutton'), '2500')
+  await user.clear(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })))
+  await user.type(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })), '2500')
   await user.type(dialog.getByLabelText(m.pay_reference()), 'NEFT 77')
   await user.click(dialog.getByRole('button', { name: m.pay_submit_approval() }))
   expect(await screen.findByText(m.pay_transfer_sent())).toBeTruthy()
@@ -251,7 +251,7 @@ test('what auto-pay would pay at once goes by the server billing day, not the br
 })
 
 test('the dialog asks again when the amount changed before confirming', async () => {
-  const set = vi.spyOn(balanceSource, 'setAutoPay').mockResolvedValue()
+  const set = vi.spyOn(balanceSource, 'setAutoPay').mockResolvedValue(sampleWallet())
   const { user, state } = open(path, 'owner', { wallet: { ...sampleWallet(), autoPay: { hosting: false, projects: false } }, projects: overdueShop() })
   await user.click(await screen.findByRole('switch', { name: m.menu_projects() }))
   const dialog = within(await screen.findByRole('alertdialog'))
@@ -264,6 +264,44 @@ test('the dialog asks again when the amount changed before confirming', async ()
 
   await user.click(dialog.getByRole('button', { name: m.balance_confirm_on() }))
   await vi.waitFor(() => expect(set).toHaveBeenCalledOnce())
+})
+
+test('a second switch keeps what the first one just saved', async () => {
+  const { user, state, calls } = open(path, 'owner', { wallet: { ...sampleWallet(), autoPay: { hosting: false, projects: false } } })
+  // The balance is read again slowly after the first switch; its answer to the switch counts at once.
+  const wallet = vi.spyOn(balanceSource, 'wallet')
+  await screen.findByRole('switch', { name: m.menu_hosting() })
+  wallet.mockReturnValue(new Promise(() => {}))
+  await user.click(screen.getByRole('switch', { name: m.menu_hosting() }))
+  await user.click(await screen.findByRole('switch', { name: m.menu_projects(), checked: false }))
+  await vi.waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(2))
+  expect(state.wallet.autoPay).toEqual({ hosting: true, projects: true })
+})
+
+test('the auto-pay question cannot be closed while the server is asked', async () => {
+  let save = (_: Wallet) => {}
+  vi.spyOn(balanceSource, 'setAutoPay').mockReturnValue(new Promise((resolve) => (save = resolve)))
+  const off = { ...sampleWallet(), autoPay: { hosting: false, projects: false } }
+  const { user } = open(path, 'owner', { wallet: off, projects: overdueShop() })
+  await user.click(await screen.findByRole('switch', { name: m.menu_projects() }))
+  const dialog = within(await screen.findByRole('alertdialog'))
+  await user.click(dialog.getByRole('button', { name: m.balance_confirm_on() }))
+  expect((dialog.getByRole('button', { name: m.cancel() }) as HTMLButtonElement).disabled).toBe(true)
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  save({ ...off, autoPay: { hosting: false, projects: true } })
+  await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+})
+
+test('a monthly bill and a store order are named in the reader language in the history', async () => {
+  const wallet = sampleWallet()
+  const entries = [
+    { ...wallet.entries[1], pid: 'e1', subject: 'Search work: Monthly SEO 2026-12', billPeriod: '2026-12' },
+    { ...wallet.entries[1], pid: 'e2', subject: 'Store order SO-00001: SO-00001', storeOrder: 'SO-00001' },
+  ]
+  open(path, 'owner', { wallet: { ...wallet, entries } })
+  expect(await screen.findByText(isolate('Search work: Monthly SEO December 2026'))).toBeTruthy()
+  expect(screen.getByText(isolate(m.store_order_name({ number: 'SO-00001' })))).toBeTruthy()
 })
 
 test('money paid from the balance is not shown as waiting for approval', async () => {

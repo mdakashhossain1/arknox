@@ -20,23 +20,25 @@ export function totals({ initialAmount, changes, instalments, transfers }: Proje
   const paid = sum(instalments.map((item) => item.covered))
   const waiting = sum(transfers.map((transfer) => transfer.amount))
   const parts = transfers.flatMap((transfer) => transfer.parts)
-  const dues = unpaid.map(({ pid, title, dueOn, amount, covered, held }) => ({
-    pid,
-    title,
-    dueOn,
-    held,
-    open: amount - covered - sum(parts.filter((part) => part.instalmentPid === pid).map((part) => part.amount)),
-  }))
+  const claimed = (pid: string | null) =>
+    sum(parts.filter((part) => part.instalmentPid === pid).map((part) => part.amount))
+  // An instalment a waiting transfer would pay, even in part, is left alone until staff
+  // decide: the server takes no other payment for it meanwhile.
+  const dues = unpaid.map(({ pid, title, dueOn, amount, covered, held }) => {
+    const waiting = claimed(pid)
+    return { pid, title, dueOn, held, waiting, open: waiting ? 0 : amount - covered }
+  })
+  const unscheduled = total - sum(instalments.map((item) => item.amount))
 
   return {
     total,
     paid,
     pending: total - paid,
     waiting,
-    payable: total - paid - waiting,
+    payable: Math.max(0, sum(dues.map((due) => due.open)) + Math.max(0, unscheduled) - claimed(null)),
     dues,
     overdue: sum(unpaid.filter(isOverdue).map((item) => item.amount - item.covered)),
-    unscheduled: total - sum(instalments.map((item) => item.amount)),
+    unscheduled,
     next: unpaid[0],
     ordered: [...settled, ...unpaid],
   }

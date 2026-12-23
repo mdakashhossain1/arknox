@@ -21,7 +21,13 @@ import { projectsSource } from '../projects/source'
 import type { Project } from '../projects/types'
 import { usePanel } from '../shell/panel'
 
-type Props = { wallet: Wallet; sites: Site[]; projects: Project[]; onChange: () => void }
+type Props = {
+  wallet: Wallet
+  sites: Site[]
+  projects: Project[]
+  /** `saved` is the wallet with the new switches. */
+  onChange: (saved: Wallet) => void
+}
 
 type Ask = { kind: keyof AutoPay; now: Money[]; left: Money[]; changed?: boolean }
 
@@ -50,12 +56,11 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
     ['projects', m.menu_projects(), m.balance_auto_projects()],
   ] as const
 
-  async function set(kind: keyof AutoPay, on: boolean) {
+  async function set(kind: keyof AutoPay, on: boolean, switches = wallet.autoPay) {
     setBusy(true)
     setFailed(false)
     try {
-      await balanceSource.setAutoPay(current!.pid, { ...wallet.autoPay, [kind]: on })
-      onChange()
+      onChange(await balanceSource.setAutoPay(current!.pid, { ...switches, [kind]: on }))
       setConfirming(false)
     } catch {
       setFailed(true)
@@ -74,9 +79,11 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
   async function confirm({ kind, now, left }: Ask) {
     setBusy(true)
     setFailed(false)
+    let switches: AutoPay
     try {
       const orgPid = current!.pid
       const [fresh, freshProjects] = await Promise.all([balanceSource.wallet(orgPid), projectsSource.projects(orgPid)])
+      switches = fresh.autoPay
       const found = due(kind, fresh, sites, freshProjects)
       if (found && (!same(found.now, now) || !same(found.left, left))) {
         setAsk({ ...found, changed: true })
@@ -88,7 +95,7 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
       setBusy(false)
       return
     }
-    await set(kind, true)
+    await set(kind, true, switches)
   }
 
   const error = failed && (
@@ -119,7 +126,8 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
         </label>
       ))}
       {!confirming && error}
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      {/* While the server is asked, closing would look like a cancel that does not cancel. */}
+      <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
         <AlertDialogPopup>
           {ask && (
             <>
@@ -143,7 +151,9 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
                 {error}
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="ghost" />}>{m.cancel()}</AlertDialogClose>
+                <AlertDialogClose render={<Button variant="ghost" />} disabled={busy}>
+                  {m.cancel()}
+                </AlertDialogClose>
                 <Button disabled={busy} onClick={() => void confirm(ask)}>
                   {busy && <Spinner aria-hidden="true" />}
                   {m.balance_confirm_on()}
