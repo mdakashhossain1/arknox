@@ -10,6 +10,7 @@ export const fileRules = {
   lead: { extensions: ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'xlsx'], maxBytes: 10 * 1_048_576 },
   document: { extensions: ['pdf', 'png', 'jpg', 'jpeg'], maxBytes: 5 * 1_048_576 },
   image: { extensions: ['png', 'jpg', 'jpeg'], maxBytes: 1_048_576, maxSide: 4000 },
+  contentImage: { extensions: ['png', 'jpg', 'jpeg'], maxBytes: 5 * 1_048_576, maxSide: 4000 },
 } satisfies Record<string, FileRule>
 
 export const acceptOf = (rule: FileRule) => rule.extensions.map((extension) => `.${extension}`).join(',')

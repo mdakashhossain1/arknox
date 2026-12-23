@@ -29,13 +29,13 @@ export const pages = (role: StaffRole) => [
       ]
     : []),
   ...(can(role, 'manage_staff') ? [{ to: '/staff', label: m.nav_staff, icon: UserShield01Icon }] : []),
+  ...(can(role, 'manage_content') ? [{ to: '/content', label: m.nav_content, icon: News01Icon }] : []),
   { to: '/audit', label: m.nav_audit, icon: Audit01Icon },
   ...(can(role, 'manage_settings') ? [{ to: '/settings', label: m.nav_settings, icon: Settings01Icon }] : []),
 ]
 
 export const planned = [
   { label: m.nav_store, icon: Store01Icon },
-  { label: m.nav_content, icon: News01Icon },
   { label: m.nav_operations, icon: ServerStack01Icon },
   { label: m.nav_hr, icon: Briefcase01Icon },
 ]

@@ -17,6 +17,8 @@ const Audit = lazy(() => import('./pages/Audit').then((module) => ({ default: mo
 const ClientBalancePage = lazy(() => import('./pages/billing/ClientBalancePage').then((module) => ({ default: module.ClientBalancePage })))
 const Billing = lazy(() => import('./pages/billing/Billing').then((module) => ({ default: module.Billing })))
 const ClientDetail = lazy(() => import('./pages/clients/ClientDetail').then((module) => ({ default: module.ClientDetail })))
+const Content = lazy(() => import('./pages/content/Content').then((module) => ({ default: module.Content })))
+const PostEditor = lazy(() => import('./pages/content/PostEditor').then((module) => ({ default: module.PostEditor })))
 const Clients = lazy(() => import('./pages/clients/Clients').then((module) => ({ default: module.Clients })))
 const Builder = lazy(() => import('./pages/sales/Builder').then((module) => ({ default: module.Builder })))
 const LeadPage = lazy(() => import('./pages/sales/LeadPage').then((module) => ({ default: module.LeadPage })))
@@ -117,6 +119,10 @@ function Screens() {
           <Route path="staff/roles" element={<Roles />} />
           <Route path="staff/:pid" element={<Staff />} />
           <Route path="audit" element={<Audit />} />
+          <Route path="content" element={<Content />} />
+          <Route path="content/posts/new" element={<PostEditor />} />
+          <Route path="content/posts/:pid" element={<PostEditor />} />
+          <Route path="content/:section" element={<Content />} />
           <Route path="settings" element={<Settings />} />
           <Route path="settings/:section" element={<Settings />} />
           <Route path="account" element={<Account />} />
