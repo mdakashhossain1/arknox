@@ -1,9 +1,9 @@
-use super::support::PROXY_HEADER;
+use super::support::{next_ip, PROXY_HEADER, PROXY_SECRET};
 use arknox_api::{
     app::App,
     staff_access::{allows, grant, Grant, Permission, Role},
 };
-use loco_rs::{testing::prelude::*, TestServer};
+use loco_rs::{app::Hooks, testing::prelude::*, TestServer};
 use serde_json::{json, Value};
 use serial_test::serial;
 use std::fs;
@@ -141,6 +141,43 @@ async fn nothing_under_admin_answers_without_the_proxy_header() {
                 assert_eq!(response.json::<Value>()["error"], "not_found", "{path}");
             }
         }
+    })
+    .await;
+}
+
+/// Every registered admin route, so one added without a gate fails here.
+#[tokio::test]
+#[serial]
+async fn every_admin_route_but_the_open_ones_needs_a_session() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let parameter = regex::Regex::new(r"\{[^}]+\}").unwrap();
+        let mut walked = 0;
+        for route in App::routes(&ctx).collect() {
+            if !route.uri.starts_with("/api/v1/admin") {
+                continue;
+            }
+            assert!(!route.actions.is_empty(), "{} has no method", route.uri);
+            let path = parameter.replace_all(&route.uri, "00000000-0000-4000-8000-000000000000");
+            for method in route.actions {
+                if PUBLIC.contains(&(method.as_str(), route.uri.as_str())) {
+                    continue;
+                }
+                let response = server
+                    .method(method.clone(), &path)
+                    .add_header(PROXY_HEADER, PROXY_SECRET)
+                    .add_header("x-test-client-ip", next_ip())
+                    .await;
+                assert_eq!(response.status_code(), 404, "{method} {path}");
+                assert_eq!(
+                    response.json::<Value>()["error"],
+                    "not_found",
+                    "{method} {path}"
+                );
+                walked += 1;
+            }
+        }
+        assert!(walked > 100, "only {walked} routes were walked");
     })
     .await;
 }
