@@ -10,7 +10,7 @@ use super::{
     latex::Document,
     rich, PREAMBLE,
 };
-use crate::money;
+use crate::{money, rich_text};
 
 #[derive(Debug, Clone, Default)]
 pub struct Party {
@@ -31,7 +31,7 @@ pub enum Unit {
 #[derive(Debug, Clone)]
 pub struct Line {
     pub name: String,
-    /// Plain text under the name.
+    /// Under the name: rich text from the editor, or plain text in older quotations.
     pub details: String,
     /// The service code, printed when set.
     pub sac: String,
@@ -317,16 +317,20 @@ impl Quotation {
                 .text(&line.name)
                 .markup("}");
             if !line.details.trim().is_empty() {
-                doc.markup("\\leavevmode\\newline{}{\\small ")
-                    .text(&line.details)
-                    .markup("}");
+                doc.markup("\\par{\\small{}");
+                if rich_text::is_rich(&line.details) {
+                    rich::write(doc, &line.details);
+                } else {
+                    doc.text(&line.details);
+                }
+                doc.markup("\\par}");
             }
             if !line.sac.is_empty() {
-                doc.markup("\\leavevmode\\newline{}{\\small\\color{ArknoxMuted}")
+                doc.markup("\\par{\\small\\color{ArknoxMuted}")
                     .text(&labels.sac)
                     .markup(" ")
                     .text(&line.sac)
-                    .markup("}");
+                    .markup("\\par}");
             }
             doc.markup(" & ")
                 .text(&quantity(line.quantity))

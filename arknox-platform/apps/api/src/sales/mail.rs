@@ -213,7 +213,8 @@ async fn audit(
     Ok(())
 }
 
-/// Gives the quotation a link when it has none, expiring on `expires_on`.
+/// Gives the quotation a link when it has none, or none that can still be opened for copying,
+/// expiring on `expires_on`. A replaced link opens nothing any more, nor do its codes.
 async fn ensure_link(
     ctx: &AppContext,
     txn: &DatabaseTransaction,
@@ -221,7 +222,10 @@ async fn ensure_link(
     expires_on: NaiveDate,
     by_name: &str,
 ) -> Result<quotations::Model> {
-    let fresh = quotation.token_hash.is_none();
+    let fresh = token(ctx, &quotation)?.is_none();
+    if fresh && quotation.token_hash.is_some() {
+        super::link::end_codes(txn, quotation.id).await?;
+    }
     let mut row = quotation.clone().into_active_model();
     if fresh {
         let (hash, sealed, _) = new_token(ctx, quotation.pid)?;
@@ -336,12 +340,13 @@ pub async fn send(
     ))
 }
 
-/// Queues a failed mail again, as it was written. Returns the job to dispatch after commit.
+/// Queues a failed mail again, as it was written. Its address becomes the one acceptance
+/// codes go to. Returns the job to dispatch after commit.
 ///
 /// # Errors
 ///
 /// `not_found` for another quotation's or an unknown row, `locked` when the mail did not
-/// fail or the quotation is accepted or withdrawn.
+/// fail, it carries an older version, or the quotation is accepted or withdrawn.
 pub async fn resend(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -356,8 +361,15 @@ pub async fn resend(
         .one(txn)
         .await?
         .ok_or_else(not_found)?;
-    if row.mail_state.as_deref() != Some("failed") {
+    if row.mail_state.as_deref() != Some("failed") || row.version != quotation.current_version {
         return Err(conflict("locked"));
+    }
+    if row.email.is_some() && row.email != quotation.sent_to {
+        // A code mailed to the other address cannot accept this one.
+        super::link::end_codes(txn, quotation.id).await?;
+        let mut sent = quotation.clone().into_active_model();
+        sent.sent_to = Set(row.email.clone());
+        sent.update(txn).await?;
     }
     let pid = row.pid;
     let mut row = row.into_active_model();
@@ -368,7 +380,7 @@ pub async fn resend(
 }
 
 /// Makes the link when there is none, expiring with the latest version. An existing link
-/// stays as it is, so it can be copied again.
+/// stays as it is, so it can be copied again; one no key can open any more is replaced.
 ///
 /// # Errors
 ///
@@ -381,7 +393,7 @@ pub async fn create_link(
 ) -> Result<()> {
     let by = actor.staff.ok_or_else(not_found)?;
     usable(&quotation)?;
-    if quotation.token_hash.is_some() {
+    if token(ctx, &quotation)?.is_some() {
         return Ok(());
     }
     let n = quotation

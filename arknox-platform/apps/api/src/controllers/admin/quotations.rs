@@ -294,7 +294,7 @@ async fn withdraw(
     format::json(json!({}))
 }
 
-/// Staff record an acceptance: `date`, `method`, `reference`, `note`, `projectName` and an
+/// Staff record an acceptance: `version` (the one on screen), `date`, `method`, `reference`, `note`, `projectName` and an
 /// optional proof `file`. Answers the new project's public id.
 #[debug_handler(state = AppContext)]
 async fn accept(
@@ -312,7 +312,12 @@ async fn accept(
             Some((name, bytes)) => Some(files::check(Kind::Proof, name, bytes.clone())?),
             None => None,
         };
+        let version = form
+            .text("version")
+            .parse()
+            .map_err(|_| invalid_request())?;
         let input = StaffAcceptance {
+            version,
             on,
             method: form.text("method"),
             reference: form.text("reference"),

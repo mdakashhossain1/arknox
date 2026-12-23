@@ -692,12 +692,12 @@ pub async fn accept(ctx: &AppContext, input: AcceptInput<'_>) -> Result<Uuid> {
             return Err(invalid("invalid_request"));
         }
         let quotation = find(&ctx.db, input.token).await?;
-        check_open(ctx, &quotation, input.version).await?;
+        check_open(&ctx.db, &quotation, input.version).await?;
         let code = try_code(ctx, &quotation, input.code, input.ticket).await?;
 
         let txn = ctx.db.begin().await?;
         let quotation = locked(&txn, input.token).await?;
-        check_open(ctx, &quotation, input.version).await?;
+        check_open(&txn, &quotation, input.version).await?;
         if client_suspended(&txn, &quotation).await? {
             return Err(unavailable());
         }
@@ -770,11 +770,15 @@ fn plain(value: &str) -> bool {
     })
 }
 
-async fn check_open(ctx: &AppContext, quotation: &quotations::Model, version: i32) -> Result<()> {
+async fn check_open<C: ConnectionTrait>(
+    db: &C,
+    quotation: &quotations::Model,
+    version: i32,
+) -> Result<()> {
     if quotation.accepted_at.is_some() {
         return Err(conflict("already_accepted"));
     }
-    let today = billing_settings::Model::today(&ctx.db).await?;
+    let today = billing_settings::Model::today(db).await?;
     if expired(quotation, today) {
         return Err(conflict("expired"));
     }

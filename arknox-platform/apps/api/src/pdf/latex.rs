@@ -290,6 +290,21 @@ impl Document {
         self
     }
 
+    /// Underlined text that wraps with the line. Only Latin text in a left-to-right document
+    /// is underlined: other scripts are set in groups `\uline` cannot break, so their words
+    /// are printed without it.
+    pub fn underlined(&mut self, value: &str) -> &mut Self {
+        let latin = !self.rtl
+            && !value
+                .chars()
+                .any(|c| matches!(class(c), Some(Class::Devanagari | Class::Arabic)));
+        if latin {
+            self.markup("\\uline{").text(value).markup("}")
+        } else {
+            self.text(value)
+        }
+    }
+
     fn line(&mut self, line: &str) {
         let chars: Vec<(char, Class)> = line
             .chars()

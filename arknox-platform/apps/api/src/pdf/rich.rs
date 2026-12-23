@@ -3,6 +3,8 @@
 //! The HTML is cleaned again first, so only the editor's own tags are left. Each tag maps to
 //! one fixed LaTeX form, every text goes through [`Document::text`], tags that do not close
 //! are closed at the end and stray closing tags are ignored, so braces always balance.
+//! Underlining is put on each text rather than around it, so it wraps with the line and never
+//! holds a paragraph.
 
 use super::latex::Document;
 use crate::rich_text;
@@ -49,7 +51,8 @@ impl Tag {
         match self {
             Self::Paragraph | Self::Flat => "\\par\n",
             Self::Heading | Self::Subheading => "}\\par\n",
-            Self::Strong | Self::Emphasis | Self::Underline | Self::Link => "}",
+            Self::Strong | Self::Emphasis | Self::Link => "}",
+            Self::Underline => "",
             // Lists end only once an item began them; see `Writer::pop`.
             Self::Bullets => "\\end{itemize}\n",
             Self::Numbers => "\\end{enumerate}\n",
@@ -126,6 +129,40 @@ impl Writer<'_> {
         self.open.last().map(|open| open.tag)
     }
 
+    fn underlined(&self) -> bool {
+        self.open.iter().any(|open| open.tag == Tag::Underline)
+    }
+
+    /// Ends the open link, wherever it is, before a block: a paragraph cannot sit inside an
+    /// argument (`\href`). Bold and italic inside the link go on after it.
+    fn end_link(&mut self) {
+        let Some(at) = self.open.iter().position(|open| open.tag == Tag::Link) else {
+            return;
+        };
+        let inside: Vec<Tag> = self.open[at + 1..].iter().map(|open| open.tag).collect();
+        while self.open.len() > at {
+            self.pop();
+        }
+        for tag in inside {
+            self.start(tag, "");
+        }
+    }
+
+    /// The words of the page. White space alone is still the space between two words.
+    fn text(&mut self, text: &str) {
+        if self.in_bare_list() {
+            return;
+        }
+        if text.trim().is_empty() {
+            let space = if text.contains('\u{A0}') { "~" } else { " " };
+            self.doc.markup(space);
+        } else if self.underlined() {
+            self.doc.underlined(text);
+        } else {
+            self.doc.text(text);
+        }
+    }
+
     /// Text or a break straight inside a list, before or between items, has nowhere to go.
     fn in_bare_list(&self) -> bool {
         matches!(self.top(), Some(Tag::Bullets | Tag::Numbers))
@@ -138,10 +175,7 @@ impl Writer<'_> {
             other => other,
         };
         if block(tag) {
-            // A paragraph cannot sit inside an argument (`\underline`, `\href`): close them.
-            while matches!(self.top(), Some(Tag::Underline | Tag::Link)) {
-                self.pop();
-            }
+            self.end_link();
         }
         match tag {
             Tag::Paragraph | Tag::Flat => {
@@ -155,15 +189,12 @@ impl Writer<'_> {
                 self.doc.markup("\\par{\\bfseries ");
             }
             Tag::Strong => {
-                self.doc.markup("{\\bfseries ");
+                self.doc.markup("{\\bfseries{}");
             }
             Tag::Emphasis => {
-                self.doc.markup("{\\itshape ");
+                self.doc.markup("{\\itshape{}");
             }
-            Tag::Underline => {
-                self.doc.markup("\\underline{");
-            }
-            Tag::Bullets | Tag::Numbers => {}
+            Tag::Underline | Tag::Bullets | Tag::Numbers => {}
             Tag::Item => {
                 if let Some(list) = self.open.last_mut() {
                     if !list.begun {
@@ -231,11 +262,7 @@ pub fn write(doc: &mut Document, html: &str) {
     while !rest.is_empty() {
         let next = rest.find('<').unwrap_or(rest.len());
         if next > 0 {
-            let text = decode(&rest[..next]).replace(['\n', '\r'], " ");
-            let wanted = !text.trim().is_empty() || writer.top().is_some_and(inline);
-            if wanted && !writer.in_bare_list() {
-                writer.doc.text(&text);
-            }
+            writer.text(&decode(&rest[..next]).replace(['\n', '\r'], " "));
         }
         rest = &rest[next..];
         let Some(close) = rest.find('>') else {
@@ -270,13 +297,6 @@ pub fn write(doc: &mut Document, html: &str) {
     }
 }
 
-const fn inline(tag: Tag) -> bool {
-    matches!(
-        tag,
-        Tag::Strong | Tag::Emphasis | Tag::Underline | Tag::Link | Tag::Paragraph | Tag::Item
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,7 +311,7 @@ mod tests {
     fn tags_become_fixed_forms() {
         assert_eq!(
             latex("<p>Hi <strong>there</strong> &amp; <em>you</em></p>"),
-            "\\par Hi {\\bfseries there} \\& {\\itshape you}\\par\n"
+            "\\par Hi {\\bfseries{}there} \\& {\\itshape{}you}\\par\n"
         );
         assert_eq!(
             latex("<ul><li>a</li><li>b</li></ul>"),
@@ -317,7 +337,7 @@ mod tests {
 
     #[test]
     fn unbalanced_markup_still_balances() {
-        assert_eq!(latex("<p><strong>open"), "\\par {\\bfseries open}\\par\n");
+        assert_eq!(latex("<p><strong>open"), "\\par {\\bfseries{}open}\\par\n");
         // The parser turns a stray closing tag into an empty paragraph.
         assert_eq!(latex("text</strong></p>"), "text\\par \\par\n");
     }
@@ -326,7 +346,7 @@ mod tests {
     fn blocks_inside_inline_tags_and_bare_lists_still_compile() {
         assert_eq!(
             latex("<u>a<ul><li>b</li></ul></u>"),
-            "\\underline{a}\\begin{itemize}\n\\item b\n\\end{itemize}\n"
+            "\\uline{a}\\begin{itemize}\n\\item \\uline{b}\n\\end{itemize}\n"
         );
         assert_eq!(latex("<ul></ul>"), "");
         assert_eq!(
@@ -336,6 +356,35 @@ mod tests {
         assert_eq!(
             latex("<a href=\"https://x.org/?a=1&amp;b=2\">l</a>"),
             "\\href{https://x.org/?a=1\\&b=2}{l}"
+        );
+    }
+
+    #[test]
+    fn spaces_between_formatted_words_stay() {
+        assert_eq!(
+            latex("<p><strong>Total</strong> <em>cost</em>&nbsp;<u>due</u></p>"),
+            "\\par {\\bfseries{}Total} {\\itshape{}cost}~\\uline{due}\\par\n"
+        );
+        assert_eq!(
+            latex("<strong>a</strong> <em> b</em>"),
+            "{\\bfseries{}a} {\\itshape{} b}"
+        );
+    }
+
+    #[test]
+    fn underlines_and_links_never_hold_a_paragraph() {
+        assert_eq!(
+            latex("<u><strong><p>x</p></strong></u>"),
+            "{\\bfseries{}\\par \\uline{x}\\par\n}"
+        );
+        assert_eq!(
+            latex("<a href=\"https://x.org\"><strong>a<p>b</p></strong></a>"),
+            "\\href{https://x.org}{{\\bfseries{}a}}{\\bfseries{}\\par b\\par\n}"
+        );
+        // Scripts whose words the underline would cut keep their words without it.
+        assert_eq!(
+            latex("<p><u>कुल राशि</u></p>"),
+            "\\par {\\ArknoxDevaFont{}कुल राशि}\\par\n"
         );
     }
 

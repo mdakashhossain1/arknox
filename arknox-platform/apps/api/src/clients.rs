@@ -130,7 +130,7 @@ impl Profile {
 }
 
 /// GST state codes, as the admin app lists them.
-fn is_indian_state(value: &str) -> bool {
+pub(crate) fn is_indian_state(value: &str) -> bool {
     value.len() == 2
         && value
             .parse::<u8>()

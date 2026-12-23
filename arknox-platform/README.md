@@ -4,6 +4,7 @@
 | :--- | :--- |
 | `apps/api` | Rust API (Loco on Axum, SeaORM, PostgreSQL) |
 | `apps/panel` | React + TypeScript client panel |
+| `apps/admin` | React + TypeScript staff app |
 | `apps/web` | Public website (Astro, static, Cloudflare Workers assets) |
 
 ## Run locally (Windows PowerShell)
@@ -20,12 +21,44 @@ cargo run -- start --server-and-worker      # API on http://127.0.0.1:5150
 cd apps\panel                               # second terminal
 npm install
 npm run dev                                 # http://localhost:5173
+
+cd apps\admin                               # third terminal
+npm install
+npm run dev                                 # http://localhost:5174
 ```
 
 Sending mail needs an SMTP server on port 1025 (for example Mailpit). Without one,
 registration still works and the mail job fails in the queue.
 
-Restart the panel's `npm run dev` after `npm run build`; both write `src/paraglide`.
+Restart `npm run dev` in the panel or the staff app after its `npm run build`; both write
+`src/paraglide`.
+
+### Optional parts
+
+All of these are off, or show an error, until they are set. Values stay in your environment
+and never in a file of this repository.
+
+| Part | How to turn it on locally |
+| :--- | :--- |
+| Razorpay | `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`; use test keys only. See `docs/specs/payments-razorpay.md` |
+| Text messages | `sms.driver: log` in the settings writes each message to the API log instead of sending it. Without a driver every feature that needs a text message is hidden |
+| PDF documents | Install [Tectonic](https://tectonic-typesetting.github.io) and the Noto Sans, Noto Sans Devanagari and Noto Naskh Arabic fonts, then set `pdf` in the settings as below |
+
+`sms` and `pdf` go into `apps/api/config/development.local.yaml`. Git ignores that file, and
+the API lays it over `development.yaml`:
+
+```yaml
+settings:
+  sms:
+    driver: log
+  pdf:
+    tectonic: C:/tools/tectonic.exe   # default: tectonic on the PATH
+    fonts_dir: C:/tools/noto          # default: /usr/share/fonts/truetype/noto
+    only_cached: false                # let Tectonic download what it needs the first time
+```
+
+`cargo run --example quotation_sample -- sample.pdf hi` makes a sample quotation in `en`, `hi`
+or `ar`; its first lines name the variables it reads.
 
 ## Staff sign-in
 
@@ -74,16 +107,22 @@ Restart `wrangler dev` after a rebuild. Old `/home/*` URLs redirect from
 `src/pages/sitemap.xml.ts`.
 Legal text in `src/content/legal` was copied verbatim from the old site.
 
-Before this replaces the live site, `/blog`, `/store`, `/login` and `/register`
-must exist or redirect.
+The build reads these from the environment:
+
+| Variable | Meaning |
+| :--- | :--- |
+| `ARKNOX_API_URL` | the API the blog, FAQ, testimonials, portfolio, banners, store and social links are read from, such as `http://127.0.0.1:5150`. Without it the site is built with the text kept in the repository and no blog posts or products. With it, an API that does not answer fails the build |
+| `ARKNOX_PANEL_URL` | the client panel, where the store's Buy button leads. Without it Buy is not shown |
+
+Before this replaces the live site, `/login` and `/register` must exist or redirect.
 
 ## Languages
 
 English, Hindi and Arabic, with Paraglide JS. Each app keeps its text in
 `messages/<language>.json`; add a new key to every file, or the build fails. The website
 serves English at `/`, the others at `/hi` and `/ar`. Legal pages stay in English.
-The panel remembers the chosen language in the browser; emails from the API are still
-English only.
+The panel and the staff app remember the chosen language in the browser. Mails to clients go
+out in the account's language; mails to staff are in English.
 
 ## Checks
 
@@ -94,6 +133,9 @@ cargo clippy --all-targets -- -D warnings -W clippy::pedantic -W clippy::nursery
 cargo test
 cargo audit
 ```
+
+In `apps\panel` and `apps\admin`: `npm run lint`, `npm test` and `npm run build`. In `apps\web`:
+`npm run build`.
 
 ## Adding a service
 
@@ -115,9 +157,20 @@ proxy).
 For staff sign-in also `ADMIN_URL` (https), `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` and
 `ADMIN_PROXY_SECRET` (32+ random characters). The API refuses to start without them.
 
-Billing: run `cargo run -- task billing_autopay` once a day. It first fetches the day's
-exchange rates from `EXCHANGE_RATE_URL` (default: ExchangeRate-API's free open access
-endpoint, no key; must be https; empty stops fetching), then pays due bills. A rate older
-than 36 hours is never used, so without fetching, conversion stops after 36 hours. `cargo run -- task exchange_rates` fetches the rates alone.
-A new rate more than 1.2 times away from the stored one is held: conversion from that currency
-waits until an Owner confirms it or staff reject it (`/api/v1/admin/exchange-rates/holds`).
+Timed commands, run from `apps/api` (`cargo loco` is not set up here; use `cargo run --`, or
+the built program with the same words):
+
+| Command | When | What it does |
+| :--- | :--- | :--- |
+| `cargo run -- task jobs schedule:daily` | once a day | starts the day's jobs: bills of monthly services, exchange rates and auto-pay, payment reminders, birthday wishes and the clean-up. A second run on the same day starts nothing twice. A worker (`start --server-and-worker`) does the jobs |
+| `cargo run -- task content_due` | every few minutes | asks the website to rebuild for blog posts whose time has come |
+
+`cargo run -- task billing_autopay` does only the exchange rates and auto-pay, by hand. See
+`docs/specs/jobs.md`.
+
+Exchange rates come from `EXCHANGE_RATE_URL` (default: ExchangeRate-API's free open access
+endpoint, no key; must be https; empty stops fetching). A rate older than 36 hours is never
+used, so without fetching, conversion stops after 36 hours. `cargo run -- task exchange_rates`
+fetches the rates alone. A new rate more than 1.2 times away from the stored one is held:
+conversion from that currency waits until an Owner confirms it or staff reject it
+(`/api/v1/admin/exchange-rates/holds`).

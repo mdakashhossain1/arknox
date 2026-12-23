@@ -3,11 +3,12 @@
 //!
 //! Built so far: a private folder, server-named font copies, a cleared environment,
 //! `--untrusted`, a time limit that waits for the kill, one compile at a time, an output size
-//! limit, and logs without document text. Still to
-//! come with the image step: `prlimit` and marking the API not dumpable.
+//! limit, `prlimit` where Linux has it, and logs without document text. Still to
+//! come with the image step: marking the API not dumpable.
 
 pub mod labels;
 pub mod latex;
+pub mod places;
 pub mod quotation;
 pub mod receipt;
 pub mod rich;
@@ -27,6 +28,9 @@ use uuid::Uuid;
 const COMPILE_LIMIT: Duration = Duration::from_secs(30);
 /// How long a request waits for the one compile slot.
 const QUEUE_LIMIT: Duration = Duration::from_secs(30);
+/// The child's limits: 60 seconds of processor time, 2 GiB of address space (a compile uses
+/// about 180 MB of memory) and files of 64 MiB.
+const CHILD_LIMITS: [&str; 3] = ["--cpu=60", "--as=2147483648", "--fsize=67108864"];
 /// The largest PDF kept.
 const MAX_PDF: u64 = 20 * 1024 * 1024;
 
@@ -195,7 +199,7 @@ pub async fn compile(
         .and_then(|file| Ok((file.try_clone()?, file)))
         .map_err(|err| failed(&err.to_string()))?;
 
-    let mut command = Command::new(program(&settings.tectonic));
+    let mut command = limited(&program(&settings.tectonic));
     command
         .current_dir(&folder.0)
         .env_clear()
@@ -239,6 +243,20 @@ pub async fn compile(
         return Err(failed("output too large"));
     }
     std::fs::read(&pdf).map_err(|err| failed(&err.to_string()))
+}
+
+/// The compile program, under `prlimit` where the system has it (util-linux): it limits the
+/// processor time, memory and file size, then becomes the program, so a kill still ends the
+/// compile.
+fn limited(tectonic: &Path) -> Command {
+    let prlimit = program(Path::new("prlimit"));
+    if cfg!(target_os = "linux") && prlimit.is_absolute() {
+        let mut command = Command::new(prlimit);
+        command.args(CHILD_LIMITS).arg("--").arg(tectonic);
+        command
+    } else {
+        Command::new(tectonic)
+    }
 }
 
 /// The child gets no `PATH`, so a bare program name is found with the server's.

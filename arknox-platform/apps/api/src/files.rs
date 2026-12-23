@@ -431,14 +431,18 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
         .ok_or_else(wrong_type)?;
     // A photo of a screen can carry where and when it was taken; only the pixels are kept.
     // Store pictures are public, like the website's, so they lose it too.
-    let bytes = if matches!(
-        kind,
+    let bytes = match kind {
         Kind::Avatar | Kind::Transfer | Kind::Content | Kind::ProductImage
-    ) && file_type != Type::Pdf
-    {
-        Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
-    } else {
-        bytes
+            if file_type != Type::Pdf =>
+        {
+            Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
+        }
+        // Printed on every document, so a picture cut short is refused here; its bytes stay.
+        Kind::Logo | Kind::Signature => {
+            strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?;
+            bytes
+        }
+        _ => bytes,
     };
     let size = match file_type {
         Type::Png => Some(png_size(&bytes).ok_or_else(wrong_type)?),
@@ -709,11 +713,36 @@ mod tests {
     fn image_sizes_are_read_and_limited() {
         assert_eq!(png_size(&png(120, 40)), Some((120, 40)));
         assert_eq!(jpeg_size(&jpeg(300, 200)), Some((300, 200)));
-        assert!(check(Kind::Logo, "a.png", Bytes::from(png(4000, 4000))).is_ok());
-        assert!(check(Kind::Logo, "a.png", Bytes::from(png(4001, 10))).is_err());
+        assert!(check(Kind::Logo, "a.png", Bytes::from(whole(png(4000, 4000)))).is_ok());
+        assert!(check(Kind::Logo, "a.png", Bytes::from(whole(png(4001, 10)))).is_err());
         assert!(check(Kind::Logo, "a.jpg", Bytes::from(jpeg(10, 4001))).is_err());
         assert!(check(Kind::Logo, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_err());
         assert!(check(Kind::Certificate, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_ok());
+    }
+
+    /// The header's checksum and the end chunk.
+    fn whole(mut png: Vec<u8>) -> Vec<u8> {
+        png.extend(b"\0\0\0\0\0\0\0\0IEND\0\0\0\0");
+        png
+    }
+
+    #[test]
+    fn a_picture_for_documents_is_whole_and_kept_as_it_is() {
+        let mut logo = png(16, 16)[..8].to_vec();
+        logo.extend(chunk(*b"IHDR", &[0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0]));
+        logo.extend(chunk(*b"tEXt", b"Author\0Asha"));
+        logo.extend(chunk(*b"IDAT", b"pixels"));
+        logo.extend(chunk(*b"IEND", b""));
+        let mut photo = jpeg(300, 200);
+        photo.extend([0xFF, 0xDA, 0, 2, 0x12, 0x34, 0xFF, 0xD9]);
+        for kind in [Kind::Logo, Kind::Signature] {
+            for (name, picture) in [("a.png", &logo), ("a.jpg", &photo)] {
+                let kept = check(kind, name, Bytes::from(picture.clone())).unwrap();
+                assert_eq!(kept.bytes.to_vec(), *picture);
+                let cut = picture[..picture.len() - 9].to_vec();
+                assert!(check(kind, name, Bytes::from(cut)).is_err());
+            }
+        }
     }
 
     fn segment(marker: u8, body: &[u8]) -> Vec<u8> {

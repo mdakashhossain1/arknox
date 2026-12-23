@@ -105,9 +105,15 @@ set up; hosting is paused).
 
 ## Website
 
-Read when the site is built, as the social links are: `ARKNOX_API_URL`, 5 s per request.
-With no API address, or when it cannot be reached, every list is empty and the pages show
-what they show today: the FAQ keeps its built-in questions, testimonials and portfolio their
+Read when the site is built (`src/data/api.ts`): `ARKNOX_API_URL`, 25 s per request, three
+tries. When the address is set and the API still does not answer, or answers with an error,
+**the build fails** with a message that names the request, so the deployment before it stays
+online. This was changed in the final review (23 Dec 2026): a build used to finish without the
+content, and a slow API during one build would have published a site with no blog, portfolio
+and store. A 404 for a single post, product or image still means it is gone. The footer's
+social links keep the ones in `site.ts` when they cannot be read.
+
+With no API address every list is empty and the pages show the text kept in the repository: the FAQ keeps its built-in questions, testimonials and portfolio their
 "being prepared" text (testimonials stays `noindex`), and the blog says it has no posts yet
 (`noindex`, and not in the menu or sitemap). Everything read is checked again on the website
 (expected fields, safe links, editor markup only); images are copied into the build under

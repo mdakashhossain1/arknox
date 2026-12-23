@@ -51,7 +51,8 @@ fn document(client: &str, valid_until: &str) -> Value {
         "lines": [
             { "pid": "a", "name": "Build", "sac": "998314", "quantity": 1.5, "unit": "hour",
               "rate": 33_333, "details": "Design \\input{/etc/passwd} & build" },
-            { "pid": "b", "name": "Hosting", "quantity": 12, "unit": "month", "rate": 100_000 },
+            { "pid": "b", "name": "Hosting", "quantity": 12, "unit": "month", "rate": 100_000,
+              "details": "<p onclick=\"x()\"><strong>Daily</strong> <em>backups</em></p><ul><li>12 months</li></ul>" },
         ],
         "discount": 0,
         "tax": "auto",
@@ -96,6 +97,15 @@ async fn staff_draft_save_and_issue_a_quotation() {
         assert_eq!(created["totals"]["taxes"][0]["kind"], json!("cgst"));
         assert_eq!(created["totals"]["sampleTax"], json!(true));
         assert_eq!(created["draft"]["lines"][0]["quantity"], json!(1.5));
+        // Details are rich text, cleaned like the other texts; plain text becomes a paragraph.
+        assert_eq!(
+            created["draft"]["lines"][0]["details"],
+            json!("<p>Design \\input{/etc/passwd} &amp; build</p>")
+        );
+        assert_eq!(
+            created["draft"]["lines"][1]["details"],
+            json!("<p><strong>Daily</strong> <em>backups</em></p><ul><li>12 months</li></ul>")
+        );
 
         // Test 6: a stale revision is refused.
         let mut changed = document(&client, &until);
@@ -142,6 +152,12 @@ async fn staff_draft_save_and_issue_a_quotation() {
             .await
             .refused(400, "invalid_amount");
         let mut bad = document(&client, &until);
+        bad["lines"][0]["details"] = json!(format!("<p>{}</p>", "x".repeat(2_000)));
+        owner
+            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .await
+            .refused(400, "invalid_request");
+        let mut bad = document(&client, &until);
         bad["currency"] = json!("XYZ");
         owner
             .post(&server, &admin("quotations"), json!({ "document": bad }))
@@ -172,6 +188,11 @@ async fn staff_draft_save_and_issue_a_quotation() {
         assert!(source.contains("Q-0001"));
         assert!(source.contains("\\textbackslash{}input\\{/etc/passwd\\} \\& build"));
         assert!(!source.contains("\\input{/etc/passwd}"));
+        assert!(source.contains(
+            "{\\bfseries{}Daily} {\\itshape{}backups}\\par\n\\begin{itemize}\n\\item 12 months"
+        ));
+        assert!(source.contains("Agartala, Tripura (16), 799001, India"));
+        assert!(!source.contains(", IN"));
         assert!(source.contains("CGST 9\\% (sample)"));
         assert!(source.contains("logo.png"));
         assert!(!source.contains("ArknoxStamp{Draft}"));
@@ -472,6 +493,7 @@ async fn issued(
 
 fn acceptance(date: &str, reference: &str) -> MultipartForm {
     MultipartForm::new()
+        .add_text("version", "1")
         .add_text("date", date.to_owned())
         .add_text("method", "purchase_order")
         .add_text("reference", reference.to_owned())
@@ -524,7 +546,22 @@ async fn staff_record_an_acceptance_which_creates_the_project() {
             )
             .await
             .refused(400, "invalid_request");
+        // Only the version on screen is accepted, and it must be named.
+        for (version, status, code) in [("2", 409, "version_changed"), ("", 400, "invalid_request")]
+        {
+            let form = MultipartForm::new()
+                .add_text("version", version)
+                .add_text("date", today.clone())
+                .add_text("method", "email")
+                .add_text("reference", "PO-7")
+                .add_text("projectName", "School ERP");
+            owner
+                .form(&server, false, &path(&pid, "/acceptance"), form)
+                .await
+                .refused(status, code);
+        }
         let bad = MultipartForm::new()
+            .add_text("version", "1")
             .add_text("date", today.clone())
             .add_text("method", "phone")
             .add_text("reference", "PO-7")
@@ -535,6 +572,7 @@ async fn staff_record_an_acceptance_which_creates_the_project() {
             .refused(400, "invalid_request");
         // Test 9: a billing failure leaves the quotation unaccepted.
         let unnamed = MultipartForm::new()
+            .add_text("version", "1")
             .add_text("date", today.clone())
             .add_text("method", "email")
             .add_text("reference", "PO-7")
@@ -852,6 +890,157 @@ async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
     .await;
 }
 
+async fn resend(
+    server: &loco_rs::TestServer,
+    owner: &mut Browser,
+    pid: &str,
+    to: &str,
+) -> crate::requests::admin::support::Answer {
+    let shown = ok(owner.get(server, &path(pid, "")).await);
+    let activity = shown["activity"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["to"] == json!(to))
+        .unwrap()["pid"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    owner
+        .post(
+            server,
+            &path(pid, &format!("/activity/{activity}/resend")),
+            json!({}),
+        )
+        .await
+}
+
+#[tokio::test]
+#[serial]
+async fn sending_again_follows_the_version_and_the_address() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, token) = mailed(&server, &ctx, &mut owner, "16").await;
+        let until = day(&ctx, 30).await;
+        ok(owner
+            .post_once(
+                &server,
+                &path(&pid, "/send"),
+                uuid::Uuid::new_v4(),
+                sending("other@example.org", &until),
+            )
+            .await);
+        ok(ask_code(&server, &token).await);
+        let code = mailed_code().await;
+        sql(
+            &ctx,
+            "UPDATE quotation_activity SET mail_state = 'failed' WHERE kind = 'email'",
+        )
+        .await;
+
+        // The address mailed last again gets the codes; one mailed to the other address ends.
+        assert_eq!(code.len(), 6);
+        ok(resend(&server, &mut owner, &pid, "meher16@example.org").await);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotations WHERE sent_to = 'meher16@example.org'"
+            )
+            .await,
+            1
+        );
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotation_codes WHERE used_at IS NULL AND expires_at > now()"
+            )
+            .await,
+            0
+        );
+
+        // A mail with an older version's PDF is not sent again.
+        ok(owner
+            .post(&server, &path(&pid, "/versions"), json!({}))
+            .await);
+        ok(owner.post(&server, &path(&pid, "/issue"), json!({})).await);
+        let before = arknox_api::email::test_outbox().await.len();
+        resend(&server, &mut owner, &pid, "other@example.org")
+            .await
+            .refused(409, "locked");
+        assert_eq!(arknox_api::email::test_outbox().await.len(), before);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_link_no_key_opens_any_more_is_replaced() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (pid, old) = mailed(&server, &ctx, &mut owner, "16").await;
+        ok(ask_code(&server, &old).await);
+        // As after the key that sealed it was dropped.
+        sql(&ctx, "UPDATE quotations SET token_sealed = 'AAAA'").await;
+        let linked = ok(owner.post(&server, &path(&pid, "/link"), json!({})).await);
+        let url = linked["link"]["url"].as_str().unwrap();
+        let token = url.split_once('#').unwrap().1;
+        assert_ne!(token, old);
+        Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": old }))
+            .await
+            .refused(404, "link_unavailable");
+        ok(Browser::default()
+            .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
+            .await);
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM quotation_codes WHERE used_at IS NULL AND expires_at > now()"
+            )
+            .await,
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_quoted_lead_stays_with_its_client() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (_, lead) = issued(&server, &ctx, &mut owner, "16").await;
+        let other = client(&server, &mut owner, "19").await;
+        let path = admin(&format!("leads/{lead}"));
+        let shown = ok(owner.get(&server, &path).await);
+        let kept = shown["client"]["pid"].clone();
+        assert!(kept.is_string());
+
+        let mut details = json!({
+            "title": "School ERP, phase 2",
+            "source": "referral",
+            "contactName": "Meher Das",
+            "email": "new@example.org",
+            "country": "in",
+        });
+        ok(owner
+            .patch(&server, &path, json!({ "details": details }))
+            .await);
+        let shown = ok(owner.get(&server, &path).await);
+        assert_eq!(shown["title"], json!("School ERP, phase 2"));
+        assert_eq!(shown["client"]["pid"], kept);
+        details["clientPid"] = json!(other);
+        owner
+            .patch(&server, &path, json!({ "details": details }))
+            .await
+            .refused(409, "locked");
+    })
+    .await;
+}
+
 const LINK: &str = "/api/v1/sales/quotation-link";
 
 /// A quotation mailed to the client, with its view link token.
@@ -925,6 +1114,10 @@ async fn the_client_views_and_accepts_with_an_emailed_code() {
         assert_eq!(
             crate::requests::public_ids::leaks(&page),
             Vec::<String>::new()
+        );
+        assert_eq!(
+            page["company"]["lines"][2],
+            json!("Agartala, Tripura (16), 799001, India")
         );
         let text = page.to_string();
         assert!(!text.contains("meher16@"), "no client email: {text}");

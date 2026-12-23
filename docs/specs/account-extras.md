@@ -227,7 +227,7 @@ Only used to send you a short wish on the day. The year is never needed.
 - Stored on the user row only: `birth_month`, `birth_day`, `birth_year`, and
   `birthday_mail` (on by default, the opt-out switch). Nothing is kept about which wishes
   were sent beyond the job rows, which go after 90 days with the usual clean-up.
-- The daily run (`POST /internal/schedules/daily`, or `cargo loco task jobs schedule:daily`)
+- The daily run (`POST /internal/schedules/daily`, or `cargo run -- task jobs schedule:daily`)
   starts `birthdays`, which queues one `mail.birthday` job per person whose birthday is
   today in the company's time zone (the billing day), with a checked address and wishes on.
   29 February birthdays are wished on 28 February in other years.

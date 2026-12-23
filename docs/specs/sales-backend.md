@@ -145,7 +145,8 @@ All integer, using `money.rs`.
 4. Kind: client in India with the company's region gives CGST and SGST; anything else gives
    IGST, including abroad (D4, until the CA answers). CGST is `tax / 2` rounded down and SGST
    is the rest.
-5. Stages are before tax and their sum is at most `taxable`. The PDF shows tax per stage as
+5. Stages are before tax and their sum is at most `taxable`; a stage below zero, which rounded
+   percentages of a tiny amount could leave, is `over_total` too. The PDF shows tax per stage as
    billing will charge it, `money::tax(stage, rate)`. Stage taxes can differ from the
    quotation's tax by at most 1 minor unit per stage; the PDF says so when they do.
 
@@ -213,7 +214,7 @@ version number and a valid code.
 | Where | a private R2 bucket (no public URL), Loco `storage` with the S3 driver and `aws::with_endpoint`; local folder in development, memory in tests |
 | Why not the server disk | Cloud Run's disk is memory and is lost when the instance stops |
 | Upload | multipart through the API. PDF, PNG, JPEG; lead files also DOCX and XLSX; checked by content, not extension; 10 MB; 20 files per lead |
-| Images | logo and signature PNG or JPEG, at most 4000 px a side (XeTeX takes no SVG or WebP) |
+| Images | logo and signature PNG or JPEG, at most 4000 px a side (XeTeX takes no SVG or WebP), whole to their end: a picture cut short answers `file_type`; the bytes are kept as uploaded |
 | Download | only through an API route that checks access; `Content-Disposition: attachment`, `nosniff`. No signed URLs |
 | Keys | random; never built from a file name |
 
@@ -239,8 +240,8 @@ build.
   (`TECTONIC_CACHE_DIR`). Also copy the fonts and add `fontconfig-config`.
 - **Run.** `tectonic -X compile --untrusted --only-cached` in a fresh temporary folder that is
   removed afterwards. `--only-cached` means no network. Child environment cleared except the
-  cache path and `HOME`. Under `prlimit` (CPU, memory, file size), 30 second timeout, kill on
-  drop. One compile per instance at a time; wait 30 seconds, then `pdf_busy`.
+  cache path and `HOME`. On Linux under `prlimit` (util-linux; 60 s of processor time, 2 GiB of
+  address space, 64 MiB files), 30 second timeout, kill on drop. One compile per instance at a time; wait 30 seconds, then `pdf_busy`.
 - **Failures** answer `pdf_failed` with a reference; the TeX log goes to the server log only,
   and never to the browser.
 - **Development on Windows** uses a locally installed Tectonic, path from settings.
@@ -303,7 +304,7 @@ Page `/q/<token>` in the panel app (D10), outside sign in, with `noindex`,
 
 - Token: 32 random bytes. Look up by `token_hash` (`identity::token_hash`). Also keep it sealed
   with the existing `Keyring` so staff can copy it again (D7). After a key is dropped, old links
-  still open; copying makes a new one.
+  still open; copying or sending makes a new one, which ends the old link and its codes.
 - One link per quotation, showing the latest issued version. Revoke clears it.
 - The API takes the token in the body, never in a URL, so it stays out of API logs.
 - Unknown, revoked and withdrawn all answer the same `link_unavailable`.
@@ -377,7 +378,7 @@ JSON in camelCase, errors `{"error": "<code>", "description": "..."}`. Every rou
 | POST `/quotations/{pid}/versions` | 8 | `Quotation` | `locked` |
 | POST `/quotations/{pid}/duplicate` | 4, 8 | `{pid}` | |
 | POST `/quotations/{pid}/withdraw` | 8 | | `locked` |
-| POST `/quotations/{pid}/acceptance` | 10; multipart: date, method, reference, proof, note, project name | `{projectPid}` | `proof_required`, `already_accepted`, `locked`, `invalid_name`, file errors |
+| POST `/quotations/{pid}/acceptance` | 10; multipart: version, date, method, reference, proof, note, project name | `{projectPid}` | `proof_required`, `already_accepted`, `locked`, `version_changed`, `invalid_name`, file errors |
 | GET, PUT `/settings/company` | 12; facts, default terms, `code` | `Company` | `invalid_code`, `too_many_attempts`, `invalid_tax_id` |
 | PUT, DELETE `/settings/company/logo`, `.../signature` | 12; multipart, `code` for signature | | file and code errors |
 | GET, POST `/settings/certificates`; PUT, DELETE `.../{pid}`; GET `.../{pid}/file` | 12 | `Certificate` | file errors |
@@ -575,7 +576,8 @@ differs from the text above, this is what the API does:
   which has its own audit entry.
 - `PATCH /leads/{pid}` takes exactly one of `details`, `status` (with `lostReason`) or
   `requirements`. Staff choose `new`, `talking` or `lost`; a won lead answers `locked`.
-  Requirements are not audited, like drafts.
+  Requirements are not audited, like drafts. Saving the details of a lead that has quotations
+  keeps their client when `clientPid` is left out, and answers `locked` for another client.
 - An image above 4,000 pixels a side answers `file_too_large`. A download keeps its name but
   always ends with the extension of the type found in its content.
 - A route with a larger body (uploads 11 MB, lead saves 256 KB, terms 512 KB) checks the
@@ -629,7 +631,9 @@ Still open in step 1:
   so the sample was compiled by Tectonic 0.17.0 with a folder of TeX Live 2023 files from
   Ubuntu (`--bundle`). The image build must fetch the official bundle, run the warm-up and
   compile the sample again with `--only-cached`; the image size is measured then.
-- `prlimit`, marking the API not dumpable, test 13, and timing on Cloud Run.
+- Marking the API not dumpable, test 13, and timing on Cloud Run. `prlimit` is in place since
+  23 Dec 2026; the image must hold util-linux, and its limits must be tried with Tectonic.
+- The preamble loads `ulem` since 23 Dec 2026, so the warm-up document must load it too.
 
 ## Quotations, step 7 (2026-12-19)
 
@@ -660,8 +664,10 @@ above, or settles what it left open:
 - An issue waits at most 10 seconds for another issue's compile, then answers `pdf_busy`, so
   issues queued behind a slow compile do not hold every database connection.
 - Links in rich text keep their query (`&`) and percent-encoding; bold and italic are
-  declarations and block tags close an open underline or link, so any HTML the cleaner keeps
-  compiles. A schedule that covers the whole amount gets a note when its rounded stage taxes
+  declarations, block tags close an open link and the underline is put on each text, so any
+  HTML the cleaner keeps compiles and underlined text wraps. Only Latin text in a
+  left-to-right document is underlined; other text keeps its words without the line. Spaces
+  between two formatted words stay. A schedule that covers the whole amount gets a note when its rounded stage taxes
   differ from the quotation's tax.
 - Audit: `quotation_issued` and `quotation_withdrawn`. Drafts, duplicates and deletes are not
   audited, like other drafts.
@@ -673,6 +679,15 @@ above, or settles what it left open:
   is refused (`invalid_amount`, `over_total`), so autosave waits until those add up. The list
   takes `q`, `client` and `pageSize`; `stale` carries no "changed by"; the builder sends
   `tax: "auto"`; an issued version previews through its `pdfUrl`.
+- A line's `details` are rich text from the builder (23 Dec 2026), cleaned like sections and
+  printed small under the item's name. Text without the editor's tags is kept as paragraphs.
+  Their limit is 2,000 characters after cleaning (`invalid_request`). Rows saved before that
+  day may hold plain text, which prints as it is.
+- Addresses print names in the document's language, such as `Tripura (16), India` (23 Dec 2026):
+  states by GST code and countries by ISO code, from `templates/pdf/places/{en,hi,ar}.json`
+  (Unicode CLDR country names, as in the admin app). A code without a name prints as it is. The
+  snapshot keeps the codes beside the printed lines, and issued documents do not change. Payment
+  receipts use the same names.
 - Tests use `tests/fixtures/fake-tectonic`, which copies the LaTeX source into the "PDF".
 
 ## Quotation screens, step 8 (2026-12-19)
@@ -694,9 +709,11 @@ the API (`apps/admin/src/data/salesApi.ts`); the sample data no longer serves th
 
 ## Staff acceptance, step 9 (2026-12-19)
 
-- `POST /quotations/{pid}/acceptance` (multipart: `date`, `method`, `reference`, `note`,
+- `POST /quotations/{pid}/acceptance` (multipart: `version`, `date`, `method`, `reference`, `note`,
   `projectName`, optional proof `file`) answers `{projectPid}`. `GET .../acceptance/proof`
   downloads the proof. Both need the Billing permission.
+- `version` is the version on the staff member's screen; when another one is current the answer
+  is 409 `version_changed` and nothing is written (23 Dec 2026).
 - Methods are `purchase_order`, `signed_copy`, `email` and `other`. A reference (up to 120
   characters) or a proof file (PDF, PNG or JPEG) is required (`proof_required`); the date lies
   between the day the version was issued and billing's today, in billing's time zone; a note
@@ -745,9 +762,11 @@ keeps mail in memory (`email::test_outbox`); no test or task sent real mail.
   `queued` is left alone, so a repeated job sends no copy; a withdrawn or accepted quotation
   marks it `failed`.
 - `POST /quotations/{pid}/activity/{activityPid}/resend` queues a `failed` mail again as it was
-  written.
+  written. A mail that carries an older version answers `locked`: send the current one instead.
+  The mail's address becomes `sent_to` again, and codes mailed to another address end.
 - `POST /quotations/{pid}/link` makes the link (expiring with the latest version, not before
-  today) or keeps the existing one; `DELETE` revokes it. Both write activity and audit
+  today) or keeps the existing one, unless no key can open its token any more: then a new one
+  replaces it; `DELETE` revokes it. Both write activity and audit
   `quotation_link_changed`. The token is 32 random bytes: its hash is kept for lookups and it
   is sealed with the staff keyring so it can be copied again. The page is `<panel>/q#<token>`.
 - Mail written in code (with an attachment) goes through `email::send_outgoing`, which uses the
