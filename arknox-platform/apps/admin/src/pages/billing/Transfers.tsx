@@ -5,7 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardPanel } from '@/components/ui/card'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { CodeInput } from '../../components/CodeInput'
 import { FormDialog } from '../../components/FormDialog'
@@ -202,7 +202,7 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
       submitLabel={rejecting ? m.transfer_reject() : m.transfer_approve()}
       done={rejecting ? m.transfer_rejected() : m.transfer_approved()}
       destructive={rejecting}
-      blocked={rejecting ? !reason.trim() : !entered || forbidden || (needsCode && code.length < 6)}
+      blocked={rejecting ? reason.trim().length < 3 : !entered || forbidden || (needsCode && code.length < 6)}
       onClose={onClose}
       onSubmit={async () => {
         await transfer.decide(decision, reason.trim() || undefined, rejecting ? undefined : entered!, needsCode ? code : undefined)
@@ -235,7 +235,8 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
       {rejecting && (
         <Field name="reason">
           <FieldLabel>{m.reason()}</FieldLabel>
-          <Textarea required dir="auto" value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea required dir="auto" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <FieldDescription>{m.transfer_reason_hint()}</FieldDescription>
           <FieldError match="valueMissing">{m.field_required()}</FieldError>
         </Field>
       )}

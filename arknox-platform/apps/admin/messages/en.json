@@ -39,7 +39,21 @@
   "service_deleted": "Service deleted",
   "service_open_project": "Open project",
   "service_due_after": "Due {days} days after",
-  "service_open_bills": "{count} open bill(s)",
+  "service_open_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} open bill",
+        "countPlural=other": "{count: number} open bills"
+      }
+    }
+  ],
   "service_bills": "Bills",
   "service_bills_hint": "One bill a month. Record payments, reminders and receipts on the project.",
   "service_no_bills": "No bills yet",
@@ -736,6 +750,7 @@
   "transfer_approve_hint": "Records {amount} as received for {project}. It cannot be undone.",
   "transfer_approved": "Approved",
   "transfer_reject": "Reject",
+  "transfer_reason_hint": "3 to 500 characters.",
   "transfer_reject_hint": "{client} sees this reason.",
   "transfer_rejected": "Rejected",
   "transfer_screenshot": "Client screenshot appears here",

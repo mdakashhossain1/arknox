@@ -97,7 +97,7 @@ function Folder({ service, reload, crumbs }: { service: Service; reload: () => v
     { label: m.service_monthly(), value: money(service.monthlyAmount), note: m.tax_extra({ rate: formatRate(service.taxRateBp) }) },
     { label: m.service_day(), value: formatNumber(service.billingDay), note: m.service_due_after({ days: formatNumber(service.dueDays) }) },
     { label: m.service_next_bill(), value: service.nextBillOn ? formatDueDate(service.nextBillOn) : '—' },
-    { label: m.service_owed(), value: money(service.owed), note: m.service_open_bills({ count: formatNumber(service.openBills) }) },
+    { label: m.service_owed(), value: money(service.owed), note: m.service_open_bills({ count: service.openBills }) },
   ]
 
   const columns: ColumnDef<ServiceBill>[] = [
