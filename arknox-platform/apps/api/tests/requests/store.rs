@@ -18,7 +18,19 @@ use crate::requests::{
 
 const CLIENT: &str = "client@example.org";
 const ZIP: &[u8] = b"PK\x03\x04 the theme files";
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10\x08\x02\0\0\0";
+const PNG: &[u8] =
+    b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x10\x08\x02\0\0\0\0\0\0\0\0\0\0\0IEND\0\0\0\0";
+
+/// A 16 by 16 PNG whose pixel data is `size` bytes, to send files larger than a form.
+fn large_png(size: usize) -> Vec<u8> {
+    let mut png = PNG[..33].to_vec();
+    png.extend(u32::try_from(size).unwrap().to_be_bytes());
+    png.extend(b"IDAT");
+    png.extend(vec![0; size]);
+    png.extend([0; 4]);
+    png.extend(&PNG[33..]);
+    png
+}
 
 fn store(rest: &str) -> String {
     admin(&format!("store/{rest}"))
@@ -532,6 +544,53 @@ async fn product_files_are_private_and_checked() {
             404
         );
         assert_eq!(audits(&ctx, "store_product_created").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn pictures_and_files_larger_than_a_form_are_taken() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "big-kit", 100_000).await;
+        // Both were refused as not found above 64 KB, the gate's limit for a form.
+        let mut zip = ZIP.to_vec();
+        zip.resize(2 * 1024 * 1024, b'.');
+        ok(owner
+            .form(
+                &server,
+                false,
+                &store(&format!("products/{product}/files")),
+                upload("big.zip", &zip),
+            )
+            .await);
+        ok(owner
+            .form(
+                &server,
+                false,
+                &store(&format!("products/{product}/images")),
+                upload("big.png", &large_png(300 * 1024)),
+            )
+            .await);
+        let detail = ok(owner
+            .get(&server, &store(&format!("products/{product}")))
+            .await);
+        assert_eq!(detail["files"].as_array().unwrap().len(), 2);
+        assert_eq!(detail["images"].as_array().unwrap().len(), 2);
+        // Above the purpose's own size the answer says so.
+        let mut huge = ZIP.to_vec();
+        huge.resize(30 * 1024 * 1024, b'.');
+        owner
+            .form(
+                &server,
+                false,
+                &store(&format!("products/{product}/files")),
+                upload("huge.zip", &huge),
+            )
+            .await
+            .refused(413, "file_too_large");
     })
     .await;
 }

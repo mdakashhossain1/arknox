@@ -1,6 +1,6 @@
 //! The store's catalog and orders for staff (`store.md`). Billing permission.
 
-use axum::extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart};
+use axum::extract::{multipart::MultipartRejection, Multipart};
 use loco_rs::prelude::*;
 use sea_orm::TransactionTrait;
 use serde_json::json;
@@ -13,7 +13,7 @@ use crate::{
     },
     files::{self, Kind, PRODUCT_UPLOAD_LIMIT, UPLOAD_LIMIT},
     models::_entities::{files as file_rows, store_product_images},
-    staff_access::{gate, not_found, CurrentStaff, Gate, Permission},
+    staff_access::{gate, gate_with_limit, not_found, CurrentStaff, Gate, Permission},
     store::{
         catalog, downloads,
         orders::{self, Order},
@@ -293,6 +293,16 @@ async fn image(
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let billing = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
+    // The gate reads the whole body before the handler, so an upload needs the gate's own
+    // larger limit; with the default one any file over 64 KB was refused as not found.
+    let upload = |bytes, route| {
+        gate_with_limit(
+            ctx,
+            Gate::Allowed(Permission::Billing),
+            (bytes, "file_too_large"),
+            route,
+        )
+    };
     Routes::new()
         .prefix("/api/v1/admin/store")
         .add(
@@ -308,7 +318,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .add("/products/{pid}/status", billing(post(product_status)))
         .add(
             "/products/{pid}/images",
-            billing(post(add_image).layer(DefaultBodyLimit::max(UPLOAD_LIMIT))),
+            upload(UPLOAD_LIMIT, post(add_image)),
         )
         .add(
             "/products/{pid}/images/{image}",
@@ -317,7 +327,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .add("/images/{pid}", billing(get(image)))
         .add(
             "/products/{pid}/files",
-            billing(post(add_file).layer(DefaultBodyLimit::max(PRODUCT_UPLOAD_LIMIT))),
+            upload(PRODUCT_UPLOAD_LIMIT, post(add_file)),
         )
         .add("/products/{pid}/files/{file}", billing(delete(remove_file)))
         .add("/orders", billing(get(list_orders)))
