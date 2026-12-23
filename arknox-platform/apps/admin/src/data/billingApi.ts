@@ -1,6 +1,6 @@
 import type { BalanceApi, BalanceDeposit, BalanceSummary, ClientBalance } from './balance'
 import type { SalesApi } from './sales'
-import { request } from './staffApi'
+import { objectUrl, request } from './staffApi'
 import {
   ApiError,
   type BillingOverview,
@@ -29,18 +29,6 @@ function decide(pid: string, decision: 'approved' | 'rejected', reason?: string,
   return decision === 'approved'
     ? done(request('POST', `${transfer(pid)}/approve`, { received, code }))
     : done(request('POST', `${transfer(pid)}/reject`, { reason }))
-}
-
-/** A client's file as an object URL; the server sends it as a download with no script allowed. */
-async function file(path: string): Promise<string> {
-  let response: Response
-  try {
-    response = await fetch(`/api/v1/admin${path}`)
-  } catch {
-    throw new ApiError('network')
-  }
-  if (!response.ok) throw new ApiError(response.status === 404 ? 'not_found' : 'network')
-  return URL.createObjectURL(await response.blob())
 }
 
 export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 'clientProjects'> = {
@@ -74,16 +62,17 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & Pick<SalesApi, 
   removeInstalment: (pid, instalmentPid) => done(request('DELETE', instalment(pid, instalmentPid))),
   releaseInstalment: (pid, instalmentPid) => done(request('POST', `${instalment(pid, instalmentPid)}/release`)),
   recordPayment: (pid, input, key) => done(request('POST', `${project(pid)}/payments`, input, key)),
+  reversePayment: (pid, paymentPid, input, key) => done(request('POST', `${project(pid)}/payments/${enc(paymentPid)}/reversal`, input, key)),
   remindInstalment: (pid, instalmentPid) => done(request('POST', `${instalment(pid, instalmentPid)}/remind`)),
   resendMessage: (pid, messagePid) => done(request('POST', `${project(pid)}/messages/${enc(messagePid)}/resend`)),
   receiptPdf: (pid, paymentPid, language) =>
-    file(`${project(pid)}/payments/${enc(paymentPid)}/receipt?lang=${enc(language)}`),
+    objectUrl(`${project(pid)}/payments/${enc(paymentPid)}/receipt?lang=${enc(language)}`),
   reminderSettings: () => request<ReminderSettings>('GET', '/billing/reminders'),
   saveReminderSettings: (settings) => done(request('PUT', '/billing/reminders', settings)),
   decideTransfer: decide,
   saveBankTransfer: notYet,
   saveClientTransfers: (on, code) => done(request('PUT', '/bank-transfers/switch', { on, code })),
-  transferFile: (pid) => file(`${transfer(pid)}/file`),
+  transferFile: (pid) => objectUrl(`${transfer(pid)}/file`),
 
   balances: () => request<BalanceSummary[]>('GET', '/balances'),
   clientBalance: (clientPid) => request<ClientBalance>('GET', `/balances/${enc(clientPid)}`),

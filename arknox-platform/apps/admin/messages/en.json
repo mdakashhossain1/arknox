@@ -38,7 +38,21 @@
   "service_delete_hint": "It has no bills yet, so it can be removed. A billed service can only be ended.",
   "service_deleted": "Service deleted",
   "service_open_project": "Open project",
-  "service_due_after": "Due {days} days after",
+  "service_due_after": [
+    {
+      "declarations": [
+        "input days",
+        "local daysPlural = days: plural"
+      ],
+      "selectors": [
+        "daysPlural"
+      ],
+      "match": {
+        "daysPlural=one": "Due {days: number} day after",
+        "daysPlural=other": "Due {days: number} days after"
+      }
+    }
+  ],
   "service_open_bills": [
     {
       "declarations": [
@@ -126,6 +140,7 @@
   "store_no_products": "No products yet",
   "store_no_products_hint": "Add a product to sell it in the panel and on the website.",
   "store_order": "Order",
+  "store_order_number": "Store order {number}",
   "store_placed": "Placed",
   "store_total_with_tax": "Total with tax",
   "store_no_orders": "No orders yet",
@@ -169,7 +184,6 @@
   "store_no_files": "No files yet. A product needs one to go on sale.",
   "store_add_file": "Add a file",
   "store_subtotal": "Before tax",
-  "store_tax_sample": "Tax (sample rate)",
   "store_cancel_order": "Cancel order",
   "store_cancel_order_hint": "Only for an order nothing was paid for. Its bill is taken off and the client owes nothing. This is final.",
   "store_mark_refunded": "Mark refunded",
@@ -191,7 +205,7 @@
   "store_by_client": "client: {name}",
   "store_no_downloads": "No downloads yet",
   "store_order_saved": "Order updated",
-  "store_note_hint": "Kept with the order and in the audit log.",
+  "store_note_hint": "Kept with the order for staff only.",
   "store_state_awaiting_payment": "Awaiting payment",
   "store_state_paid": "Paid",
   "store_state_cancelled": "Cancelled",
@@ -207,6 +221,8 @@
   "error_download_expired": "The download time for this order has ended.",
   "error_download_limit": "This file has been downloaded as often as allowed.",
   "error_organization_suspended": "This client is suspended.",
+  "error_store_order_bill": "This bill belongs to a store order, so its amount and instalments cannot be changed.",
+  "error_service_project": "This project belongs to a monthly service that has not ended. End the service first.",
   "action_store_order_placed": "Placed a store order",
   "action_store_catalog_changed": "Changed the store catalog",
   "action_store_product_created": "Added a store product",
@@ -271,11 +287,13 @@
   "error_invalid_code": "That code is wrong or already used.",
   "error_invite_expired": "This link has expired or was already used. Ask an Owner for a new one.",
   "error_already_invited": "This person is already on the staff list or invited.",
-  "error_email_failed": "The email was not sent. Resend it from the staff list.",
+  "error_email_failed": "The change is saved, but the email was not sent. Send it again.",
   "error_already_revoked": "This key was already revoked. The list is now up to date.",
   "error_not_found": "Not found",
   "error_network": "We could not reach the server. Check your connection and try again.",
   "load_failed": "This could not be loaded",
+  "crash_title": "Something went wrong",
+  "crash_description": "This page could not be shown. Reload it, and if that does not help, try again later.",
   "not_found_hint": "Check the address, or go back to the list.",
   "home_greeting": "Hello, {name}",
   "home_description": "What is happening across the platform.",
@@ -390,7 +408,7 @@
   "revoke_done": "Key {prefix}… revoked",
   "reason_label": "Reason (required)",
   "reason_hint": "Saved in the audit log.",
-  "reason_required": "Write a reason.",
+  "reason_required": "Write a reason of 3 to 500 characters.",
   "reason_prefix": "Reason:",
   "show_reason": "Show reason",
   "type_to_confirm": "Type “{name}” to confirm",
@@ -480,6 +498,8 @@
   "replace": "Replace",
   "keep_current": "Keep the current one",
   "invalid_value": "Check this value.",
+  "number_two_decimals": "Use at most 2 decimals.",
+  "number_above_zero": "Enter more than 0.",
   "settings_title": "Settings",
   "settings_description": "Platform-wide. Only Owners can change these, and every change is logged.",
   "settings_general": "General",
@@ -490,12 +510,12 @@
   "secret_changed": "Set · changed {date}",
   "secret_hint": "For safety it is never shown again. You can only replace it.",
   "maintenance_title": "Maintenance mode",
-  "maintenance_description": "Visitors and customers see a notice instead of the site. Staff can still sign in here.",
-  "maintenance_switch": "Show the maintenance page",
-  "maintenance_heading": "Heading visitors see",
+  "maintenance_description": "Closes the organization, billing and store pages of the customer panel, clients' quotation links and API access. The public website, sign-in, the account page and this staff admin stay open.",
+  "maintenance_switch": "Close the customer panel for maintenance",
+  "maintenance_heading": "Heading clients see",
   "maintenance_message": "Message",
   "maintenance_confirm": "Turn on maintenance mode?",
-  "maintenance_confirm_description": "The site and the customer panel stop working for everyone until you turn it off.",
+  "maintenance_confirm_description": "The organization, billing and store pages of the customer panel, clients' quotation links and API access stop working until you turn it off. The public website and sign-in stay open.",
   "turn_on": "Turn on",
   "links_title": "Social links",
   "links_description": "Shown on the public website when switched on.",
@@ -572,6 +592,7 @@
   "amount_change_hint": "Applies at once. The client gets an email and a notification in their panel.",
   "amount_changed": "Amount changed",
   "amount_changes_hint": "The first agreed amount is kept. Every change is recorded after it.",
+  "bill_for_month": "Bill for {month}",
   "amount_new_total": "Total goes from {from} to {to}.",
   "amount_reduce": "Reduce",
   "amount_reduced": "Reduced",
@@ -596,6 +617,7 @@
   "client_email": "Client email",
   "client_name": "Client name",
   "client_search": "Search clients",
+  "clients_load_failed": "The client list could not be loaded.",
   "column_about": "About",
   "column_amount": "Amount",
   "column_by": "By",
@@ -694,7 +716,12 @@
   "payment_code_hint": "This payment adds about {amount} to the client's balance, so it needs your code.",
   "payment_total_received": "Total received",
   "payments_empty": "No payments yet",
-  "payments_locked": "Recorded payments are never edited or deleted.",
+  "payments_locked": "Recorded payments are never edited or deleted. An Owner can reverse one that was recorded by mistake.",
+  "payment_reverse": "Reverse payment…",
+  "payment_reverse_title": "Reverse payment {number}?",
+  "payment_reverse_description": "Nothing is deleted: a negative payment is added next to this one. The instalment it paid is open again and held from auto-pay, any extra it put on the balance is taken back, and the client is told.",
+  "payment_reverse_submit": "Reverse payment",
+  "payment_reversed_done": "Payment reversed",
   "payments_received": "Payments received",
   "payments_schedule": "Schedule",
   "pick_date": "Pick a date",
@@ -929,7 +956,7 @@
   "error_insufficient_balance": "The balance is not enough.",
   "error_invalid_currency": "This currency is not supported here.",
   "error_reference_used": "This reference is already recorded on another payment.",
-  "error_idempotency_mismatch": "This form was already sent with other details. Close it, check the project and start again.",
+  "error_idempotency_mismatch": "This form was already sent with other details. Close it, reload the page and start again.",
   "error_already_reversed": "This payment is already reversed.",
   "action_balance_refunded": "Refunded balance",
   "action_balance_adjusted": "Adjusted balance",
@@ -977,7 +1004,7 @@
   "reset_sign_in_description": "Their password and 2FA are cleared, and they get an email link to set both again.",
   "setup_already": "Your authenticator app is already connected. If you did not save your backup codes, create new ones in My account.",
   "error_weak_password": "This password is too easy to guess. Use a longer, less common one.",
-  "error_invalid_name": "Enter a name of 2 to 100 characters, without < or >.",
+  "error_invalid_name": "Check the name or title: it cannot be empty or too long, or contain < or >.",
   "error_invalid_request": "That could not be done. Reload the page and try again.",
   "error_last_owner": "There must be at least one active Owner.",
   "error_not_yourself": "Ask another Owner to do this for your own account.",
@@ -1076,11 +1103,12 @@
   "file_download": "Download {name}",
   "file_remove": "Remove {name}",
   "file_remove_description": "The file is deleted from this lead.",
-  "error_stale": "Someone else changed this quotation. Reload to see the latest.",
+  "error_stale": "Someone else changed this meanwhile. Reload to see the latest.",
   "error_email_in_use": "A client already uses this email.",
   "error_build_failed": "The PDF could not be built.",
   "error_no_sender": "No sender is set up for sales mail.",
   "error_already_accepted": "This quotation is already accepted.",
+  "error_version_changed": "A newer version of this quotation was issued meanwhile. Check the version shown now, then record the acceptance again.",
   "error_proof_required": "Add a reference or a proof file.",
   "error_over_schedule": "The payment stages are more than the total.",
   "error_email_unverified": "Someone signed up with this email but has not confirmed it yet. Ask them to confirm it, or use another email.",
@@ -1088,7 +1116,7 @@
   "error_invalid_email": "Enter a valid email.",
   "error_file_type": "This file type is not accepted.",
   "error_file_too_large": "The file is too large.",
-  "error_file_limit": "This lead already has as many files as it can hold.",
+  "error_file_limit": "No more files can be added here.",
   "error_lost_reason_required": "Add a reason.",
   "error_locked": "This can no longer be changed.",
   "client_tab_overview": "Overview",
@@ -1108,7 +1136,21 @@
   "client_copy_email": "Copy email",
   "client_no_projects": "No projects yet",
   "client_no_projects_hint": "Projects made for this client appear here.",
-  "clients_description": "{count} clients, with and without an account.",
+  "clients_description": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} client.",
+        "countPlural=other": "{count: number} clients, with and without an account."
+      }
+    }
+  ],
   "clients_search": "Search name, email or key prefix",
   "clients_empty": "No clients yet",
   "clients_empty_hint": "Add a client, or wait for someone to register.",
@@ -1123,6 +1165,7 @@
   "lead_status_quoted": "Quoted",
   "lead_status_won": "Won",
   "lead_status_lost": "Lost",
+  "lead_won_locked": "A won lead keeps its status.",
   "lead_view_open": "Open",
   "lead_column_lead": "Lead",
   "lead_column_contact": "Contact",
@@ -1176,7 +1219,6 @@
   "quote_column_title": "Title",
   "quote_valid_until": "Valid until",
   "quote_expires_in": "Expires {when}",
-  "quote_download_draft": "Download draft",
   "quote_copy_link": "Copy link",
   "quote_link_copied": "Link copied",
   "quote_issue_copy": "Issue and copy link",
@@ -1232,7 +1274,7 @@
   "quote_summary": "Summary",
   "quote_subtotal": "Subtotal",
   "quote_discount": "Discount",
-  "quote_discount_too_large": "The discount is more than the subtotal.",
+  "quote_discount_too_large": "The discount must be less than the subtotal.",
   "quote_tax_auto": "Automatic",
   "quote_tax_local": "CGST and SGST",
   "quote_tax_interstate": "IGST",
@@ -1241,12 +1283,18 @@
   "quote_tax_reason_abroad": "Client is in {place}. {tax} applies until the accountant confirms export rules.",
   "quote_still_needed": "Still needed",
   "quote_still_needed_list": "Still needed: {items}.",
+  "quote_check_marked": "Check the marked fields.",
   "quote_missing_client": "a client",
   "quote_missing_address": "client address",
   "quote_missing_country": "client country",
   "quote_missing_title": "a title",
   "quote_missing_item": "an item with a price",
   "quote_missing_validity": "a valid-until date from today",
+  "quote_missing_stages": "a title for every payment stage",
+  "quote_missing_client_name": "the client's legal name",
+  "quote_missing_region": "client state",
+  "quote_missing_email": "client email",
+  "quote_missing_company": "your company's legal name and address",
   "quote_save_draft": "Save draft",
   "quote_draft_saved": "Draft saved",
   "quote_preview": "Preview PDF",
@@ -1298,7 +1346,21 @@
   "quote_due_on": "Due {date}",
   "quote_no_date": "No date",
   "quote_opened": "Opened",
-  "quote_opened_times": "{count} times, last {date}",
+  "quote_opened_times": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} time, last {date}",
+        "countPlural=other": "{count: number} times, last {date}"
+      }
+    }
+  ],
   "quote_not_opened": "Not yet",
   "quote_withdraw": "Withdraw",
   "quote_withdraw_title": "Withdraw {name}?",
@@ -1661,6 +1723,15 @@
   "job_kind_mail_quotation_code": "Quotation acceptance code",
   "job_kind_mail_quotation_accepted": "Quotation accepted mail",
   "job_kind_mail_project_notice": "Project notice mail",
+  "job_kind_billing_reminders": "Payment reminders",
+  "job_kind_billing_services": "Monthly service bills",
+  "job_kind_birthdays": "Today's birthday wishes",
+  "job_kind_mail_bank_transfer": "Bank transfer decision mail",
+  "job_kind_mail_payment_reminder": "Payment reminder mail",
+  "job_kind_mail_account_code": "Account code mail",
+  "job_kind_mail_birthday": "Birthday wish mail",
+  "job_kind_mail_store_order": "Store order mail",
+  "job_kind_sms_phone_code": "Phone number check SMS",
   "job_kind_other": "Other job",
   "list_separator": ", ",
   "action_content_published": "Published website content",

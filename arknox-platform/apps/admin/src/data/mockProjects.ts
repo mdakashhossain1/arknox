@@ -222,6 +222,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
       pid: uuid(),
       name: seed.name,
       client: clients[seed.client % clients.length]!,
+      billingDay: today(),
       currency,
       status: seed.status ?? 'ongoing',
       description: '',
@@ -365,7 +366,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
   function pay(project: Project, { instalmentPid, ...input }: PaymentInput, received = withTax(project, input.amount)) {
     positive(received)
     if (input.charged) positive(input.charged.amount)
-    if (input.date > today()) throw new ApiError('invalid_amount')
+    if (input.date > today()) throw new ApiError('invalid_date')
     const books = ledger(project)
     const line = instalmentPid ? books.lines.find((item) => item.pid === instalmentPid) : undefined
     if (instalmentPid && !line) throw new ApiError('not_found')
@@ -536,6 +537,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
           pid: uuid(),
           name: input.name,
           client,
+          billingDay: today(),
           currency: input.currency,
           status: 'ongoing',
           description: '',
@@ -633,6 +635,24 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
         project.instalments = project.instalments.filter((item) => item.pid !== instalmentPid)
         log(project, 'instalments_changed')
         context.book.settle(project.client.pid)
+      }),
+
+    reversePayment: (pid, paymentPid, { reason }) =>
+      reply(() => {
+        const project = find(pid)
+        const payment = project.payments.find((item) => item.pid === paymentPid)
+        if (!payment) throw new ApiError('not_found')
+        if (payment.reverses || payment.reversedBy) throw new ApiError('already_reversed')
+        const reversal = receive(project, { amount: -payment.amount, date: today(), method: payment.method }, context.actor(), -payment.tax)
+        Object.assign(reversal, { reverses: payment.pid, reason })
+        payment.reversedBy = reversal.pid
+        for (const item of project.applications.filter((row) => row.paymentPid === payment.pid)) {
+          project.applications.push({ ...item, paymentPid: reversal.pid, amount: -item.amount })
+          const line = project.instalments.find((row) => row.pid === item.instalmentPid)
+          if (line) line.held = true
+        }
+        notify(project, 'payment_reversed')
+        log(project, 'payment_reversed', { reason })
       }),
 
     releaseInstalment: (pid, instalmentPid) =>

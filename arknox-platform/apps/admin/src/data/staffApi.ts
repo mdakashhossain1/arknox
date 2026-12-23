@@ -11,6 +11,54 @@ export function onSessionLost(listener: () => void) {
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
+type Failure = { error?: string; errors?: { reference?: string; missing?: string[]; characters?: string[] } }
+
+/** The API's names for a few codes the screens know by another name. */
+const renamed: Record<string, string> = { pdf_failed: 'build_failed', pdf_busy: 'build_failed', over_total: 'over_schedule' }
+
+/** The error of a failed answer. An expired session, step or role all answer not_found, so the session is read again. */
+export function failure(status: number, data: unknown): ApiError {
+  const body = data as Failure | null | undefined
+  const name = body?.error && (renamed[body.error] ?? body.error)
+  const code = errorCodes.find((known) => known === name) ?? (status === 413 ? 'file_too_large' : 'network')
+  if (code === 'not_found') sessionLost()
+  return new ApiError(code, body?.errors?.reference ?? body?.errors?.characters?.join(' '), body?.errors?.missing)
+}
+
+/** The body of an answer as an object URL. */
+export async function objectUrl(path: string, method: 'GET' | 'POST' = 'GET'): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`/api/v1/admin${path}`, { method })
+  } catch {
+    throw new ApiError('network')
+  }
+  if (!response.ok) throw failure(response.status, await response.json().catch(() => undefined))
+  return URL.createObjectURL(await response.blob())
+}
+
+/** A multipart upload with progress, which `fetch` cannot report. */
+export function upload<T = void>(method: 'POST' | 'PUT', path: string, form: FormData, onProgress: (percent: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open(method, `/api/v1/admin${path}`)
+    xhr.responseType = 'json'
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)))
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100)
+        resolve(xhr.response as T)
+      } else {
+        reject(failure(xhr.status, xhr.response))
+      }
+    }
+    xhr.onerror = () => reject(new ApiError('network'))
+    xhr.send(form)
+  })
+}
+
 /** `key` is sent as `Idempotency-Key`, so that a repeated money request changes nothing. */
 export async function request<T>(method: Method, path: string, body?: object, key?: string): Promise<T> {
   const headers: Record<string, string> = {}
@@ -28,10 +76,9 @@ export async function request<T>(method: Method, path: string, body?: object, ke
   }
   const data = await response.json().catch(() => undefined)
   if (response.ok && data !== undefined) return data as T
-  const code = errorCodes.find((known) => known === data?.error) ?? 'network'
-  // An expired session, step or role all answer not_found.
-  if (code === 'not_found' && path !== '/auth/session') sessionLost()
-  throw new ApiError(code)
+  // The session read itself must not ask for another one.
+  if (path === '/auth/session') throw new ApiError(errorCodes.find((known) => known === data?.error) ?? 'network')
+  throw failure(response.status, data)
 }
 
 const get = <T>(path: string) => request<T>('GET', path)

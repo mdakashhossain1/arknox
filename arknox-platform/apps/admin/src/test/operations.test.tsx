@@ -241,4 +241,27 @@ test('counts in the new screens follow each language\'s plural forms', () => {
   expect(m.payments_uncredited({ count: 2 }, { locale: 'ar' })).toMatch(/^دفعتان /)
   expect(m.payments_project_unpaid({ count: 4 }, { locale: 'ar' })).toMatch(/^4 دفعات مشاريع /)
   expect(m.attention_failed_jobs({ count: 2 }, { locale: 'ar' })).toBe('مهمتان خلفيتان فاشلتان')
+  expect(m.quote_opened_times({ count: 1, date: 'x' }, { locale: 'en' })).toBe('1 time, last x')
+  expect(m.quote_opened_times({ count: 2, date: 'x' }, { locale: 'en' })).toBe('2 times, last x')
+  expect(m.service_due_after({ days: 1 }, { locale: 'en' })).toBe('Due 1 day after')
+  expect(m.service_due_after({ days: 15 }, { locale: 'ar' })).toBe('مستحقة بعد 15 يومًا')
+  expect(m.clients_description({ count: 1 }, { locale: 'en' })).toBe('1 client.')
+})
+
+test('every kind of job the API runs has its own name', async () => {
+  const kinds = ['billing.autopay', 'billing.reminders', 'billing.services', 'birthdays', 'jobs.cleanup', 'mail.account_code', 'mail.account_reset', 'mail.account_verify', 'mail.bank_transfer', 'mail.birthday', 'mail.payment_reminder', 'mail.project_notice', 'mail.quotation', 'mail.quotation_accepted', 'mail.quotation_code', 'mail.staff_code_locked', 'mail.staff_link', 'mail.store_order', 'sms.phone_code']
+  const items = kinds.map((kind, index) => ({ ...failed, pid: `${failed.pid.slice(0, -2)}${10 + index}`, kind }))
+  serve('owner', { 'GET /jobs/summary': { body: summary }, 'GET /jobs': { body: { items, total: items.length, page: 1, pageSize: 25 } } })
+  open('/operations')
+  expect((await screen.findAllByText(m.job_kind_mail_store_order())).length).toBeGreaterThan(0)
+  expect(screen.queryByText(m.job_kind_other())).toBeNull()
+})
+
+test('a page the API refuses goes back to the first', async () => {
+  const asked = serve('owner', {
+    'GET /jobs/summary': { body: summary },
+    'GET /jobs': (query) => (query.get('page') === '7' ? { status: 400, body: { error: 'invalid_request' } } : { body: { items: [failed], total: 1, page: 1, pageSize: 25 } }),
+  })
+  open('/operations?page=7')
+  await waitFor(() => expect(asked).toContain('/jobs?page=1&status=failed'))
 })

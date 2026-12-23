@@ -11,6 +11,7 @@ import type { BalanceChange, Money } from '../data/balance'
 import { supportedCurrencies } from '../data/rates'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
+import { reasonGiven, reasonLimit } from '../reason'
 
 type Props = { clientPid: string; kind: BalanceChange['kind']; balances: Money[]; onClose: () => void; onDone: () => void }
 
@@ -36,7 +37,7 @@ export function BalanceChangeDialog({ clientPid, kind, balances, onClose, onDone
       submitLabel={refund ? m.balance_refund() : m.balance_adjust()}
       done={m.balance_changed()}
       destructive={takes}
-      blocked={!amount || tooMuch || reason.trim().length < 3 || code.length < 6}
+      blocked={!amount || tooMuch || !reasonGiven(reason) || code.length < 6}
       onClose={onClose}
       onSubmit={async () => {
         await api.changeBalance(clientPid, { kind, currency, amount: takes && !refund ? -amount! : amount!, reason: reason.trim(), code }, key)
@@ -80,7 +81,7 @@ export function BalanceChangeDialog({ clientPid, kind, balances, onClose, onDone
       <Column>
         <Field name="reason">
           <FieldLabel>{m.reason_label()}</FieldLabel>
-          <Textarea required minLength={3} dir="auto" value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea required minLength={3} maxLength={reasonLimit} dir="auto" value={reason} onChange={(event) => setReason(event.target.value)} />
           <FieldError match="valueMissing">{m.reason_required()}</FieldError>
           <FieldError match="tooShort">{m.reason_required()}</FieldError>
         </Field>

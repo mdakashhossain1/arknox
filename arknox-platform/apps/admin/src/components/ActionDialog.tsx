@@ -18,8 +18,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { toastManager } from '@/components/ui/toast'
 import { InformationCircleIcon } from '@hugeicons/core-free-icons'
 import type { ErrorCode } from '../data'
+import { errorMessage } from '../errorMessage'
 import { errorText } from '../labels'
 import { m } from '../paraglide/messages'
+import { reasonLimit, reasonProblem } from '../reason'
 import { errorCode } from '../useLoad'
 import { CodeInput } from './CodeInput'
 import { Icon } from './Icon'
@@ -35,6 +37,9 @@ export type Action = {
   done: string
   run: (values: { reason: string; code: string }) => Promise<void>
 }
+
+/** Failures that mean the page behind the dialog is out of date, so it is read again. */
+const outdated: ErrorCode[] = ['already_revoked', 'already_reversed', 'last_owner', 'not_found']
 
 type Props = { action?: Action; onClose: () => void; onDone: () => void; children?: ReactNode }
 
@@ -54,7 +59,7 @@ function ActionForm({ action, onClose, onDone }: { action: Action; onClose: () =
   const [typed, setTyped] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<ErrorCode>()
+  const [failure, setFailure] = useState<string>()
 
   const blocked = (!!action.typeToConfirm && typed.trim() !== action.typeToConfirm) || (!!action.code && code.length < 6)
 
@@ -76,8 +81,8 @@ function ActionForm({ action, onClose, onDone }: { action: Action; onClose: () =
         onClose()
         return
       }
-      if (failed === 'already_revoked' || failed === 'last_owner' || failed === 'not_found') onDone()
-      setFailure(failed)
+      if (outdated.includes(failed)) onDone()
+      setFailure(errorMessage(error))
       setBusy(false)
     }
   }
@@ -92,15 +97,15 @@ function ActionForm({ action, onClose, onDone }: { action: Action; onClose: () =
         {failure && (
           <Alert variant="error">
             <Icon icon={InformationCircleIcon} />
-            <AlertDescription>{errorText[failure]()}</AlertDescription>
+            <AlertDescription>{failure}</AlertDescription>
           </Alert>
         )}
         {action.reason !== false && (
-          <Field name="reason">
+          <Field name="reason" validate={reasonProblem}>
             <FieldLabel>{m.reason_label()}</FieldLabel>
-            <Textarea required minLength={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+            <Textarea required dir="auto" maxLength={reasonLimit} value={reason} onChange={(event) => setReason(event.target.value)} />
             <FieldError match="valueMissing">{m.reason_required()}</FieldError>
-            <FieldError match="tooShort">{m.reason_required()}</FieldError>
+            <FieldError match="customError">{m.reason_required()}</FieldError>
             <FieldDescription>{m.reason_hint()}</FieldDescription>
           </Field>
         )}

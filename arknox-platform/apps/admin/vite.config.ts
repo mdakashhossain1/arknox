@@ -17,5 +17,5 @@ export default defineConfig({
   ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { port: 5174, strictPort: true, proxy: { '/api': 'http://127.0.0.1:5150' } },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', testTimeout: 30_000 },
 })

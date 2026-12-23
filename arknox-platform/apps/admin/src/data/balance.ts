@@ -11,6 +11,10 @@ export type BalanceEntry = Money & {
   kind: BalanceKind
   subject?: string
   period?: Period
+  /** The store order of the project the entry pays (`SO-00001`). */
+  storeOrder?: string
+  /** The month (`2026-12`) when the entry pays or reverses a monthly service bill; `subject` ends with it. */
+  billPeriod?: string
   reason?: string
   by?: string
 }

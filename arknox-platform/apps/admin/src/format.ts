@@ -27,6 +27,16 @@ export function billTitle(title: string, period?: string) {
   return `${title.slice(0, -suffix.length)} ${formatMonth(year, month)}`
 }
 
+/** A project's name as people read it: one that is a store order's bill is named after the order. */
+export const projectName = ({ name, storeOrder }: { name: string; storeOrder?: string }) =>
+  storeOrder ? m.store_order_number({ number: storeOrder }) : name
+
+/** The month of a server period such as `2026-12`, written out. */
+export function formatPeriod(period: string) {
+  const [year, month] = period.split('-').map(Number)
+  return year && month ? formatMonth(year, month) : period
+}
+
 export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()).format(value)
 
 /** First-strong isolates, the plain-text form of `<bdi>`. */

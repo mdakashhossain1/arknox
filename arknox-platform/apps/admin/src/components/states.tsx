@@ -26,6 +26,18 @@ export function EmptyState({ icon, title, description, className, children }: Pr
   )
 }
 
+/** Under a client picker whose list did not load, so it does not look as if there were no clients. */
+export function ClientsFailure({ onRetry }: { onRetry: () => void }) {
+  return (
+    <p role="alert" className="flex flex-wrap items-center gap-x-2 text-destructive-foreground text-xs">
+      {m.clients_load_failed()}
+      <Button type="button" variant="link" size="xs" onClick={onRetry}>
+        {m.retry()}
+      </Button>
+    </p>
+  )
+}
+
 export function LoadFailure({ error, onRetry, className }: { error: ErrorCode; onRetry: () => void; className?: string }) {
   return (
     <div role="alert">

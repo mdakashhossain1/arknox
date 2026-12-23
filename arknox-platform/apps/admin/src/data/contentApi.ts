@@ -1,5 +1,5 @@
-import { request } from './staffApi'
-import { ApiError, errorCodes, type TextLanguage } from './types'
+import { failure, request } from './staffApi'
+import { ApiError, type TextLanguage } from './types'
 
 // The website's content: see docs/specs/content.md. Every change answers what became of the
 // website: rebuilding, not changed, or picked up on its next build.
@@ -84,7 +84,7 @@ async function uploadImage(file: File): Promise<string> {
   }
   const data = (await response.json().catch(() => undefined)) as { pid?: string; error?: string } | undefined
   if (response.ok && data?.pid) return data.pid
-  throw new ApiError(errorCodes.find((known) => known === data?.error) ?? (response.status === 413 ? 'file_too_large' : 'network'))
+  throw failure(response.status, data)
 }
 
 export const contentApi = {

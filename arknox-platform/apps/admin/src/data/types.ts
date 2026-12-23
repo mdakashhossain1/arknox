@@ -284,16 +284,22 @@ export const errorCodes = [
   'unsupported_characters',
   'not_available',
   'no_recipient',
+  'version_changed',
+  'store_order_bill',
+  'service_project',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 
 export class ApiError extends Error {
   code: ErrorCode
   detail?: string
-  constructor(code: ErrorCode, detail?: string) {
+  /** With `incomplete`: the keys of what a quotation still lacks, see `missingLabel`. */
+  missing?: string[]
+  constructor(code: ErrorCode, detail?: string, missing?: string[]) {
     super(code)
     this.code = code
     this.detail = detail
+    this.missing = missing
   }
 }
 
@@ -357,14 +363,15 @@ export type Payment = {
   by: string
   charged?: { amount: number; currency: string; rate: number }
   extra?: Money
-  /** On a reversal: the receipt number of the payment it undoes. Its amounts are negative. */
+  /** On a reversal: the pid of the payment it undoes. Its amounts are negative. */
   reverses?: string
-  /** On a reversed payment: the receipt number of its reversal. */
+  /** On a reversed payment: the pid of its reversal. */
   reversedBy?: string
   reason?: string
 }
 export type Application = { paymentPid: string; instalmentPid: string; amount: number }
-export type AmountChange = { pid: string; at: string; by: string; delta: number; reason: string }
+/** `billPeriod`: the month (`2027-01`) when the server made the change for a monthly bill; shown in place of `reason`. */
+export type AmountChange = { pid: string; at: string; by: string; delta: number; reason: string; billPeriod?: string }
 export type ProjectMessage = {
   pid: string
   at: string
@@ -377,6 +384,10 @@ export type ProjectMessage = {
 export type Project = {
   pid: string
   name: string
+  /** The store order this bill belongs to (`SO-00001`): show the name with `projectName`; amount and instalments are fixed. */
+  storeOrder?: string
+  /** The company's billing day today, as the server counts it. */
+  billingDay: string
   client: Client
   currency: string
   status: ProjectStatus
@@ -392,7 +403,7 @@ export type Project = {
   messages: ProjectMessage[]
   quotation?: { pid: string; number: string }
 }
-export type ProjectSummary = Pick<Project, 'pid' | 'name' | 'currency' | 'status'> & {
+export type ProjectSummary = Pick<Project, 'pid' | 'name' | 'storeOrder' | 'currency' | 'status'> & {
   client: string
   total: number
   paid: number
@@ -433,7 +444,7 @@ export type NewProjectInput = {
   quotation?: { pid: string; number: string }
 }
 
-type ProjectRef = { projectPid: string; project: string; client: string; currency: string }
+type ProjectRef = { projectPid: string; project: string; storeOrder?: string; client: string; currency: string }
 export type DueItem = ProjectRef & { instalmentPid: string; title: string; period?: string; due: string; remaining: number; overdue: boolean }
 /** The screenshot or PDF a client sent with a transfer. */
 export type TransferFile = { name: string; contentType: string }
@@ -534,6 +545,8 @@ export interface ProjectApi {
   removeInstalment(pid: string, instalmentPid: string): Promise<void>
   releaseInstalment(pid: string, instalmentPid: string): Promise<void>
   recordPayment(pid: string, input: PaymentInput, key: string): Promise<void>
+  /** Undoes a payment recorded by mistake with a negative one. Owner only, with a code. */
+  reversePayment(pid: string, paymentPid: string, input: { reason: string; code: string }, key: string): Promise<void>
   remindInstalment(pid: string, instalmentPid: string): Promise<void>
   resendMessage(pid: string, messagePid: string): Promise<void>
   /** A payment's receipt PDF in `language`, as an object URL. */
