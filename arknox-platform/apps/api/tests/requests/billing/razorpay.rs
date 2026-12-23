@@ -447,6 +447,56 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
         // The early refund delivered again after the order was paid adds nothing.
         assert_eq!(webhook(&server, &early, &sign(&early)).await, 200);
         assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 2);
+
+        // Refunds of payments that are never credited say so: a second one of a paid order,
+        // before or after its capture arrives, and one of another amount.
+        let marked = |sql: &'static str| {
+            let ctx = &ctx;
+            async move { number(ctx, sql).await }
+        };
+        let second = late
+            .replace("rfnd_Late1", "rfnd_Second1")
+            .replace("pay_Fake1", "pay_Second1");
+        assert_eq!(webhook(&server, &second, &sign(&second)).await, 200);
+        assert_eq!(webhook(&server, &second, &sign(&second)).await, 200);
+        assert_eq!(
+            marked(
+                "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
+                AND target LIKE '%pay_Second1 for order order_Fake1, never credited'"
+            )
+            .await,
+            1
+        );
+        ctx.db
+            .execute_unprepared(
+                "INSERT INTO gateway_orders (organization_id, gateway, gateway_order, currency, \
+                 amount, request_key, by_pid) SELECT organization_id, gateway, 'order_Fake2', \
+                 currency, amount, gen_random_uuid(), by_pid FROM gateway_orders",
+            )
+            .await
+            .unwrap();
+        let other = captured(
+            "payment.captured",
+            "pay_Less1",
+            "order_Fake2",
+            40_000,
+            "INR",
+        );
+        assert_eq!(webhook(&server, &other, &sign(&other)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_uncredited").await, 1);
+        let less = late
+            .replace("rfnd_Late1", "rfnd_Less1")
+            .replace("pay_Fake1", "pay_Less1")
+            .replace("order_Fake1", "order_Fake2");
+        assert_eq!(webhook(&server, &less, &sign(&less)).await, 200);
+        assert_eq!(
+            marked(
+                "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
+                AND target LIKE '%pay_Less1 for order order_Fake2, never credited'"
+            )
+            .await,
+            1
+        );
     })
     .await;
 }

@@ -161,11 +161,11 @@ pub async fn credit(
         if order.gateway_payment.as_deref() == Some(payment.payment.as_str()) {
             return Ok(Credit::Repeated);
         }
-        uncredited(txn, gateway, &order, payment, "second payment").await?;
+        uncredited(txn, gateway, &order, payment, SECOND_PAYMENT).await?;
         return Ok(Credit::SecondPayment);
     }
     if order.amount != payment.amount || order.currency != payment.currency {
-        uncredited(txn, gateway, &order, payment, "amount differs").await?;
+        uncredited(txn, gateway, &order, payment, AMOUNT_DIFFERS).await?;
         return Ok(Credit::Mismatch);
     }
     let entry = post(
@@ -311,6 +311,23 @@ pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> R
     Ok(costs.max(gross(open_total, rate)))
 }
 
+/// Why a payment the gateway took is never credited, and the audit row that says so.
+const UNCREDITED: &str = "gateway_payment_uncredited";
+const SECOND_PAYMENT: &str = "second payment";
+const AMOUNT_DIFFERS: &str = "amount differs";
+
+fn uncredited_target(
+    gateway: &str,
+    order: &gateway_orders::Model,
+    payment: &str,
+    why: &str,
+) -> String {
+    format!(
+        "{gateway} {payment} for order {}; {why}",
+        order.gateway_order
+    )
+}
+
 /// Records money the gateway took that the balance does not show, once per payment.
 async fn uncredited(
     txn: &DatabaseTransaction,
@@ -319,15 +336,11 @@ async fn uncredited(
     payment: &Captured,
     why: &str,
 ) -> Result<()> {
-    let target = format!(
-        "{gateway} {} for order {}; {why}",
-        payment.payment, order.gateway_order
-    );
-    let action = "gateway_payment_uncredited";
-    if audit_logs::Model::exists(txn, action, &target).await? {
+    let target = uncredited_target(gateway, order, &payment.payment, why);
+    if audit_logs::Model::exists(txn, UNCREDITED, &target).await? {
         return Ok(());
     }
-    let mut event = Actor::default().event(action, Some(order.organization_id));
+    let mut event = Actor::default().event(UNCREDITED, Some(order.organization_id));
     // The currency is only stored when it is one we know; the target names the payment.
     if crate::money::minor_digits(&payment.currency).is_some() {
         event.amount = Some(payment.amount);
@@ -378,13 +391,15 @@ pub async fn flag_reversal(
         "{gateway} {} {} of {} for order {}",
         reversal.event, reversal.id, reversal.payment, order.gateway_order
     );
-    // Never captured: nothing was or will be credited. Captured: the credit may still come,
-    // and stays; staff decide.
+    // Never captured: nothing was or will be credited. Captured, but its order was paid by
+    // another payment or its amount differs: nothing is credited either. Otherwise the credit
+    // may still come, and stays; staff decide.
     let never = format!("{base}, before it was credited");
+    let refused = format!("{base}, never credited");
     let early = format!("{base}, not credited yet");
     let action = "gateway_payment_reversed";
     // One row per event and id, however the payment stood the first time.
-    for seen in [&base, &never, &early] {
+    for seen in [&base, &never, &refused, &early] {
         if audit_logs::Model::exists(txn, action, seen).await? {
             return Ok(true);
         }
@@ -393,6 +408,15 @@ pub async fn flag_reversal(
         base
     } else if reversal.never_captured {
         never
+    } else if order.paid_at.is_some()
+        || audit_logs::Model::exists(
+            txn,
+            UNCREDITED,
+            &uncredited_target(gateway, &order, &reversal.payment, AMOUNT_DIFFERS),
+        )
+        .await?
+    {
+        refused
     } else {
         early
     };
