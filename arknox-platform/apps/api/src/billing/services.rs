@@ -441,9 +441,10 @@ pub async fn bill_periods<C: ConnectionTrait>(
         .collect())
 }
 
-/// A service bill's title as people read it: the stored, language-neutral
-/// `Monthly SEO 2027-01` with its month written out in `language` (`Monthly SEO January
-/// 2027`). Any other title, and a bill whose title staff changed, is kept as it is.
+/// A service bill's title as people read it, with its month written out in `language`.
+///
+/// The stored, language-neutral `Monthly SEO 2027-01` becomes `Monthly SEO January 2027`.
+/// Any other title, and a bill whose title staff changed, is kept as it is.
 #[must_use]
 pub fn shown_title(title: &str, period: Option<NaiveDate>, language: Language) -> String {
     period

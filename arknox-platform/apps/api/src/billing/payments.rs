@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, hash::BuildHasher};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use loco_rs::prelude::*;
@@ -292,6 +292,32 @@ impl Plan {
     }
 }
 
+/// The instalments' titles joined, and one allocation per part.
+fn allocations_of(parts: &[(instalments::Model, Covered)]) -> (String, Vec<(i64, Covered)>) {
+    let titles: Vec<&str> = parts.iter().map(|(row, _)| row.title.as_str()).collect();
+    let allocations = parts.iter().map(|(row, part)| (row.id, *part)).collect();
+    (titles.join(", "), allocations)
+}
+
+/// The instalment written for money paid on the part of a project not scheduled yet.
+async fn unscheduled_part(
+    txn: &DatabaseTransaction,
+    project: &projects::Model,
+    entry: &PaymentEntry<'_>,
+    amount: i64,
+) -> Result<instalments::Model> {
+    Ok(instalments::ActiveModel {
+        project_id: Set(project.id),
+        title: Set(title(entry.title.unwrap_or_default())?.to_owned()),
+        amount: Set(amount),
+        due_on: Set(Some(entry.date)),
+        unscheduled: Set(true),
+        ..Default::default()
+    }
+    .insert(txn)
+    .await?)
+}
+
 /// With a chosen instalment, the money covers it. Without one, it fills the oldest unpaid
 /// instalments first, due or not (`projects-billing.md`, "Paying any amount"), then the
 /// part not scheduled yet; whatever is left is extra for the balance.
@@ -405,27 +431,12 @@ pub(super) async fn record_only(
         return Err(invalid("invalid_code"));
     }
     if unscheduled > 0 {
-        let instalment = instalments::ActiveModel {
-            project_id: Set(project.id),
-            title: Set(title(entry.title.unwrap_or_default())?.to_owned()),
-            amount: Set(unscheduled),
-            due_on: Set(Some(entry.date)),
-            unscheduled: Set(true),
-            ..Default::default()
-        }
-        .insert(txn)
-        .await?;
-        parts.push((instalment, fresh));
+        parts.push((
+            unscheduled_part(txn, project, &entry, unscheduled).await?,
+            fresh,
+        ));
     }
-    let titles = parts
-        .iter()
-        .map(|(instalment, _)| instalment.title.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let allocations: Vec<(i64, Covered)> = parts
-        .iter()
-        .map(|(instalment, part)| (instalment.id, *part))
-        .collect();
+    let (titles, allocations) = allocations_of(&parts);
 
     let reference = entry
         .reference
@@ -548,11 +559,11 @@ pub(super) async fn from_gateway(
 /// # Errors
 ///
 /// On a database error.
-pub async fn fill<C: ConnectionTrait>(
+pub async fn fill<C: ConnectionTrait, S: BuildHasher + Sync>(
     db: &C,
     project: &projects::Model,
     first: Option<i64>,
-    reserved: &HashSet<i64>,
+    reserved: &HashSet<i64, S>,
     amount: i64,
 ) -> Result<(Vec<(instalments::Model, Covered)>, i64)> {
     let mut live = instalments::Model::live_of(db, vec![project.id]).await?;

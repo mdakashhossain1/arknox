@@ -314,7 +314,7 @@ pub async fn orders<C: ConnectionTrait>(db: &C, filter: OrderFilter) -> Result<V
     let mut answer = Vec::with_capacity(rows.len());
     for order in rows {
         let client = clients.remove(&order.organization_id);
-        answer.push(order_response(db, order, filter, client).await?);
+        answer.push(order_response(db, order, filter.staff, filter.language, client).await?);
     }
     Ok(answer)
 }
@@ -331,10 +331,10 @@ pub async fn order<C: ConnectionTrait>(db: &C, filter: OrderFilter) -> Result<Or
 async fn order_response<C: ConnectionTrait>(
     db: &C,
     order: Order,
-    filter: OrderFilter,
+    staff: bool,
+    language: Option<Language>,
     client: Option<crate::dtos::billing::ClientResponse>,
 ) -> Result<OrderResponse> {
-    let staff = filter.staff;
     let project = projects::Entity::find_by_id(order.project_id)
         .one(db)
         .await?
@@ -369,15 +369,7 @@ async fn order_response<C: ConnectionTrait>(
         .into_iter()
         .map(|row| (row.id, row))
         .collect();
-    let lines = item_lines(
-        db,
-        &items,
-        &products,
-        &product_files,
-        &stored,
-        filter.language,
-    )
-    .await?;
+    let lines = item_lines(db, &items, &products, &product_files, &stored, language).await?;
     let payment_ids: Vec<i64> = payment_allocations::Entity::find()
         .filter(payment_allocations::Column::InstalmentId.eq(instalment.id))
         .all(db)

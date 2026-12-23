@@ -571,7 +571,9 @@ pub fn clean_bank(input: &BankTransfer) -> Result<BankTransfer> {
 }
 
 /// Saves the bank account from [`clean_bank`]. The audit names the change, never the
-/// numbers. `input.on` is ignored: client transfers are turned on or off only through
+/// numbers.
+///
+/// `input.on` is ignored: client transfers are turned on or off only through
 /// [`client_transfers`], which has its own audit entry.
 ///
 /// # Errors
