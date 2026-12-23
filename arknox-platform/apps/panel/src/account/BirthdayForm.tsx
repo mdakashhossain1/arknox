@@ -40,6 +40,7 @@ export function BirthdayForm() {
   const [saved, setSaved] = useState(false)
   const monthLabel = useId()
   const dayLabel = useId()
+  const yearLabel = useId()
   const wishLabel = useId()
 
   const yearNumber = /^\d{4}$/.test(year) ? Number(year) : undefined
@@ -143,6 +144,9 @@ export function BirthdayForm() {
               ))}
             </SelectPopup>
           </Select>
+          <span id={yearLabel} hidden>
+            {m.birthday_year()}
+          </span>
           <TextInput
             inputMode="numeric"
             dir="ltr"
@@ -150,7 +154,7 @@ export function BirthdayForm() {
             pattern="\d{4}"
             autoComplete="bday-year"
             placeholder={m.birthday_year()}
-            aria-label={m.birthday_year()}
+            aria-labelledby={yearLabel}
             value={year}
             readOnly={busy}
             onChange={(event) => {
