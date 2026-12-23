@@ -28,6 +28,8 @@ function sentence(item: ProjectNotification) {
       return item.dueOn
         ? m.notification_payment_due({ project, amount: money(item.amount), date: formatDay(item.dueOn) })
         : m.notification_payment_due_undated({ project, amount: money(item.amount) })
+    case 'serviceBill':
+      return m.notification_service_bill({ project, amount: money(item.amount), date: formatDay(item.dueOn) })
     case 'transferRejected':
       return m.notification_transfer_rejected({
         project,

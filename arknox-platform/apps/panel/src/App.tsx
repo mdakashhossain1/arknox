@@ -22,6 +22,7 @@ import { Keys } from './pages/Keys'
 import { OrganizationSettings } from './pages/OrganizationSettings'
 import { Project } from './pages/Project'
 import { Projects } from './pages/Projects'
+import { Services } from './pages/Services'
 import { m } from './paraglide/messages'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { NotFound } from './shell/Page'
@@ -134,6 +135,7 @@ function Screens() {
           <Route element={<ManagersOnly />}>
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:project" element={<Project />} />
+            <Route path="services" element={<Services />} />
             <Route path="hosting" element={<Hosting />} />
             <Route path="hosting/:site" element={<HostingSite />} />
             <Route path="balance" element={<Balance />} />

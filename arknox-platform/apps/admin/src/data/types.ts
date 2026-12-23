@@ -22,6 +22,11 @@ export type Staff = {
 }
 
 export const auditActions = [
+  'service_created',
+  'service_updated',
+  'service_status_changed',
+  'service_deleted',
+  'service_billed',
   'sign_in',
   'sign_in_failed',
   'password_reset',
@@ -186,6 +191,9 @@ export type AuditPage = { items: AuditEvent[]; next?: string }
 export type Session = { step: 'anonymous' | 'code' | 'setup' } | { step: 'ready'; staff: Staff; expiresAt: number }
 
 export const errorCodes = [
+  'invalid_date',
+  'service_ended',
+  'service_billed',
   'invalid_credentials',
   'too_many_attempts',
   'invalid_code',
@@ -334,7 +342,7 @@ export type ProjectMessage = {
   pid: string
   at: string
   channel: 'email' | 'notification'
-  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder' | 'transfer_rejected' | 'payment_due'
+  kind: 'project_created' | 'payment_received' | 'payment_reversed' | 'amount_changed' | 'reminder' | 'transfer_rejected' | 'payment_due' | 'service_bill'
   to: string
   /** By mail: `delivered`, `failed` or `sending`; `not_sent` when only the panel notice was written. */
   status: 'delivered' | 'failed' | 'sending' | 'not_sent'

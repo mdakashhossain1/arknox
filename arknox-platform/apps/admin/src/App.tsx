@@ -28,6 +28,8 @@ const Hosting = lazy(() => import('./pages/hosting/Hosting').then((module) => ({
 const SiteDetail = lazy(() => import('./pages/hosting/SiteDetail').then((module) => ({ default: module.SiteDetail })))
 const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail').then((module) => ({ default: module.ProjectDetail })))
 const Projects = lazy(() => import('./pages/projects/Projects').then((module) => ({ default: module.Projects })))
+const Services = lazy(() => import('./pages/services/Services').then((module) => ({ default: module.Services })))
+const ServiceDetail = lazy(() => import('./pages/services/ServiceDetail').then((module) => ({ default: module.ServiceDetail })))
 const Roles = lazy(() => import('./pages/Roles').then((module) => ({ default: module.Roles })))
 const Settings = lazy(() => import('./pages/settings/Settings').then((module) => ({ default: module.Settings })))
 const Staff = lazy(() => import('./pages/Staff').then((module) => ({ default: module.Staff })))
@@ -109,6 +111,8 @@ function Screens() {
           <Route path="sales/quotations/:pid/edit" element={<Builder />} />
           <Route path="projects" element={<Projects />} />
           <Route path="projects/:pid" element={<ProjectDetail />} />
+          <Route path="services" element={<Services />} />
+          <Route path="services/:pid" element={<ServiceDetail />} />
           <Route path="billing" element={<Billing />} />
           <Route path="billing/balances/:pid" element={<ClientBalancePage />} />
           <Route path="hosting" element={<Hosting />} />

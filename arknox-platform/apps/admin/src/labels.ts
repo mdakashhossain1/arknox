@@ -1,6 +1,7 @@
 import type { SiteConnection } from './data/hosting'
 import type { AcceptanceMethod, BusinessType, DueKind, LeadSource, LeadStatus, QuotationStatus, QuoteBlock, QuoteUnit, TaxLine, TaxMode } from './data/sales'
 import type { IndianState } from './data/regions'
+import type { ServiceStatus } from './data/services'
 import type { AuditAction, AuditEvent, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
 import { gateways, type GatewayId } from './gateways'
 import type { PermissionId } from './permissions'
@@ -153,6 +154,11 @@ export const connectionLabel: Record<SiteConnection, () => string> = {
 }
 
 export const actionLabel: Record<AuditAction, () => string> = {
+  service_created: m.action_service_created,
+  service_updated: m.action_service_updated,
+  service_status_changed: m.action_service_status_changed,
+  service_deleted: m.action_service_deleted,
+  service_billed: m.action_service_billed,
   project_created: m.action_project_created,
   project_updated: m.action_project_updated,
   project_status_changed: m.action_project_status_changed,
@@ -236,7 +242,16 @@ export const permissionLabel: Record<PermissionId, () => string> = {
 // Server tasks arrive as staff with no name.
 export const actorName = ({ name, kind }: AuditEvent['actor']) => name || (kind === 'staff' ? m.actor_server() : '')
 
+export const serviceStatusLabel: Record<ServiceStatus, () => string> = {
+  active: m.service_status_active,
+  paused: m.service_status_paused,
+  ended: m.service_status_ended,
+}
+
 export const errorText: Record<ErrorCode, () => string> = {
+  invalid_date: m.error_invalid_date,
+  service_ended: m.error_service_ended,
+  service_billed: m.error_service_billed,
   already_paid: m.error_already_paid,
   not_payable: m.error_not_payable,
   rate_unavailable: m.error_rate_unavailable,
