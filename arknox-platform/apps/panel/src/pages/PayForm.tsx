@@ -285,7 +285,7 @@ export function PayForm(props: Props) {
             </p>
             <RadioGroup
               className="grid gap-2 sm:grid-cols-2"
-              value={method}
+              value={method ?? null}
               onValueChange={(value) => setMethod(value as PaymentMethod)}
               aria-labelledby={`${id}-method`}
             >
