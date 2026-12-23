@@ -1,4 +1,5 @@
-import { api } from '../api'
+import { api, apiFile } from '../api'
+import { projectTitle } from '../format'
 
 /** One row of the payment report; `amount` includes tax and is negative for a reversal. */
 export type PaymentRow = {
@@ -7,6 +8,7 @@ export type PaymentRow = {
   date: string
   projectPid?: string
   project?: string
+  storeOrder?: string
   /** The receipt number, such as RCT-00042; a reversal and money added have none. */
   receipt?: string
   method: string
@@ -22,15 +24,16 @@ export type ReportFilter = { from?: string; to?: string; project?: string }
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 
 export const paymentsSource = {
-  report: (orgPid: string, filter: ReportFilter = {}) => {
+  report: async (orgPid: string, filter: ReportFilter = {}) => {
     const params = new URLSearchParams()
     for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value)
     const query = params.size ? `?${params}` : ''
-    return api<PaymentRow[]>(`${base(orgPid)}/payments${query}`)
+    const rows = await api<PaymentRow[]>(`${base(orgPid)}/payments${query}`)
+    return rows.map((row) => (row.project ? { ...row, project: projectTitle(row.project, row.storeOrder) } : row))
   },
-  /** Where a receipt PDF is downloaded; the server checks the person may read it. */
-  receiptUrl: (orgPid: string, projectPid: string, paymentPid: string) =>
-    `/api/v1${base(orgPid)}/projects/${encodeURIComponent(projectPid)}/payments/${encodeURIComponent(paymentPid)}/receipt`,
+  /** A payment's receipt PDF; the server checks the person may read it. */
+  receipt: (orgPid: string, projectPid: string, paymentPid: string) =>
+    apiFile(`${base(orgPid)}/projects/${encodeURIComponent(projectPid)}/payments/${encodeURIComponent(paymentPid)}/receipt`),
 }
 
 /** One CSV field: quoted, with quotes doubled, and a leading formula sign neutralised. A plain number, such

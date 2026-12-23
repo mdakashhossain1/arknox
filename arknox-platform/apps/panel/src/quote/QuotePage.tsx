@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, errorText } from '../api'
 import type { PublicQuote } from '../data/sales'
+import { saveFile } from '../download'
 import { formatDay, formatMoney, formatNumber, formatPercent } from '../format'
 import { LanguageSelect } from '../LanguageSelect'
 import { m } from '../paraglide/messages'
@@ -430,15 +431,7 @@ function Summary({
   async function download() {
     setPdf('busy')
     try {
-      const url = URL.createObjectURL(await quoteSource.pdf(token))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = pdfName(quote.number)
-      document.body.append(link)
-      link.click()
-      link.remove()
-      // Revoking at once can cancel the download in some browsers.
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      saveFile(await quoteSource.pdf(token), pdfName(quote.number))
       setPdf('idle')
     } catch (cause) {
       // A link that closed or expired meanwhile: the page reloads and shows why.
