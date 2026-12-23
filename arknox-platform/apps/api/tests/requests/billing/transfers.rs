@@ -162,6 +162,62 @@ async fn clients_report_transfers_only_while_staff_allow_it() {
 
 #[tokio::test]
 #[serial]
+async fn saving_the_bank_account_leaves_the_transfer_switch_alone() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        open_transfers(&server, &ctx, &mut owner).await;
+        let switches = audits(&ctx, "settings_updated").await;
+
+        // The account form sends `on: false`; only the audited switch may change it.
+        let bank = json!({
+            "on": false,
+            "holder": "Arknox Technology Pvt Ltd",
+            "bankName": "State Bank of India",
+            "accountNumber": "392100004821",
+            "ifsc": "SBIN0001234",
+            "upiId": "",
+            "swift": "",
+            "instructions": "",
+            "code": fresh_code(&ctx).await,
+        });
+        ok(owner
+            .put(&server, &admin("settings/bank-transfer"), bank)
+            .await);
+        let saved = ok(owner.get(&server, &admin("settings/bank-transfer")).await);
+        assert_eq!(saved["on"], json!(true));
+        assert_eq!(saved["holder"], json!("Arknox Technology Pvt Ltd"));
+        assert_eq!(audits(&ctx, "settings_updated").await, switches + 1);
+
+        ok(owner
+            .put(
+                &server,
+                &admin("bank-transfers/switch"),
+                json!({ "on": false, "code": fresh_code(&ctx).await }),
+            )
+            .await);
+        let bank = json!({
+            "on": true,
+            "holder": "Arknox Technology",
+            "bankName": "State Bank of India",
+            "accountNumber": "392100004821",
+            "ifsc": "SBIN0001234",
+            "upiId": "",
+            "swift": "",
+            "instructions": "",
+            "code": fresh_code(&ctx).await,
+        });
+        ok(owner
+            .put(&server, &admin("settings/bank-transfer"), bank)
+            .await);
+        let saved = ok(owner.get(&server, &admin("settings/bank-transfer")).await);
+        assert_eq!(saved["on"], json!(false));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn a_report_reserves_its_bills_and_is_checked() {
     environment();
     request::<App, _, _>(|server, ctx| async move {

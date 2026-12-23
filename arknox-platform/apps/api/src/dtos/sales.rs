@@ -224,6 +224,8 @@ pub struct CodeInput {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BankTransfer {
+    /// Whether clients may report transfers. Read-only here: saving the bank account
+    /// ignores it; `PUT /admin/bank-transfers/switch` changes it.
     pub on: bool,
     pub holder: String,
     pub bank_name: String,

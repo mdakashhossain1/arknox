@@ -569,6 +569,9 @@ differs from the text above, this is what the API does:
 - Showing the bank on documents is `PATCH /settings/bank-transfer` with `show` and `code`.
   The billing overview carries the bank account; staff without `ManageSettings` see only the
   last four characters of its number.
+- Saving the bank account (`PUT /settings/bank-transfer`) ignores its `on` field (23 Dec 2026):
+  client transfer reports are turned on or off only by `PUT /admin/bank-transfers/switch`,
+  which has its own audit entry.
 - `PATCH /leads/{pid}` takes exactly one of `details`, `status` (with `lostReason`) or
   `requirements`. Staff choose `new`, `talking` or `lost`; a won lead answers `locked`.
   Requirements are not audited, like drafts.

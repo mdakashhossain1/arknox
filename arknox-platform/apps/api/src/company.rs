@@ -571,7 +571,8 @@ pub fn clean_bank(input: &BankTransfer) -> Result<BankTransfer> {
 }
 
 /// Saves the bank account from [`clean_bank`]. The audit names the change, never the
-/// numbers.
+/// numbers. `input.on` is ignored: client transfers are turned on or off only through
+/// [`client_transfers`], which has its own audit entry.
 ///
 /// # Errors
 ///
@@ -587,7 +588,6 @@ pub async fn save_bank(
         .await?
         .ok_or(ModelError::EntityNotFound)?;
     let mut row = current.into_active_model();
-    row.transfers_on = Set(input.on);
     row.holder = Set(input.holder);
     row.bank_name = Set(input.bank_name);
     row.account_number = Set(input.account_number);
