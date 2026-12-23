@@ -1,4 +1,14 @@
-import { Add01Icon, ArrowDown01Icon, CloudServerIcon, Invoice01Icon, KanbanIcon, Settings01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import {
+  Add01Icon,
+  ArrowDown01Icon,
+  CloudServerIcon,
+  Invoice01Icon,
+  KanbanIcon,
+  RepeatIcon,
+  Settings01Icon,
+  ShoppingBag02Icon,
+  Wallet01Icon,
+} from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useNavigate } from 'react-router'
 import {
@@ -14,6 +24,16 @@ import {
 } from '@/components/ui/menu'
 import { m } from '../paraglide/messages'
 import { canManage, roleLabel, usePanel } from './panel'
+
+/** What an owner or admin opens from here, in the order Find lists it. */
+const places = [
+  { path: 'projects', icon: KanbanIcon, label: m.menu_projects },
+  { path: 'services', icon: RepeatIcon, label: m.menu_services },
+  { path: 'store', icon: ShoppingBag02Icon, label: m.menu_store },
+  { path: 'hosting', icon: CloudServerIcon, label: m.menu_hosting },
+  { path: 'balance', icon: Wallet01Icon, label: m.menu_balance },
+  { path: 'payments', icon: Invoice01Icon, label: m.menu_payments },
+]
 
 export function OrganizationSwitcher() {
   const { organizations, current, openNewOrganization } = usePanel()
@@ -46,30 +66,14 @@ export function OrganizationSwitcher() {
           </MenuRadioGroup>
         </MenuGroup>
         <MenuSeparator />
-        {current && canManage(current) && (
-          <MenuItem onClick={() => navigate(`/o/${current.pid}/projects`)}>
-            <HugeiconsIcon icon={KanbanIcon} aria-hidden="true" />
-            {m.menu_projects()}
-          </MenuItem>
-        )}
-        {current && canManage(current) && (
-          <MenuItem onClick={() => navigate(`/o/${current.pid}/hosting`)}>
-            <HugeiconsIcon icon={CloudServerIcon} aria-hidden="true" />
-            {m.menu_hosting()}
-          </MenuItem>
-        )}
-        {current && canManage(current) && (
-          <MenuItem onClick={() => navigate(`/o/${current.pid}/balance`)}>
-            <HugeiconsIcon icon={Wallet01Icon} aria-hidden="true" />
-            {m.menu_balance()}
-          </MenuItem>
-        )}
-        {current && canManage(current) && (
-          <MenuItem onClick={() => navigate(`/o/${current.pid}/payments`)}>
-            <HugeiconsIcon icon={Invoice01Icon} aria-hidden="true" />
-            {m.menu_payments()}
-          </MenuItem>
-        )}
+        {current &&
+          canManage(current) &&
+          places.map(({ path, icon, label }) => (
+            <MenuItem key={path} onClick={() => navigate(`/o/${current.pid}/${path}`)}>
+              <HugeiconsIcon icon={icon} aria-hidden="true" />
+              {label()}
+            </MenuItem>
+          ))}
         {current && (
           <MenuItem onClick={() => navigate(`/o/${current.pid}/settings`)}>
             <HugeiconsIcon icon={Settings01Icon} aria-hidden="true" />

@@ -27,7 +27,9 @@ export function AppShell({ user, setUser, signOut }: Props) {
   const [organizations, setOrganizations] = useState<Organization[]>()
   const [failure, setFailure] = useState('')
   const [keys, setKeys] = useState<Keys>()
-  const [notice, setNotice] = useState('')
+  // Said on the page where it happened, and gone once the person moves on.
+  const [notice, setNotice] = useState<{ text: string; at: string }>()
+  const notify = useCallback((text: string) => setNotice({ text, at: window.location.pathname }), [])
   const [finding, setFinding] = useState(false)
   const [creating, setCreating] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
@@ -49,6 +51,8 @@ export function AppShell({ user, setUser, signOut }: Props) {
     [],
   )
   useEffect(() => void refreshOrganizations(), [refreshOrganizations])
+
+  useEffect(() => setNotice((last) => (last?.at === pathname ? last : undefined)), [pathname])
 
   const current =
     organizations?.find((organization) => organization.pid === (inAddress ?? localStorage.getItem(lastKey))) ??
@@ -139,7 +143,7 @@ export function AppShell({ user, setUser, signOut }: Props) {
     setUser,
     avatarUrl,
     reloadAvatar: () => setAvatarRound((round) => round + 1),
-    signOut: (everywhere) => signOut(everywhere).catch((cause) => setNotice(errorText(cause))),
+    signOut: (everywhere) => signOut(everywhere).catch((cause) => notify(errorText(cause))),
     organizations,
     setOrganizations,
     refreshOrganizations,
@@ -149,7 +153,7 @@ export function AppShell({ user, setUser, signOut }: Props) {
     openFind: () => (leaveGuard.current ? leaveGuard.current() : setFinding(true)),
     guardFind,
     openNewOrganization: () => setCreating(true),
-    notify: setNotice,
+    notify,
   }
 
   return (
@@ -170,12 +174,12 @@ export function AppShell({ user, setUser, signOut }: Props) {
                 <AlertDescription className="text-foreground">{m.suspended_notice()}</AlertDescription>
               </Alert>
             )}
-            {notice && (
+            {notice?.at === pathname && (
               <Alert className="mx-auto mb-6 w-full max-w-400 bg-window">
                 <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
-                <AlertDescription className="text-foreground">{notice}</AlertDescription>
+                <AlertDescription className="text-foreground">{notice.text}</AlertDescription>
                 <AlertAction>
-                  <Button variant="ghost" size="icon-sm" aria-label={m.close()} onClick={() => setNotice('')}>
+                  <Button variant="ghost" size="icon-sm" aria-label={m.close()} onClick={() => setNotice(undefined)}>
                     <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
                   </Button>
                 </AlertAction>

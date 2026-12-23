@@ -2,12 +2,13 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { ApiKey, Organization, User } from '../api'
+import { api, apiForm, type ApiKey, type Organization, type User } from '../api'
 import ar from '../../messages/ar.json'
 import en from '../../messages/en.json'
 import hi from '../../messages/hi.json'
 import App from '../App'
 import { m } from '../paraglide/messages'
+import { maintenanceEvent } from '../platform/status'
 
 const asha: User = { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en' }
 const studio: Organization = { pid: 'o1', name: 'Asha Studio', role: 'owner' }
@@ -16,10 +17,10 @@ const siteKey: ApiKey = { pid: 'k1', name: 'Website', prefix: 'ak_7f2c', last_us
 
 type Reply = [status: number, body?: unknown] | Promise<[status: number, body?: unknown]>
 
-function serve(overrides: Record<string, () => Reply> = {}, keys: ApiKey[] = []) {
+function serve(overrides: Record<string, (init?: RequestInit) => Reply> = {}, keys: ApiKey[] = []) {
   let list = [...keys]
   let signedIn = true
-  const routes: Record<string, () => Reply> = {
+  const routes: Record<string, (init?: RequestInit) => Reply> = {
     'GET /auth/current': () => (signedIn ? [200, asha] : [401]),
     'GET /organizations': () => [200, [studio, other]],
     'GET /organizations/o1/api-keys': () => [200, list],
@@ -38,7 +39,7 @@ function serve(overrides: Record<string, () => Reply> = {}, keys: ApiKey[] = [])
     ...overrides,
   }
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    const [status, body] = (await routes[`${init?.method ?? 'GET'} ${url.replace('/api/v1', '')}`]?.()) ?? [404]
+    const [status, body] = (await routes[`${init?.method ?? 'GET'} ${url.replace('/api/v1', '')}`]?.(init)) ?? [404]
     return new Response(JSON.stringify(body ?? null), { status })
   })
   vi.stubGlobal('fetch', fetch)
@@ -334,7 +335,7 @@ test.each([
   ['signed in', 200, asha],
   ['signed out', 401, null],
 ])('the email link verifies once when %s', async (_, status, body) => {
-  const fetch = serve({ 'GET /auth/current': () => [status, body], 'GET /auth/verify/tok-1': () => [200] })
+  const fetch = serve({ 'GET /auth/current': () => [status, body], 'POST /auth/verify': () => [200] })
   window.history.pushState(null, '', '/verify-email#tok-1')
   render(
     <StrictMode>
@@ -343,11 +344,40 @@ test.each([
   )
   expect(await heading(m.step_email_done())).toBeTruthy()
   expect(screen.getByRole('link', { name: m.continue_on() }).getAttribute('href')).toBe('/')
-  expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/auth/verify/tok-1')).toHaveLength(1)
+  const sent = fetch.mock.calls.filter(([url]) => String(url).includes('/auth/verify'))
+  // The token travels in the body, never in an address, and leaves the page's own address once used.
+  expect(sent.map(([url, init]) => [url, init?.body])).toEqual([['/api/v1/auth/verify', '{"token":"tok-1"}']])
+  expect(window.location.hash).toBe('')
+})
+
+test('an email link opened without the account signed in asks for its password', async () => {
+  const sent: unknown[] = []
+  serve({
+    'GET /auth/current': () => [401],
+    'POST /auth/verify': (init) => {
+      const body = JSON.parse(String(init?.body))
+      sent.push(body)
+      if (!body.password) return [409, { error: 'sign_in_needed' }]
+      return body.password === 'long-enough-password' ? [200] : [400, { error: 'wrong_password' }]
+    },
+  })
+  const user = open('/verify-email#tok-2')
+  const password = await screen.findByLabelText<HTMLInputElement>(m.field_password())
+  expect(screen.getByRole('link', { name: m.auth_forgot_link() }).getAttribute('href')).toBe('/forgot-password')
+  await user.type(password, 'not-the-password{Enter}')
+  expect(await screen.findByText(m.verify_wrong_password())).toBeTruthy()
+  await user.clear(password)
+  await user.type(password, 'long-enough-password{Enter}')
+  expect(await heading(m.step_email_done())).toBeTruthy()
+  expect(sent).toEqual([
+    { token: 'tok-2' },
+    { token: 'tok-2', password: 'not-the-password' },
+    { token: 'tok-2', password: 'long-enough-password' },
+  ])
 })
 
 test('a spent email link is reported as not valid', async () => {
-  serve({ 'GET /auth/verify/old': () => [400, { error: 'invalid_verification_token' }] })
+  serve({ 'POST /auth/verify': () => [400, { error: 'invalid_verification_token' }] })
   open('/verify-email#old')
   expect(await heading(m.reset_invalid_title())).toBeTruthy()
   expect(screen.queryByText(m.verify_done_text())).toBeNull()
@@ -355,7 +385,7 @@ test('a spent email link is reported as not valid', async () => {
 
 test('a failed email check can be retried', async () => {
   let failures = 1
-  serve({ 'GET /auth/verify/tok': () => (failures-- > 0 ? [500] : [200]) })
+  serve({ 'POST /auth/verify': () => (failures-- > 0 ? [500] : [200]) })
   const user = open('/verify-email#tok')
   await user.click(await screen.findByRole('button', { name: m.retry() }))
   expect(await heading(m.step_email_done())).toBeTruthy()
@@ -401,6 +431,76 @@ test('a failed sign out on the load failure screen is explained', async () => {
 test.each([en, hi, ar])('revoke and cancel are different words', (messages) => {
   expect(messages.keys_revoke).not.toBe(messages.cancel)
   expect(messages.keys_revoke_action).not.toContain(messages.cancel)
+})
+
+test('a workspace suspended meanwhile is not called a lost role', async () => {
+  let suspended = false
+  serve({
+    'GET /organizations': () => [200, [{ ...studio, suspended }, other]],
+    'POST /organizations/o1/api-keys': () => {
+      suspended = true
+      return [403, { error: 'organization_suspended' }]
+    },
+  })
+  const user = open('/o/o1/keys')
+  await user.click(await screen.findByRole('button', { name: m.keys_create() }))
+  await user.type(await screen.findByLabelText(m.keys_name_label()), 'Website')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.keys_create() }))
+  expect(await screen.findByText(m.error_suspended())).toBeTruthy()
+  expect(await screen.findByText(m.suspended_notice())).toBeTruthy()
+  expect(screen.queryByText(m.role_lost())).toBeNull()
+})
+
+test('the limit of keys is explained in the form', async () => {
+  serve({ 'POST /organizations/o1/api-keys': () => [409, { error: 'too_many_keys' }] })
+  const user = open('/o/o1/keys')
+  await user.click(await screen.findByRole('button', { name: m.keys_create() }))
+  await user.type(await screen.findByLabelText(m.keys_name_label()), 'Website')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.keys_create() }))
+  expect(await screen.findByText(m.error_too_many_keys())).toBeTruthy()
+})
+
+test('a notice stays on the page it was said on', async () => {
+  serve({ 'POST /organizations/o1/api-keys': () => [403, { error: 'forbidden' }] })
+  const user = open('/o/o1/keys')
+  await user.click(await screen.findByRole('button', { name: m.keys_create() }))
+  await user.type(await screen.findByLabelText(m.keys_name_label()), 'Website')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.keys_create() }))
+  expect(await screen.findByText(m.role_lost())).toBeTruthy()
+  await user.click(screen.getByRole('link', { name: m.menu_home() }))
+  await heading(/Asha$/)
+  expect(screen.queryByText(m.role_lost())).toBeNull()
+})
+
+test('only a refused name is told the rule for names', async () => {
+  serve({
+    'PATCH /organizations/o1': () => [400, null],
+    'POST /organizations/o1/store/orders': () => [400, { error: 'invalid_request' }],
+    'POST /organizations/o1/projects/p1/transfers': () => [503, { error: 'maintenance' }],
+  })
+  const text = (request: Promise<unknown>) => request.then(() => '', (cause: Error) => cause.message)
+  expect(await text(api('/organizations/o1', 'PATCH', {}))).toBe(m.error_name())
+  expect(await text(api('/organizations/o1/store/orders', 'POST', {}))).toBe(m.error_invalid())
+  // A form sent while maintenance starts shows the notice too.
+  const maintenance = vi.fn()
+  window.addEventListener(maintenanceEvent, maintenance, { once: true })
+  await text(apiForm('/organizations/o1/projects/p1/transfers', new FormData()))
+  expect(maintenance).toHaveBeenCalledOnce()
+})
+
+test('organization settings and its menu lead to money pages, for managers only', async () => {
+  serve()
+  const user = open('/o/o1/settings')
+  expect((await screen.findByRole('link', { name: m.menu_balance() })).getAttribute('href')).toBe('/o/o1/balance')
+  expect(screen.getByRole('link', { name: m.menu_payments() }).getAttribute('href')).toBe('/o/o1/payments')
+  await user.click(screen.getByRole('button', { name: m.organization_switch({ name: 'Asha Studio' }) }))
+  expect(await screen.findByRole('menuitem', { name: m.menu_services() })).toBeTruthy()
+  await user.click(screen.getByRole('menuitem', { name: m.menu_store() }))
+  await waitFor(() => expect(window.location.pathname).toBe('/o/o1/store'))
+  cleanup()
+  open('/o/o2/settings')
+  expect(await screen.findByText(m.organization_read_only())).toBeTruthy()
+  expect(screen.queryByRole('link', { name: m.menu_balance() })).toBeNull()
 })
 
 test('a suspended workspace says so and cannot make new keys', async () => {
