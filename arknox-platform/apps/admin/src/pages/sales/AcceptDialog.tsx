@@ -12,13 +12,14 @@ import { fileRules } from '../../files'
 import { formatDueDate, formatMoney } from '../../format'
 import { acceptanceLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
+import { errorCode } from '../../useLoad'
 
-type Props = { quote: Quotation; defaults: SalesDefaults; onClose: () => void; onAccepted: (projectPid: string) => void }
+type Props = { quote: Quotation; defaults: SalesDefaults; onClose: () => void; onAccepted: (projectPid: string) => void; onChanged: () => void }
 
-export function AcceptDialog({ quote, defaults, onClose, onAccepted }: Props) {
+export function AcceptDialog({ quote, defaults, onClose, onAccepted, onChanged }: Props) {
   const version = quote.versions.at(-1)!
   const { document, totals } = version
-  const [input, setInput] = useState<AcceptanceInput>({
+  const [input, setInput] = useState<Omit<AcceptanceInput, 'version'>>({
     // The server's day, not the browser's: a later date is refused.
     date: defaults.today,
     how: 'purchase_order',
@@ -26,7 +27,7 @@ export function AcceptDialog({ quote, defaults, onClose, onAccepted }: Props) {
     note: '',
     projectName: document.title,
   })
-  const set = (changes: Partial<AcceptanceInput>) => setInput((current) => ({ ...current, ...changes }))
+  const set = (changes: Partial<typeof input>) => setInput((current) => ({ ...current, ...changes }))
   const amounts = stageAmounts(document.stages, totals.taxable)
   const unproven = !input.proof && !input.reference.trim()
 
@@ -43,7 +44,15 @@ export function AcceptDialog({ quote, defaults, onClose, onAccepted }: Props) {
       done={m.quote_accepted_done()}
       blocked={unproven || !input.date}
       onClose={onClose}
-      onSubmit={async () => onAccepted(await api.recordAcceptance(quote.pid, input))}
+      onSubmit={async () => {
+        try {
+          onAccepted(await api.recordAcceptance(quote.pid, { ...input, version: version.version }))
+        } catch (error) {
+          // The dialog stays open and shows the version that was issued meanwhile.
+          if (errorCode(error) === 'version_changed') onChanged()
+          throw error
+        }
+      }}
     >
       <div className="max-md:order-2">
         <Column>

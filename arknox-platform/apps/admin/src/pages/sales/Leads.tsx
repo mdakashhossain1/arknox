@@ -20,7 +20,7 @@ import { leadSourceLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
-import { useParamsUpdate } from '../../useParamsUpdate'
+import { useLastPage, useParamsUpdate } from '../../useParamsUpdate'
 import { LeadDialog } from './LeadDialog'
 import { lostAction } from './leadActions'
 import { Money, SalesHeader, SalesOnly } from './shared'
@@ -48,6 +48,7 @@ function List() {
   const search = params.get('q') ?? ''
   const query = { view, source, search, page, pageSize }
   const { data, error, loading, reload } = useLoad(() => api.leads(query), JSON.stringify(query))
+  useLastPage({ page, pageSize, total: loading ? undefined : data?.total }, (last) => update({ page: String(last) }))
   const filtered = !!(search || source)
   const clear = () => update({ q: undefined, source: undefined })
 

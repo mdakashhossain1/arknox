@@ -12,13 +12,14 @@ import { SearchInput } from '../../components/SearchInput'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { QuotationStatusBadge } from '../../components/status'
 import { api, quotationViews, type QuotationSummary, type QuotationView } from '../../data'
+import { versionPdfUrl } from '../../data/salesApi'
 import { daysUntil } from '../../data/salesMath'
 import { formatDueDate, formatNumber } from '../../format'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
 import { useLoad } from '../../useLoad'
-import { useParamsUpdate } from '../../useParamsUpdate'
-import { downloadUnavailable, Money, QuoteNumber, useQuotationActions } from './shared'
+import { useLastPage, useParamsUpdate } from '../../useParamsUpdate'
+import { downloadPdf, Money, QuoteNumber, useQuotationActions } from './shared'
 
 const pageSize = 10
 const viewLabel = { draft: m.quote_view_draft, sent: m.quote_view_sent, accepted: m.quote_view_accepted, closed: m.quote_view_closed }
@@ -56,6 +57,7 @@ export function QuotationTable({ clientPid }: { clientPid?: string }) {
   const query = { view, search, clientPid, page, pageSize }
   const { data, error, loading, reload } = useLoad(() => api.quotations(query), JSON.stringify(query))
   const actions = useQuotationActions(reload)
+  useLastPage({ page, pageSize, total: loading ? undefined : data?.total }, (last) => update({ page: String(last) }))
 
   const menu = (quote: QuotationSummary) => (
     <RowMenu name={quote.number ?? quote.title}>
@@ -63,10 +65,13 @@ export function QuotationTable({ clientPid }: { clientPid?: string }) {
         <Icon icon={quote.status === 'draft' ? Edit02Icon : ViewIcon} />
         {quote.status === 'draft' ? m.edit() : m.open_details()}
       </MenuItem>
-      <MenuItem onClick={downloadUnavailable}>
-        <Icon icon={Download01Icon} />
-        {quote.status === 'draft' ? m.quote_download_draft() : m.download()}
-      </MenuItem>
+      {quote.number && (
+        // The issued version the row shows; a first draft has no PDF of its own.
+        <MenuItem onClick={() => downloadPdf(versionPdfUrl(quote.pid, quote.version))}>
+          <Icon icon={Download01Icon} />
+          {m.download()}
+        </MenuItem>
+      )}
       {quote.status === 'draft' && (
         <MenuItem onClick={() => actions.issueAndCopy(quote.pid)}>
           <Icon icon={Link01Icon} />
@@ -74,7 +79,7 @@ export function QuotationTable({ clientPid }: { clientPid?: string }) {
         </MenuItem>
       )}
       {(quote.status === 'sent' || quote.status === 'viewed') && (
-        <MenuItem onClick={() => actions.copyLink(quote)}>
+        <MenuItem onClick={() => void actions.copyLink(quote)}>
           <Icon icon={Link01Icon} />
           {m.quote_copy_link()}
         </MenuItem>

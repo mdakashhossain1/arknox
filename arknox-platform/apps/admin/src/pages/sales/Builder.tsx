@@ -26,15 +26,15 @@ import {
   ApiError,
   quoteBlocks,
   taxModes,
-  type ErrorCode,
   type Lead,
   type Quotation,
   type QuoteDocument,
   type SalesClient,
   type SalesDefaults,
 } from '../../data'
-import { minorUnits, today } from '../../data/projectMath'
-import { addDays, quoteTotals, stageAmounts, taxKind } from '../../data/salesMath'
+import { minorUnits } from '../../data/projectMath'
+import { addDays, hasProblems, quoteProblems, quoteTotals, taxKind } from '../../data/salesMath'
+import { errorMessage } from '../../errorMessage'
 import { documentLanguages } from '../../languages'
 import { formatCountry, formatDueDate, formatList, formatMoney, formatRate, formatState } from '../../format'
 import { blockLabel, errorText, taxLineLabel, taxModeLabel } from '../../labels'
@@ -70,6 +70,12 @@ function Loader() {
       pid ? api.quotation(pid) : undefined,
       !pid && leadPid ? api.lead(leadPid) : undefined,
     ])
+    // Its own client is always there, or the quotation could not be saved; one that is gone is left out.
+    const own = quote?.client.pid ?? lead?.client?.pid ?? clientPid
+    if (own && !clients.some((item) => item.pid === own)) {
+      const client = quote?.client ?? (await api.salesClient(own).catch(() => undefined))
+      if (client) clients.push(client)
+    }
     return { key, at: Date.now(), defaults, clients, quote, lead }
   }, key)
   usePageTitle(pid ? m.quote_edit_title() : m.quote_new())
@@ -116,7 +122,7 @@ function blank({ defaults, lead }: Loaded, clientPid: string): QuoteDocument {
     clientPid,
     title: lead?.title ?? '',
     currency: lead?.currency ?? 'INR',
-    validUntil: addDays(15),
+    validUntil: addDays(15, defaults.today),
     language: 'en',
     lines: [blankLine()],
     discount: 0,
@@ -150,8 +156,9 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
   )
   const [saved, setSaved] = useState(() => JSON.stringify(document))
   const [busy, setBusy] = useState<string>()
-  const [failure, setFailure] = useState<{ code: ErrorCode; detail?: string }>()
+  const [failure, setFailure] = useState<unknown>()
   const [tried, setTried] = useState(false)
+  const [checked, setChecked] = useState(false)
   const [dialog, setDialog] = useState<'client' | 'preview' | 'send'>()
   const [terms, setTerms] = useState({ key: 0, value: document.terms })
   const bypass = useRef(false)
@@ -159,8 +166,12 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
   const set = (changes: Partial<QuoteDocument>) => setDocument((current) => ({ ...current, ...changes }))
   const client = clients.find((item) => item.pid === document.clientPid)
   const totals = quoteTotals(document, defaults.taxRate, defaults.seller, client)
-  const scheduled = stageAmounts(document.stages, totals.taxable).reduce((sum, amount) => sum + amount, 0)
-  const over = scheduled > totals.taxable
+  const problems = quoteProblems(document, totals)
+  const { over } = problems
+  // The server refuses a draft with one of these, so saving waits for them; the fields say which.
+  const refused = hasProblems(problems)
+  const shown = checked ? problems : undefined
+  const changedBy = failure instanceof ApiError && failure.code === 'stale' ? failure.detail : undefined
   const dirty = JSON.stringify(document) !== saved
   const missing = [
     !client && m.quote_missing_client(),
@@ -168,7 +179,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
     client && !client.country && m.quote_missing_country(),
     !document.title.trim() && m.quote_missing_title(),
     !document.lines.some((line) => line.name.trim() && line.rate > 0 && line.quantity > 0) && m.quote_missing_item(),
-    !(document.validUntil >= today()) && m.quote_missing_validity(),
+    !(document.validUntil >= defaults.today) && m.quote_missing_validity(),
   ].filter(Boolean) as string[]
 
   async function save() {
@@ -183,6 +194,16 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
     return result
   }
 
+  async function addClient(pid: string) {
+    try {
+      const added = await api.salesClient(pid)
+      setClients((current) => [added, ...current.filter((item) => item.pid !== pid)])
+      set({ clientPid: pid })
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorMessage(error) })
+    }
+  }
+
   function moveToSaved(pid: string) {
     bypass.current = true
     void navigate(`/sales/quotations/${pid}/edit`, { replace: true })
@@ -194,7 +215,8 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
     setFailure(undefined)
     setTried(intent !== 'save')
     if (!client) return setTried(true)
-    if (intent !== 'save' && (over || (intent === 'send' && missing.length))) return
+    setChecked(refused)
+    if (refused || (intent === 'send' && missing.length)) return
     setBusy(intent)
     try {
       const result = await save()
@@ -205,7 +227,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
         setDialog(intent as 'preview' | 'send')
       }
     } catch (error) {
-      setFailure({ code: errorCode(error), detail: error instanceof ApiError ? error.detail : undefined })
+      setFailure(error)
     }
     setBusy(undefined)
   }
@@ -272,13 +294,11 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
           </div>
         </div>
 
-        {failure && (
+        {!!failure && (
           <Alert variant="error">
             <Icon icon={Alert02Icon} />
-            <AlertDescription>
-              {failure.code === 'stale' && failure.detail ? m.quote_changed_by({ name: failure.detail }) : errorText[failure.code]()}
-            </AlertDescription>
-            {failure.code === 'stale' && (
+            <AlertDescription>{changedBy ? m.quote_changed_by({ name: changedBy }) : errorMessage(failure)}</AlertDescription>
+            {errorCode(failure) === 'stale' && (
               <AlertAction>
                 <Button
                   size="sm"
@@ -293,6 +313,12 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 </Button>
               </AlertAction>
             )}
+          </Alert>
+        )}
+        {checked && refused && (
+          <Alert variant="error" role="alert">
+            <Icon icon={Alert02Icon} />
+            <AlertDescription>{m.quote_check_marked()}</AlertDescription>
           </Alert>
         )}
         {tried && !!missing.length && (
@@ -343,7 +369,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                     </Button>
                   )}
                 </div>
-                <TextField name="title" label={m.quote_column_title()} dir="auto" required pattern=".*\S.*" value={document.title} onValueChange={(title) => set({ title })} />
+                <TextField name="title" label={m.quote_column_title()} dir="auto" required pattern=".*\S.*" maxLength={150} value={document.title} onValueChange={(title) => set({ title })} />
                 <CurrencyField name="currency" label={m.currency()} value={document.currency} onValueChange={(currency) => setDocument((current) => inCurrency(current, currency))} />
                 <DateField label={m.quote_valid_until()} value={document.validUntil} onValueChange={(validUntil) => set({ validUntil: validUntil ?? '' })} />
                 <div className="flex flex-col gap-1.5">
@@ -358,8 +384,8 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 </div>
               </div>
             </BuilderCard>
-            <Items lines={document.lines} currency={document.currency} onChange={(lines) => set({ lines })} />
-            <Schedule stages={document.stages} currency={document.currency} base={totals.taxable} onChange={(stages) => set({ stages })} />
+            <Items lines={document.lines} currency={document.currency} problems={shown?.quantities} onChange={(lines) => set({ lines })} />
+            <Schedule stages={document.stages} currency={document.currency} base={totals.taxable} problems={shown?.stages} onChange={(stages) => set({ stages })} />
             <Sections sections={document.sections} onChange={(sections) => set({ sections })} />
             <BuilderCard
               title={m.quote_terms()}
@@ -403,7 +429,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
                 currency={document.currency}
                 value={document.discount}
                 onValueChange={(discount) => set({ discount: discount ?? 0 })}
-                error={document.discount > totals.subtotal ? m.quote_discount_too_large() : undefined}
+                error={problems.discount && (checked || document.discount > totals.subtotal) ? m.quote_discount_too_large() : undefined}
               />
               <dl className="flex flex-col gap-2 text-sm">
                 {totals.taxes.map((tax) => (
@@ -458,12 +484,7 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
         <ClientDialog
           initial={lead && !lead.client ? { contactName: lead.contactName, email: lead.email, phone: lead.phone, country: lead.country } : { country: defaults.seller.country }}
           onClose={() => setDialog(undefined)}
-          onSaved={(pid) =>
-            void api.clientOptions().then((next) => {
-              setClients(next)
-              set({ clientPid: pid })
-            })
-          }
+          onSaved={(pid) => void addClient(pid)}
         />
       )}
       {dialog === 'preview' && quote && (
