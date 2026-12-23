@@ -21,7 +21,7 @@ use crate::{
         audit_logs::{self, contract_name, ActorFilter, Search},
         organizations,
     },
-    staff_access::{gate, grant, CurrentStaff, Gate, Grant, Permission},
+    staff_access::{allows, gate, grant, CurrentStaff, Gate, Grant, Permission},
 };
 
 #[derive(Deserialize)]
@@ -79,6 +79,35 @@ async fn organizations_named(ctx: &AppContext, part: &str) -> Result<Vec<i64>> {
     Ok(rows.into_iter().map(|row| row.id).collect())
 }
 
+/// Whether the audit log may show this person money. Support never sees any, not even in
+/// their own rows from an earlier role.
+pub(super) fn sees_money(current: &CurrentStaff) -> bool {
+    current
+        .staff
+        .role()
+        .is_some_and(|role| allows(role, Permission::Billing))
+}
+
+/// The addresses of the clients that staff sent an account mail to: such a row names the
+/// client by public id, so the address is shown only while the account exists.
+async fn mailed(ctx: &AppContext, rows: &[audit_logs::Model]) -> Result<HashMap<String, String>> {
+    let pids: Vec<Uuid> = rows
+        .iter()
+        .filter(|row| audit_logs::ACCOUNT_MAIL_ACTIONS.contains(&row.action.as_str()))
+        .filter_map(|row| row.target.as_deref()?.parse().ok())
+        .collect();
+    if pids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(users::Entity::find()
+        .filter(users::Column::Pid.is_in(pids))
+        .all(&ctx.db)
+        .await?
+        .into_iter()
+        .map(|user| (user.pid.to_string(), user.email))
+        .collect())
+}
+
 pub(super) async fn events(
     ctx: &AppContext,
     rows: Vec<audit_logs::Model>,
@@ -95,6 +124,7 @@ pub(super) async fn events(
         .into_iter()
         .map(|user| (user.id, user))
         .collect();
+    let mailed = mailed(ctx, &rows).await?;
     let organization_ids: Vec<i64> = rows.iter().filter_map(|row| row.organization_id).collect();
     let organizations: HashMap<i64, organizations::Model> = organizations::Entity::find()
         .filter(organizations::Column::Id.is_in(organization_ids))
@@ -141,7 +171,9 @@ pub(super) async fn events(
                         pid: organization.pid.to_string(),
                         name: organization.name.clone(),
                     }),
-                target: row.target,
+                target: row
+                    .target
+                    .map(|target| mailed.get(&target).cloned().unwrap_or(target)),
                 ip: row.ip,
                 reason: row.reason,
             })
@@ -166,6 +198,7 @@ async fn list(
     };
     let search = Search {
         own: (!everyone).then_some(current.staff.id),
+        without_billing: !sees_money(&current),
         actor: filled(params.actor.as_ref())
             .map(actor_filter)
             .transpose()?,

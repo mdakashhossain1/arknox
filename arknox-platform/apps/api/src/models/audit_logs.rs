@@ -121,6 +121,64 @@ const STAFF_ACTIONS: &[&str] = &[
     "store_file_downloaded",
 ];
 
+/// Stored actions about a client's money, or about the quotations, projects, services and
+/// orders it is owed for. Only roles with the billing permission are shown them.
+const BILLING_ACTIONS: &[&str] = &[
+    "billing.auto_pay_changed",
+    "billing.transfer_reported",
+    "store.order_placed",
+    "project_created",
+    "project_updated",
+    "project_status_changed",
+    "amount_changed",
+    "instalments_changed",
+    "payment_recorded",
+    "payment_reversed",
+    "message_resent",
+    "reminder_sent",
+    "transfer_approved",
+    "transfer_rejected",
+    "mark_paid_retried",
+    "balance_refunded",
+    "balance_adjusted",
+    "balance_deducted",
+    "balance_deposited",
+    "gateway_payment_uncredited",
+    "gateway_payment_reversed",
+    "gateway_project_unpaid",
+    "exchange_rate_held",
+    "exchange_rate_confirmed",
+    "exchange_rate_rejected",
+    "quotation_issued",
+    "quotation_withdrawn",
+    "quotation_accepted",
+    "quotation_sent",
+    "quotation_link_changed",
+    "service_created",
+    "service_updated",
+    "service_status_changed",
+    "service_deleted",
+    "service_billed",
+    "store_catalog_changed",
+    "store_product_created",
+    "store_product_updated",
+    "store_product_status_changed",
+    "store_order_status_changed",
+    "store_file_downloaded",
+];
+
+/// Mail that staff sent to a client's account. The target is the person's public id.
+pub const ACCOUNT_MAIL_ACTIONS: [&str; 2] = ["verification_resent", "password_reset_sent"];
+
+/// Leaves the money rows out: every [`BILLING_ACTIONS`] row, and any other with an amount.
+#[must_use]
+pub fn not_billing() -> Condition {
+    Condition::all()
+        .add(Column::Action.is_not_in(BILLING_ACTIONS.iter().copied()))
+        .add(Column::Amount.is_null())
+        .add(Column::Claimed.is_null())
+}
+
 #[must_use]
 pub fn contract_name(stored: &str) -> Option<&'static str> {
     CUSTOMER_ACTIONS
@@ -159,6 +217,8 @@ pub enum ActorFilter {
 #[derive(Default)]
 pub struct Search<'a> {
     pub own: Option<i64>,
+    /// Leaves out what only the billing permission shows.
+    pub without_billing: bool,
     pub actor: Option<ActorFilter>,
     pub action: Option<&'a str>,
     pub organizations: Option<Vec<i64>>,
@@ -293,6 +353,9 @@ impl Model {
         if let Some(staff_id) = search.own {
             where_ = where_.add(Column::StaffId.eq(staff_id));
         }
+        if search.without_billing {
+            where_ = where_.add(not_billing());
+        }
         if let Some(actor) = search.actor {
             where_ = where_.add(match actor {
                 ActorFilter::Staff => Condition::all().add(Column::ActorPid.is_not_null()),
@@ -392,5 +455,17 @@ impl Model {
         .insert(db)
         .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_billing_action_is_a_stored_name() {
+        for action in BILLING_ACTIONS {
+            assert!(contract_name(action).is_some(), "{action}");
+        }
     }
 }

@@ -12,7 +12,10 @@ use loco_rs::prelude::*;
 use sea_orm::{QueryOrder, QuerySelect, TransactionTrait};
 use serde::Deserialize;
 
-use super::{audit::events, invalid_request, path_pid, reason, refused, Body};
+use super::{
+    audit::{events, sees_money},
+    invalid_request, path_pid, reason, refused, Body,
+};
 use crate::{
     clients,
     dtos::staff::{
@@ -178,10 +181,11 @@ struct ActivityParams {
     scope: Option<String>,
 }
 
-/// Every role sees a client's own activity, whatever their audit log scope.
+/// Every role sees a client's own activity, whatever their audit log scope, but money only
+/// with the billing permission.
 #[debug_handler]
 async fn activity(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
     query: StdResult<Query<ActivityParams>, QueryRejection>,
@@ -206,6 +210,9 @@ async fn activity(
         }
         Some(_) => return Err(invalid_request()),
     };
+    if !sees_money(&current) {
+        find = find.filter(audit_logs::not_billing());
+    }
     let rows = find
         .order_by_desc(audit_logs::Column::CreatedAt)
         .order_by_desc(audit_logs::Column::Pid)
@@ -333,7 +340,6 @@ async fn send_member_mail(
         .map(|(_, user)| user)
         .find(|user| user.pid == member)
         .ok_or_else(not_found)?;
-    let email = user.email.clone();
     let (job, action) = match mail {
         Mail::Verification => {
             if user.email_verified_at.is_some() {
@@ -353,13 +359,14 @@ async fn send_member_mail(
             (NewJob::account_reset(user.pid), "password_reset_sent")
         }
     };
-    let job = jobs::enqueue(&txn, job).await?;
+    let job = jobs::enqueue_replacing(&txn, job).await?;
     audit_logs::Model::record_staff(
         &txn,
         StaffEvent {
             actor: Some(&current.staff),
             action,
-            target: Some(email),
+            // The public id, not the address: this log outlives the account.
+            target: Some(member.to_string()),
             reason: Some(reason.to_owned()),
             ip: current.ip.clone(),
             organization_id: Some(organization.id),

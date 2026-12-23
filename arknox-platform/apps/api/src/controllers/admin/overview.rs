@@ -9,7 +9,10 @@ use loco_rs::prelude::*;
 use sea_orm::{FromQueryResult, Statement};
 use serde::Deserialize;
 
-use super::{audit::events, invalid_request};
+use super::{
+    audit::{events, sees_money},
+    invalid_request,
+};
 use crate::{
     clients::{FAILING_MEMBER, UNVERIFIED_MEMBER},
     dtos::staff::{DayCount, OverviewAttention, OverviewLastDay, OverviewResponse, OverviewTotals},
@@ -86,6 +89,7 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
         Search {
             own: (!everyone).then_some(current.staff.id),
             actor: Some(ActorFilter::Staff),
+            without_billing: !sees_money(&current),
             ..Search::default()
         },
     )

@@ -108,6 +108,67 @@ async fn every_role_reads_a_client_account_and_its_activity() {
 
 #[tokio::test]
 #[serial]
+async fn support_sees_no_money_in_activity_or_its_own_audit_rows() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let mut help = staff(&server, &ctx, "help@example.org", Role::Support).await;
+        let mut money = staff(&server, &ctx, "money@example.org", Role::Finance).await;
+        let (_, pid) = customer(&server, "asha@example.org").await;
+        // One row with an amount, one that only names a bill and one support may see, written
+        // by support as after a change of role.
+        sql(
+            &ctx,
+            &format!(
+                "INSERT INTO audit_logs (action, staff_id, actor_pid, actor_name, target, \
+                 amount, currency, organization_id) \
+                 SELECT e.action, s.id, s.pid, s.name, e.target, e.amount, e.currency, o.id \
+                 FROM staff s, organizations o, (VALUES \
+                     ('balance_adjusted', NULL, 50000, 'INR'), \
+                     ('amount_changed', 'Shop; 100>200', NULL, NULL), \
+                     ('organization_suspended', NULL, NULL, NULL)) \
+                     AS e (action, target, amount, currency) \
+                 WHERE s.email = 'help@example.org' AND o.pid = '{pid}'"
+            ),
+        )
+        .await;
+        let actions = |events: &serde_json::Value| -> Vec<String> {
+            let mut actions: Vec<_> = events
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|event| event["action"].as_str().unwrap().to_owned())
+                .collect();
+            actions.sort();
+            actions
+        };
+        let all = [
+            "amount_changed",
+            "balance_adjusted",
+            "organization_suspended",
+        ];
+        for browser in [&mut owner, &mut money] {
+            let events = ok(browser.get(&server, &client(&pid, "activity")).await);
+            assert_eq!(actions(&events), all);
+        }
+        let events = ok(help.get(&server, &client(&pid, "activity")).await);
+        assert_eq!(actions(&events), ["organization_suspended"]);
+        let own = ok(help.get(&server, &admin("audit")).await);
+        assert_eq!(
+            actions(&own["items"]),
+            ["organization_suspended", "sign_in"]
+        );
+        let home = ok(help.get(&server, &admin("overview")).await);
+        assert_eq!(
+            actions(&home["recent"]),
+            ["organization_suspended", "sign_in"]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn only_an_owner_suspends_and_a_suspended_organization_s_keys_stop() {
     environment();
     request::<App, _, _>(|server, ctx| async move {
@@ -268,10 +329,26 @@ async fn support_revokes_keys_and_resends_customer_mail_with_a_reason() {
             .await);
         assert_eq!(number(&ctx, "SELECT count(*) FROM jobs").await, jobs + 1);
         assert_eq!(audits(&ctx, "password_reset_sent").await, 1);
+        // The log keeps the member's public id; staff read the address while there is one.
         assert_eq!(
             number(
                 &ctx,
-                "SELECT count(*) FROM users WHERE email = 'asha@example.org' AND reset_token IS NOT NULL"
+                &format!(
+                    "SELECT count(*) FROM audit_logs \
+                     WHERE action = 'password_reset_sent' AND target = '{member}'"
+                )
+            )
+            .await,
+            1
+        );
+        let log = ok(help
+            .get(&server, &admin("audit?action=password_reset_sent"))
+            .await);
+        assert_eq!(log["items"][0]["target"], json!("asha@example.org"));
+        assert_eq!(
+            number(
+                &ctx,
+                "SELECT count(*) FROM users WHERE email = 'asha@example.org' AND reset_token_hash IS NOT NULL"
             )
             .await,
             1

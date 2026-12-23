@@ -61,7 +61,11 @@ stay Owner and Finance only.
 |                                              [ Load more ]              |
 ```
 - Members' sign-ins is a separate filter, because sign-ins belong to the person.
-- Every role sees it, because it is about this client only.
+- Every role sees it, because it is about this client only. Events about money, and about the
+  quotations, projects, services and orders behind it, are left out for a role without the
+  billing permission (Support); the same holds for its own rows in the audit log and on Home.
+- Verification and password reset mails are logged with the member's public id. Staff read the
+  member's address there while the account exists.
 
 ## 2. Suspend and unsuspend (Owner only)
 
