@@ -1,10 +1,12 @@
 use axum::http::StatusCode;
 use loco_rs::{auth::session::CurrentUser, prelude::*};
+use sea_orm::TransactionTrait;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::coded_error;
 use crate::{
+    identity::clean_name,
     initializers::rate_limit::ClientAddress,
     models::{
         api_keys, audit_logs,
@@ -20,14 +22,21 @@ pub struct NameParams {
 }
 
 impl NameParams {
-    fn checked(&self) -> Result<&str> {
-        let name = self.name.trim();
-        if (2..=100).contains(&name.chars().count()) {
-            Ok(name)
-        } else {
-            bad_request("name must be 2 to 100 characters")
-        }
+    fn checked(&self) -> Result<String> {
+        clean_name(&self.name).map_or_else(
+            || bad_request("name must be 2 to 100 characters without < or >"),
+            Ok,
+        )
     }
+}
+
+/// How many organizations one person may own, and how many live keys one may have. Far more
+/// than anyone needs; they stop a script from filling the tables.
+const OWNED_LIMIT: usize = 20;
+const LIVE_KEY_LIMIT: usize = 50;
+
+fn too_many(code: &str) -> Error {
+    coded_error(StatusCode::CONFLICT, code, code)
 }
 
 pub(crate) async fn manageable(
@@ -66,8 +75,17 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let organization =
-        organizations::Model::create_with_owner(&ctx.db, params.checked()?, user.id).await?;
+    let name = params.checked()?;
+    let txn = ctx.db.begin().await?;
+    // Two requests at once cannot both take the last place.
+    users::Model::lock(&txn, user.id)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if organizations::Model::owned_ids(&txn, user.id).await?.len() >= OWNED_LIMIT {
+        return Err(too_many("too_many_organizations"));
+    }
+    let organization = organizations::Model::create_with_owner(&txn, &name, user.id).await?;
+    txn.commit().await?;
     format::json(OrganizationResponse::new(&organization, Role::Owner))
 }
 
@@ -80,7 +98,7 @@ async fn update(
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
     let (organization, role) = manageable(&ctx, pid, &user).await?;
-    let organization = organization.rename(&ctx.db, params.checked()?).await?;
+    let organization = organization.rename(&ctx.db, &params.checked()?).await?;
     audit_logs::Model::record(
         &ctx.db,
         Some(organization.id),
@@ -126,15 +144,28 @@ async fn create_key(
             "verify your email address before creating API keys",
         ));
     }
-    let (row, key) = api_keys::Model::issue(&ctx.db, organization.id, params.checked()?).await?;
+    let name = params.checked()?;
+    let txn = ctx.db.begin().await?;
+    organizations::Model::lock_by_pid(&txn, organization.pid)
+        .await?
+        .ok_or(Error::NotFound)?;
+    if api_keys::Model::list_active(&txn, organization.id)
+        .await?
+        .len()
+        >= LIVE_KEY_LIMIT
+    {
+        return Err(too_many("too_many_keys"));
+    }
+    let (row, key) = api_keys::Model::issue(&txn, organization.id, &name).await?;
     audit_logs::Model::record(
-        &ctx.db,
+        &txn,
         Some(organization.id),
         Some(user.id),
         "api_key.created",
         ip.as_deref(),
     )
     .await?;
+    txn.commit().await?;
     format::json(IssuedKeyResponse {
         key,
         details: ApiKeyResponse::new(&row),
@@ -164,8 +195,16 @@ async fn revoke_key(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
-        .add("/", get(list).post(create))
+        .add("/", get(list))
+        .add("/{pid}/api-keys", get(list_keys))
+}
+
+/// The writes; rate limited, answering `too_many_attempts`.
+pub fn guarded_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/organizations")
+        .add("/", post(create))
         .add("/{pid}", patch(update))
-        .add("/{pid}/api-keys", get(list_keys).post(create_key))
+        .add("/{pid}/api-keys", post(create_key))
         .add("/{pid}/api-keys/{key_pid}", delete(revoke_key))
 }

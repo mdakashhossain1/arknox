@@ -1,5 +1,6 @@
 use arknox_api::{
     app::App,
+    models,
     models::_entities::{api_keys, audit_logs, memberships, organizations},
 };
 use loco_rs::testing::prelude::*;
@@ -65,6 +66,94 @@ async fn a_new_user_owns_an_organization_and_can_use_api_keys() {
             .collect();
         assert!(actions.contains(&"api_key.created".to_owned()));
         assert!(actions.contains(&"api_key.revoked".to_owned()));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn organizations_and_keys_have_a_limit_and_a_clean_name() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, "owner@example.org").await;
+        verify_email(&ctx, "owner@example.org").await;
+        let listed: Value = request.get("/api/v1/organizations").await.json();
+        let keys_url = format!(
+            "/api/v1/organizations/{}/api-keys",
+            listed[0]["pid"].as_str().unwrap()
+        );
+        for name in ["a\u{7}bc", "<b>x</b>"] {
+            request
+                .post("/api/v1/organizations")
+                .json(&json!({ "name": name }))
+                .await
+                .assert_status_bad_request();
+        }
+
+        let own = models::organizations::Model::owned_ids(&ctx.db, user.id)
+            .await
+            .unwrap()[0];
+        for number in 0..18 {
+            models::organizations::Model::create_with_owner(
+                &ctx.db,
+                &format!("Extra {number}"),
+                user.id,
+            )
+            .await
+            .unwrap();
+        }
+        let mut last = None;
+        for number in 0..49 {
+            let name = format!("Key {number}");
+            let (key, _) = models::api_keys::Model::issue(&ctx.db, own, &name)
+                .await
+                .unwrap();
+            last = Some(key);
+        }
+        for (url, code) in [
+            ("/api/v1/organizations", "too_many_organizations"),
+            (keys_url.as_str(), "too_many_keys"),
+        ] {
+            let body = json!({ "name": "One more" });
+            request.post(url).json(&body).await.assert_status_ok();
+            let refused = request.post(url).json(&body).await;
+            refused.assert_status_conflict();
+            assert_eq!(refused.json::<Value>()["error"], code);
+        }
+        // A revoked key makes room.
+        models::api_keys::Model::revoke(&ctx.db, own, last.unwrap().pid)
+            .await
+            .unwrap();
+        request
+            .post(&keys_url)
+            .json(&json!({ "name": "One more" }))
+            .await
+            .assert_status_ok();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn organization_writes_are_rate_limited() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, "owner@example.org").await;
+        for _ in 0..10 {
+            request
+                .post("/api/v1/organizations")
+                .json(&json!({ "name": "Another" }))
+                .await
+                .assert_status_ok();
+        }
+        let refused = request
+            .post("/api/v1/organizations")
+            .json(&json!({ "name": "Another" }))
+            .await;
+        refused.assert_status_too_many_requests();
+        assert_eq!(refused.json::<Value>()["error"], "too_many_attempts");
+        request
+            .get("/api/v1/organizations")
+            .await
+            .assert_status_ok();
     })
     .await;
 }

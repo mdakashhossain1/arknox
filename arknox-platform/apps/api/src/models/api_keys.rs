@@ -19,8 +19,8 @@ impl Model {
     /// # Errors
     ///
     /// When the row cannot be written.
-    pub async fn issue(
-        db: &DatabaseConnection,
+    pub async fn issue<C: ConnectionTrait>(
+        db: &C,
         organization_id: i64,
         name: &str,
     ) -> ModelResult<(Self, String)> {
@@ -63,8 +63,8 @@ impl Model {
     /// # Errors
     ///
     /// On a database error.
-    pub async fn list_active(
-        db: &DatabaseConnection,
+    pub async fn list_active<C: ConnectionTrait>(
+        db: &C,
         organization_id: i64,
     ) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()

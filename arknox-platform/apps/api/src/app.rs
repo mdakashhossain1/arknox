@@ -83,6 +83,10 @@ impl Hooks for App {
                 ctx,
                 controllers::organizations::routes(),
             ))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_coded(ctx, controllers::organizations::guarded_routes()),
+            ))
             .add_route(during_maintenance(ctx, controllers::billing::routes()))
             .add_route(during_maintenance(
                 ctx,
