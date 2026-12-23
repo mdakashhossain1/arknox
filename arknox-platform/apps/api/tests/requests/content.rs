@@ -49,7 +49,8 @@ fn png(width: u32, height: u32) -> Vec<u8> {
 }
 
 async fn image(server: &TestServer, browser: &mut Browser) -> String {
-    let form = MultipartForm::new().add_part("file", Part::bytes(png(40, 30)).file_name("cover.png"));
+    let form =
+        MultipartForm::new().add_part("file", Part::bytes(png(40, 30)).file_name("cover.png"));
     let body = ok(browser.form(server, false, &content("/images"), form).await);
     body["pid"].as_str().unwrap().to_owned()
 }
@@ -184,6 +185,8 @@ async fn a_post_is_public_only_once_published_and_its_time_has_come() {
         assert_eq!(categories, json!([{ "slug": "engineering", "lang": "en", "name": "Engineering", "posts": 1 }]));
         assert_eq!(public(&request, "/posts?category=engineering").await["total"], 1);
         assert_eq!(public(&request, "/posts?category=nothing").await["total"], 0);
+        let far = public(&request, &format!("/posts?page={}&perPage=0", u64::MAX)).await;
+        assert_eq!(far["items"], json!([]));
 
         // Unpublish, then delete: both in the audit log.
         input["published"] = Value::Bool(false);
@@ -216,13 +219,22 @@ async fn posts_need_english_and_a_free_address() {
             .refused(400, "invalid_slug");
         let mut input = post_input("other", false);
         input["texts"] = json!({ "hi": { "title": "नमस्ते", "body": "<p>नमस्ते</p>" } });
-        owner.post(&request, &path, input).await.refused(400, "invalid_request");
+        owner
+            .post(&request, &path, input)
+            .await
+            .refused(400, "invalid_request");
         let mut input = post_input("other", false);
         input["texts"]["ar"] = json!({ "title": "مرحبا", "body": "" });
-        owner.post(&request, &path, input).await.refused(400, "invalid_request");
+        owner
+            .post(&request, &path, input)
+            .await
+            .refused(400, "invalid_request");
         let mut input = post_input("other", false);
         input["cover"] = Value::from("00000000-0000-4000-8000-000000000000");
-        owner.post(&request, &path, input).await.refused(400, "invalid_request");
+        owner
+            .post(&request, &path, input)
+            .await
+            .refused(400, "invalid_request");
         let mut input = post_input("other", false);
         input["texts"]["hi"] = json!({ "title": "रस्ट", "body": "<p>हिंदी</p>" });
         ok(owner.post(&request, &path, input).await);
@@ -240,8 +252,10 @@ async fn images_are_public_only_while_a_published_item_uses_them() {
     request::<App, _, _>(|request, ctx| async move {
         let mut owner = owner(&request, &ctx).await;
         let cover = image(&request, &mut owner).await;
-        let wrong = MultipartForm::new()
-            .add_part("file", Part::bytes(b"%PDF-1.7\n".to_vec()).file_name("a.pdf"));
+        let wrong = MultipartForm::new().add_part(
+            "file",
+            Part::bytes(b"%PDF-1.7\n".to_vec()).file_name("a.pdf"),
+        );
         owner
             .form(&request, false, &content("/images"), wrong)
             .await
@@ -251,11 +265,16 @@ async fn images_are_public_only_while_a_published_item_uses_them() {
             .await;
         assert_eq!(status, 200);
         assert!(!bytes.windows(7).any(|window| window == b"taken a"));
-        assert_eq!(public_status(&request, &format!("/images/{cover}")).await, 404);
+        assert_eq!(
+            public_status(&request, &format!("/images/{cover}")).await,
+            404
+        );
 
         let mut input = post_input("with-cover", true);
         input["cover"] = Value::from(cover.as_str());
-        let pid = ok(owner.post(&request, &content("/posts"), input.clone()).await)["pid"]
+        let pid = ok(owner
+            .post(&request, &content("/posts"), input.clone())
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
@@ -265,17 +284,27 @@ async fn images_are_public_only_while_a_published_item_uses_them() {
             response.header("cache-control").to_str().unwrap(),
             "public, max-age=31536000, immutable"
         );
-        assert_eq!(response.header("content-type").to_str().unwrap(), "image/png");
+        assert_eq!(
+            response.header("content-type").to_str().unwrap(),
+            "image/png"
+        );
         let listed = public(&request, "/posts").await;
         assert_eq!(listed["items"][0]["cover"]["pid"], cover.as_str());
 
         // A new cover releases the old image.
         let second = image(&request, &mut owner).await;
         input["cover"] = Value::from(second.as_str());
-        ok(owner.put(&request, &content(&format!("/posts/{pid}")), input).await);
-        assert_eq!(public_status(&request, &format!("/images/{cover}")).await, 404);
+        ok(owner
+            .put(&request, &content(&format!("/posts/{pid}")), input)
+            .await);
+        assert_eq!(
+            public_status(&request, &format!("/images/{cover}")).await,
+            404
+        );
         assert_eq!(count(&ctx, "files").await, 1);
-        ok(owner.delete(&request, &content(&format!("/posts/{pid}"))).await);
+        ok(owner
+            .delete(&request, &content(&format!("/posts/{pid}")))
+            .await);
         assert_eq!(count(&ctx, "files").await, 0);
     })
     .await;
@@ -345,11 +374,15 @@ async fn the_faq_shows_shown_questions_in_order() {
     request::<App, _, _>(|request, ctx| async move {
         let mut owner = owner(&request, &ctx).await;
         let group = |name: &str| json!({ "texts": { "en": { "name": name } } });
-        let general = ok(owner.post(&request, &content("/faq/groups"), group("General")).await)["pid"]
+        let general = ok(owner
+            .post(&request, &content("/faq/groups"), group("General"))
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
-        let billing = ok(owner.post(&request, &content("/faq/groups"), group("Billing")).await)["pid"]
+        let billing = ok(owner
+            .post(&request, &content("/faq/groups"), group("Billing"))
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
@@ -363,15 +396,33 @@ async fn the_faq_shows_shown_questions_in_order() {
                 "shown": shown,
             })
         };
-        let first = ok(owner.post(&request, &content("/faq/items"), item(&general, "Do you build apps", true)).await)["pid"]
+        let first = ok(owner
+            .post(
+                &request,
+                &content("/faq/items"),
+                item(&general, "Do you build apps", true),
+            )
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
-        let second = ok(owner.post(&request, &content("/faq/items"), item(&general, "Do you host", true)).await)["pid"]
+        let second = ok(owner
+            .post(
+                &request,
+                &content("/faq/items"),
+                item(&general, "Do you host", true),
+            )
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
-        let hidden = ok(owner.post(&request, &content("/faq/items"), item(&billing, "Hidden one", false)).await)["pid"]
+        let hidden = ok(owner
+            .post(
+                &request,
+                &content("/faq/items"),
+                item(&billing, "Hidden one", false),
+            )
+            .await)["pid"]
             .as_str()
             .unwrap()
             .to_owned();
@@ -387,7 +438,11 @@ async fn the_faq_shows_shown_questions_in_order() {
             .refused(409, "group_not_empty");
         // The order must name every group and question once.
         owner
-            .put(&request, &content("/faq/order"), json!({ "groups": [{ "pid": general, "items": [second, first] }] }))
+            .put(
+                &request,
+                &content("/faq/order"),
+                json!({ "groups": [{ "pid": general, "items": [second, first] }] }),
+            )
             .await
             .refused(400, "invalid_request");
         ok(owner
@@ -404,8 +459,12 @@ async fn the_faq_shows_shown_questions_in_order() {
         assert_eq!(faq[0]["name"], "Billing");
         assert_eq!(faq[0]["items"][0]["question"], "Do you host");
         assert_eq!(faq[1]["items"].as_array().unwrap().len(), 1);
-        ok(owner.delete(&request, &content(&format!("/faq/items/{second}"))).await);
-        ok(owner.delete(&request, &content(&format!("/faq/groups/{billing}"))).await);
+        ok(owner
+            .delete(&request, &content(&format!("/faq/items/{second}")))
+            .await);
+        ok(owner
+            .delete(&request, &content(&format!("/faq/groups/{billing}")))
+            .await);
         assert_eq!(audits(&ctx, "content_deleted").await, 2);
         let admin = ok(owner.get(&request, &content("/faq")).await);
         assert_eq!(admin["groups"].as_array().unwrap().len(), 1);
@@ -518,10 +577,14 @@ async fn publishing_asks_the_website_to_rebuild_through_the_hook() {
     assert_eq!(settings, json!({ "deployHook": true }));
     assert!(!settings.to_string().contains("127.0.0.1"));
 
-    let draft = ok(owner.post(&server, &content("/posts"), post_input("draft", false)).await);
+    let draft = ok(owner
+        .post(&server, &content("/posts"), post_input("draft", false))
+        .await);
     assert_eq!(draft["site"], "unchanged");
     assert_eq!(*calls.0.lock().unwrap(), 0);
-    let live = ok(owner.post(&server, &content("/posts"), post_input("live", true)).await);
+    let live = ok(owner
+        .post(&server, &content("/posts"), post_input("live", true))
+        .await);
     assert_eq!(live["site"], "started");
     assert_eq!(*calls.0.lock().unwrap(), 1);
 
@@ -529,7 +592,11 @@ async fn publishing_asks_the_website_to_rebuild_through_the_hook() {
     scheduled["publishAt"] = Value::from("2999-01-01T00:00:00Z");
     ok(owner.post(&server, &content("/posts"), scheduled).await);
     assert_eq!(*calls.0.lock().unwrap(), 1);
-    sql(&ctx, "UPDATE content_posts SET publish_at = now() WHERE slug = 'later'").await;
+    sql(
+        &ctx,
+        "UPDATE content_posts SET publish_at = now() WHERE slug = 'later'",
+    )
+    .await;
     let (due, update) = content::announce_due(&ctx).await.unwrap();
     assert_eq!((due, update), (1, content::SiteUpdate::Started));
     assert_eq!(*calls.0.lock().unwrap(), 2);

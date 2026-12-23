@@ -47,7 +47,8 @@ fn cached(mut response: Response) -> Response {
 
 #[debug_handler]
 async fn posts(State(ctx): State<AppContext>, Query(query): Query<PostsQuery>) -> Result<Response> {
-    let page = query.page.unwrap_or(1).max(1);
+    // A page past the last is empty; the cap keeps the offset from overflowing.
+    let page = query.page.unwrap_or(1).clamp(1, 100_000);
     let per_page = query.per_page.unwrap_or(10);
     let list = public::posts(
         &ctx.db,
