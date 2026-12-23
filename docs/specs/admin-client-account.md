@@ -49,7 +49,7 @@ stay Owner and Finance only.
 ```
 - Revoke is permanent and needs a reason. Who: Owner and Support.
 - Only the shown prefix ever appears; never the full key.
-- States: no keys; an already revoked key refreshes the list.
+- States: no keys; an already revoked key refreshes the list, and the dialog stays open to say so.
 
 ### Activity tab (`?tab=activity`)
 ```
@@ -61,7 +61,8 @@ stay Owner and Finance only.
 |                                              [ Load more ]              |
 ```
 - Members' sign-ins is a separate filter, because sign-ins belong to the person.
-- Every role sees it, because it is about this client only.
+- Every role sees it, because it is about this client only. Support's list leaves out billing
+  actions, as Support sees no money.
 
 ## 2. Suspend and unsuspend (Owner only)
 
