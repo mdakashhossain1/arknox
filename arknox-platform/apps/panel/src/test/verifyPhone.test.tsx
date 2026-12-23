@@ -50,7 +50,7 @@ test('no verify button while SMS is off', async () => {
   expect(screen.queryByRole('button', { name: m.phone_verify() })).toBeNull()
 })
 
-test('a texted code verifies the saved number', async () => {
+test('a texted code verifies the saved number, in whatever digits it is typed', async () => {
   let sent: unknown
   serve({
     'POST /auth/current/phone/code': () => [200, { phone: '+••••••••••10' }],
@@ -67,7 +67,7 @@ test('a texted code verifies the saved number', async () => {
   await user.click(within(dialog).getByRole('button', { name: m.phone_send_code() }))
   expect(await within(dialog).findByText(m.phone_code_sent({ phone: isolate('+••••••••••10') }))).toBeTruthy()
   await user.click(within(dialog).getAllByRole('textbox')[0]!)
-  await user.keyboard('123456')
+  await user.keyboard('१२३٤٥6')
   await user.click(within(dialog).getByRole('button', { name: m.phone_verify_confirm() }))
   expect(await screen.findByText(m.phone_verified())).toBeTruthy()
   expect(sent).toEqual({ code: '123456' })

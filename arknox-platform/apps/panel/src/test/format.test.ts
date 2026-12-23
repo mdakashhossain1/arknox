@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
-import { billTitle, formatMoney, isolate } from '../format'
+import { toE164 } from '../account/phone'
+import { amountText, asciiDigits } from '../digits'
+import { billTitle, formatMoney, formatRate, isolate } from '../format'
 import { getLocale, overwriteGetLocale } from '../paraglide/runtime'
 
 const before = getLocale
@@ -21,6 +23,17 @@ test('money in English and Hindi is unchanged', () => {
   expect(formatMoney(250_000, 'USD')).toBe(isolate('$2,500'))
   overwriteGetLocale(() => 'hi')
   expect(formatMoney(250_050, 'INR')).toBe(isolate('₹2,500.50'))
+})
+
+test('a small exchange rate keeps its digits', () => {
+  expect(formatRate(0.0113456)).toBe('0.0113456')
+  expect(formatRate(88.123456)).toBe('88.1235')
+})
+
+test('digits typed on an Arabic, Persian or Hindi keyboard are read as ASCII', () => {
+  expect(asciiDigits('٠١٢٩ ۰۱۲۹ ०१२९ 0129')).toBe('0129 0129 0129 0129')
+  expect(amountText('٥٠٠٫٢٥')).toBe('500.25')
+  expect(toE164('AE', '٠٥٠ ١٢٣ ٤٥٦٧')).toBe('+971501234567')
 })
 
 test('a monthly service bill names its month in the reader language', () => {

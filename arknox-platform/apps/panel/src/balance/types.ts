@@ -13,6 +13,10 @@ export type Entry = {
   after: number
   method?: PaymentMethod
   subject?: string
+  /** The month (`2026-12`) of the monthly service bill the entry pays or reverses. */
+  billPeriod?: string
+  /** The store order the entry pays or reverses, such as `SO-00001`. */
+  storeOrder?: string
   period?: Period
 }
 
@@ -62,7 +66,8 @@ export type NewGatewayOrder = { gateway: string; amount: number; currency: strin
 
 export interface BalanceSource {
   wallet: (orgPid: string) => Promise<Wallet>
-  setAutoPay: (orgPid: string, autoPay: AutoPay) => Promise<void>
+  /** Answers the wallet with the switches as saved. */
+  setAutoPay: (orgPid: string, autoPay: AutoPay) => Promise<Wallet>
   /** `key` is the same for a repeat of one request, so it opens one order. */
   openGatewayOrder: (orgPid: string, order: NewGatewayOrder, key: string) => Promise<GatewayOrder>
   gatewayOrder: (orgPid: string, pid: string) => Promise<GatewayOrder>

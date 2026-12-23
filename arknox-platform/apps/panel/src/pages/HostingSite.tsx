@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, isolate } from '../format'
+import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, formatRate, isolate } from '../format'
 import type { Line } from '../hosting/ledger'
 import { useForecast } from '../balance/useForecast'
 import { months, periodKey, toLocal, toMinor } from '../hosting/months'
@@ -232,7 +232,7 @@ function SourceAmount({ site, amountUsd }: { site: Site; amountUsd: number }) {
         <bdi className="font-semibold">{formatMoney(amountUsd, 'USD')}</bdi>
       </p>
       <p className="flex flex-wrap items-center justify-between gap-2">
-        <bdi dir="ltr">{m.payment_rate({ from: 'USD', rate: formatNumber(site.localPerUsd), to: site.currency })}</bdi>
+        <bdi dir="ltr">{m.payment_rate({ from: 'USD', rate: formatRate(site.localPerUsd), to: site.currency })}</bdi>
         <Badge variant="warning">{m.hosting_sample_rate()}</Badge>
       </p>
     </div>
@@ -389,7 +389,7 @@ function Received({ site, received, confirming }: ReceivedProps) {
       charged: formatMoney(charged.amount, charged.currency),
       credited: formatMoney(creditedUsd, 'USD'),
     })
-    const rate = isolate(m.payment_rate({ from: 'USD', rate: formatNumber(exchangeRate), to: charged.currency }))
+    const rate = isolate(m.payment_rate({ from: 'USD', rate: formatRate(exchangeRate), to: charged.currency }))
     return `${amounts} · ${rate}`
   }
 

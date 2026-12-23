@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Label } from '@/components/ui/label'
 import { OTPField, OTPFieldInput, OTPFieldSeparator } from '@/components/ui/otp-field'
+import { codeDigits } from '../digits'
 import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
 
@@ -33,6 +34,7 @@ export function CodeInput({ label, value, onChange, error, disabled, describedBy
         id={`${id}-code`}
         className="gap-1.5"
         length={6}
+        {...codeDigits}
         value={value}
         onValueChange={onChange}
         disabled={disabled}

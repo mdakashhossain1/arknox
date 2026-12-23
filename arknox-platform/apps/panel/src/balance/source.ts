@@ -1,15 +1,24 @@
 import { api, apiForm } from '../api'
+import { billTitle, projectTitle } from '../format'
 import { transferForm } from '../projects/source'
 import type { BalanceSource, GatewayOrder, Wallet } from './types'
 
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}/balance`
 
+/** Names the store orders and the months of monthly service bills in the reader's language. */
+const named = (wallet: Wallet): Wallet => ({
+  ...wallet,
+  entries: wallet.entries.map((entry) =>
+    entry.subject
+      ? { ...entry, subject: projectTitle(billTitle(entry.subject, entry.billPeriod), entry.storeOrder) }
+      : entry,
+  ),
+})
+
 export const balanceSource: BalanceSource = {
-  wallet: (orgPid) => api<Wallet>(base(orgPid)),
+  wallet: async (orgPid) => named(await api<Wallet>(base(orgPid))),
   // The server pays what is due as soon as a switch is turned on.
-  setAutoPay: async (orgPid, autoPay) => {
-    await api<Wallet>(`${base(orgPid)}/auto-pay`, 'PUT', autoPay)
-  },
+  setAutoPay: async (orgPid, autoPay) => named(await api<Wallet>(`${base(orgPid)}/auto-pay`, 'PUT', autoPay)),
   openGatewayOrder: (orgPid, order, key) =>
     api<GatewayOrder>(`${base(orgPid)}/gateway-orders`, 'POST', order, { 'Idempotency-Key': key }),
   gatewayOrder: (orgPid, pid) => api<GatewayOrder>(`${base(orgPid)}/gateway-orders/${encodeURIComponent(pid)}`),

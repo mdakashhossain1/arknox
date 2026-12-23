@@ -31,11 +31,15 @@ export type Instalment = {
   fromBalance?: { amount: number; charged: number }
 }
 
-export type AmountChange = { pid: string; at: string; delta: number; reason: string }
+/** `billPeriod` is the month (`2027-01`) of a change the server made for a monthly bill. */
+export type AmountChange = { pid: string; at: string; delta: number; reason: string; billPeriod?: string }
 
 export type Project = {
   pid: string
+  /** For a store order's project, already the order's name in the reader's language. */
   name: string
+  /** The store order the project belongs to, such as `SO-00001`. */
+  storeOrder?: string
   status: ProjectStatus
   currency: string
   agreedAt: string
@@ -54,6 +58,7 @@ export type ProjectNotification = {
   read: boolean
   projectPid: string
   projectName: string
+  storeOrder?: string
   currency: string
 } & (
   | { kind: 'projectCreated'; amount: number }
