@@ -82,6 +82,18 @@ pub(super) async fn directory<C: ConnectionTrait>(
         .collect())
 }
 
+/// The clients of these organizations, by row id; for other server code only.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn clients_by_id<C: ConnectionTrait>(
+    db: &C,
+    ids: Vec<i64>,
+) -> Result<HashMap<i64, ClientResponse>> {
+    Ok(directory(db, Some(ids)).await?.into_iter().collect())
+}
+
 async fn client_of<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<ClientResponse> {
     Ok(directory(db, Some(vec![organization_id]))
         .await?
@@ -1028,7 +1040,20 @@ pub async fn panel_projects<C: ConnectionTrait>(
     organization_id: i64,
     razorpay: Option<&Razorpay>,
 ) -> Result<Vec<PanelProjectResponse>> {
-    let projects = projects::Model::of_organization(db, organization_id).await?;
+    // A cancelled store order owes nothing; its project is left out (`store.md`).
+    let cancelled: HashSet<i64> = crate::models::_entities::store_orders::Entity::find()
+        .filter(crate::models::_entities::store_orders::Column::OrganizationId.eq(organization_id))
+        .filter(crate::models::_entities::store_orders::Column::Status.eq("cancelled"))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|order| order.project_id)
+        .collect();
+    let projects: Vec<projects::Model> = projects::Model::of_organization(db, organization_id)
+        .await?
+        .into_iter()
+        .filter(|project| !cancelled.contains(&project.id))
+        .collect();
     let records = Records::load(db, &projects).await?;
     let today = billing_settings::Model::today(db).await?;
     let mut transfers = super::transfers::panel_transfers(db, &projects).await?;

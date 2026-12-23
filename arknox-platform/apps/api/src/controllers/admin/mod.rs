@@ -17,6 +17,7 @@ pub mod projects;
 pub mod quotations;
 pub mod services;
 pub mod staff;
+pub mod store;
 pub mod transfers;
 
 use std::{
@@ -195,6 +196,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             transfers::routes(ctx),
             platform::routes(ctx),
             services::routes(ctx),
+            store::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()

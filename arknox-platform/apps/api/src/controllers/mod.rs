@@ -7,6 +7,7 @@ pub mod internal;
 pub mod organizations;
 pub mod platform;
 pub mod quotation_link;
+pub mod store;
 pub mod webhooks;
 
 use axum::http::StatusCode;

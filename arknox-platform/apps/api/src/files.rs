@@ -31,6 +31,10 @@ pub const UPLOAD_LIMIT: usize = 11 * 1024 * 1024;
 /// The largest profile photo accepted.
 pub const AVATAR_MAX_SIZE: usize = 2 * 1024 * 1024;
 /// The body limit of the profile photo route: the photo plus the form around it.
+/// The largest store product file.
+pub const PRODUCT_MAX_SIZE: usize = 25 * 1024 * 1024;
+/// The request body limit for a product file upload.
+pub const PRODUCT_UPLOAD_LIMIT: usize = PRODUCT_MAX_SIZE + 64 * 1024;
 pub const AVATAR_UPLOAD_LIMIT: usize = AVATAR_MAX_SIZE + 64 * 1024;
 /// `XeTeX` needs pixels it can place on A4; larger images are refused.
 const MAX_SIDE: u32 = 4000;
@@ -51,6 +55,10 @@ pub enum Kind {
     Avatar,
     /// A screenshot or PDF of a bank transfer a client reports, seen by billing staff.
     Transfer,
+    /// A store product's picture, shown to anyone while the product is on sale.
+    ProductImage,
+    /// What a store product delivers; only buyers of a paid order download it.
+    ProductFile,
 }
 
 impl Kind {
@@ -65,17 +73,22 @@ impl Kind {
             Self::Quotation => "quotation",
             Self::Avatar => "avatar",
             Self::Transfer => "transfer",
+            Self::ProductImage => "product_image",
+            Self::ProductFile => "product_file",
         }
     }
 
     const fn accepts(self, kind: Type) -> bool {
         match self {
-            Self::Logo | Self::Signature | Self::Avatar => matches!(kind, Type::Png | Type::Jpeg),
+            Self::Logo | Self::Signature | Self::Avatar | Self::ProductImage => {
+                matches!(kind, Type::Png | Type::Jpeg)
+            }
             Self::Certificate | Self::Proof | Self::Transfer => {
                 matches!(kind, Type::Pdf | Type::Png | Type::Jpeg)
             }
             Self::Quotation => matches!(kind, Type::Pdf),
-            Self::Lead => true,
+            Self::Lead => !matches!(kind, Type::Zip),
+            Self::ProductFile => true,
         }
     }
 
@@ -84,6 +97,7 @@ impl Kind {
             // A PDF the server made may be as large as the renderer allows.
             Self::Quotation => GENERATED_MAX_SIZE,
             Self::Avatar => AVATAR_MAX_SIZE,
+            Self::ProductFile => PRODUCT_MAX_SIZE,
             _ => MAX_SIZE,
         }
     }
@@ -104,6 +118,8 @@ pub enum Type {
     Jpeg,
     Docx,
     Xlsx,
+    /// A plain zip archive, not an Office file; only store product files take it.
+    Zip,
 }
 
 impl Type {
@@ -115,6 +131,7 @@ impl Type {
             Self::Jpeg => "image/jpeg",
             Self::Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Self::Zip => "application/zip",
         }
     }
 
@@ -125,6 +142,7 @@ impl Type {
             Self::Jpeg => "jpg",
             Self::Docx => "docx",
             Self::Xlsx => "xlsx",
+            Self::Zip => "zip",
         }
     }
 }
@@ -211,6 +229,8 @@ pub fn sniff(bytes: &[u8]) -> Option<Type> {
             Some(Type::Docx)
         } else if office && contains(bytes, b"xl/workbook.xml") {
             Some(Type::Xlsx)
+        } else if !contains(bytes, b"[Content_Types].xml") {
+            Some(Type::Zip)
         } else {
             None
         }
@@ -617,7 +637,13 @@ mod tests {
             sniff(b"PK\x03\x04 [Content_Types].xml xl/workbook.xml"),
             Some(Type::Xlsx)
         );
-        assert_eq!(sniff(b"PK\x03\x04 plain.zip"), None);
+        assert_eq!(sniff(b"PK\x03\x04 plain.zip"), Some(Type::Zip));
+        let zip = || Bytes::from_static(b"PK\x03\x04 plain.zip");
+        // Only a store product file takes a plain archive.
+        assert!(check(Kind::ProductFile, "theme.zip", zip()).is_ok());
+        assert!(check(Kind::Lead, "theme.zip", zip()).is_err());
+        assert!(check(Kind::Proof, "theme.zip", zip()).is_err());
+        assert!(check(Kind::ProductImage, "a.pdf", Bytes::from_static(b"%PDF-1.4")).is_err());
     }
 
     #[test]

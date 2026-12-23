@@ -91,6 +91,16 @@ impl Hooks for App {
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::quotation_link::routes()),
             ))
+            .add_route(controllers::store::public_routes())
+            .add_route(during_maintenance(ctx, controllers::store::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_coded(ctx, controllers::store::guarded_routes()),
+            ))
+            .add_route(rate_limit::apply_coded(
+                ctx,
+                controllers::store::download_routes(),
+            ))
             .add_route(during_maintenance(ctx, controllers::api_key_auth::routes()))
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())

@@ -29,6 +29,7 @@ pub mod secrets;
 pub mod settings;
 pub mod sms;
 pub mod staff_access;
+pub mod store;
 pub mod tasks;
 pub mod views;
 pub mod workers;

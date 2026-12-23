@@ -13,3 +13,4 @@ mod prepare_data;
 mod profile;
 pub mod public_ids;
 mod sales;
+mod store;
