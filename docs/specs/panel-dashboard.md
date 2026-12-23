@@ -245,12 +245,17 @@ Account  /account                            (from the account menu)
   text and refreshes the organization.
 - Digits typed on an Arabic, Persian or Hindi keyboard are read as ASCII in phone numbers, codes,
   amounts, the birth year and transfer references. (The "pay the balance" amount takes ASCII,
-  Arabic and Persian digits only.)
+  Arabic and Persian digits only.) An amount field keeps the text as typed: a comma before a
+  group of digits separates thousands (1,000 or 1,00,000), any other comma is a decimal point
+  (1,50), and two decimal points are not a number.
 - A project of a store order is shown as "Store order {number}" in the reader's language wherever
   its name appears, from the API's `storeOrder`; a monthly bill's month comes from `billPeriod`.
 - After money moves, balance, bills and projects are read again at once and once more two seconds
   later, when auto-pay has run. Closing a payment dialog while the payment is being confirmed does
-  not stop the page from following it.
+  not stop the page from following it. Data already read stays on the page while it is read again,
+  also after a read that failed, so an open payment dialog keeps what it says.
+- A screen that fails to draw shows an error page with Reload. When a release replaced the code an
+  open page asks for, the page reloads once by itself.
 - An instalment with a part waiting for transfer approval offers no payment until staff decide.
 - The payments CSV is offered only when the chosen filter has loaded. Receipts are fetched and
   saved as files; a refusal is said under the button.
