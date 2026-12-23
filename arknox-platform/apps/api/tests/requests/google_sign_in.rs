@@ -24,7 +24,7 @@ use ring::{
     rand::SystemRandom,
     signature::{RsaKeyPair, RSA_PKCS1_SHA256},
 };
-use sea_orm::{EntityTrait, PaginatorTrait};
+use sea_orm::{ConnectionTrait, EntityTrait, PaginatorTrait};
 use serde_json::{json, Value};
 use serial_test::serial;
 use sha2::{Digest, Sha256};
@@ -322,6 +322,75 @@ async fn a_new_google_account_signs_up_and_signs_in_again() {
                 .unwrap(),
             1
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_google_sign_up_that_fails_halfway_leaves_no_account() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        // The Google link is the last row written; make it fail for one subject.
+        ctx.db
+            .execute_unprepared(
+                "CREATE OR REPLACE FUNCTION test_refuse_google_link() RETURNS trigger AS $$ \
+                 BEGIN IF NEW.subject = 'refused-9009' THEN \
+                 RAISE EXCEPTION 'refused for the test'; END IF; RETURN NEW; END $$ \
+                 LANGUAGE plpgsql; \
+                 CREATE TRIGGER test_refuse_google_link BEFORE INSERT ON google_identities \
+                 FOR EACH ROW EXECUTE FUNCTION test_refuse_google_link();",
+            )
+            .await
+            .unwrap();
+
+        let state = begin(
+            &server,
+            &google,
+            "sign_up",
+            claims("refused-9009", "halfway@example.org", true),
+        )
+        .await;
+        let response = server
+            .get(&format!(
+                "/api/v1/auth/google/callback?state={state}&code=good-code"
+            ))
+            .add_header("x-test-client-ip", next_ip().as_str())
+            .expect_failure()
+            .await;
+        ctx.db
+            .execute_unprepared(
+                "DROP TRIGGER test_refuse_google_link ON google_identities; \
+                 DROP FUNCTION test_refuse_google_link();",
+            )
+            .await
+            .unwrap();
+        assert!(response.status_code().is_server_error());
+
+        assert!(users::Model::find_by_email(&ctx.db, "halfway@example.org")
+            .await
+            .is_err());
+        assert_eq!(
+            google_identities::Entity::find()
+                .count(&ctx.db)
+                .await
+                .unwrap(),
+            0
+        );
+
+        // Nothing was left behind, so the same person can sign up again.
+        let state = begin(
+            &server,
+            &google,
+            "sign_up",
+            claims("refused-9009", "halfway@example.org", true),
+        )
+        .await;
+        assert_eq!(come_back(&server, &state, "good-code").await, "/");
+        let current: Value = server.get("/api/v1/auth/current").await.json();
+        assert_eq!(current["email"], "halfway@example.org");
+        assert_eq!(current["email_verified"], true);
     })
     .await;
 }

@@ -394,6 +394,10 @@ pub async fn finish(
 
 /// A new account for a checked Google address. Its password is random and known to nobody;
 /// the person can set one with "Forgot password".
+///
+/// The user row with its organization, its verification, the Google link and the claim of a
+/// client waiting for the address are written in one transaction: a failure leaves no half
+/// account behind that could neither sign in with Google nor be signed up again.
 async fn open_account(
     ctx: &AppContext,
     person: &Person,
@@ -412,17 +416,19 @@ async fn open_account(
         name,
         language: Some(language.code().to_owned()),
     };
-    let user = users::Model::create_with_password(&ctx.db, &params).await?;
-    let user = user.into_active_model().verified(&ctx.db).await?;
+    let txn = ctx.db.begin().await?;
+    let user = users::Model::create_with_password(&txn, &params).await?;
+    let user = user.into_active_model().verified(&txn).await?;
     google_identities::ActiveModel {
         user_id: Set(user.id),
         subject: Set(person.subject.clone()),
         last_used_at: Set(Some(Utc::now().into())),
         ..Default::default()
     }
-    .insert(&ctx.db)
+    .insert(&txn)
     .await?;
-    clients::claim(&ctx.db, &user).await?;
+    clients::claim(&txn, &user).await?;
+    txn.commit().await?;
     Ok(user)
 }
 

@@ -4,7 +4,7 @@ use chrono::{offset::Local, Duration, Utc};
 use loco_rs::{auth::session::SessionUser, hash, prelude::*};
 use sea_orm::{
     sea_query::{LockBehavior, LockType},
-    QuerySelect,
+    QuerySelect, TransactionSession,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -301,8 +301,8 @@ impl Model {
     /// # Errors
     ///
     /// When could not save the user into the DB
-    pub async fn create_with_password(
-        db: &DatabaseConnection,
+    pub async fn create_with_password<C: ConnectionTrait + TransactionTrait>(
+        db: &C,
         params: &RegisterParams,
     ) -> ModelResult<Self> {
         // Hashed before the lookup, so a taken email costs as much time as a free one.
@@ -420,7 +420,7 @@ impl ActiveModel {
     /// # Errors
     ///
     /// when has DB query error
-    pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+    pub async fn verified<C: ConnectionTrait>(mut self, db: &C) -> ModelResult<Model> {
         self.email_verified_at = ActiveValue::set(Some(Local::now().into()));
         // Invalidate the verification token so it cannot be replayed after use.
         self.email_verification_token = ActiveValue::Set(None);

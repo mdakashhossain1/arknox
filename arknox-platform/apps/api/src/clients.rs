@@ -9,7 +9,7 @@ use loco_rs::prelude::*;
 use sea_orm::{
     sea_query::{Expr, ExprTrait, Func},
     ActiveValue::Set,
-    DatabaseConnection, DatabaseTransaction, FromQueryResult, QueryOrder, Statement,
+    DatabaseTransaction, FromQueryResult, QueryOrder, Statement, TransactionSession,
     TransactionTrait, Value,
 };
 use uuid::Uuid;
@@ -605,7 +605,10 @@ pub async fn update(
 /// # Errors
 ///
 /// On a database error.
-pub async fn claim(db: &DatabaseConnection, user: &users::Model) -> Result<()> {
+pub async fn claim<C: ConnectionTrait + TransactionTrait>(
+    db: &C,
+    user: &users::Model,
+) -> Result<()> {
     if user.email_verified_at.is_none() {
         return Ok(());
     }
