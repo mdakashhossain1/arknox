@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input'
 import { addThroughGateway } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
-import { amountText } from '../digits'
+import { amountText, amountValue } from '../digits'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { usePanel } from '../shell/panel'
@@ -36,7 +36,7 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
   const scale = 10 ** currencyDigits(currency)
   const [typed, setTyped] = useState(suggested ? String(Math.ceil(suggested / scale)) : '')
   const id = useId()
-  const minor = Math.round(Number(typed) * scale)
+  const minor = Math.round(amountValue(typed) * scale)
   const amount = minor > 0 ? minor : undefined
   // One request key per amount in this opened form, so trying again reopens the same order.
   const request = useRef<{ amount: number; key: string } | undefined>(undefined)

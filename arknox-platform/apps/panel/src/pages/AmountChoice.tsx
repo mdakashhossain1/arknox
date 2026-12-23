@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Slider } from '@/components/ui/slider'
-import { amountText } from '../digits'
+import { amountText, amountValue } from '../digits'
 import { currencyDigits, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { getLocale, getTextDirection } from '../paraglide/runtime'
@@ -20,7 +20,7 @@ export function InstalmentAmount({ full, currency, onChange }: InstalmentProps) 
   const id = useId()
   const digits = currencyDigits(currency)
   const toPart = (text: string) => {
-    const minor = Math.round(Number(text) * 10 ** digits)
+    const minor = Math.round(amountValue(text) * 10 ** digits)
     return minor > 0 && minor < full ? minor : undefined
   }
   const part = toPart(typed)
