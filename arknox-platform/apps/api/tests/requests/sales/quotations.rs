@@ -152,11 +152,35 @@ async fn staff_draft_save_and_issue_a_quotation() {
             .await
             .refused(400, "invalid_amount");
         let mut bad = document(&client, &until);
-        bad["lines"][0]["details"] = json!(format!("<p>{}</p>", "x".repeat(2_000)));
-        owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
-            .await
-            .refused(400, "invalid_request");
+        for (details, fits) in [
+            (format!("<p>{}</p>", "<strong>x</strong>".repeat(400)), true),
+            (format!("<p>{}</p>", "x".repeat(2_000)), true),
+            ("<p>x</p>".repeat(40), true),
+            (format!("<p>{}</p>", "x".repeat(2_001)), false),
+            (
+                format!("<p>{}</p>", "<strong>x</strong>".repeat(500)),
+                false,
+            ),
+            ("<p>x</p>".repeat(41), false),
+            (
+                format!(
+                    "<ul>{}</ul><p>x{}</p>",
+                    "<li><p>x</p></li>".repeat(20),
+                    "<br>x".repeat(20)
+                ),
+                false,
+            ),
+        ] {
+            bad["lines"][0]["details"] = json!(details);
+            let answer = owner
+                .post(&server, &admin("quotations"), json!({ "document": bad }))
+                .await;
+            if fits {
+                ok(answer);
+            } else {
+                answer.refused(400, "invalid_description");
+            }
+        }
         let mut bad = document(&client, &until);
         bad["currency"] = json!("XYZ");
         owner

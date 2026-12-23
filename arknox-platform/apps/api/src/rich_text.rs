@@ -66,6 +66,37 @@ pub fn is_rich(text: &str) -> bool {
     })
 }
 
+/// How many characters of text cleaned rich text holds, tags not counted.
+#[must_use]
+pub fn text_length(cleaned: &str) -> usize {
+    let mut length = 0;
+    // What ends the tag or the entity (`&amp;`) being skipped.
+    let mut until = None;
+    for c in cleaned.chars() {
+        match until {
+            Some(end) if c == end => until = None,
+            Some(_) => {}
+            None if c == '<' => until = Some('>'),
+            None => {
+                length += 1;
+                until = (c == '&').then_some(';');
+            }
+        }
+    }
+    length
+}
+
+/// How many lines cleaned rich text takes at least: its paragraphs, headings, list items and
+/// line breaks. The editor puts a paragraph in every list item; the two are one line.
+#[must_use]
+pub fn line_count(cleaned: &str) -> usize {
+    let lines: usize = ["<p>", "<h2>", "<h3>", "<li>", "<br>"]
+        .iter()
+        .map(|tag| cleaned.matches(tag).count())
+        .sum();
+    lines - cleaned.matches("<li><p>").count()
+}
+
 /// Cleaned rich text of a field that may also get plain text, whose lines become paragraphs.
 #[must_use]
 pub fn clean_or_wrap(text: &str) -> String {
@@ -83,7 +114,7 @@ pub fn clean_or_wrap(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean, clean_or_wrap, is_rich};
+    use super::{clean, clean_or_wrap, is_rich, line_count, text_length};
 
     #[test]
     fn plain_text_becomes_paragraphs() {
@@ -95,6 +126,16 @@ mod tests {
         );
         assert!(!is_rich("a <pre> b <user@example.org> 1 < 2"));
         assert!(is_rich("a<br>b"));
+    }
+
+    #[test]
+    fn text_and_lines_are_counted_without_markup() {
+        let list = clean(
+            "<p>a &amp; <a href=\"https://example.org\">b</a><br>é</p><ul><li><p>c</p></li><li>d</li></ul>",
+        );
+        assert_eq!(text_length(&list), 8);
+        assert_eq!(line_count(&list), 4);
+        assert_eq!((text_length(""), line_count("")), (0, 0));
     }
 
     #[test]

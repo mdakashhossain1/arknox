@@ -681,7 +681,9 @@ above, or settles what it left open:
   `tax: "auto"`; an issued version previews through its `pdfUrl`.
 - A line's `details` are rich text from the builder (23 Dec 2026), cleaned like sections and
   printed small under the item's name. Text without the editor's tags is kept as paragraphs.
-  Their limit is 2,000 characters after cleaning (`invalid_request`). Rows saved before that
+  Their limit is 2,000 characters of text without the markup (8,000 with it) and 40 paragraphs,
+  list items and line breaks, since a table row cannot break across pages; more is
+  `invalid_description`. Rows saved before that
   day may hold plain text, which prints as it is.
 - Addresses print names in the document's language, such as `Tripura (16), India` (23 Dec 2026):
   states by GST code and countries by ISO code, from `templates/pdf/places/{en,hi,ar}.json`

@@ -24,8 +24,11 @@ const MAX_SECTIONS: usize = 20;
 /// The largest quantity, in hundredths.
 const MAX_QUANTITY: i64 = 100_000_000;
 const WHOLE: i64 = 10_000;
-/// The longest cleaned details of a line; a table row cannot break across pages.
+/// The longest details of a line: characters of text, lines, and characters with the markup.
+/// A table row cannot break across pages, so all of it has to fit on one.
 const DETAILS_LIMIT: usize = 2_000;
+const DETAILS_LINES: usize = 40;
+const DETAILS_MARKUP_LIMIT: usize = 8_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
@@ -152,8 +155,11 @@ fn line(input: &QuoteLine) -> loco_rs::Result<Line> {
         return Err(invalid("invalid_request"));
     }
     let details = rich_text::clean_or_wrap(&input.details);
-    if details.chars().count() > DETAILS_LIMIT {
-        return Err(invalid("invalid_request"));
+    if rich_text::text_length(&details) > DETAILS_LIMIT
+        || rich_text::line_count(&details) > DETAILS_LINES
+        || details.chars().count() > DETAILS_MARKUP_LIMIT
+    {
+        return Err(invalid("invalid_description"));
     }
     Ok(Line {
         pid: pid(&input.pid)?,
@@ -224,7 +230,8 @@ fn section(input: &QuoteSection) -> loco_rs::Result<Section> {
 ///
 /// # Errors
 ///
-/// `invalid_request`, `invalid_name`, `invalid_currency`, `invalid_amount`, `over_total`.
+/// `invalid_request`, `invalid_name`, `invalid_description` (the details of a line are too
+/// long), `invalid_currency`, `invalid_amount`, `over_total`.
 pub fn check(input: &QuoteDocument) -> loco_rs::Result<Checked> {
     let client_pid =
         uuid::Uuid::parse_str(input.client_pid.trim()).map_err(|_| invalid("invalid_request"))?;
