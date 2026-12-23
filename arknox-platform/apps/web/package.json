@@ -22,5 +22,11 @@
     "@inlang/plugin-message-format": "^4.6.4",
     "typescript": "^6.0.3",
     "wrangler": "^4.173.1"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }
