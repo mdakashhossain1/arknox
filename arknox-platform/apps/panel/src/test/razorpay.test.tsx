@@ -245,3 +245,18 @@ test('a project completed meanwhile says it can no longer be paid online', async
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
   expect(await dialog.findByText(m.pay_project_closed())).toBeTruthy()
 })
+
+test('a bill a waiting bank transfer reserved says it cannot be paid online now', async () => {
+  const projects = sampleProjects().map((project) => ({ ...project, gateways: ['razorpay'] }))
+  serve('owner', { projects })
+  stubCheckout()
+  vi.spyOn(projectsSource, 'openGatewayOrder').mockRejectedValueOnce(new ApiError(409, '', 'transfer_pending'))
+  window.history.pushState(null, '', `/o/o1/projects/${shop}`)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.pay_gateway_reserved())).toBeTruthy()
+})

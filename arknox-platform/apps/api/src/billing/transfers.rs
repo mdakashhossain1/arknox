@@ -458,10 +458,12 @@ pub async fn approve(
         .filter(|p| p.organization_id == row.organization_id && p.currency == row.currency)
     {
         Some(project) => {
+            // This transfer's own reservation is what it pays.
             payments::from_balance(
                 txn,
                 project,
                 row.instalment_id,
+                &HashSet::new(),
                 Spend {
                     method: BANK_TRANSFER,
                     reference: &row.reference,

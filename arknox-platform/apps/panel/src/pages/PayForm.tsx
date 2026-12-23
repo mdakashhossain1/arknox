@@ -166,6 +166,7 @@ export function PayForm(props: Props) {
   function gatewayProblem(cause: unknown, name: string) {
     if (cause instanceof ApiError && cause.code === 'invalid_amount') return m.pay_gateway_amount({ gateway: name })
     if (cause instanceof ApiError && cause.code === 'project_closed') return m.pay_project_closed()
+    if (cause instanceof ApiError && cause.code === 'transfer_pending') return m.pay_gateway_reserved()
     if (cause instanceof ApiError && (cause.code === 'too_many_attempts' || cause.status === 429)) return m.error_try_later()
     if (cause instanceof ApiError && cause.status !== 503) return m.error_generic()
     return m.pay_gateway_unavailable({ gateway: name })

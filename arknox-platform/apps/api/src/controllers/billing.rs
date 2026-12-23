@@ -227,7 +227,8 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
 /// pays the project from it, the chosen instalment first, and keeps the rest in the
 /// balance. The amount may not be above what the project still owes, tax included; what
 /// is not scheduled yet counts, and goes to the balance as an advance. A completed project
-/// is refused with `project_closed`.
+/// is refused with `project_closed`, an instalment a waiting bank transfer has reserved
+/// with `transfer_pending`.
 #[debug_handler]
 async fn open_project_order(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -280,6 +281,14 @@ async fn open_project_order(
         let covered = payment_allocations::Model::covered(&ctx.db, instalment.id).await?;
         if covered.amount >= instalment.amount {
             return Err(billing::conflict("already_paid"));
+        }
+        // A waiting bank transfer would pay it; auto-pay and paying from the balance leave
+        // it alone too until staff decide.
+        if transfers::reserved(&ctx.db, organization.id)
+            .await?
+            .contains(&instalment.id)
+        {
+            return Err(billing::conflict("transfer_pending"));
         }
     }
     let payable = deposits::payable(&ctx.db, &project).await?;

@@ -190,7 +190,7 @@ is due, and only with project auto-pay on), so a project has orders of its own.
 
 | Method and path | Who | Request | Response | Errors |
 | :--- | :--- | :--- | :--- | :--- |
-| POST `/api/v1/organizations/{org}/projects/{pid}/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency, instalment?}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `already_paid`, `project_closed` (409, new), `idempotency_mismatch`, `gateway_unavailable`, `too_many_attempts` |
+| POST `/api/v1/organizations/{org}/projects/{pid}/gateway-orders` | Owner, Admin | `Idempotency-Key`; `{gateway: "razorpay", amount, currency, instalment?}` | `GatewayOrder` | `not_found`, `forbidden`, `invalid_request`, `invalid_amount`, `invalid_currency`, `already_paid`, `project_closed` (409, new), `transfer_pending` (409, 23 Dec 2026), `idempotency_mismatch`, `gateway_unavailable`, `too_many_attempts` |
 
 - `amount` is what Razorpay charges, tax included, in minor units. The client never sends tax;
   the webhook works it out per instalment at the project's stored rate, as staff payments do.
@@ -274,6 +274,16 @@ row now freezes both columns too.
 - For an instalment already partly paid, the panel's tax on the open part can differ by a cent
   from the server's (which tops the recorded tax up to the tax of the whole). If the panel's
   total is a cent short, the instalment stays a cent open; a cent over goes to the balance.
+
+### Bills a waiting bank transfer reserved (23 Dec 2026)
+
+A reported bank transfer reserves the instalments it would pay (`projects-billing.md`,
+"Reporting a bank transfer"); auto-pay and paying from the balance already left them alone. Online
+payments now do the same: choosing a reserved instalment is refused with `transfer_pending`
+(the panel says the bill waits for the transfer's check), and the money of any project order,
+also one opened before the transfer was reported, skips reserved instalments when Razorpay
+confirms it; what does not fit elsewhere stays in the balance. Approving the transfer itself still
+pays its own reserved instalments.
 
 ## Check status (2026-12-21)
 

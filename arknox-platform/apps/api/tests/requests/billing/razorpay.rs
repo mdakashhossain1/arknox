@@ -916,6 +916,87 @@ async fn a_project_payment_pays_the_chosen_instalment_first_and_keeps_the_rest()
 
 #[tokio::test]
 #[serial]
+async fn an_instalment_a_waiting_transfer_reserved_is_not_paid_online() {
+    let (url, _) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let mut staff = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut staff, &organization, "Site", "INR", 9_000_000).await;
+        let (overdue, ahead) = (day(&ctx, -1).await, day(&ctx, 30).await);
+        let first = instalment(
+            &server,
+            &mut staff,
+            &pid,
+            "First",
+            1_000_000,
+            Some(&overdue),
+        )
+        .await;
+        let second = instalment(&server, &mut staff, &pid, "Second", 2_000_000, Some(&ahead)).await;
+        // Opened before the client reported a bank transfer for the first instalment.
+        let early = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            with_tax(&ctx, 1_000_000).await,
+            Some(&first),
+        )
+        .await);
+        ctx.db
+            .execute_unprepared(
+                "INSERT INTO bank_transfers (organization_id, project_id, instalment_id, \
+                 currency, amount, tax, reference, reference_key, by_pid, request_key) \
+                 SELECT p.organization_id, p.id, i.id, 'INR', 1000000, 180000, 'UTR 77', \
+                 'UTR77', gen_random_uuid(), gen_random_uuid() \
+                 FROM projects p JOIN instalments i ON i.project_id = p.id \
+                 WHERE i.title = 'First'",
+            )
+            .await
+            .unwrap();
+
+        // The reserved instalment can no longer be chosen.
+        pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            with_tax(&ctx, 1_000_000).await,
+            Some(&first),
+        )
+        .await
+        .refused(409, "transfer_pending");
+
+        // The earlier order's money leaves it to the transfer and pays the next one.
+        assert_eq!(capture(&server, "pay_Reserved1", &early).await, 200);
+        let books = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&books, &first), 0);
+        assert_eq!(covered(&books, &second), 1_000_000);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+
+        // Without a choice, the money skips it too.
+        let rest = ok(pay_project(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            Uuid::new_v4(),
+            with_tax(&ctx, 1_000_000).await,
+            None,
+        )
+        .await);
+        assert_eq!(capture(&server, "pay_Reserved2", &rest).await, 200);
+        let books = detail(&server, &mut staff, &pid).await;
+        assert_eq!(covered(&books, &first), 0);
+        assert_eq!(covered(&books, &second), 2_000_000);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn a_project_order_is_checked_before_razorpay_is_called() {
     let (url, seen) = stand_in(Mode::Answers).await;
     with_razorpay(&url, |server, ctx| async move {

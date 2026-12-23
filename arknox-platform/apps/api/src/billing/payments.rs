@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction, SqlErr};
@@ -6,7 +8,7 @@ use uuid::Uuid;
 use super::{
     conflict, invalid,
     notices::{self, Notice},
-    post, settle, with_balances, Actor, Posting,
+    post, settle, transfers, with_balances, Actor, Posting,
 };
 use crate::{
     models::{
@@ -511,7 +513,8 @@ pub(super) struct Spend<'a> {
 }
 
 /// Pays a project from money a gateway just deposited: `first` (an instalment id) before
-/// the rest, then the oldest unpaid instalments whether or not they are due or held. One
+/// the rest, then the oldest unpaid instalments whether or not they are due or held, but
+/// never one a waiting bank transfer has reserved (that money is not payable online). One
 /// payment row with the gateway's method covers them all; the ledger takes its cost from
 /// the balance, and whatever did not fit stays there. Answers what was spent.
 ///
@@ -530,7 +533,8 @@ pub(super) async fn from_gateway(
         actor: Actor::default(),
         note: format!("{} {}", money.gateway, money.payment),
     };
-    Ok(from_balance(txn, project, first, spend)
+    let reserved = transfers::reserved(txn, project.organization_id).await?;
+    Ok(from_balance(txn, project, first, &reserved, spend)
         .await?
         .map_or(0, |payment| payment.amount + payment.tax))
 }
@@ -538,7 +542,8 @@ pub(super) async fn from_gateway(
 /// The parts of a project that `amount` (tax included) pays, and what is left.
 ///
 /// That is `first` (an instalment id) before the rest, then the oldest unpaid instalments,
-/// due or not, held or not. Each gets the largest part the money covers, tax included.
+/// due or not, held or not, leaving out those in `reserved`. Each gets the largest part
+/// the money covers, tax included.
 ///
 /// # Errors
 ///
@@ -547,6 +552,7 @@ pub async fn fill<C: ConnectionTrait>(
     db: &C,
     project: &projects::Model,
     first: Option<i64>,
+    reserved: &HashSet<i64>,
     amount: i64,
 ) -> Result<(Vec<(instalments::Model, Covered)>, i64)> {
     let mut live = instalments::Model::live_of(db, vec![project.id]).await?;
@@ -562,6 +568,9 @@ pub async fn fill<C: ConnectionTrait>(
     let mut left = amount.min(MAX_OPERATION);
     let mut parts: Vec<(instalments::Model, Covered)> = Vec::new();
     for instalment in live {
+        if reserved.contains(&instalment.id) {
+            continue;
+        }
         let covered = payment_allocations::Model::covered(db, instalment.id).await?;
         let open = instalment.amount - covered.amount;
         if open <= 0 {
@@ -577,12 +586,14 @@ pub async fn fill<C: ConnectionTrait>(
     Ok((parts, left))
 }
 
-/// [`from_gateway`] for any money already in the balance. Answers the payment written,
-/// or `None` when nothing was owed or this money paid the project before.
+/// [`from_gateway`] for any money already in the balance, leaving out the instalments in
+/// `reserved`. Answers the payment written, or `None` when nothing was owed or this money
+/// paid the project before.
 pub(super) async fn from_balance(
     txn: &DatabaseTransaction,
     project: &projects::Model,
     first: Option<i64>,
+    reserved: &HashSet<i64>,
     money: Spend<'_>,
 ) -> Result<Option<project_payments::Model>> {
     if project_payments::Entity::find()
@@ -593,7 +604,7 @@ pub(super) async fn from_balance(
     {
         return Ok(None);
     }
-    let (parts, _) = fill(txn, project, first, money.amount).await?;
+    let (parts, _) = fill(txn, project, first, reserved, money.amount).await?;
     if parts.is_empty() {
         return Ok(None);
     }
