@@ -1,1 +1,1 @@
-Payment reminder: {{count}} bill(s) to pay
+Payment reminder: {% if count == 1 %}1 bill{% else %}{{count}} bills{% endif %} to pay

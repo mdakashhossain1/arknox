@@ -66,7 +66,7 @@ async fn a_reminder_lists_every_bill_due_soon_once_in_twelve_hours() {
         assert!(mail.contains("Build"), "{mail}");
         assert!(mail.contains("Pages"), "{mail}");
         assert!(mail.contains("Launch"), "{mail}");
-        assert!(mail.contains("4 bill(s)"), "{mail}");
+        assert!(mail.contains("4 bills to pay"), "{mail}");
 
         // One reminder by hand in twelve hours.
         owner
