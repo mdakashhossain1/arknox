@@ -308,8 +308,6 @@ export const errorText: Record<ErrorCode, () => string> = {
   weak_password: m.error_weak_password,
   invalid_name: m.error_invalid_name,
   invalid_request: m.error_invalid_request,
-  slug_taken: m.error_slug_taken,
-  invalid_slug: m.error_invalid_slug,
   image_required: m.error_image_required,
   group_not_empty: m.error_group_not_empty,
   last_owner: m.error_last_owner,

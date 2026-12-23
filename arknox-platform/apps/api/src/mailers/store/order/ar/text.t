@@ -1,8 +1,8 @@
-مرحبًا {{name}}،
+مرحبًا ⁨{{name}}⁩،
 
 شكرًا لطلبك {{number}} بتاريخ {{date}}.
 {% for item in items %}
-- {{item.title}}: {{item.price}}{% endfor %}
+- ⁨{{item.title}}⁩: {{item.price}}{% endfor %}
 
 قبل الضريبة: {{subtotal}}. الإجمالي مع الضريبة: {{total}}.
 

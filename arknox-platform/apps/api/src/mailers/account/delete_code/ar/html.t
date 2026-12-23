@@ -1,7 +1,7 @@
 <html lang="ar" dir="rtl">
 
 <body dir="rtl">
-  <p>مرحبًا {{name | escape}}،</p>
+  <p>مرحبًا <bdi>{{name | escape}}</bdi>،</p>
   <p>طلب أحدهم حذف حسابك في Arknox. للتأكيد، أدخل هذا الرمز في لوحة التحكم:</p>
   <p dir="ltr" style="font-size:24px;font-weight:bold;letter-spacing:4px">{{code}}</p>
   <p>يعمل الرمز لمدة {{minutes}} دقائق. إذا لم تطلب ذلك، فلا تشارك الرمز وغيّر كلمة المرور.</p>

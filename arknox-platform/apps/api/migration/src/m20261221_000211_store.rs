@@ -10,7 +10,7 @@ const UP: &str = r"
 ALTER TABLE files DROP CONSTRAINT files_kind_check;
 ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (
     kind IN ('logo', 'signature', 'certificate', 'lead', 'proof', 'quotation', 'avatar', 'transfer',
-             'product_image', 'product_file')
+             'content', 'product_image', 'product_file')
 );
 ALTER TABLE files DROP CONSTRAINT files_content_type_check;
 ALTER TABLE files ADD CONSTRAINT files_content_type_check CHECK (content_type IN (
@@ -165,7 +165,8 @@ ALTER TABLE files ADD CONSTRAINT files_content_type_check CHECK (content_type IN
 ));
 ALTER TABLE files DROP CONSTRAINT files_kind_check;
 ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (
-    kind IN ('logo', 'signature', 'certificate', 'lead', 'proof', 'quotation', 'avatar', 'transfer')
+    kind IN ('logo', 'signature', 'certificate', 'lead', 'proof', 'quotation', 'avatar', 'transfer',
+             'content')
 );
 ";
 
