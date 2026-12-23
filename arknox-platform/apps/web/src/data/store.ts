@@ -3,6 +3,8 @@
 // says products are coming, so a build never fails on it. Pictures are copied into the
 // build, so the site's content security policy stays `img-src 'self'`.
 
+import { directionOf } from './blog';
+
 export type StoreProduct = {
   pid: string;
   slug: string;
@@ -103,8 +105,17 @@ export async function picturePaths(apiPaths: string[]) {
   return found.flatMap((item) => (item ? [`/store/images/${item.file}`] : []));
 }
 
-/** Money as the visitor's language writes it. */
+/**
+ * Money as the visitor's language writes it. In Arabic the currency's own sign or code is
+ * isolated, so `US$` keeps its order beside the digits (the caller isolates the whole amount).
+ */
 export const money = (minor: number, currency: string, locale: string) => {
   const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  return new Intl.NumberFormat(locale, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(minor / 10 ** digits);
+  const format = new Intl.NumberFormat(locale, { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' });
+  const value = minor / 10 ** digits;
+  if (directionOf(locale) !== 'rtl') return format.format(value);
+  return format
+    .formatToParts(value)
+    .map((part) => (part.type === 'currency' ? `\u2068${part.value}\u2069` : part.value))
+    .join('');
 };

@@ -1,4 +1,4 @@
-import { getLocale } from './paraglide/runtime'
+import { getLocale, getTextDirection } from './paraglide/runtime'
 
 export const formatDateTime = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -19,15 +19,30 @@ export const currencyDigits = (currency: string) =>
  */
 export const isolate = (text: string) => `\u2068${text}\u2069`
 
+/**
+ * A currency amount as the locale writes it. In a right-to-left language the currency's own sign
+ * or code is isolated too: `US$` keeps its order instead of turning into `$US` beside the digits.
+ */
+export function currencyText(format: Intl.NumberFormat, value: number) {
+  if (getTextDirection() !== 'rtl') return format.format(value)
+  return format
+    .formatToParts(value)
+    .map((part) => (part.type === 'currency' ? isolate(part.value) : part.value))
+    .join('')
+}
+
 /** Money is always isolated, so it reads the same alone or inside a message, in any direction. */
 export const formatMoney = (minor: number, currency: string, signDisplay: 'auto' | 'always' = 'auto') =>
   isolate(
-    new Intl.NumberFormat(getLocale(), {
-      style: 'currency',
-      currency,
-      signDisplay,
-      trailingZeroDisplay: 'stripIfInteger',
-    }).format(minor / 10 ** currencyDigits(currency)),
+    currencyText(
+      new Intl.NumberFormat(getLocale(), {
+        style: 'currency',
+        currency,
+        signDisplay,
+        trailingZeroDisplay: 'stripIfInteger',
+      }),
+      minor / 10 ** currencyDigits(currency),
+    ),
   )
 
 export const formatDay = (value: string) =>

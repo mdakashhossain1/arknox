@@ -2,7 +2,7 @@ import { minorUnits } from './data/projectMath'
 import { indianStates, type IndianState } from './data/regions'
 import { stateLabel } from './labels'
 import { m } from './paraglide/messages'
-import { getLocale } from './paraglide/runtime'
+import { getLocale, getTextDirection } from './paraglide/runtime'
 
 export const formatDateTime = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -17,8 +17,26 @@ export const formatMonth = (year: number, month: number) =>
 
 export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()).format(value)
 
+/** First-strong isolates, the plain-text form of `<bdi>`. */
+const isolate = (text: string) => `\u2068${text}\u2069`
+
+/**
+ * A currency amount as the locale writes it. In a right-to-left language the whole amount and the
+ * currency's own sign or code are isolated, so `US$` keeps its order (not `$US` or `US 2,500$`)
+ * alone or inside a sentence; left-to-right languages are unchanged.
+ */
+function currencyText(format: Intl.NumberFormat, value: number) {
+  if (getTextDirection() !== 'rtl') return format.format(value)
+  return isolate(
+    format
+      .formatToParts(value)
+      .map((part) => (part.type === 'currency' ? isolate(part.value) : part.value))
+      .join(''),
+  )
+}
+
 export const formatMoney = (amount: number, currency: string, options?: Intl.NumberFormatOptions) =>
-  new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }).format(amount / minorUnits(currency))
+  currencyText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency, ...options }), amount / minorUnits(currency))
 
 /** A day without a time. `locale` formats it for a document in another language than the UI. */
 export const formatDueDate = (value: string, locale: string = getLocale()) =>
@@ -31,7 +49,7 @@ export const formatExchange = (rate: number, from: string, to: string) => {
   const locale = getLocale()
   const one = new Intl.NumberFormat(locale, { style: 'currency', currency: from, maximumFractionDigits: 0, minimumFractionDigits: 0 })
   const value = new Intl.NumberFormat(locale, { style: 'currency', currency: to, maximumFractionDigits: rate < 1 ? 6 : 2 })
-  return `\u2068${one.format(1)} = ${value.format(rate)}\u2069`
+  return isolate(`${currencyText(one, 1)} = ${currencyText(value, rate)}`)
 }
 
 export function formatRelative(value: string) {

@@ -11,6 +11,7 @@ import { formatDueDate, formatMoney, formatRate } from '../format'
 import { Bank } from '../pages/settings/company/Signature'
 import { m } from '../paraglide/messages'
 import { showsSampleData } from '../shell/sample'
+import { getLocale, overwriteGetLocale } from '../paraglide/runtime'
 
 const staff = (role: Staff['role']): Staff => ({
   pid: 'b7c1f0de-0000-4000-8000-000000000001',
@@ -194,4 +195,18 @@ test('a sent quotation still offers send and copy link', { timeout: 15000 }, asy
   render(<App />)
   expect(await screen.findByRole('button', { name: m.quote_send() }, { timeout: 5000 })).toBeTruthy()
   expect(screen.getByRole('button', { name: m.quote_copy_link() })).toBeTruthy()
+})
+
+test('money in Arabic keeps its currency sign whole and the amount isolated', () => {
+  const before = getLocale
+  overwriteGetLocale(() => 'ar')
+  try {
+    const usd = formatMoney(250_000, 'USD')
+    expect(usd.startsWith('\u2068') && usd.endsWith('\u2069')).toBe(true)
+    expect(usd).toContain('\u2068US$\u2069')
+    expect(usd.indexOf('2,500')).toBeLessThan(usd.indexOf('US$'))
+  } finally {
+    overwriteGetLocale(before)
+  }
+  expect(formatMoney(250_000, 'USD')).toBe('$2,500.00')
 })
