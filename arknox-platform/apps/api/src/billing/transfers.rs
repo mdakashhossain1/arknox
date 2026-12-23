@@ -318,18 +318,24 @@ pub async fn reserved<C: ConnectionTrait>(db: &C, organization_id: i64) -> Resul
     Ok(reserved)
 }
 
-/// The money claimed by a waiting transfer for this project, tax included; 0 without one.
+/// What a waiting transfer for this project would pay; empty without one.
 ///
 /// # Errors
 ///
 /// On a database error.
-pub async fn claimed_for<C: ConnectionTrait>(db: &C, project_id: i64) -> Result<i64> {
-    Ok(bank_transfers::Entity::find()
-        .filter(bank_transfers::Column::ProjectId.eq(project_id))
+pub async fn waiting_parts<C: ConnectionTrait>(
+    db: &C,
+    project: &projects::Model,
+) -> Result<Vec<Part>> {
+    let waiting = bank_transfers::Entity::find()
+        .filter(bank_transfers::Column::ProjectId.eq(project.id))
         .filter(bank_transfers::Column::Status.eq(PENDING))
         .one(db)
-        .await?
-        .map_or(0, |row| row.claimed()))
+        .await?;
+    match waiting {
+        Some(transfer) => parts(db, project, transfer.instalment_id, transfer.amount).await,
+        None => Ok(Vec::new()),
+    }
 }
 
 /// Locks the transfer after the organization's money lock.

@@ -556,6 +556,10 @@ pub(super) async fn from_gateway(
 /// due or not, held or not, leaving out those in `reserved`. Each gets the largest part
 /// the money covers, tax included.
 ///
+/// The panel works the tax out on the whole open amount it pays, which can be a unit under
+/// the tax recorded part by part. Money that covers the open amounts so far with that tax
+/// closes them, so no unit is left owed; the tax recorded is then what was received.
+///
 /// # Errors
 ///
 /// On a database error.
@@ -576,7 +580,9 @@ pub async fn fill<C: ConnectionTrait, S: BuildHasher + Sync>(
             instalment.id,
         )
     });
-    let mut left = amount.min(MAX_OPERATION);
+    let amount = amount.min(MAX_OPERATION);
+    let mut left = amount;
+    let mut open_total = 0_i64;
     let mut parts: Vec<(instalments::Model, Covered)> = Vec::new();
     for instalment in live {
         if reserved.contains(&instalment.id) {
@@ -587,7 +593,19 @@ pub async fn fill<C: ConnectionTrait, S: BuildHasher + Sync>(
         if open <= 0 {
             continue;
         }
-        let part = covered.affordable(open, left, project.tax_rate_bp);
+        open_total = open_total.saturating_add(open);
+        let whole = covered.next(open, project.tax_rate_bp);
+        let part = if whole.cost() > left
+            && left >= open
+            && amount >= gross(open_total, project.tax_rate_bp)
+        {
+            Covered {
+                amount: open,
+                tax: left - open,
+            }
+        } else {
+            covered.affordable(open, left, project.tax_rate_bp)
+        };
         if part.amount == 0 {
             break;
         }

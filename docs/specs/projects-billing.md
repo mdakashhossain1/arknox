@@ -221,8 +221,10 @@ Turning it on or off asks for the authenticator code (Owner only).
   taken first. `Idempotency-Key` is required; a repeat answers the same transfer, other content
   under the same key is `idempotency_mismatch`.
 - **Money waiting is reserved.** The bills a waiting transfer would pay are skipped by auto-pay
-  (`settle`), and the project's online pay limit (gateway orders) is lowered by the money it
-  claims. The panel subtracts it from what can be paid and shows the waiting row.
+  (`settle`) and cannot be paid online: an instalment the transfer pays wholly or partly is left
+  out of the project's online pay limit (gateway orders), and so is what it claims of the part
+  not scheduled yet. The panel leaves the same out and shows the waiting row. When nothing else
+  is open, an online payment is refused with `transfer_pending`.
 - **Approval** records the money that actually arrived. For a project, up to the claim needs
   `Billing`. Money for the balance only credits it, so its approval always needs an
   authenticator code (Finance included), as recording a payment that credits the balance does
