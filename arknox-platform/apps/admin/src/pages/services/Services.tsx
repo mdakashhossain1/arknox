@@ -1,4 +1,4 @@
-import { Add01Icon, RepeatIcon } from '@hugeicons/core-free-icons'
+import { Add01Icon, RepeatIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -36,6 +36,17 @@ function List() {
   const [creating, setCreating] = useState(false)
   const status = serviceStatuses.find((value) => value === params.get('status'))
   const { data, error, reload } = useLoad(() => servicesApi.services(status), `services:${status ?? 'all'}`)
+
+  const choose = (value: string) =>
+    setParams(
+      (current) => {
+        const query = new URLSearchParams(current)
+        if (value === 'all') query.delete('status')
+        else query.set('status', value)
+        return query
+      },
+      { replace: true },
+    )
 
   const next = (service: Service) => (service.nextBillOn ? formatDueDate(service.nextBillOn) : '—')
   const columns: ColumnDef<Service>[] = [
@@ -75,17 +86,7 @@ function List() {
           label={m.column_status()}
           value={status ?? 'all'}
           items={[{ value: 'all', label: m.filter_all() }, ...serviceStatuses.map((value) => ({ value, label: serviceStatusLabel[value]() }))]}
-          onChange={(value) =>
-            setParams(
-              (current) => {
-                const query = new URLSearchParams(current)
-                if (value === 'all') query.delete('status')
-                else query.set('status', value)
-                return query
-              },
-              { replace: true },
-            )
-          }
+          onChange={choose}
         />
         <DataTable
           label={m.nav_services()}
@@ -95,9 +96,17 @@ function List() {
           onOpen={(row) => void navigate(`/services/${row.pid}`)}
           failure={error && <LoadFailure error={error} onRetry={reload} />}
           empty={
-            <EmptyState icon={RepeatIcon} title={m.services_empty()} description={m.services_empty_hint()}>
-              {newButton}
-            </EmptyState>
+            status ? (
+              <EmptyState icon={Search01Icon} title={m.no_match()} description={m.no_match_hint()}>
+                <Button variant="outline" onClick={() => choose('all')}>
+                  {m.clear_filters()}
+                </Button>
+              </EmptyState>
+            ) : (
+              <EmptyState icon={RepeatIcon} title={m.services_empty()} description={m.services_empty_hint()}>
+                {newButton}
+              </EmptyState>
+            )
           }
           renderCard={(service) => (
             <div className="flex flex-col gap-3">

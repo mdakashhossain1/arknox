@@ -28,6 +28,13 @@ const overview = (attention: Overview['attention']): Overview => ({
       actor: { pid: staff.pid, name: 'Asha Rao', kind: 'staff' },
       action: 'sign_in',
     },
+    {
+      pid: 'a2',
+      at: new Date(Date.now() - 120_000).toISOString(),
+      actor: { pid: staff.pid, name: 'Asha Rao', kind: 'staff' },
+      action: 'instalments_changed',
+      target: 'Website; added Launch INR 25000.00 2026-12-30',
+    },
   ],
 })
 
@@ -74,6 +81,9 @@ test('home lists what needs attention from the server, each line opening its cli
   expect(within(lines[0]!).getByText('3')).toBeTruthy()
   expect(within(card).queryByText(m.attention_suspended())).toBeNull()
   expect(await screen.findByText(m.recent_title())).toBeTruthy()
+  // Audit notes read in words here too, not as the server stores them.
+  expect(document.body.textContent).not.toContain('INR 25000.00')
+  expect(document.body.textContent).toContain('₹25,000.00')
   expect(paths).toContain('GET /overview')
 })
 

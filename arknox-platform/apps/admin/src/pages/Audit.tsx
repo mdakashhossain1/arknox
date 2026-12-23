@@ -31,6 +31,10 @@ import { AuditFilters, type Filters } from './AuditFilters'
 
 const loadStaff = () => api.staff().catch((): Staff[] => [])
 
+/** A day from the address; anything else is left out. */
+const dayOf = (value: string | null) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`)) ? value : ''
+
 export function Audit() {
   usePageTitle(m.nav_audit())
   const me = useStaff()
@@ -40,8 +44,8 @@ export function Audit() {
     actor: params.get('who') ?? '',
     action: params.get('action') ?? '',
     organization: params.get('organization') ?? '',
-    from: params.get('from') ?? '',
-    to: params.get('to') ?? '',
+    from: dayOf(params.get('from')),
+    to: dayOf(params.get('to')),
   }
   const active = Object.values(filters).filter(Boolean).length
 
