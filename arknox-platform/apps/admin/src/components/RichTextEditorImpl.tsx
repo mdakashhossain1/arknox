@@ -34,11 +34,13 @@ export type RichTextEditorProps = {
   required?: boolean
   maxLength?: number
   hint?: string
+  error?: string
 }
 
-export default function RichTextEditorImpl({ label, value, onValueChange, required, maxLength, hint }: RichTextEditorProps) {
+export default function RichTextEditorImpl({ label, value, onValueChange, required, maxLength, hint, error }: RichTextEditorProps) {
   const id = useId()
   const missing = required && !value
+  const problem = missing ? m.field_required() : error
 
   const editor = useEditor({
     extensions: [
@@ -63,6 +65,7 @@ export default function RichTextEditorImpl({ label, value, onValueChange, requir
         'aria-labelledby': `${id}-label`,
         'aria-describedby': `${id}-note`,
         ...(required && { 'aria-required': 'true' }),
+        ...(problem && { 'aria-invalid': 'true' }),
       },
     },
     onUpdate: ({ editor }) => onValueChange(editor.getText().trim() ? editor.getHTML() : ''),
@@ -75,7 +78,7 @@ export default function RichTextEditorImpl({ label, value, onValueChange, requir
       </span>
       <div
         className="rounded-lg border border-input bg-background shadow-xs/5 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/24 data-invalid:border-destructive/36 dark:bg-input/32"
-        data-invalid={missing || undefined}
+        data-invalid={!!problem || undefined}
       >
         <Tools editor={editor} />
         <EditorContent editor={editor} className="max-h-96 overflow-y-auto text-base sm:text-sm" />
@@ -88,7 +91,7 @@ export default function RichTextEditorImpl({ label, value, onValueChange, requir
         </Field>
       )}
       <div id={`${id}-note`} className="flex items-start justify-between gap-3 text-xs">
-        <span className={missing ? 'text-destructive-foreground' : 'text-muted-foreground'}>{missing ? m.field_required() : hint}</span>
+        <span className={problem ? 'text-destructive-foreground' : 'text-muted-foreground'}>{problem ?? hint}</span>
         {maxLength && <Count editor={editor} limit={maxLength} />}
       </div>
     </div>

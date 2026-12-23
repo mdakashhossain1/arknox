@@ -1,5 +1,5 @@
 import { Add01Icon, ArrowDown01Icon, ArrowUp01Icon, Copy01Icon, Delete02Icon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardHeader, CardPanel, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -13,8 +13,17 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
 import { dueKinds, quoteUnits, type QuoteLine, type QuoteSection, type QuoteStage } from '../../data'
-import { lineAmount, stageAmounts, type QuoteProblems } from '../../data/salesMath'
-import { formatMoney, formatNumber } from '../../format'
+import {
+  lineAmount,
+  maxDetailsLines,
+  maxDetailsText,
+  maxQuantity,
+  stageAmounts,
+  type DetailsProblem,
+  type NumberProblem,
+  type QuoteProblems,
+} from '../../data/salesMath'
+import { formatMoney, formatNumber, formatRate } from '../../format'
 import { dueKindLabel, unitLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
@@ -89,11 +98,42 @@ function ListMenu<T extends { pid: string }>({ list, index, onChange, name, dupl
   )
 }
 
-const numberText = { zero: m.number_above_zero, decimals: m.number_two_decimals }
+const numberText = (problem: NumberProblem, limit: string) =>
+  ({ zero: m.number_above_zero, decimals: m.number_two_decimals, large: () => m.number_at_most({ limit }) })[problem]()
 
-type ItemsProps = { lines: QuoteLine[]; currency: string; problems?: QuoteProblems['quantities']; onChange: (lines: QuoteLine[]) => void }
+const detailsText = ({ kind, count }: DetailsProblem) =>
+  kind === 'text'
+    ? m.quote_details_long({ limit: formatNumber(maxDetailsText), count: formatNumber(count) })
+    : m.quote_details_lines({ limit: formatNumber(maxDetailsLines), count: formatNumber(count) })
 
-export function Items({ lines, currency, problems, onChange }: ItemsProps) {
+/** Folded away until asked for, but never while something in it must be corrected. */
+function LineDetails({ name, value, problem, onValueChange }: { name: string; value: string; problem?: DetailsProblem; onValueChange: (html: string) => void }) {
+  const [open, setOpen] = useState(!!problem)
+  return (
+    <Collapsible open={open || !!problem} onOpenChange={(next) => setOpen(next || !!problem)}>
+      <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="-ms-2.5 data-panel-open:[&_svg]:rotate-180" />}>
+        <Icon icon={ArrowDown01Icon} />
+        {m.quote_details()}
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="pt-2">
+          <RichTextEditor label={m.quote_details_of({ name })} value={value} onValueChange={onValueChange} error={problem && detailsText(problem)} />
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
+  )
+}
+
+type ItemsProps = {
+  lines: QuoteLine[]
+  currency: string
+  problems?: QuoteProblems['quantities']
+  /** Shown while typing, unlike the others: it says how much there is to take out. */
+  details: QuoteProblems['details']
+  onChange: (lines: QuoteLine[]) => void
+}
+
+export function Items({ lines, currency, problems, details, onChange }: ItemsProps) {
   return (
     <BuilderCard title={m.quote_items()} action={<AddButton label={m.quote_add_item()} onClick={() => onChange([...lines, blankLine()])} />}>
       <ul className="flex flex-col gap-3">
@@ -118,7 +158,7 @@ export function Items({ lines, currency, problems, onChange }: ItemsProps) {
                       <NumberFieldInput className="text-start tabular-nums" />
                     </NumberFieldGroup>
                   </NumberField>
-                  {quantity && <FieldError match>{numberText[quantity]()}</FieldError>}
+                  {quantity && <FieldError match>{numberText(quantity, formatNumber(maxQuantity))}</FieldError>}
                 </Field>
                 <SelectField
                   name={`unit-${line.pid}`}
@@ -135,19 +175,7 @@ export function Items({ lines, currency, problems, onChange }: ItemsProps) {
                   </span>
                 </p>
               </div>
-              <Collapsible>
-                <CollapsibleTrigger
-                  render={<Button variant="ghost" size="sm" className="-ms-2.5 data-panel-open:[&_svg]:rotate-180" />}
-                >
-                  <Icon icon={ArrowDown01Icon} />
-                  {m.quote_details()}
-                </CollapsibleTrigger>
-                <CollapsiblePanel>
-                  <div className="pt-2">
-                    <RichTextEditor label={m.quote_details_of({ name })} value={line.details} onValueChange={(details) => set({ details })} />
-                  </div>
-                </CollapsiblePanel>
-              </Collapsible>
+              <LineDetails name={name} value={line.details} problem={details[line.pid]} onValueChange={(html) => set({ details: html })} />
             </li>
           )
         })}
@@ -182,7 +210,7 @@ export function Schedule({
           const set = (changes: Partial<QuoteStage>) => onChange(replace(stages, stage.pid, changes))
           const percent = stage.basis === 'percent' ? stage.percent : base ? Math.round((stage.amount * 10_000) / base) / 100 : 0
           const problem = problems?.[stage.pid]
-          const wrong = problem?.amount && numberText[problem.amount]()
+          const wrong = problem?.amount && numberText(problem.amount, formatRate(10_000))
           const name = stage.title || m.quote_stage_numbered({ number: formatNumber(index + 1) })
           return (
             <li key={stage.pid} className="flex flex-col gap-3 rounded-xl border p-3">
@@ -195,9 +223,9 @@ export function Schedule({
               <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
                 <Field name={`percent-${stage.pid}`} invalid={stage.basis === 'percent' && !!wrong}>
                   <FieldLabel>{m.quote_percent()}</FieldLabel>
+                  {/* No `max`: the field would change a larger number by itself instead of marking it. */}
                   <NumberField
                     min={0}
-                    max={100}
                     step="any"
                     locale={getLocale()}
                     value={percent}

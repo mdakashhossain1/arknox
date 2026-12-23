@@ -65,4 +65,20 @@ test('what the server refuses in a draft is found by its row', () => {
   expect(problems({ lines: [{ ...line, quantity: 1.555 }] }).quantities).toEqual({ l1: 'decimals' })
   expect(problems({ lines: [{ ...line, quantity: 0 }] }).quantities).toEqual({ l1: 'zero' })
   expect(problems({ lines: [{ ...line, quantity: 0.3 }] }).quantities).toEqual({})
+  expect(problems({ lines: [{ ...line, quantity: 1_000_000 }] }).quantities).toEqual({})
+  expect(problems({ lines: [{ ...line, quantity: 1_000_000.01 }] }).quantities).toEqual({ l1: 'large' })
+  expect(problems({ stages: [stage({ percent: 100.01 })] }).stages).toEqual({ s1: { amount: 'large' } })
+})
+
+test('details are counted by their text without tags, and by their lines', () => {
+  const details = (html: string) => {
+    const next = document({ lines: [{ ...document().lines[0]!, details: html }] })
+    return quoteProblems(next, quoteTotals(next, 1800, india, india)).details
+  }
+  expect(details(`<p><strong>${'&amp;'.repeat(2_000)}</strong></p>`)).toEqual({})
+  expect(details(`<p>${'न'.repeat(2_001)}</p>`)).toEqual({ l1: { kind: 'text', count: 2_001 } })
+  expect(details('<p>a</p>'.repeat(40))).toEqual({})
+  const item = '<ul><li><p>b</p></li></ul>'
+  expect(details(item.repeat(40))).toEqual({})
+  expect(details(`<h2>a</h2>${item.repeat(38)}<p>c<br>d</p>`)).toEqual({ l1: { kind: 'lines', count: 41 } })
 })

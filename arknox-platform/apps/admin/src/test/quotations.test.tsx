@@ -170,6 +170,33 @@ test('a stage due on a date without a date is marked and not sent', async () => 
   expect(sent('PUT', `${path}/draft`)).toHaveLength(0)
 })
 
+test('numbers and details past their limits are marked and not sent', async () => {
+  const [line] = document.lines
+  const draft: QuoteDocument = {
+    ...document,
+    lines: [{ ...line!, quantity: 1_000_001, rate: 1, details: `<p>${'a'.repeat(2_001)}</p>` }],
+    stages: [{ pid: 's1', title: 'All', basis: 'percent', percent: 100, amount: 0, due: 'acceptance' }],
+  }
+  const sent = serve('finance', {
+    [`GET ${path}`]: { body: quotation({ status: 'draft', versions: [], draft }) },
+    'GET /quotations/defaults': { body: defaults },
+    'GET /clients/list': clientPage([client(1)]),
+  })
+  const user = open(`${page}/edit`)
+  const title = await screen.findByLabelText(m.quote_column_title())
+  // The details are open and marked before anything is saved.
+  expect(await screen.findByText(m.quote_details_long({ limit: '2,000', count: '2,001' }))).toBeTruthy()
+  await user.type(title, ' 2')
+  const percent = screen.getByLabelText<HTMLInputElement>(m.quote_percent())
+  await user.clear(percent)
+  await user.type(percent, '150')
+  await user.click(screen.getByRole('button', { name: m.quote_save_draft() }))
+  expect(percent.value).toBe('150')
+  expect(await screen.findByText(m.number_at_most({ limit: '1,000,000' }))).toBeTruthy()
+  expect(screen.getByText(m.number_at_most({ limit: '100%' }))).toBeTruthy()
+  expect(sent('PUT', `${path}/draft`)).toHaveLength(0)
+})
+
 test('what an incomplete quotation lacks is listed in words', async () => {
   const draft = { ...summary, number: undefined, status: 'draft' as const }
   serve('finance', {
