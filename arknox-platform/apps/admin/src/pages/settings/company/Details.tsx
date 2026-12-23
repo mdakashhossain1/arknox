@@ -32,7 +32,7 @@ export function LegalDetails({ details, reload }: { details: CompanyDetails; rel
         onSave={() =>
           ask(async (code) => {
             await api.saveCompanyDetails(draft, code)
-            commit(draft)
+            commit(draft, draft)
             reload()
           })
         }

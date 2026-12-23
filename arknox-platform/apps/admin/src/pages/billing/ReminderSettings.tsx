@@ -27,7 +27,7 @@ function Form({ saved }: { saved: Settings }) {
   async function save() {
     const next = { on: draft.on, everyDays: Number(draft.everyDays), daysBefore: Number(draft.daysBefore) }
     await api.saveReminderSettings(next)
-    commit(draft)
+    commit(draft, draft)
   }
 
   return (

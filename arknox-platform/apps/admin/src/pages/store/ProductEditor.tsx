@@ -19,7 +19,7 @@ import { Section } from '../../components/Section'
 import { SelectField } from '../../components/SelectField'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { TextField } from '../../components/TextField'
-import type { TextLanguage } from '../../data'
+import { textLanguages, type TextLanguage } from '../../data'
 import { storeApi, type Localized, type Product, type ProductInput } from '../../data/store'
 import { fileRules } from '../../files'
 import { formatFileSize, formatMoney } from '../../format'
@@ -81,6 +81,7 @@ function Page() {
     )
   }
   // Not keyed by the last change: putting it on sale or adding a file must keep what is typed.
+  // The editor takes over what changed on the server itself.
   return <Editor key={data.pid} product={data} reload={reload} crumbs={crumbs} />
 }
 
@@ -88,20 +89,30 @@ const text = (value: Localized, language: TextLanguage) => (language === 'en' ? 
 const set = (value: Localized, language: TextLanguage, next: string): Localized => ({ ...value, [language]: next })
 const clean = (value: Localized): Localized => ({ en: value.en.trim(), hi: value.hi?.trim() || undefined, ar: value.ar?.trim() || undefined })
 
+const inputOf = (product: Product): ProductInput => ({
+  slug: product.slug,
+  categoryPid: product.categoryPid,
+  title: product.title,
+  summary: product.summary,
+  description: product.description,
+  currency: product.currency,
+  price: product.price,
+  downloadLimit: product.downloadLimit,
+  downloadDays: product.downloadDays,
+})
+
 function Editor({ product, reload, crumbs }: { product: Product; reload: () => void; crumbs: ReactNode }) {
   const { data: categories } = useLoad(storeApi.categories, 'store-categories')
-  const initial: ProductInput = {
-    slug: product.slug,
-    categoryPid: product.categoryPid,
-    title: product.title,
-    summary: product.summary,
-    description: product.description,
-    currency: product.currency,
-    price: product.price,
-    downloadLimit: product.downloadLimit,
-    downloadDays: product.downloadDays,
+  const { draft, dirty, set: change, commit, rebase } = useDraft(inputOf(product))
+  const [seen, setSeen] = useState(product)
+  // The rich text editor reads its text only when it opens, so a replaced description opens a new one.
+  const [replaced, setReplaced] = useState({ en: 0, hi: 0, ar: 0 })
+  if (product !== seen) {
+    setSeen(product)
+    const { description } = rebase(inputOf(product))
+    const changed = textLanguages.filter((code) => text(description, code) !== text(draft.description, code))
+    if (changed.length) setReplaced((counts) => ({ ...counts, ...Object.fromEntries(changed.map((code) => [code, counts[code] + 1])) }))
   }
-  const { draft, dirty, set: change, commit } = useDraft(initial)
   const [busy, setBusy] = useState(false)
   const onSale = product.status === 'active'
 
@@ -146,7 +157,7 @@ function Editor({ product, reload, crumbs }: { product: Product; reload: () => v
         onSave={async () => {
           const next = { ...draft, title: clean(draft.title), summary: clean(draft.summary), description: draft.description }
           await storeApi.saveProduct(product.pid, next)
-          commit(next)
+          commit(next, draft)
           reload()
         }}
       >
@@ -170,6 +181,7 @@ function Editor({ product, reload, crumbs }: { product: Product; reload: () => v
                 <Textarea lang={code} dir="auto" maxLength={300} value={text(draft.summary, code)} onChange={(event) => change({ summary: set(draft.summary, code, event.target.value) })} />
               </Field>
               <RichTextEditor
+                key={replaced[code]}
                 label={m.store_description_label()}
                 maxLength={100_000}
                 value={text(draft.description, code)}

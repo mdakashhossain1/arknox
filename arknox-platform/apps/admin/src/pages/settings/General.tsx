@@ -46,7 +46,7 @@ export function General({ settings, reload }: Props) {
       if (code === 'en' || title || message) texts[code] = { title, message }
     }
     await api.saveMaintenance({ on: draft.on, texts })
-    commit({ on: draft.on, texts })
+    commit({ on: draft.on, texts }, draft)
     reload()
   }
 

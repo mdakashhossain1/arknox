@@ -95,7 +95,7 @@ function Profile() {
 
   async function save() {
     setSession(await api.updateProfile(draft.name.trim()))
-    commit({ name: draft.name.trim() })
+    commit({ name: draft.name.trim() }, draft)
   }
 
   return (
@@ -125,7 +125,7 @@ function Password({ changedAt, reload }: { changedAt: string; reload: () => void
 
   async function save() {
     await api.changePassword(draft.current, draft.next)
-    commit(blank)
+    commit(blank, draft)
     reload()
   }
 
