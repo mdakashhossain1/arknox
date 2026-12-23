@@ -94,21 +94,28 @@ row be marked paid once and refuses every other change, delete and truncate.
 | `razorpay.key_secret` | `RAZORPAY_KEY_SECRET` | empty |
 | `razorpay.webhook_secret` | `RAZORPAY_WEBHOOK_SECRET` | empty (at least 16 characters when on) |
 | `razorpay.allow_live` | `RAZORPAY_ALLOW_LIVE` | `false`: only `rzp_test_` keys start |
+| `razorpay.allow_test` | `RAZORPAY_ALLOW_TEST_IN_PRODUCTION` | `false`: production does not start with an `rzp_test_` key |
 | `razorpay.currencies` | `RAZORPAY_CURRENCIES` | none; required when on (`INR` for India first) |
 | `razorpay.max_amount` | `RAZORPAY_MAX_AMOUNT` | `50000000` minor units, for every currency (5,00,000.00 in INR) |
 | `razorpay.api_url` | none | `https://api.razorpay.com`; tests use a local stand-in |
 
 When `enabled` is true the app refuses to start with a missing or malformed key, a live key
-without `allow_live`, a short webhook secret, no currency or one outside the allow-list, or
+without `allow_live`, a test key in production without `allow_test`, a short webhook secret, no currency or one outside the allow-list, or
 (in production) an `api_url` that is not https. No currency is assumed, so the code holds no
 Indian default (CLAUDE.md, "Global from the start").
+
+### Test mode belongs on a staging host
+
+A test payment is credited to the balance exactly like a real one, so test mode runs on a
+separate staging host with its own database. That host may run the production configuration
+with `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`; the host with real clients never sets it.
 
 ## What the user adds later
 
 1. In the Razorpay dashboard, in test mode: API keys (key id and secret) and a webhook to
    `https://<api host>/api/v1/webhooks/razorpay` for `payment.captured` and `order.paid`, with
    its own secret. Payment capture set to automatic.
-2. On the API host: `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+2. On the staging API host: `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`, `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
    `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_CURRENCIES=INR`.
 3. Live keys, `RAZORPAY_ALLOW_LIVE=true` and real money only after their own check.
 

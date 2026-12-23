@@ -81,6 +81,7 @@ fn production_refuses_to_start_without_staff_settings() {
         settings(|v| v["admin_proxy_secret"] = json!("")),
         settings(|v| v["admin_proxy_secret"] = json!("too-short")),
         settings(|v| v["admin_url"] = json!("http://admin.example.org")),
+        settings(|v| v["panel_url"] = json!("http://panel.example.org")),
     ] {
         assert!(incomplete.check(&production).is_err());
         assert!(incomplete.check(&Environment::Test).is_ok());
@@ -142,4 +143,44 @@ fn settings_debug_output_hides_the_secrets() {
     }))
     .unwrap();
     assert!(!format!("{settings:?}").contains("must-not-be-printed"));
+}
+
+#[test]
+fn production_takes_a_razorpay_test_key_only_when_told_to() {
+    let with = |key: &str, extra: &str| {
+        settings(|v| {
+            v["razorpay"] = json!({
+                "enabled": true,
+                "key_id": key,
+                "key_secret": "not-a-real-secret",
+                "webhook_secret": "not-a-real-webhook-secret",
+                "currencies": "INR"
+            });
+            if !extra.is_empty() {
+                v["razorpay"][extra] = json!(true);
+            }
+        })
+    };
+    let production = Environment::Production;
+    let test_key = with("rzp_test_FakeKey000001", "");
+    let refused = test_key.check(&production).unwrap_err().to_string();
+    assert!(
+        refused.contains("RAZORPAY_ALLOW_TEST_IN_PRODUCTION"),
+        "{refused}"
+    );
+    assert!(test_key.razorpay(&production).is_none());
+    assert!(test_key.check(&Environment::Test).is_ok());
+    // Allowing live keys says nothing about test ones.
+    let live_allowed = with("rzp_test_FakeKey000001", "allow_live");
+    assert!(live_allowed.check(&production).is_err());
+
+    assert!(with("rzp_test_FakeKey000001", "allow_test")
+        .check(&production)
+        .is_ok());
+    assert!(with("rzp_live_FakeKey000001", "allow_live")
+        .check(&production)
+        .is_ok());
+    assert!(with("rzp_live_FakeKey000001", "allow_test")
+        .check(&production)
+        .is_err());
 }

@@ -4,6 +4,8 @@ use std::result::Result as StdResult;
 use std::{
     future::{ready, Future},
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    sync::Arc,
+    time::Duration,
 };
 
 use axum::{
@@ -17,11 +19,19 @@ use axum::{
 };
 use loco_rs::prelude::*;
 use serde::Deserialize;
+use tokio::time::sleep;
 use tower_governor::{
     governor::GovernorConfigBuilder, key_extractor::KeyExtractor, GovernorError, GovernorLayer,
 };
 
 use crate::{controllers::coded_error, settings::Settings};
+
+/// How often the counters of clients that went quiet are dropped.
+const FORGET_EVERY: Duration = Duration::from_mins(5);
+
+/// Headers with a list of addresses. They never read as one address, so every client would
+/// share the proxy's counter, and a client can put its own entry first.
+const LIST_HEADERS: [&str; 2] = ["x-forwarded-for", "forwarded"];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct RateLimit {
@@ -42,6 +52,16 @@ impl RateLimit {
         self.client_ip_header
             .as_deref()
             .filter(|name| !name.is_empty())
+    }
+
+    /// Whether the configured header holds a list instead of one address.
+    #[must_use]
+    pub fn names_a_list(&self) -> bool {
+        self.client_ip_header().is_some_and(|name| {
+            LIST_HEADERS
+                .iter()
+                .any(|list| name.trim().eq_ignore_ascii_case(list))
+        })
     }
 }
 
@@ -172,6 +192,19 @@ fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Route
         })
         .finish()
         .expect("auth_rate_limit needs a positive per_seconds and burst");
+    // The limiter keeps every address it ever saw, so counters that are full again are
+    // dropped now and then. Ends when the routes are gone.
+    let counters = Arc::downgrade(config.limiter());
+    tokio::spawn(async move {
+        loop {
+            sleep(FORGET_EVERY).await;
+            let Some(counters) = counters.upgrade() else {
+                return;
+            };
+            counters.retain_recent();
+            counters.shrink_to_fit();
+        }
+    });
     let layer = GovernorLayer::new(config);
     match on_refusal {
         Some(handler) => routes.layer(layer.error_handler(handler)),

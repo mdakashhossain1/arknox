@@ -108,8 +108,9 @@ Each service keeps to itself so it can later be deployed on its own:
 
 `SESSION_SECRET` (32+ random characters), `DATABASE_URL`, `QUEUE_URL`, `HOST` (https URL),
 `PANEL_URL` (https URL of the panel, used in email links), `MAILER_HOST`, `MAILER_USER`,
-`MAILER_PASSWORD`, and either `CLIENT_IP_HEADER` (behind a trusted proxy) or
-`CLIENT_IP_DIRECT=true` (no proxy).
+`MAILER_PASSWORD`, and either `CLIENT_IP_HEADER` (behind a trusted proxy: a header with one
+address, such as `cf-connecting-ip`, not `X-Forwarded-For`) or `CLIENT_IP_DIRECT=true` (no
+proxy).
 
 For staff sign-in also `ADMIN_URL` (https), `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` and
 `ADMIN_PROXY_SECRET` (32+ random characters). The API refuses to start without them.

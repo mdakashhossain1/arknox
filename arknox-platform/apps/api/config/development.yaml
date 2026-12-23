@@ -133,6 +133,7 @@ settings:
     key_secret: "<%= get_env(name="RAZORPAY_KEY_SECRET", default="") %>"
     webhook_secret: "<%= get_env(name="RAZORPAY_WEBHOOK_SECRET", default="") %>"
     allow_live: <%= get_env(name="RAZORPAY_ALLOW_LIVE", default="false") %>
+    allow_test: <%= get_env(name="RAZORPAY_ALLOW_TEST_IN_PRODUCTION", default="false") %>
     currencies: "<%= get_env(name="RAZORPAY_CURRENCIES", default="") %>"
     max_amount: <%= get_env(name="RAZORPAY_MAX_AMOUNT", default="50000000") %>
   staff_keys:

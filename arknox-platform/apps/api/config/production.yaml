@@ -123,7 +123,8 @@ auth:
   session:
     secret: <%= get_env(name="SESSION_SECRET") %>
     store: database
-    cookie_name: arknox_session
+    # `__Host-`: browsers take it only over https, for this host alone and the whole site.
+    cookie_name: __Host-arknox_session
     ttl: 86400
     secure: true
 
@@ -148,13 +149,16 @@ settings:
   # static site rebuilds. Empty: the site picks up changes on its next build.
   content_deploy_hook: "<%= get_env(name="CONTENT_DEPLOY_HOOK", default="") %>"
   # Razorpay, the first payment gateway. Off unless RAZORPAY_ENABLED=true; only test keys
-  # (rzp_test_) are taken unless RAZORPAY_ALLOW_LIVE=true. See docs/specs/payments-razorpay.md.
+  # (rzp_test_) are taken unless RAZORPAY_ALLOW_LIVE=true, and here a test key also needs
+  # RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true: test mode belongs on a staging host with its own
+  # database. See docs/specs/payments-razorpay.md.
   razorpay:
     enabled: <%= get_env(name="RAZORPAY_ENABLED", default="false") %>
     key_id: "<%= get_env(name="RAZORPAY_KEY_ID", default="") %>"
     key_secret: "<%= get_env(name="RAZORPAY_KEY_SECRET", default="") %>"
     webhook_secret: "<%= get_env(name="RAZORPAY_WEBHOOK_SECRET", default="") %>"
     allow_live: <%= get_env(name="RAZORPAY_ALLOW_LIVE", default="false") %>
+    allow_test: <%= get_env(name="RAZORPAY_ALLOW_TEST_IN_PRODUCTION", default="false") %>
     currencies: "<%= get_env(name="RAZORPAY_CURRENCIES", default="") %>"
     max_amount: <%= get_env(name="RAZORPAY_MAX_AMOUNT", default="50000000") %>
   staff_keys:
@@ -165,5 +169,6 @@ settings:
   auth_rate_limit:
     per_seconds: 6
     burst: 10
+    # A header with the one client address (cf-connecting-ip), never X-Forwarded-For.
     client_ip_header: <%= get_env(name="CLIENT_IP_HEADER", default="") %>
     direct_clients: <%= get_env(name="CLIENT_IP_DIRECT", default="false") %>

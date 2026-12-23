@@ -69,8 +69,8 @@ Also add the new tables to the test truncate hook and regenerate `models/_entiti
 - **Origin.** The admin Worker serves the static app and forwards `/api/*` to the API. In
   development, add the panel's Vite proxy to `apps/admin/vite.config.ts`.
 - **Cookie.** Loco's: signed, `HttpOnly`, `SameSite=Lax`, `Secure`, `Path=/`, no `Domain`,
-  so admin and panel cookies are separate hosts. In production set `cookie_name` to
-  `__Host-arknox_session` (this signs current customers out once). Never call `remember()`.
+  so admin and panel cookies are separate hosts. In production `cookie_name` is
+  `__Host-arknox_session`. Never call `remember()`.
   `production.yaml` sets `secure: true`.
 - **Session.** The Loco session holds the staff `pid` as user id and the `staff_sessions`
   pid. The extractor loads that row and the staff row on every request. A customer session

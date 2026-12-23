@@ -91,8 +91,11 @@ fn turnstile_verify_url() -> String {
     TURNSTILE_VERIFY_URL.to_owned()
 }
 
-/// Razorpay keys and limits. Only test keys (`rzp_test_`) are taken unless `allow_live`
-/// is set, so no real money can move by mistake.
+/// Razorpay keys and limits.
+///
+/// Only test keys (`rzp_test_`) are taken unless `allow_live` is set, so no real money can
+/// move by mistake. Production takes a test key only with `allow_test`, because a test payment
+/// is credited like a real one.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Razorpay {
     #[serde(default)]
@@ -103,6 +106,8 @@ pub struct Razorpay {
     pub webhook_secret: Option<Hidden>,
     #[serde(default)]
     pub allow_live: bool,
+    #[serde(default)]
+    pub allow_test: bool,
     /// Razorpay's API, without a trailing slash. Tests point it at a local stand-in.
     #[serde(default = "razorpay_api")]
     pub api_url: String,
@@ -139,6 +144,7 @@ impl Default for Razorpay {
             key_secret: None,
             webhook_secret: None,
             allow_live: false,
+            allow_test: false,
             api_url: razorpay_api(),
             currencies: razorpay_currencies(),
             max_amount: razorpay_max_amount(),
@@ -187,6 +193,12 @@ impl Razorpay {
             Some("with RAZORPAY_ENABLED=true, set RAZORPAY_KEY_ID to a Razorpay key id")
         } else if live.is_some() && !self.allow_live {
             Some("RAZORPAY_KEY_ID is a live key; only test keys are taken unless RAZORPAY_ALLOW_LIVE=true")
+        } else if test.is_some() && !self.allow_test && *environment == Environment::Production {
+            Some(
+                "RAZORPAY_KEY_ID is a test key; production takes one only with \
+                 RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true, because test payments fill real \
+                 balances. Use a separate staging host and database for test mode",
+            )
         } else if self.key_secret().is_empty() {
             Some("with RAZORPAY_ENABLED=true, set RAZORPAY_KEY_SECRET")
         } else if self.webhook_secret().len() < WEBHOOK_SECRET_LENGTH {
@@ -416,7 +428,8 @@ impl Settings {
 
     /// # Errors
     ///
-    /// When Cloud Tasks delivery is chosen with missing settings.
+    /// When Cloud Tasks delivery is chosen with missing settings, or `CLIENT_IP_HEADER`
+    /// names a header that holds a list of addresses.
     /// In production, when a staff setting is missing or weak, or when it is not said
     /// how clients are told apart: behind a proxy every client would otherwise share
     /// the proxy's rate-limit bucket. Everywhere, when a staff key is malformed.
@@ -437,6 +450,17 @@ impl Settings {
             }
         }
         self.sms.check(environment)?;
+        if self
+            .auth_rate_limit
+            .as_ref()
+            .is_some_and(RateLimit::names_a_list)
+        {
+            return Err(Error::Message(
+                "CLIENT_IP_HEADER must name a header that holds one address, such as \
+                 cf-connecting-ip or x-real-ip; X-Forwarded-For and Forwarded hold a list"
+                    .to_owned(),
+            ));
+        }
         if !matches!(environment, Environment::Production) {
             return Ok(());
         }
@@ -454,6 +478,8 @@ impl Settings {
             .is_none_or(|secret| secret.len() < PROXY_SECRET_LENGTH)
         {
             "set ADMIN_PROXY_SECRET to at least 32 random characters"
+        } else if !self.panel_url.starts_with("https://") {
+            "set PANEL_URL to the https URL of the panel"
         } else if !self.admin_url.starts_with("https://") {
             "set ADMIN_URL to the https URL of the admin app"
         } else if self
