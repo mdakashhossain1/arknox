@@ -8,7 +8,10 @@ use loco_rs::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-use super::orders::{self, State};
+use super::{
+    orders::{self, State},
+    views,
+};
 use crate::{
     billing::notices::still_manages,
     email::{self, Purpose},
@@ -92,7 +95,7 @@ pub async fn deliver(ctx: &AppContext, order: Uuid, user: Uuid) -> Result<()> {
     let lines: Vec<Line> = items
         .iter()
         .map(|item| Line {
-            title: item.title.clone(),
+            title: views::item_title(item, Some(language)).to_owned(),
             price: shown(item.price, &order.currency),
         })
         .collect();

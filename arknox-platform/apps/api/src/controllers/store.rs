@@ -28,6 +28,7 @@ use crate::{
         _entities::{files as file_rows, store_product_images, store_products},
         organizations, users,
     },
+    pdf::labels::Language,
     staff_access::not_found,
     store::{
         downloads,
@@ -43,6 +44,13 @@ fn language(query: StdResult<Query<LanguageQuery>, QueryRejection>) -> Result<St
         Some(code @ ("hi" | "ar")) => Ok(code.to_owned()),
         Some(_) => Err(invalid_request()),
     }
+}
+
+/// The language a client reads their order lines in (`?lang=`, English without).
+fn order_language(
+    query: StdResult<Query<LanguageQuery>, QueryRejection>,
+) -> Result<Option<Language>> {
+    Ok(Language::from_code(&language(query)?))
 }
 
 #[debug_handler(state = AppContext)]
@@ -101,10 +109,13 @@ async fn list_orders(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
+    query: StdResult<Query<LanguageQuery>, QueryRejection>,
 ) -> Result<Response> {
+    let language = order_language(query)?;
     let organization = organization(&ctx, &pid, &user).await?;
     let filter = OrderFilter {
         organization_id: Some(organization.id),
+        language,
         ..OrderFilter::default()
     };
     format::json(views::orders(&ctx.db, filter).await?)
@@ -115,11 +126,14 @@ async fn show_order(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     Path((pid, order)): Path<(String, String)>,
+    query: StdResult<Query<LanguageQuery>, QueryRejection>,
 ) -> Result<Response> {
+    let language = order_language(query)?;
     let organization = organization(&ctx, &pid, &user).await?;
     let order = orders::of_organization(&ctx.db, organization.id, path_pid(&order)?).await?;
     let filter = OrderFilter {
         pid: Some(order.pid),
+        language,
         ..OrderFilter::default()
     };
     format::json(views::order(&ctx.db, filter).await?)

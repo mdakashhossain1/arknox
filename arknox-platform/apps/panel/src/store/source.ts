@@ -56,8 +56,9 @@ const orders = (orgPid: string) => `/organizations/${enc(orgPid)}/store/orders`
 
 export const storeSource = {
   products: () => api<StoreProduct[]>(`/store/products?lang=${getLocale()}`),
-  orders: (orgPid: string) => api<StoreOrder[]>(orders(orgPid)),
-  order: (orgPid: string, orderPid: string) => api<StoreOrder>(`${orders(orgPid)}/${enc(orderPid)}`),
+  // Lines show the product's title in the reader's language when it had one at the order.
+  orders: (orgPid: string) => api<StoreOrder[]>(`${orders(orgPid)}?lang=${getLocale()}`),
+  order: (orgPid: string, orderPid: string) => api<StoreOrder>(`${orders(orgPid)}/${enc(orderPid)}?lang=${getLocale()}`),
   place: (orgPid: string, products: string[], pay: 'balance' | 'later', key: string) =>
     api<{ pid: string }>(orders(orgPid), 'POST', { products, pay }, { 'Idempotency-Key': key }),
   payFromBalance: async (orgPid: string, orderPid: string) => {

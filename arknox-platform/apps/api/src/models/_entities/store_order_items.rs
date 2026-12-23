@@ -14,6 +14,8 @@ pub struct Model {
     pub order_id: i64,
     pub product_id: i64,
     pub title: String,
+    pub title_hi: Option<String>,
+    pub title_ar: Option<String>,
     pub price: i64,
     pub download_limit: i16,
     pub download_days: i16,

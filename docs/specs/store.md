@@ -126,6 +126,11 @@ Public: `GET /api/v1/store/products?lang=en|hi|ar`, `GET /api/v1/store/products/
 Client (Owner/Admin): `GET /api/v1/organizations/{pid}/store/orders`, `GET .../orders/{order}`,
 `POST .../orders` (Idempotency-Key; `{products, pay: balance|later}`), `POST .../orders/{order}/pay`,
 `POST .../orders/{order}/items/{item}/files/{file}/link` (the last three rate limited).
+The two `GET`s take `?lang=en|hi|ar` (23 Dec 2026): an order line keeps its product's title in
+every language it had when the order was placed (`store_order_items.title_hi`, `title_ar`;
+lines placed before got the product's translations of that day) and shows it in that language,
+else in English. The order mail uses the client's mail language the same way; staff screens
+show the English title as recorded.
 
 Staff, `/api/v1/admin/store` (Billing): categories (`GET`, `POST`, `PUT/DELETE /{pid}`),
 products (`GET`, `POST`, `GET/PUT /{pid}`, `POST /{pid}/status`, `POST /{pid}/images`,

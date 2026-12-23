@@ -67,9 +67,9 @@ afterEach(() => {
 test('the catalog marks owned products and checks out the cart from the balance', async () => {
   const { user, calls } = open('/o/o1/store', {
     'GET /store/products?lang=en': { status: 200, body: [kit, ads] },
-    'GET /organizations/o1/store/orders': { status: 200, body: [paid] },
+    'GET /organizations/o1/store/orders?lang=en': { status: 200, body: [paid] },
     'POST /organizations/o1/store/orders': { status: 200, body: { pid: 'new-order' } },
-    'GET /organizations/o1/store/orders/new-order': { status: 200, body: { ...paid, pid: 'new-order', number: 'SO-00002' } },
+    'GET /organizations/o1/store/orders/new-order?lang=en': { status: 200, body: { ...paid, pid: 'new-order', number: 'SO-00002' } },
   })
   const owned = (await screen.findByRole('heading', { name: 'SEO starter kit' })).closest('article')!
   expect(within(owned as HTMLElement).getByText(m.store_owned())).toBeTruthy()
@@ -89,7 +89,7 @@ test('the catalog marks owned products and checks out the cart from the balance'
 
 test('a paid order shows its files with downloads left and its receipt', async () => {
   const { user, calls } = open(`/o/o1/store/orders/${paid.pid}`, {
-    [`GET /organizations/o1/store/orders/${paid.pid}`]: { status: 200, body: paid },
+    [`GET /organizations/o1/store/orders/${paid.pid}?lang=en`]: { status: 200, body: paid },
     [`POST /organizations/o1/store/orders/${paid.pid}/items/${paid.items[0]!.pid}/files/${paid.items[0]!.files[0]!.pid}/link`]: {
       status: 409,
       body: { error: 'download_limit' },

@@ -318,6 +318,62 @@ async fn an_order_paid_from_the_balance_is_mailed_and_its_files_download_a_limit
 
 #[tokio::test]
 #[serial]
+async fn order_lines_show_the_product_title_in_the_client_language() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, _) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        ctx.db
+            .execute_unprepared(&format!(
+                "UPDATE users SET language = 'hi' WHERE email = '{CLIENT}'"
+            ))
+            .await
+            .unwrap();
+        let before = sent(&ctx);
+        let placed = ok(place(&server, &mut client, &organization, &[&product], "later").await);
+        let order = placed["pid"].as_str().unwrap().to_owned();
+        let mails = mail_texts(&ctx, before);
+        let mail = mails
+            .iter()
+            .find(|mail| mail.contains("SO-"))
+            .unwrap_or_else(|| panic!("{mails:?}"));
+        assert!(mail.contains("SEO स्टार्टर किट"), "{mail}");
+
+        // Renamed later: the order keeps the titles it was placed with.
+        let mut renamed = product_body("seo-kit", 100_000);
+        renamed["title"] = json!({ "en": "SEO kit 2", "hi": "नया नाम" });
+        ok(owner
+            .put(&server, &store(&format!("products/{product}")), renamed)
+            .await);
+
+        let path = org(&organization, &format!("store/orders/{order}"));
+        let title = |shown: &Value| shown["items"][0]["title"].clone();
+        let hindi = ok(client.get(&server, &format!("{path}?lang=hi")).await);
+        assert_eq!(title(&hindi), "SEO स्टार्टर किट");
+        let listed = ok(client
+            .get(&server, &org(&organization, "store/orders?lang=hi"))
+            .await);
+        assert_eq!(title(&listed[0]), "SEO स्टार्टर किट");
+        // No Arabic title: English.
+        let arabic = ok(client.get(&server, &format!("{path}?lang=ar")).await);
+        assert_eq!(title(&arabic), "SEO starter kit");
+        let plain = ok(client.get(&server, &path).await);
+        assert_eq!(title(&plain), "SEO starter kit");
+        client
+            .get(&server, &format!("{path}?lang=fr"))
+            .await
+            .refused(400, "invalid_request");
+        // Staff read the order as it was recorded, in English.
+        let staff_view = ok(owner.get(&server, &store(&format!("orders/{order}"))).await);
+        assert_eq!(title(&staff_view), "SEO starter kit");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn an_unpaid_order_waits_on_its_bill_and_can_be_paid_or_cancelled() {
     environment();
     request::<App, _, _>(|server, ctx| async move {

@@ -28,6 +28,7 @@ use crate::{
         billing_settings, projects,
     },
     money::gross,
+    pdf::labels::Language,
     staff_access::not_found,
 };
 
@@ -283,6 +284,8 @@ pub struct OrderFilter {
     pub pid: Option<Uuid>,
     /// Staff also see the client, who placed it and the download log.
     pub staff: bool,
+    /// The language a line's product title is shown in, when it has one; English without.
+    pub language: Option<Language>,
 }
 
 /// Orders, newest first.
@@ -311,7 +314,7 @@ pub async fn orders<C: ConnectionTrait>(db: &C, filter: OrderFilter) -> Result<V
     let mut answer = Vec::with_capacity(rows.len());
     for order in rows {
         let client = clients.remove(&order.organization_id);
-        answer.push(order_response(db, order, filter.staff, client).await?);
+        answer.push(order_response(db, order, filter, client).await?);
     }
     Ok(answer)
 }
@@ -328,9 +331,10 @@ pub async fn order<C: ConnectionTrait>(db: &C, filter: OrderFilter) -> Result<Or
 async fn order_response<C: ConnectionTrait>(
     db: &C,
     order: Order,
-    staff: bool,
+    filter: OrderFilter,
     client: Option<crate::dtos::billing::ClientResponse>,
 ) -> Result<OrderResponse> {
+    let staff = filter.staff;
     let project = projects::Entity::find_by_id(order.project_id)
         .one(db)
         .await?
@@ -365,7 +369,15 @@ async fn order_response<C: ConnectionTrait>(
         .into_iter()
         .map(|row| (row.id, row))
         .collect();
-    let lines = item_lines(db, &items, &products, &product_files, &stored).await?;
+    let lines = item_lines(
+        db,
+        &items,
+        &products,
+        &product_files,
+        &stored,
+        filter.language,
+    )
+    .await?;
     let payment_ids: Vec<i64> = payment_allocations::Entity::find()
         .filter(payment_allocations::Column::InstalmentId.eq(instalment.id))
         .all(db)
@@ -424,12 +436,25 @@ async fn order_response<C: ConnectionTrait>(
     })
 }
 
+/// An order line's product title in `language` when the product had one when the order was
+/// placed, else in English.
+#[must_use]
+pub fn item_title(item: &store_order_items::Model, language: Option<Language>) -> &str {
+    pick(
+        language.map_or("en", Language::code),
+        &item.title,
+        item.title_hi.as_deref(),
+        item.title_ar.as_deref(),
+    )
+}
+
 async fn item_lines<C: ConnectionTrait>(
     db: &C,
     items: &[store_order_items::Model],
     products: &HashMap<i64, store_products::Model>,
     product_files: &[store_product_files::Model],
     stored: &HashMap<i64, file_rows::Model>,
+    language: Option<Language>,
 ) -> Result<Vec<OrderItemResponse>> {
     let mut lines = Vec::with_capacity(items.len());
     for item in items {
@@ -453,7 +478,7 @@ async fn item_lines<C: ConnectionTrait>(
             pid: item.pid.to_string(),
             product_pid: product.map(|row| row.pid.to_string()).unwrap_or_default(),
             product_slug: product.map(|row| row.slug.clone()).unwrap_or_default(),
-            title: item.title.clone(),
+            title: item_title(item, language).to_owned(),
             price: item.price,
             download_limit: item.download_limit,
             download_days: item.download_days,

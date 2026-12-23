@@ -334,6 +334,8 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
             order_id: Set(order.id),
             product_id: Set(product.id),
             title: Set(pick("en", &product.title_en, None, None).to_owned()),
+            title_hi: Set(product.title_hi.clone().filter(|title| !title.is_empty())),
+            title_ar: Set(product.title_ar.clone().filter(|title| !title.is_empty())),
             price: Set(product.price),
             download_limit: Set(product.download_limit),
             download_days: Set(product.download_days),
