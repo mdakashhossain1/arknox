@@ -14,6 +14,8 @@ export type StoreProduct = {
   price: number
   /** With tax, as the checkout charges it. */
   gross: number
+  /** The tax rate `gross` uses, in basis points. A cart is taxed once, on its sum. */
+  taxRateBp: number
   category?: { slug: string; name: string }
   images: string[]
   files: number
@@ -28,14 +30,12 @@ export type StoreOrder = {
   number: string
   placedAt: string
   state: OrderState
-  note?: string
   currency: string
   subtotal: number
   tax: number
   total: number
   paid: number
   paidAt?: string
-  downloadsUntil?: string
   projectPid: string
   instalmentPid: string
   items: {
@@ -46,9 +46,19 @@ export type StoreOrder = {
     price: number
     downloadLimit: number
     downloadDays: number
+    /** Once paid, until when this item's files can be downloaded. */
+    downloadsUntil?: string
     files: { pid: string; name: string; size: number; downloads: number }[]
   }[]
   receipts: { paymentPid: string; paidOn: string }[]
+}
+
+export type NewStoreOrder = {
+  products: string[]
+  pay: 'balance' | 'later'
+  /** With tax, in minor units of `currency`. */
+  expectedTotal: number
+  currency: string
 }
 
 const enc = encodeURIComponent
@@ -59,8 +69,9 @@ export const storeSource = {
   // Lines show the product's title in the reader's language when it had one at the order.
   orders: (orgPid: string) => api<StoreOrder[]>(`${orders(orgPid)}?lang=${getLocale()}`),
   order: (orgPid: string, orderPid: string) => api<StoreOrder>(`${orders(orgPid)}/${enc(orderPid)}?lang=${getLocale()}`),
-  place: (orgPid: string, products: string[], pay: 'balance' | 'later', key: string) =>
-    api<{ pid: string }>(orders(orgPid), 'POST', { products, pay }, { 'Idempotency-Key': key }),
+  /** Refused with `price_changed` when the server would charge another total than the one shown. */
+  place: (orgPid: string, order: NewStoreOrder, key: string) =>
+    api<{ pid: string }>(orders(orgPid), 'POST', order, { 'Idempotency-Key': key }),
   payFromBalance: async (orgPid: string, orderPid: string) => {
     await api(`${orders(orgPid)}/${enc(orderPid)}/pay`, 'POST', {})
   },

@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { m } from '../paraglide/messages'
-import { toCsv, type PaymentRow } from '../payments/source'
+import { paymentsSource, toCsv, type PaymentRow } from '../payments/source'
 import { serve, shop } from './billing'
 
 const rows: PaymentRow[] = [
@@ -33,23 +33,67 @@ const rows: PaymentRow[] = [
   },
 ]
 
+// jsdom has no object URLs.
+beforeEach(() => {
+  URL.createObjectURL = () => 'blob:file'
+  URL.revokeObjectURL = () => {}
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-test('the payment report lists payments with receipt links and filters by date', async () => {
+test('the payment report lists payments with their receipts and filters by date', async () => {
   const { calls } = serve('owner', { answers: { 'GET /organizations/o1/payments': { status: 200, body: rows } } })
   window.history.pushState(null, '', '/o/o1/payments')
   const user = userEvent.setup()
   render(<App />)
-  const link = await screen.findByRole('link', { name: m.payments_receipt_named({ number: 'RCT-00007' }) })
-  expect(link.getAttribute('href')).toBe(`/api/v1/organizations/o1/projects/${shop}/payments/${rows[0]!.pid}/receipt`)
+  expect(await screen.findByRole('button', { name: m.payments_receipt_named({ number: 'RCT-00007' }) })).toBeTruthy()
   expect(screen.getByText(m.payments_added_to_balance())).toBeTruthy()
 
   await user.type(screen.getByLabelText(m.payments_from()), '2026-12-01')
   await waitFor(() => expect(calls.some((call) => call.path === '/organizations/o1/payments?from=2026-12-01')).toBe(true))
+})
+
+test('a receipt is saved as a file, and a refusal is said beside it', async () => {
+  const saved: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push(this.download)
+  })
+  const receipt = `GET /organizations/o1/projects/${shop}/payments/${rows[0]!.pid}/receipt`
+  const answers: Record<string, { status: number; body: unknown }> = {
+    'GET /organizations/o1/payments': { status: 200, body: rows },
+    [receipt]: { status: 503, body: { error: 'pdf_busy' } },
+  }
+  serve('owner', { answers })
+  window.history.pushState(null, '', '/o/o1/payments')
+  const user = userEvent.setup()
+  render(<App />)
+  const button = await screen.findByRole('button', { name: m.payments_receipt_named({ number: 'RCT-00007' }) })
+  await user.click(button)
+  expect((await screen.findByRole('alert')).textContent).toBe(m.error_pdf_busy())
+  expect(saved).toEqual([])
+  delete answers[receipt]
+  await user.click(button)
+  await waitFor(() => expect(saved).toEqual(['receipt.pdf']))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('the CSV waits until the chosen filter has loaded', async () => {
+  let answer = (_: PaymentRow[]) => {}
+  const later = new Promise<PaymentRow[]>((resolve) => (answer = resolve))
+  serve('owner')
+  vi.spyOn(paymentsSource, 'report').mockImplementation((_, filter) => (filter?.from ? later : Promise.resolve(rows)))
+  window.history.pushState(null, '', '/o/o1/payments')
+  const user = userEvent.setup()
+  render(<App />)
+  const download = await screen.findByRole<HTMLButtonElement>('button', { name: m.payments_download() })
+  await waitFor(() => expect(download.disabled).toBe(false))
+  await user.type(screen.getByLabelText(m.payments_from()), '2026-12-01')
+  expect(download.disabled).toBe(true)
+  answer(rows.slice(0, 1))
+  await waitFor(() => expect(download.disabled).toBe(false))
 })
 
 test('a member does not see the payment report', async () => {

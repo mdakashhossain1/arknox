@@ -1,5 +1,5 @@
 import { api, apiForm } from '../api'
-import { billTitle } from '../format'
+import { billReason, billTitle, projectTitle } from '../format'
 import type { GatewayOrder } from '../balance/types'
 import type { BankAccount, NewTransfer, Project, ProjectNotification, ProjectsSource } from './types'
 
@@ -16,10 +16,12 @@ export function transferForm({ amount, reference, instalment, file }: NewTransfe
 
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 
-/** Writes out the month of monthly service bills, in the reader's language. */
-function withMonths(project: Project): Project {
+/** Names store orders and the months of monthly service bills in the reader's language. */
+function inWords(project: Project): Project {
   return {
     ...project,
+    name: projectTitle(project.name, project.storeOrder),
+    changes: project.changes.map((change) => ({ ...change, reason: billReason(change.reason, change.billPeriod) })),
     instalments: project.instalments.map((item) => ({ ...item, title: billTitle(item.title, item.period) })),
     transfers: project.transfers.map((transfer) => ({
       ...transfer,
@@ -31,8 +33,12 @@ function withMonths(project: Project): Project {
 export const projectsSource: ProjectsSource = {
   // `{ on: false }`, with no numbers, until staff show the account to clients.
   bankAccount: (orgPid) => api<BankAccount>(`${base(orgPid)}/bank-account`),
-  projects: async (orgPid) => (await api<Project[]>(`${base(orgPid)}/projects`)).map(withMonths),
-  notifications: (orgPid) => api<ProjectNotification[]>(`${base(orgPid)}/notifications`),
+  projects: async (orgPid) => (await api<Project[]>(`${base(orgPid)}/projects`)).map(inWords),
+  notifications: async (orgPid) =>
+    (await api<ProjectNotification[]>(`${base(orgPid)}/notifications`)).map((item) => ({
+      ...item,
+      projectName: projectTitle(item.projectName, item.storeOrder),
+    })),
   markRead: async (orgPid, pids) => {
     await api(`${base(orgPid)}/notifications/read`, 'POST', { pids })
   },

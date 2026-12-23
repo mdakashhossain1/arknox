@@ -6,8 +6,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { Bill } from '../balance/forecast'
 import { useForecast } from '../balance/useForecast'
-import { formatDay, formatMoney, formatNumber, formatPercent, isolate } from '../format'
+import { formatDay, formatMoney, formatPercent, formatRate, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import { isOverdue, taxOn, totals } from '../projects/totals'
@@ -30,7 +31,9 @@ const statusBadge = {
 export function Project() {
   const { current } = usePanel()
   const { project: pid } = useParams()
-  const { data, failed, reload } = useSource(current?.pid, projectsSource.projects)
+  // The bills come from the same projects as the page, so a bill just paid leaves both at once.
+  const { projects, bills, reload, moneyMoved } = useForecast()
+  const { data, failed } = projects
   const bank = useSource(current?.pid, projectsSource.bankAccount)
   const project = data?.find((item) => item.pid === pid)
   const back = { to: `/o/${current!.pid}/projects`, label: m.menu_projects() }
@@ -73,7 +76,7 @@ export function Project() {
     >
       <Summary project={project} onPay={payable ? () => setPaying({}) : undefined} />
       <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Payments project={project} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
+        <Payments project={project} bills={bills} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
         <AmountChanges project={project} />
       </div>
       <Receipts project={project} />
@@ -92,9 +95,9 @@ export function Project() {
         focusAfterSubmit={sentNote}
         onSubmitted={() => {
           setSent(true)
-          reload()
+          moneyMoved()
         }}
-        onPaid={reload}
+        onPaid={moneyMoved}
         onClose={() => setPaying(undefined)}
       />
     </Page>
@@ -167,11 +170,13 @@ function Summary({ project, onPay }: { project: ProjectData; onPay?: () => void 
   )
 }
 
-function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalment: Instalment) => void }) {
-  const { bills } = useForecast()
+type PaymentsProps = { project: ProjectData; bills?: Bill[]; onPay?: (instalment: Instalment) => void }
+
+function Payments({ project, bills, onPay }: PaymentsProps) {
   const { ordered, unscheduled, dues } = totals(project)
   const money = (amount: number) => formatMoney(amount, project.currency)
   const openOf = (item: Instalment) => dues.find((due) => due.pid === item.pid)?.open ?? 0
+  const waitingOf = (item: Instalment) => dues.find((due) => due.pid === item.pid)?.waiting ?? 0
   const extra = project.transfers
     .flatMap((transfer) => transfer.parts)
     .reduce((sum, part) => (part.instalmentPid ? sum : sum + part.amount), 0)
@@ -198,8 +203,8 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
 
   function note(item: Instalment) {
     if (!item.paid) {
-      const waiting = item.amount - item.covered - openOf(item)
-      if (waiting > 0 && openOf(item) > 0) return m.payment_waiting_part({ amount: money(waiting) })
+      const waiting = waitingOf(item)
+      if (waiting > 0 && waiting < item.amount - item.covered) return m.payment_waiting_part({ amount: money(waiting) })
       // Money paid other than from the balance, such as a part paid in cash.
       const elsewhere = item.covered - (item.fromBalance?.amount ?? 0)
       return elsewhere > 0 ? m.payment_paid_so_far({ amount: money(elsewhere) }) : undefined
@@ -211,7 +216,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
       credited: money(item.amount),
     })
     if (!exchangeRate) return amounts
-    const rate = isolate(m.payment_rate({ from: project.currency, rate: formatNumber(exchangeRate), to: charged.currency }))
+    const rate = isolate(m.payment_rate({ from: project.currency, rate: formatRate(exchangeRate), to: charged.currency }))
     return `${amounts} · ${rate}`
   }
 
@@ -242,7 +247,7 @@ function Payments({ project, onPay }: { project: ProjectData; onPay?: (instalmen
                 {!item.paid && item.held && project.status !== 'on_hold' && (
                   <span className="block text-sm text-warning-foreground">{m.payment_held()}</span>
                 )}
-                <BalanceWill bill={bills?.find((bill) => bill.key === item.pid)} />
+                {!item.paid && <BalanceWill bill={bills?.find((bill) => bill.key === item.pid)} />}
               </>
             }
             amount={money(item.amount)}

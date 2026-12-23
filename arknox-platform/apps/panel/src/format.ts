@@ -1,9 +1,14 @@
+import { m } from './paraglide/messages'
 import { getLocale, getTextDirection } from './paraglide/runtime'
 
 export const formatDateTime = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 
 export const formatNumber = (value: number) => new Intl.NumberFormat(getLocale()).format(value)
+
+/** An exchange rate: six significant digits, so a small rate such as 0.0113 keeps its value. */
+export const formatRate = (rate: number) =>
+  new Intl.NumberFormat(getLocale(), { maximumSignificantDigits: 6 }).format(rate)
 
 export function initial(name: string) {
   const [first] = new Intl.Segmenter(getLocale()).segment(name.trim())
@@ -66,6 +71,16 @@ export function billTitle(title: string, period?: string) {
   if (!suffix || !title.endsWith(suffix) || !year || !month) return title
   return `${title.slice(0, -suffix.length)} ${formatMonth({ year, month })}`
 }
+
+/** Text the server makes for a monthly bill's amount change, in the reader's language. */
+export function billReason(reason: string, period?: string) {
+  const [year, month] = (period ?? '').split('-').map(Number)
+  return year && month ? m.bill_for({ month: formatMonth({ year, month }) }) : reason
+}
+
+/** A project's name; a store order's own project is named after the order in the reader's language. */
+export const projectTitle = (name: string, storeOrder?: string) =>
+  storeOrder ? m.store_order_name({ number: storeOrder }) : name
 
 export const formatPercent = (ratio: number) =>
   new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 2 }).format(ratio)

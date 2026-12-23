@@ -3,7 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { ApiError } from '../api'
-import { Abandoned, addThroughGateway, CONFIRM_EVERY_MS, CONFIRM_FOR_MS, payThroughGateway, waitForPaid } from '../balance/razorpay'
+import {
+  Abandoned,
+  addThroughGateway,
+  CONFIRM_EVERY_MS,
+  CONFIRM_FOR_MS,
+  openCheckout,
+  payThroughGateway,
+  waitForPaid,
+} from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { GatewayOrder, Wallet } from '../balance/types'
 import { formatMoney } from '../format'
@@ -63,7 +71,7 @@ test('money is added in Razorpay, and the panel waits for the server to confirm 
   expect(radios[0].closest('label')?.textContent).toContain('Razorpay')
   expect(dialog.getByText(m.pay_suggested())).toBeTruthy()
   expect(dialog.getByText(m.pay_gateway_opens({ gateway: 'Razorpay' }))).toBeTruthy()
-  const amount = dialog.getByRole('spinbutton')
+  const amount = dialog.getByLabelText(m.balance_add_label({ currency: 'INR' }))
   await user.clear(amount)
   await user.type(amount, '5000')
 
@@ -93,8 +101,8 @@ test('a closed Razorpay window says so, and trying again reopens the same order'
 
   await user.click(await screen.findByRole('button', { name: m.balance_add() }))
   const dialog = within(await screen.findByRole('dialog'))
-  await user.clear(dialog.getByRole('spinbutton'))
-  await user.type(dialog.getByRole('spinbutton'), '5000')
+  await user.clear(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })))
+  await user.type(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })), '5000')
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
   await vi.waitFor(() => expect(opened).toHaveLength(1))
   opened[0].modal.ondismiss()
@@ -118,8 +126,8 @@ test('a Razorpay failure says Razorpay could not be reached, and an amount it re
 
   await user.click(await screen.findByRole('button', { name: m.balance_add() }))
   const dialog = within(await screen.findByRole('dialog'))
-  await user.clear(dialog.getByRole('spinbutton'))
-  await user.type(dialog.getByRole('spinbutton'), '5000')
+  await user.clear(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })))
+  await user.type(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })), '5000')
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
   const unavailable = await dialog.findByText(m.pay_gateway_unavailable({ gateway: 'Razorpay' }))
   // In the sticky footer beside the button, so a phone never scrolls it out of sight.
@@ -221,6 +229,96 @@ test('a project is paid in Razorpay, its instalment first, and reloads once conf
   expect(await dialog.findByText(m.pay_project_paid({ amount: formatMoney(2_360_000, 'INR') }))).toBeTruthy()
   expect(read).toHaveBeenCalledWith('o1', order().pid)
   await vi.waitFor(() => expect(reload.mock.calls.length).toBeGreaterThan(loads))
+})
+
+/** Opens Add money and pays 5,000 in Razorpay; the clock is a fake one that also runs by itself. */
+async function payInBalance(typed = '5000') {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout'] })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  window.history.pushState(null, '', path)
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const amount = dialog.getByLabelText(m.balance_add_label({ currency: 'INR' }))
+  await user.clear(amount)
+  await user.type(amount, typed)
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
+  return user
+}
+
+test('after money is added, bills are read again too, and once more when auto-pay has run', async () => {
+  serve('owner', { wallet: offered() })
+  const opened = stubCheckout()
+  vi.spyOn(balanceSource, 'openGatewayOrder').mockResolvedValue(order())
+  vi.spyOn(balanceSource, 'gatewayOrder').mockResolvedValue(order(true))
+  const wallet = vi.spyOn(balanceSource, 'wallet')
+  const projects = vi.spyOn(projectsSource, 'projects')
+  await payInBalance()
+  await vi.waitFor(() => expect(opened).toHaveLength(1))
+  const before = projects.mock.calls.length
+  expect(wallet).toHaveBeenCalledTimes(before)
+  opened[0].handler()
+  await vi.advanceTimersByTimeAsync(CONFIRM_EVERY_MS)
+  await vi.waitFor(() => expect(projects).toHaveBeenCalledTimes(before + 1))
+  await vi.advanceTimersByTimeAsync(2_500)
+  await vi.waitFor(() => expect(projects).toHaveBeenCalledTimes(before + 2))
+  expect(wallet).toHaveBeenCalledTimes(before + 2)
+})
+
+test('a dialog closed while the payment is confirmed still updates the page', async () => {
+  serve('owner', { wallet: offered() })
+  const opened = stubCheckout()
+  vi.spyOn(balanceSource, 'openGatewayOrder').mockResolvedValue(order())
+  const read = vi.spyOn(balanceSource, 'gatewayOrder').mockResolvedValue(order())
+  const wallet = vi.spyOn(balanceSource, 'wallet')
+  const user = await payInBalance()
+  await vi.waitFor(() => expect(opened).toHaveLength(1))
+  opened[0].handler()
+  expect(await screen.findByText(m.pay_gateway_waiting())).toBeTruthy()
+  const before = wallet.mock.calls.length
+  await user.keyboard('{Escape}')
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await vi.waitFor(() => expect(wallet.mock.calls.length).toBeGreaterThan(before))
+  await vi.advanceTimersByTimeAsync(2_500)
+  const closed = wallet.mock.calls.length
+  read.mockResolvedValue(order(true))
+  await vi.advanceTimersByTimeAsync(CONFIRM_EVERY_MS)
+  await vi.waitFor(() => expect(wallet.mock.calls.length).toBeGreaterThan(closed))
+})
+
+test('a dialog closed while the checkout script loads never opens the window', async () => {
+  const opened = stubCheckout()
+  const controller = new AbortController()
+  const waiting = openCheckout(order(), 'Arknox', controller.signal)
+  controller.abort()
+  await expect(waiting).rejects.toBeInstanceOf(Abandoned)
+  expect(opened).toHaveLength(0)
+})
+
+test('a bill paid meanwhile says so and the project is read again', async () => {
+  const projects = sampleProjects().map((project) => ({ ...project, gateways: ['razorpay'] }))
+  serve('owner', { projects })
+  stubCheckout()
+  vi.spyOn(projectsSource, 'openGatewayOrder').mockRejectedValueOnce(new ApiError(409, '', 'already_paid'))
+  const read = vi.spyOn(projectsSource, 'projects')
+  window.history.pushState(null, '', `/o/o1/projects/${shop}`)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
+  const before = read.mock.calls.length
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.pay_already_paid())).toBeTruthy()
+  await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before))
+})
+
+test('an amount typed in Arabic digits is read as the same amount', async () => {
+  serve('owner', { wallet: offered() })
+  stubCheckout()
+  const open = vi.spyOn(balanceSource, 'openGatewayOrder').mockResolvedValue(order())
+  await payInBalance('٥٠٠٠')
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce())
+  expect(open.mock.calls[0][1].amount).toBe(500_000)
 })
 
 test('a gateway the panel has no checkout for opens no order', async () => {

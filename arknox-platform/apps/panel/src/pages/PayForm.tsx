@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
+import { asciiDigits } from '../digits'
 import { formatMoney, formatPercent } from '../format'
 import { m } from '../paraglide/messages'
 import { ApiError } from '../api'
@@ -93,7 +94,11 @@ type Props = {
    * Without it a gateway is shown as coming soon and nothing can be paid through it.
    */
   onGateway?: (gateway: string, total: number, confirming: () => void, signal: AbortSignal) => Promise<GatewayOutcome>
-  /** The gateway payment ended paid, or still being confirmed; the balance may have changed. */
+  /**
+   * What is owed may have changed: a gateway payment is under way or ended, or the server
+   * refused one because the bill changed meanwhile. The page reads it again, even after the
+   * dialog closed.
+   */
   onGatewayDone?: () => void
   /** The money pays a project first: the gateway texts say so instead of naming the balance. */
   forProject?: boolean
@@ -126,6 +131,26 @@ function transferProblem(cause: unknown) {
   return cause.status === 0 ? cause.message : cause.status === 429 ? m.error_try_later() : m.error_generic()
 }
 
+function gatewayProblem(cause: unknown, name: string) {
+  if (!(cause instanceof ApiError)) return m.pay_gateway_unavailable({ gateway: name })
+  switch (cause.code) {
+    case 'invalid_amount':
+      return m.pay_gateway_amount({ gateway: name })
+    case 'project_closed':
+      return m.pay_project_closed()
+    case 'transfer_pending':
+      return m.pay_gateway_reserved()
+    case 'already_paid':
+      return m.pay_already_paid()
+    case 'organization_suspended':
+      return m.error_suspended()
+    case 'too_many_attempts':
+      return m.error_try_later()
+  }
+  if (cause.status === 429) return m.error_try_later()
+  return cause.status === 503 ? m.pay_gateway_unavailable({ gateway: name }) : m.error_generic()
+}
+
 export function PayForm(props: Props) {
   const { title, amount, terms, choice, currencyNote, source, fixedTax, untaxed, onTransfer, onSubmitted, transferNote } = props
   const { onGateway, onGatewayDone, forProject } = props
@@ -148,7 +173,16 @@ export function PayForm(props: Props) {
   // while those are still chosen.
   const [problem, setProblem] = useState<{ for: string; text: string; closed: boolean }>()
   const running = useRef<AbortController | undefined>(undefined)
-  useEffect(() => () => running.current?.abort(), [])
+  // Set once the client has paid and the server is being asked to confirm it.
+  const confirming = useRef<(() => void) | undefined>(undefined)
+  useEffect(
+    () => () => {
+      running.current?.abort()
+      // Closed meanwhile: the page shows what is known now, and once more when the wait ends.
+      confirming.current?.()
+    },
+    [],
+  )
   const id = useId()
 
   const tax = amount === undefined ? undefined : (fixedTax ?? taxOn(amount, taxBasisPoints))
@@ -163,14 +197,6 @@ export function PayForm(props: Props) {
   const picked = `${method}:${amount}`
   const shown = problem?.for === picked ? problem : undefined
 
-  function gatewayProblem(cause: unknown, name: string) {
-    if (cause instanceof ApiError && cause.code === 'invalid_amount') return m.pay_gateway_amount({ gateway: name })
-    if (cause instanceof ApiError && cause.code === 'project_closed') return m.pay_project_closed()
-    if (cause instanceof ApiError && cause.code === 'transfer_pending') return m.pay_gateway_reserved()
-    if (cause instanceof ApiError && (cause.code === 'too_many_attempts' || cause.status === 429)) return m.error_try_later()
-    if (cause instanceof ApiError && cause.status !== 503) return m.error_generic()
-    return m.pay_gateway_unavailable({ gateway: name })
-  }
 
   async function payOnline() {
     if (!gateway || !onGateway || due === undefined) return
@@ -179,8 +205,18 @@ export function PayForm(props: Props) {
     setOnline('opening')
     setProblem(undefined)
     try {
-      const outcome = await onGateway(method, due, () => setOnline('confirming'), controller.signal)
-      if (controller.signal.aborted) return
+      const outcome = await onGateway(
+        method,
+        due,
+        () => {
+          confirming.current = onGatewayDone
+          setOnline('confirming')
+          // The dialog closed while the gateway's window was open: the page still shows it.
+          if (controller.signal.aborted) onGatewayDone?.()
+        },
+        controller.signal,
+      )
+      confirming.current = undefined
       if (outcome === 'closed') {
         setProblem({ for: picked, text: m.pay_gateway_closed(), closed: true })
         setOnline('form')
@@ -192,6 +228,7 @@ export function PayForm(props: Props) {
       if (cause instanceof Abandoned || controller.signal.aborted) return
       setProblem({ for: picked, text: gatewayProblem(cause, gateway.name), closed: false })
       setOnline('form')
+      if (cause instanceof ApiError && cause.status === 409) onGatewayDone?.()
     }
   }
 
@@ -324,7 +361,7 @@ export function PayForm(props: Props) {
                   maxLength={64}
                   autoComplete="off"
                   value={reference}
-                  onChange={(event) => setReference(event.target.value)}
+                  onChange={(event) => setReference(asciiDigits(event.target.value))}
                   aria-describedby={`${id}-reference-hint ${id}-note`}
                 />
                 <p id={`${id}-reference-hint`} className="text-sm text-muted-foreground">

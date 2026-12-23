@@ -5,15 +5,16 @@ import { Link, useParams } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '../api'
 import { formatDateTime, formatDay, formatMoney, formatNumber } from '../format'
 import { getLocale } from '../paraglide/runtime'
 import { m } from '../paraglide/messages'
-import { paymentsSource } from '../payments/source'
 import { useSource } from '../projects/useSource'
 import { storeError } from '../store/errors'
 import { storeSource, type OrderState, type StoreOrder } from '../store/source'
-import { LoadFailure, Message, Page, Section, surface } from '../shell/Page'
+import { LoadFailure, Message, NotFound, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
+import { ReceiptDownload } from './ReceiptDownload'
 
 const stateLabel = {
   awaiting_payment: m.store_state_awaiting_payment,
@@ -73,15 +74,21 @@ const formatSize = (bytes: number) =>
     bytes >= 1_048_576 ? bytes / 1_048_576 : bytes / 1024,
   )
 
+function loadOrder(key: string) {
+  const [organization, order] = key.split('/')
+  return storeSource.order(organization!, order!)
+}
+
+const hasPassed = (time: string) => Date.parse(time) <= Date.now()
+
 export function StoreOrderPage() {
   const { current } = usePanel()
   const org = current!.pid
   const { order: orderPid = '' } = useParams()
-  const { data, failed, reload } = useSource(`${org}/${orderPid}`, (key) => {
-    const [organization, order] = key.split('/')
-    return storeSource.order(organization!, order!)
-  })
+  const { data, failed, cause, reload } = useSource(`${org}/${orderPid}`, loadOrder)
   const back = { to: `/o/${org}/store/orders`, label: m.store_my_orders() }
+  if (!data && cause instanceof ApiError && cause.status === 404) return <NotFound />
+
   return (
     <Page title={data ? m.store_order_title({ number: data.number }) : m.store_my_orders()} back={back}>
       {failed && <LoadFailure message={m.error_generic()} onRetry={reload} />}
@@ -91,33 +98,52 @@ export function StoreOrderPage() {
   )
 }
 
+const downloadsText: Record<OrderState, () => string> = {
+  awaiting_payment: m.store_downloads_after_payment,
+  paid: m.store_downloads_open,
+  cancelled: m.store_error_closed,
+  refunded: m.store_error_closed,
+}
+
+const Problem = ({ text, className = '' }: { text: string; className?: string }) => (
+  <p role="alert" className={`text-sm text-destructive-foreground ${className}`}>
+    {text}
+  </p>
+)
+
 function OrderView({ order, reload }: { order: StoreOrder; reload: () => void }) {
   const { current, notify } = usePanel()
   const org = current!.pid
   const [busy, setBusy] = useState<string>()
+  /** What went wrong, shown beside the button that caused it: `pay` or a file's id. */
+  const [problem, setProblem] = useState<{ at: string; text: string }>()
   const money = (amount: number) => formatMoney(amount, order.currency)
 
   async function pay() {
     setBusy('pay')
+    setProblem(undefined)
     try {
       await storeSource.payFromBalance(org, order.pid)
       notify(m.store_paid_now())
-      reload()
     } catch (cause) {
-      notify(storeError(cause))
+      setProblem({ at: 'pay', text: storeError(cause) })
     } finally {
+      reload()
       setBusy(undefined)
     }
   }
 
   async function download(item: string, file: string) {
     setBusy(file)
+    setProblem(undefined)
     try {
       const link = await storeSource.link(org, order.pid, item, file)
       window.location.assign(link.url)
       setTimeout(reload, 1500)
     } catch (cause) {
-      notify(storeError(cause))
+      const gone = cause instanceof ApiError && cause.code === 'not_found'
+      setProblem({ at: file, text: gone ? m.store_file_gone() : storeError(cause) })
+      reload()
     } finally {
       setBusy(undefined)
     }
@@ -154,45 +180,50 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
             </Button>
           </div>
         )}
-        {order.note && order.state !== 'paid' && <p className="text-sm text-muted-foreground">{order.note}</p>}
+        {problem?.at === 'pay' && <Problem text={problem.text} />}
       </section>
 
-      <Section
-        title={m.store_downloads()}
-        description={
-          order.state === 'paid' && order.downloadsUntil
-            ? m.store_downloads_open({ date: formatDateTime(order.downloadsUntil) })
-            : m.store_downloads_after_payment()
-        }
-      >
+      <Section title={m.store_downloads()} description={downloadsText[order.state]()}>
         <ul className="flex flex-col gap-5">
-          {order.items.map((item) => (
-            <li key={item.pid} className="flex flex-col gap-2">
-              <p className="flex justify-between gap-3 font-semibold">
-                <bdi>{item.title}</bdi>
-                <bdi className="tabular-nums">{money(item.price)}</bdi>
-              </p>
-              <ul className="divide-y rounded-lg border">
-                {item.files.map((file) => {
-                  const left = item.downloadLimit - file.downloads
-                  return (
-                    <li key={file.pid} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                      <span className="flex min-w-0 flex-col">
-                        <bdi className="truncate">{file.name}</bdi>
-                        <span className="text-xs text-muted-foreground">
-                          {formatSize(file.size)} · {m.store_downloads_left({ count: formatNumber(Math.max(0, left)) })}
+          {order.items.map((item) => {
+            const until = order.state === 'paid' ? item.downloadsUntil : undefined
+            const ended = !!until && hasPassed(until)
+            return (
+              <li key={item.pid} className="flex flex-col gap-2">
+                <p className="flex justify-between gap-3 font-semibold">
+                  <bdi>{item.title}</bdi>
+                  <bdi className="tabular-nums">{money(item.price)}</bdi>
+                </p>
+                {until && (
+                  <p className="text-sm text-muted-foreground">
+                    {ended
+                      ? m.store_downloads_ended({ date: formatDateTime(until) })
+                      : m.store_downloads_until({ date: formatDateTime(until) })}
+                  </p>
+                )}
+                <ul className="divide-y rounded-lg border">
+                  {item.files.map((file) => {
+                    const left = item.downloadLimit - file.downloads
+                    return (
+                      <li key={file.pid} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <span className="flex min-w-0 flex-col">
+                          <bdi className="truncate">{file.name}</bdi>
+                          <span className="text-xs text-muted-foreground">
+                            {formatSize(file.size)} · {m.store_downloads_left({ count: formatNumber(Math.max(0, left)) })}
+                          </span>
                         </span>
-                      </span>
-                      <Button size="sm" variant="outline" disabled={order.state !== 'paid' || left <= 0} loading={busy === file.pid} onClick={() => void download(item.pid, file.pid)}>
-                        <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />
-                        {m.store_download()}
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </li>
-          ))}
+                        <Button size="sm" variant="outline" disabled={order.state !== 'paid' || ended || left <= 0} loading={busy === file.pid} onClick={() => void download(item.pid, file.pid)}>
+                          <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />
+                          {m.store_download()}
+                        </Button>
+                        {problem?.at === file.pid && <Problem text={problem.text} className="basis-full" />}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </li>
+            )
+          })}
         </ul>
       </Section>
 
@@ -201,9 +232,9 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
           <ul className="flex flex-wrap gap-2">
             {order.receipts.map((receipt) => (
               <li key={receipt.paymentPid}>
-                <Button variant="outline" size="sm" render={<a href={paymentsSource.receiptUrl(org, order.projectPid, receipt.paymentPid)} />}>
+                <ReceiptDownload projectPid={order.projectPid} paymentPid={receipt.paymentPid} variant="outline">
                   {m.store_receipt_of({ date: formatDay(receipt.paidOn) })}
-                </Button>
+                </ReceiptDownload>
               </li>
             ))}
           </ul>

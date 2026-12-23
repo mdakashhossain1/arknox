@@ -18,7 +18,7 @@ type Props = {
   project: Project
   focusAfterSubmit: RefObject<HTMLElement | null>
   onSubmitted: () => void
-  /** A gateway payment ended, confirmed or still being confirmed; the project may have changed. */
+  /** The project may have changed: a gateway payment is under way or ended, or was refused. */
   onPaid: () => void
   onClose: () => void
 }

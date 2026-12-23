@@ -21,7 +21,7 @@ import { MethodName } from './MethodName'
 
 export function Balance() {
   const { current } = usePanel()
-  const { wallet, sites, projects, bills } = useForecast()
+  const { wallet, sites, projects, bills, reload, moneyMoved } = useForecast()
   const bank = useSource(current?.pid, projectsSource.bankAccount)
   const [adding, setAdding] = useState(false)
   const [sent, setSent] = useState(false)
@@ -32,14 +32,7 @@ export function Balance() {
     return (
       <Page title={m.menu_balance()}>
         {failed ? (
-          <LoadFailure
-            message={m.error_generic()}
-            onRetry={() => {
-              wallet.reload()
-              sites.reload()
-              projects.reload()
-            }}
-          />
+          <LoadFailure message={m.error_generic()} onRetry={reload} />
         ) : (
           <div role="status" aria-label={m.loading()} className="flex flex-col gap-4">
             <Skeleton className="h-36 rounded-xl motion-reduce:animate-none" />
@@ -80,10 +73,9 @@ export function Balance() {
             wallet={data}
             sites={sites.data!}
             projects={projects.data!}
-            onChange={() => {
-              wallet.reload()
-              sites.reload()
-              projects.reload()
+            onChange={(saved) => {
+              wallet.replace(saved)
+              moneyMoved()
             }}
           />
           <Next bills={bills} now={data.billingDay} />
@@ -109,9 +101,9 @@ export function Balance() {
         focusAfterSubmit={sentNote}
         onSubmitted={() => {
           setSent(true)
-          wallet.reload()
+          moneyMoved()
         }}
-        onPaid={() => wallet.reload()}
+        onPaid={moneyMoved}
         onClose={() => setAdding(false)}
       />
       )}

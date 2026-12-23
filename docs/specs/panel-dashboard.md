@@ -237,6 +237,30 @@ Home  /o/<pid>
 Account  /account                            (from the account menu)
 ```
 
+## Rules every page follows (23 Dec 2026)
+
+- A notice above the page belongs to the page it was said on and goes when the person moves on.
+  What a form or a button could not do is said beside that button.
+- Only the code `forbidden` means the person's role changed. `organization_suspended` has its own
+  text and refreshes the organization.
+- Digits typed on an Arabic, Persian or Hindi keyboard are read as ASCII in phone numbers, codes,
+  amounts, the birth year and transfer references. (The "pay the balance" amount takes ASCII,
+  Arabic and Persian digits only.)
+- A project of a store order is shown as "Store order {number}" in the reader's language wherever
+  its name appears, from the API's `storeOrder`; a monthly bill's month comes from `billPeriod`.
+- After money moves, balance, bills and projects are read again at once and once more two seconds
+  later, when auto-pay has run. Closing a payment dialog while the payment is being confirmed does
+  not stop the page from following it.
+- An instalment with a part waiting for transfer approval offers no payment until staff decide.
+- The payments CSV is offered only when the chosen filter has loaded. Receipts are fetched and
+  saved as files; a refusal is said under the button.
+- The cart's tax is worked out once, on the sum of the prices, and the total shown is sent with the
+  order. If the price changed, nothing is ordered and the new total is shown.
+- The website's Buy link uses the current organization, else the first one where the person is an
+  owner or admin; without one it says so and offers to create an organization.
+- The organization menu lists Projects, Services, Store, Hosting, Balance and Payments, as Find
+  does. Organization settings, Billing, links to Balance and Payments.
+
 ## Dropped or moved from today's panel
 
 | Today | Change | Reason |

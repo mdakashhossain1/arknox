@@ -22,6 +22,18 @@ Approved 2026-12-12: design "B, product preview".
 - It can be paused, visitors can click a feature themselves, and it stays still when the
   system asks for reduced motion.
 
+## Verify email (23 Dec 2026)
+
+The mailed link opens `/verify-email#<token>`; the token goes to `POST /auth/verify` in the body.
+
+- Signed in to the same account: verified at once.
+- Otherwise the server answers `sign_in_needed`: the screen asks for the account's password, with
+  "Forgot password?" beside it (a reset also proves the address). A wrong password is said at the
+  field and can be tried again.
+- A link that is unknown, expired or of another account says it is not valid.
+- Once used, the token leaves the address and the browser's history; a refresh still says the
+  email is verified.
+
 ## Later
 
 The dashboard itself follows the same menu: Home, API keys, Settings.

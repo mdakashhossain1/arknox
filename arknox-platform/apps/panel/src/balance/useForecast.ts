@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { hostingSource } from '../hosting/sample'
 import type { Site } from '../hosting/types'
 import { projectsSource } from '../projects/source'
@@ -5,6 +6,9 @@ import { useSource } from '../projects/useSource'
 import { managedPid, usePanel } from '../shell/panel'
 import { forecast } from './forecast'
 import { balanceSource } from './source'
+
+/** Auto-pay runs just after money arrives, so what it paid shows on a second look. */
+const SETTLE_MS = 2_000
 
 const noSites = async (): Promise<Site[]> => []
 
@@ -22,5 +26,18 @@ export function useForecast({ hosting = false }: { hosting?: boolean } = {}) {
     wallet.data && sites.data && projects.data
       ? forecast(wallet.data, sites.data, projects.data, wallet.data.billingDay)
       : undefined
-  return { wallet, sites, projects, bills }
+  const { reload: reloadWallet } = wallet
+  const { reload: reloadSites } = sites
+  const { reload: reloadProjects } = projects
+  const reload = useCallback(() => {
+    reloadWallet()
+    reloadSites()
+    reloadProjects()
+  }, [reloadWallet, reloadSites, reloadProjects])
+  /** After money moved: reads everything now and once more when auto-pay has run. */
+  const moneyMoved = useCallback(() => {
+    reload()
+    setTimeout(reload, SETTLE_MS)
+  }, [reload])
+  return { wallet, sites, projects, bills, reload, moneyMoved }
 }

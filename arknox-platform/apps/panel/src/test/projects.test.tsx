@@ -40,6 +40,31 @@ test('totals count every part paid, before tax, per currency', () => {
   expect(totals({ ...first, instalments: [...first.instalments.slice(0, 2), cash] })).toMatchObject({ paid: 3_500_000, pending: 2_500_000 })
 })
 
+test('an instalment a waiting transfer reserved, even in part, is left out of what can be paid', () => {
+  const [first] = sampleProjects()
+  const development = first.instalments[2]
+  const part = { instalmentPid: development.pid, title: 'Development', amount: 500_000, settles: false }
+  const waiting = { ...first, transfers: [{ pid: 't1', amount: 500_000, reference: 'UTR 1', parts: [part] }] }
+  const { dues, payable, pending } = totals(waiting)
+  expect(dues).toMatchObject([{ pid: development.pid, waiting: 500_000, open: 0 }])
+  // Only the part not scheduled yet is left to pay.
+  expect(payable).toBe(1_000_000)
+  expect(pending).toBe(3_000_000)
+  const advance = { ...part, instalmentPid: null, amount: 200_000 }
+  const both = [{ pid: 't2', amount: 700_000, reference: 'UTR 2', parts: [part, advance] }]
+  expect(totals({ ...first, transfers: both }).payable).toBe(800_000)
+})
+
+test('a store order project and a monthly change are named in the reader language', async () => {
+  const [first, ...rest] = sampleProjects()
+  const change = { pid: 'c1', at: '2027-01-01T00:00:00Z', delta: 100_000, reason: 'Monthly SEO 2027-01', billPeriod: '2027-01' }
+  const project = { ...first, name: 'Store order SO-00007', storeOrder: 'SO-00007', changes: [change] }
+  open(`/o/o1/projects/${shop}`, 'owner', [project, ...rest])
+  expect(await screen.findByRole('heading', { name: m.store_order_name({ number: 'SO-00007' }) })).toBeTruthy()
+  expect(screen.getByText(m.bill_for({ month: 'January 2027' }))).toBeTruthy()
+  expect(screen.queryByText('Monthly SEO 2027-01')).toBeNull()
+})
+
 test('a gateway is offered only when its registry entry can take the charge', () => {
   const entry = { name: 'PayPal', logo: '', currencies: ['USD'], domestic: false, international: true }
   const registry = { ...gateways, paypal: entry }

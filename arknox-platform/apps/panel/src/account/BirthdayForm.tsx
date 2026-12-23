@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { api, ApiError, errorText, type Birthday, type User } from '../api'
 import { TextInput } from '../auth/fields'
 import { FormError } from '../auth/parts'
+import { asciiDigits } from '../digits'
 import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
@@ -158,7 +159,7 @@ export function BirthdayForm() {
             value={year}
             readOnly={busy}
             onChange={(event) => {
-              setYear(event.target.value.replace(/\D/g, ''))
+              setYear(asciiDigits(event.target.value).replace(/\D/g, ''))
               edited()
             }}
           />

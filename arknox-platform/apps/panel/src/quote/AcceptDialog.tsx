@@ -18,6 +18,7 @@ import { OTPField, OTPFieldInput, OTPFieldSeparator } from '@/components/ui/otp-
 import { Spinner } from '@/components/ui/spinner'
 import { ApiError, errorText } from '../api'
 import type { PublicQuote } from '../data/sales'
+import { codeDigits } from '../digits'
 import { formatNumber } from '../format'
 import { normalizeName } from '../useSubmit'
 import { m } from '../paraglide/messages'
@@ -236,6 +237,7 @@ function AcceptForm({
               id={`${id}-code`}
               className="gap-1.5"
               length={6}
+              {...codeDigits}
               value={code}
               onValueChange={(value) => {
                 setCode(value)

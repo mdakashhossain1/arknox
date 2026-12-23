@@ -1,5 +1,7 @@
+import { Invoice01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useState } from 'react'
-import { Badge } from '@/components/ui/badge'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Form } from '@/components/ui/form'
 import { Spinner } from '@/components/ui/spinner'
@@ -32,17 +34,20 @@ export function OrganizationSettings() {
           </>
         )}
       </Section>
-      <Section
-        title={
-          <>
-            {m.billing()}
-            <Badge variant="outline">{m.planned()}</Badge>
-          </>
-        }
-        description={m.billing_text()}
-      >
-        {null}
-      </Section>
+      {canManage(current) && (
+        <Section title={m.billing()} description={m.billing_text()}>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" render={<Link to={`/o/${current.pid}/balance`} />}>
+              <HugeiconsIcon icon={Wallet01Icon} aria-hidden="true" />
+              {m.menu_balance()}
+            </Button>
+            <Button variant="outline" render={<Link to={`/o/${current.pid}/payments`} />}>
+              <HugeiconsIcon icon={Invoice01Icon} aria-hidden="true" />
+              {m.menu_payments()}
+            </Button>
+          </div>
+        </Section>
+      )}
       </div>
     </Page>
   )

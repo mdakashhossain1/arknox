@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { saveFile } from '../download'
 import { currencyDigits, formatDay, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { paymentsSource, toCsv, type PaymentRow, type ReportFilter } from '../payments/source'
@@ -14,6 +15,7 @@ import { LoadFailure, Message, Page, Section } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { MethodName } from './MethodName'
 import { methodLabel } from './methodLabels'
+import { ReceiptDownload } from './ReceiptDownload'
 
 const ALL = 'all'
 
@@ -22,13 +24,18 @@ export function Payments() {
   const { current } = usePanel()
   const [filter, setFilter] = useState<ReportFilter>({})
   const projects = useSource(current?.pid, projectsSource.projects)
-  const load = useCallback((orgPid: string) => paymentsSource.report(orgPid, filter), [filter])
+  const load = useCallback(
+    async (orgPid: string) => ({ filter, rows: await paymentsSource.report(orgPid, filter) }),
+    [filter],
+  )
   const report = useSource(current?.pid, load)
   const id = useId()
-  const rows = report.data
+  const rows = report.data?.rows
+  // While a new filter loads, the rows on screen are still the last one's: the file waits.
+  const ready = !!rows?.length && report.data?.filter === filter
 
   function download() {
-    if (!rows) return
+    if (!rows || !ready) return
     const header = [m.balance_date(), m.payments_column_what(), m.payments_column_receipt(), m.pay_method(), m.pay_reference(), m.payments_column_currency(), m.payments_column_amount(), m.payments_column_tax()]
     const plain = (minor: number, currency: string) => (minor / 10 ** currencyDigits(currency)).toFixed(currencyDigits(currency))
     const lines = rows.map((row) => [
@@ -41,12 +48,8 @@ export function Payments() {
       plain(row.amount, row.currency),
       plain(row.tax, row.currency),
     ])
-    const url = URL.createObjectURL(new Blob([toCsv(header, lines)], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `payments-${filter.from ?? 'start'}-${filter.to ?? 'today'}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    const csv = new Blob([toCsv(header, lines)], { type: 'text/csv;charset=utf-8' })
+    saveFile(csv, `payments-${filter.from ?? 'start'}-${filter.to ?? 'today'}.csv`)
   }
 
   return (
@@ -54,7 +57,7 @@ export function Payments() {
       title={m.menu_payments()}
       description={m.payments_description()}
       action={
-        <Button size="lg" variant="outline" disabled={!rows?.length} onClick={download}>
+        <Button size="lg" variant="outline" disabled={!ready} onClick={download}>
           <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />
           {m.payments_download()}
         </Button>
@@ -127,7 +130,6 @@ function describe(row: PaymentRow) {
 }
 
 export function PaymentTable({ rows }: { rows: PaymentRow[] }) {
-  const { current } = usePanel()
   const head = 'border-b py-2 text-sm font-semibold whitespace-nowrap text-muted-foreground'
   const cell = 'border-b py-3.5 align-top group-last:border-b-0'
 
@@ -162,16 +164,17 @@ export function PaymentTable({ rows }: { rows: PaymentRow[] }) {
               <span className="block text-sm text-muted-foreground sm:hidden">{formatDay(row.date)}</span>
             </td>
             <td className={`${cell} pe-4 whitespace-nowrap`}>
-              {row.receipt && row.projectPid && current ? (
-                <a
-                  href={paymentsSource.receiptUrl(current.pid, row.projectPid, row.pid)}
-                  download
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-                  aria-label={m.payments_receipt_named({ number: row.receipt })}
+              {row.receipt && row.projectPid ? (
+                <ReceiptDownload
+                  projectPid={row.projectPid}
+                  paymentPid={row.pid}
+                  label={m.payments_receipt_named({ number: row.receipt })}
+                  variant="link"
+                  className="h-auto px-0 font-semibold text-primary sm:h-auto"
                 >
-                  <HugeiconsIcon icon={Download04Icon} className="size-4" aria-hidden="true" />
+                  <HugeiconsIcon icon={Download04Icon} aria-hidden="true" />
                   <bdi dir="ltr">{row.receipt}</bdi>
-                </a>
+                </ReceiptDownload>
               ) : (
                 <span className="text-sm text-muted-foreground">—</span>
               )}

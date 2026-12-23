@@ -40,22 +40,45 @@ export function errorText(cause: unknown) {
   return cause instanceof TypeError ? m.error_network() : m.error_generic()
 }
 
-function errorMessage(path: string, status: number, code?: string) {
-  if (code === 'too_many_attempts') return m.error_try_later()
-  if (code === 'organization_suspended') return m.error_suspended()
-  if (code === 'weak_password') return m.error_weak_password()
-  if (code === 'bot_check_failed') return m.error_bot_check()
-  if (code === 'maintenance') return m.maintenance_text()
+/** Creating or renaming an organization, or creating an API key: the requests that send a name. */
+const sendsName = (path: string, method: string) =>
+  (method === 'POST' || method === 'PATCH') && /^\/organizations(\/[^/]+(\/api-keys)?)?$/.test(path)
+
+const byCode: Record<string, () => string> = {
+  too_many_attempts: m.error_try_later,
+  organization_suspended: m.error_suspended,
+  weak_password: m.error_weak_password,
+  bot_check_failed: m.error_bot_check,
+  maintenance: m.maintenance_text,
+  invalid_email: m.validation_email,
+  too_many_organizations: m.error_too_many_organizations,
+  too_many_keys: m.error_too_many_keys,
+  pdf_busy: m.error_pdf_busy,
+}
+
+function errorMessage(path: string, method: string, status: number, code?: string) {
+  if (code && Object.hasOwn(byCode, code)) return byCode[code]()
   if (status === 400 || status === 422) {
     if (path === '/auth/register') return m.error_register()
     if (path === '/auth/reset' || path === '/auth/password') return m.error_password()
     if (path === '/auth/current') return m.error_profile_name()
-    return path.startsWith('/organizations') ? m.error_name() : m.error_invalid()
+    return sendsName(path, method) ? m.error_name() : m.error_invalid()
   }
   if (status === 401) return path === '/auth/login' ? m.error_credentials() : m.error_session()
   if (status === 403) return m.error_forbidden()
   if (status === 429) return m.error_rate_limit()
   return m.error_generic()
+}
+
+/** What a refused request answers, as an error to show. */
+async function refusal(path: string, method: string, response: Response) {
+  const data = await response.json().catch(() => null)
+  // An ended session: reloading shows the sign-in screen instead of a dead dashboard.
+  if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.location.reload()
+  const code = typeof data?.error === 'string' ? data.error : undefined
+  // Maintenance started while the panel was open: the gate reads the status again.
+  if (code === 'maintenance') window.dispatchEvent(new Event(maintenanceEvent))
+  return new ApiError(response.status, errorMessage(path, method, response.status, code), code)
 }
 
 /** A multipart form, such as a reported transfer with its file. Answers like [`api`]. */
@@ -66,13 +89,16 @@ export async function apiForm<T>(path: string, form: FormData, extra?: Record<st
   } catch {
     throw new ApiError(0, m.error_network())
   }
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    if (response.status === 401) window.location.reload()
-    const code = typeof data?.error === 'string' ? data.error : undefined
-    throw new ApiError(response.status, errorMessage(path, response.status, code), code)
-  }
-  return data as T
+  if (!response.ok) throw await refusal(path, 'POST', response)
+  return (await response.json().catch(() => null)) as T
+}
+
+/** A file, such as a receipt, with the name the server gives it. */
+export async function apiFile(path: string): Promise<{ blob: Blob; name?: string }> {
+  const response = await fetch(`/api/v1${path}`)
+  if (!response.ok) throw await refusal(path, 'GET', response)
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1]
+  return { blob: await response.blob(), name }
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown, extra?: Record<string, string>): Promise<T> {
@@ -83,14 +109,6 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, extra
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    // An ended session: reloading shows the sign-in screen instead of a dead dashboard.
-    if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.location.reload()
-    const code = typeof data?.error === 'string' ? data.error : undefined
-    // Maintenance started while the panel was open: the gate reads the status again.
-    if (code === 'maintenance') window.dispatchEvent(new Event(maintenanceEvent))
-    throw new ApiError(response.status, errorMessage(path, response.status, code), code)
-  }
-  return data as T
+  if (!response.ok) throw await refusal(path, method, response)
+  return (await response.json().catch(() => null)) as T
 }

@@ -38,7 +38,7 @@ test('maintenance shows its notice on every page, in the language asked for', as
 
 test('a maintenance answer from the server switches to the notice', async () => {
   let on = false
-  serve({
+  const fetch = serve({
     'GET /platform': () => [200, on ? { ...quiet, maintenance: { on: true, title: 'Back soon', message: 'Soon.' } } : quiet],
     'POST /auth/login': () => {
       on = true
@@ -52,6 +52,13 @@ test('a maintenance answer from the server switches to the notice', async () => 
   await user.type(screen.getByLabelText(m.field_password()), 'long-enough-password')
   await user.click(screen.getByRole('button', { name: m.auth_login() }))
   expect(await screen.findByRole('heading', { name: 'Back soon' })).toBeTruthy()
+  // The browser may still hold the earlier answer; the notice must not wait for it to age.
+  const status = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/v1/platform'))
+  expect(status().map(([, init]) => init?.cache)).toEqual([undefined, 'reload'])
+  on = false
+  await user.click(screen.getByRole('button', { name: m.retry() }))
+  expect(await screen.findByRole('button', { name: m.auth_login() })).toBeTruthy()
+  expect(status().at(-1)![1]?.cache).toBe('reload')
 })
 
 test('a required bot check is shown and its token goes as a header, not in the body', async () => {

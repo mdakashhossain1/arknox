@@ -1,4 +1,5 @@
 import { callingCodes } from '../data/callingCodes'
+import { asciiDigits } from '../digits'
 
 const byCountry = new Map(callingCodes)
 
@@ -61,7 +62,7 @@ export function nationalPart(phone: string | null | undefined, country: string |
  * front and a leading trunk 0 is dropped where the country does not keep it.
  */
 export function toE164(country: string | undefined, typed: string): string | null {
-  const text = typed.trim()
+  const text = asciiDigits(typed).trim()
   let digits = text.replace(/[\s().-]/g, '')
   if (!digits) return ''
   const code = country && byCountry.get(country)
