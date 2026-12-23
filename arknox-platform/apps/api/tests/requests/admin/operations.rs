@@ -193,12 +193,14 @@ async fn the_owner_sees_jobs_and_timed_runs_without_arguments() {
 
         let summary = ok(owner.get(&server, &admin("jobs/summary")).await);
         assert_eq!(summary["counts"]["failed"], 1);
-        assert_eq!(summary["counts"]["done"], 2);
+        // Every task the daily run starts finishes here; the count grows as daily tasks are added.
+        let done = summary["counts"]["done"].as_i64().unwrap();
+        assert!(done >= 2);
         assert_eq!(summary["noDailyRun26h"], false);
         let runs = summary["runs"].as_array().unwrap();
         assert_eq!(runs.len(), 2);
         assert_eq!((runs[0]["name"].as_str(), runs[0]["outcome"].as_str()), (Some("daily"), Some("ok")));
-        assert_eq!(runs[0]["jobsStarted"], 2);
+        assert_eq!(runs[0]["jobsStarted"], done);
         assert_eq!(runs[1]["name"], "sweep");
 
         let page = ok(owner.get(&server, &admin("jobs?status=failed")).await);
@@ -216,7 +218,7 @@ async fn the_owner_sees_jobs_and_timed_runs_without_arguments() {
         let by_kind = ok(owner.get(&server, &admin("jobs?kind=billing.autopay")).await);
         assert_eq!(by_kind["total"], 1);
         let all = ok(owner.get(&server, &admin("jobs")).await);
-        assert_eq!(all["total"], 3);
+        assert_eq!(all["total"], done + 1);
         assert_eq!(all["items"][0]["pid"], failed.to_string(), "newest first");
 
         for query in ["status=lost", "kind=nope", "page=0", "page=abc"] {
