@@ -41,6 +41,8 @@ pub mod quotation_counter;
 pub mod quotation_versions;
 pub mod quotations;
 pub mod receipts;
+pub mod recurring_services;
+pub mod service_bills;
 pub mod social_links;
 pub mod staff;
 pub mod staff_backup_codes;

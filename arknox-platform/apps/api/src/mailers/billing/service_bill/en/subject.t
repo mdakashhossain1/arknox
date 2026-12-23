@@ -1,0 +1,1 @@
+Your bill for {{project}} is ready

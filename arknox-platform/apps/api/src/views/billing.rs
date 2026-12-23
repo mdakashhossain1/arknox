@@ -1105,6 +1105,7 @@ pub async fn notifications<C: ConnectionTrait>(
                 "project_created" => "projectCreated",
                 "transfer_rejected" => "transferRejected",
                 "payment_due" => "paymentDue",
+                "service_bill" => "serviceBill",
                 _ => return None,
             };
             Some(NotificationResponse {

@@ -104,6 +104,21 @@ async fn auto_pay(
     .await
 }
 
+/// The organization's monthly services and their bills. A bill is paid on its project.
+#[debug_handler]
+async fn services(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let filter = crate::views::services::Filter {
+        organization_id: Some(organization.id),
+        ..Default::default()
+    };
+    format::json(crate::views::services::services(&ctx.db, filter).await?)
+}
+
 #[debug_handler]
 async fn notifications(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -490,6 +505,7 @@ pub fn routes() -> Routes {
         .add("/{pid}/balance", get(balance))
         .add("/{pid}/bank-account", get(bank_account))
         .add("/{pid}/notifications", get(notifications))
+        .add("/{pid}/services", get(services))
         .add("/{pid}/payments", get(payments))
         .add("/{pid}/balance/gateway-orders/{order}", get(order_status))
 }

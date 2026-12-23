@@ -53,6 +53,8 @@ pub enum Notice<'a> {
         due_on: Option<NaiveDate>,
         reminder_id: i64,
     },
+    /// A monthly service's new bill: what it costs with tax and when it is due.
+    ServiceBill { amount: i64, due_on: NaiveDate },
 }
 
 impl Notice<'_> {
@@ -63,6 +65,7 @@ impl Notice<'_> {
             Self::AmountChanged { .. } => Some(ProjectMail::AmountChanged),
             Self::PaymentReceived { .. } => Some(ProjectMail::PaymentReceived),
             Self::PaymentReversed { .. } => Some(ProjectMail::PaymentReversed),
+            Self::ServiceBill { .. } => Some(ProjectMail::ServiceBill),
             Self::TransferRejected { .. } | Self::PaymentDue { .. } => None,
         }
     }
@@ -117,6 +120,10 @@ pub async fn record(
             row.amount = Set(Some(amount));
             row.due_on = Set(due_on);
             row.reminder_id = Set(Some(reminder_id));
+        }
+        Notice::ServiceBill { amount, due_on } => {
+            row.amount = Set(Some(amount));
+            row.due_on = Set(Some(due_on));
         }
     }
     let mailed = notice.mail().is_some();
@@ -327,6 +334,17 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
             "amount": price(notice.amount),
             "method": method,
         }),
+        ProjectMail::ServiceBill => {
+            let due = notice
+                .due_on
+                .unwrap_or_else(|| chrono::Utc::now().date_naive());
+            let period = crate::billing::services::period_of_notice(&ctx.db, &project, due).await?;
+            json!({
+                "amount": price(notice.amount),
+                "due": language.mail_date(due),
+                "month": language.mail_month(period),
+            })
+        }
     };
     if let (Value::Object(locals), Value::Object(more)) = (&mut locals, more) {
         locals.extend(more);

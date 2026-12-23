@@ -9,6 +9,7 @@ pub mod payments;
 pub mod projects;
 pub mod receipts;
 pub mod reminders;
+pub mod services;
 pub mod transfers;
 
 use std::collections::BTreeSet;
