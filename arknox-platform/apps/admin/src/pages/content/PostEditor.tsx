@@ -100,10 +100,16 @@ function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
       published: draft.status !== 'draft',
       // A scheduled post takes the chosen time; a published one keeps its first date, or
       // the server dates it now.
-      publishAt: scheduled ? fromLocalInput(draft.publishAt) : draft.status === 'published' && post?.status === 'published' ? (post.publishAt ?? null) : null,
+      publishAt: scheduled ? fromLocalInput(draft.publishAt) : null,
+    }
+    if (post && draft.status === 'published') {
+      // The server's own dates, since an earlier save here may have published it.
+      const stored = await contentApi.post(post.pid)
+      if (stored.status === 'published') input.publishAt = stored.publishAt ?? null
     }
     const answer = await contentApi.savePost(post?.pid, input)
     announce(answer.site)
+    // Only what was sent: anything typed meanwhile stays unsaved.
     setSaved(draft)
     if (!post && 'pid' in answer) {
       leaving.current = true
@@ -113,7 +119,7 @@ function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
 
   const statuses = (['draft', 'published', 'scheduled'] as const).map((value) => ({ value, label: statusLabel[value]() }))
   const categoryItems = [{ value: '', label: m.content_no_category() }, ...categories.map((item) => ({ value: item.pid, label: item.texts.en?.name ?? item.slug }))]
-  const submitLabel = draft.status === 'draft' ? m.content_save_draft() : draft.status === 'scheduled' ? m.content_schedule() : post?.status === 'published' ? m.content_update() : m.content_publish()
+  const submitLabel = draft.status === 'draft' ? m.content_save_draft() : draft.status === 'scheduled' ? m.content_schedule() : post && saved.status === 'published' ? m.content_update() : m.content_publish()
 
   return (
     <Form className="flex w-full flex-col gap-6" onSubmit={submit}>
@@ -124,7 +130,7 @@ function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
           {m.content_posts()}
         </Link>
         <PageHeader title={post ? english.title || m.content_post_edit() : m.content_post_new()} description={post ? undefined : m.content_post_new_description()}>
-          {post && <PostStatusBadge status={post.status} />}
+          {post && <PostStatusBadge status={saved.status} />}
           <Button type="submit" loading={busy} disabled={!!post && !dirty}>
             {submitLabel}
           </Button>

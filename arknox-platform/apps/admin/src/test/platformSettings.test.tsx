@@ -98,3 +98,19 @@ test('the bot check says whether it is configured', async () => {
   open('/settings/sign-in')
   expect(await screen.findByText(m.bot_configured(), undefined, { timeout: 8000 })).toBeTruthy()
 })
+
+test('saving a half-written translation opens its tab instead of doing nothing', async () => {
+  const calls = serve({ 'GET /auth/session': { body: ready() }, 'GET /settings/platform': { body: platform } })
+  const user = open('/settings')
+  await screen.findByDisplayValue('Back soon')
+  const name = (code: string) => new Intl.DisplayNames([code], { type: 'language' }).of(code)!
+  const [english, hindi] = ['en', 'hi'].map((code) => screen.getByRole('tab', { name: name(code) }))
+  const panel = () => within(screen.getByRole('tabpanel', { name: name('hi') }))
+  await user.click(hindi!)
+  await user.type(panel().getByLabelText(m.maintenance_heading()), 'जल्द लौटेंगे')
+  await user.click(english!)
+  await user.click(screen.getAllByRole('button', { name: m.save() })[0]!)
+  expect(hindi!.getAttribute('aria-selected')).toBe('true')
+  expect(panel().getByText(m.field_required())).toBeTruthy()
+  expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+})

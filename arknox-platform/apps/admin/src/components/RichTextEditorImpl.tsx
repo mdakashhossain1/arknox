@@ -17,6 +17,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import StarterKit from '@tiptap/starter-kit'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverPopup, PopoverTrigger } from '@/components/ui/popover'
 import { Toggle } from '@/components/ui/toggle'
@@ -79,6 +80,13 @@ export default function RichTextEditorImpl({ label, value, onValueChange, requir
         <Tools editor={editor} />
         <EditorContent editor={editor} className="max-h-96 overflow-y-auto text-base sm:text-sm" />
       </div>
+      {required && (
+        // The editor is no form control, so this stands in for it: the form stops while the text is
+        // missing and puts the focus here, which passes it on.
+        <Field name={id} className="sr-only">
+          <Input required tabIndex={-1} aria-hidden="true" value={value ? 'x' : ''} onChange={() => {}} onFocus={() => editor.commands.focus()} />
+        </Field>
+      )}
       <div id={`${id}-note`} className="flex items-start justify-between gap-3 text-xs">
         <span className={missing ? 'text-destructive-foreground' : 'text-muted-foreground'}>{missing ? m.field_required() : hint}</span>
         {maxLength && <Count editor={editor} limit={maxLength} />}

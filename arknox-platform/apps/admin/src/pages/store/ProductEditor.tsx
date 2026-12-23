@@ -80,7 +80,8 @@ function Page() {
       </div>
     )
   }
-  return <Editor key={data.updatedAt} product={data} reload={reload} crumbs={crumbs} />
+  // Not keyed by the last change: putting it on sale or adding a file must keep what is typed.
+  return <Editor key={data.pid} product={data} reload={reload} crumbs={crumbs} />
 }
 
 const text = (value: Localized, language: TextLanguage) => (language === 'en' ? value.en : (value[language] ?? ''))
@@ -146,6 +147,7 @@ function Editor({ product, reload, crumbs }: { product: Product; reload: () => v
           const next = { ...draft, title: clean(draft.title), summary: clean(draft.summary), description: draft.description }
           await storeApi.saveProduct(product.pid, next)
           commit(next)
+          reload()
         }}
       >
         <LanguageTabs filled={(code) => !!(text(draft.title, code).trim() || text(draft.summary, code).trim() || text(draft.description, code).trim())}>
@@ -169,6 +171,7 @@ function Editor({ product, reload, crumbs }: { product: Product; reload: () => v
               </Field>
               <RichTextEditor
                 label={m.store_description_label()}
+                maxLength={100_000}
                 value={text(draft.description, code)}
                 onValueChange={(html) => change({ description: set(draft.description, code, html) })}
               />

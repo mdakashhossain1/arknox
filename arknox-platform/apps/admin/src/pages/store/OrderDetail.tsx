@@ -100,7 +100,7 @@ function Folder({ order, reload, crumbs }: { order: Order; reload: () => void; c
 
   const stats = [
     { label: m.store_subtotal(), value: money(order.subtotal) },
-    { label: m.store_tax_sample(), value: money(order.tax) },
+    { label: m.tax(), value: money(order.tax) },
     { label: m.store_total_with_tax(), value: money(order.total) },
     { label: m.money_paid(), value: money(order.paid), note: order.paidAt ? formatDateTime(order.paidAt) : undefined },
   ]
@@ -165,7 +165,7 @@ function Folder({ order, reload, crumbs }: { order: Order; reload: () => void; c
         </dl>
       </Card>
 
-      <Section title={m.store_items()} description={order.downloadsUntil ? m.store_downloads_until({ date: formatDate(order.downloadsUntil) }) : m.store_items_hint()}>
+      <Section title={m.store_items()} description={order.downloadsUntil && !order.items.some((item) => item.downloadsUntil) ? m.store_downloads_until({ date: formatDate(order.downloadsUntil) }) : m.store_items_hint()}>
         <CardPanel className="flex flex-col gap-4">
           {order.items.map((item) => (
             <div key={item.pid} className="flex flex-col gap-2">
@@ -175,6 +175,7 @@ function Folder({ order, reload, crumbs }: { order: Order; reload: () => void; c
                 </Link>
                 <bdi className="tabular-nums">{money(item.price)}</bdi>
               </div>
+              {item.downloadsUntil && <p className="text-muted-foreground text-xs">{m.store_downloads_until({ date: formatDate(item.downloadsUntil) })}</p>}
               <ul className="divide-y rounded-lg border">
                 {item.files.map((file) => (
                   <li key={file.pid} className="flex items-center justify-between gap-3 px-3 py-2">

@@ -13,6 +13,7 @@ import { fileProblem, fileRuleHint, fileRules, acceptOf } from '../../files'
 import { errorText } from '../../labels'
 import { languages } from '../../languages'
 import { m } from '../../paraglide/messages'
+import { useInvalidTab } from '../../useInvalidTab'
 import { errorCode } from '../../useLoad'
 
 /** Tells staff, after a change, when the website shows it. */
@@ -45,8 +46,9 @@ export const languageName = (code: TextLanguage) => languages.find((item) => ite
  */
 export function LanguageTabs({ filled, children }: { filled: (code: TextLanguage) => boolean; children: (code: TextLanguage, needed: boolean) => ReactNode }) {
   const [language, setLanguage] = useState<TextLanguage>('en')
+  const root = useInvalidTab(language, setLanguage)
   return (
-    <Tabs value={language} onValueChange={(next) => setLanguage(next as TextLanguage)}>
+    <Tabs ref={root} value={language} onValueChange={(next) => setLanguage(next as TextLanguage)}>
       <TabsList variant="underline">
         {textLanguages.map((code) => (
           <TabsTab key={code} value={code}>
@@ -56,7 +58,7 @@ export function LanguageTabs({ filled, children }: { filled: (code: TextLanguage
         ))}
       </TabsList>
       {textLanguages.map((code) => (
-        <TabsPanel key={code} value={code} keepMounted className="flex flex-col gap-4 pt-4">
+        <TabsPanel key={code} value={code} data-tab={code} keepMounted className="flex flex-col gap-4 pt-4">
           {code !== 'en' && <p className="text-muted-foreground text-sm">{m.content_translation_hint()}</p>}
           {children(code, code === 'en' || filled(code))}
         </TabsPanel>

@@ -19,6 +19,7 @@ import { api, textLanguages, type Maintenance, type Settings, type SocialLink, t
 import { languages } from '../../languages'
 import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
+import { useInvalidTab } from '../../useInvalidTab'
 import { LinkDialog } from './LinkDialog'
 import { platformName } from './platforms'
 
@@ -29,7 +30,7 @@ export function General({ settings, reload }: Props) {
   const [action, setAction] = useState<Action>()
   const [editing, setEditing] = useState<SocialLink | 'new'>()
   const [language, setLanguage] = useState<TextLanguage>('en')
-  const english = draft.texts.en
+  const root = useInvalidTab(language, setLanguage)
 
   const setText = (code: TextLanguage, part: 'title' | 'message', value: string) => {
     const current = draft.texts[code] ?? { title: '', message: '' }
@@ -82,7 +83,7 @@ export function General({ settings, reload }: Props) {
       <FormCard
         title={m.maintenance_title()}
         description={m.maintenance_description()}
-        dirty={dirty && !!english?.title.trim() && !!english.message.trim()}
+        dirty={dirty}
         onSave={submit}
       >
         <Field name="maintenance">
@@ -91,7 +92,7 @@ export function General({ settings, reload }: Props) {
             {m.maintenance_switch()}
           </FieldLabel>
         </Field>
-        <Tabs value={language} onValueChange={(next) => setLanguage(next as TextLanguage)}>
+        <Tabs ref={root} value={language} onValueChange={(next) => setLanguage(next as TextLanguage)}>
           <TabsList variant="underline">
             {textLanguages.map((code) => (
               <TabsTab key={code} value={code}>
@@ -103,7 +104,7 @@ export function General({ settings, reload }: Props) {
             const text = draft.texts[code] ?? { title: '', message: '' }
             const needed = code === 'en' || !!text.title.trim() || !!text.message.trim()
             return (
-              <TabsPanel key={code} value={code} keepMounted className="flex flex-col gap-4 pt-4">
+              <TabsPanel key={code} value={code} data-tab={code} keepMounted className="flex flex-col gap-4 pt-4">
                 {code !== 'en' && <p className="text-muted-foreground text-sm">{m.maintenance_fallback()}</p>}
                 <TextField
                   name={`title-${code}`}
@@ -112,11 +113,11 @@ export function General({ settings, reload }: Props) {
                   lang={code}
                   required={needed}
                   maxLength={120}
-                  pattern="[^<>]*"
+                  pattern={needed ? '[^<>]*[^<>\\s][^<>]*' : '[^<>]*'}
                   value={text.title}
                   onValueChange={(title) => setText(code, 'title', title)}
                 />
-                <Field name={`message-${code}`}>
+                <Field name={`message-${code}`} validate={(value) => (needed && value && !String(value).trim() ? m.field_required() : null)}>
                   <FieldLabel>{m.maintenance_message()}</FieldLabel>
                   <Textarea
                     dir="auto"
@@ -127,6 +128,7 @@ export function General({ settings, reload }: Props) {
                     onChange={(event) => setText(code, 'message', event.target.value)}
                   />
                   <FieldError match="valueMissing">{m.field_required()}</FieldError>
+                  <FieldError match="customError">{m.field_required()}</FieldError>
                 </Field>
               </TabsPanel>
             )

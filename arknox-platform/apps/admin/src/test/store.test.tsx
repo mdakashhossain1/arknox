@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import App from '../App'
 import type { Session, Staff, StaffRole } from '../data'
 import type { Order, Product } from '../data/store'
+import { formatDate } from '../format'
 import { m } from '../paraglide/messages'
 
 const person = (role: StaffRole): Staff => ({
@@ -142,4 +143,37 @@ test('store editors use the same language tabs as the content editors', async ()
   await user.click(dialog.getByRole('button', { name: m.save() }))
   await waitFor(() => expect(sent('POST', '/store/categories')).toHaveLength(1))
   expect(sent('POST', '/store/categories')[0]!.body).toMatchObject({ slug: 'seo-kits', name: { en: 'SEO kits', ar: 'حزم' } })
+})
+
+test('putting a product on sale keeps what is typed, and saving refreshes the header', async () => {
+  let current = product
+  const sent = serve('finance', {
+    [`GET /store/products/${product.pid}`]: () => ({ body: current }),
+    'GET /store/categories': { body: [] },
+    [`POST /store/products/${product.pid}/status`]: () => {
+      current = { ...current, status: 'active', updatedAt: '2026-12-21T10:00:00Z' }
+      return { body: {} }
+    },
+    [`PUT /store/products/${product.pid}`]: ({ body }) => {
+      current = { ...current, ...(body as object), updatedAt: '2026-12-21T11:00:00Z' }
+      return { body: {} }
+    },
+  })
+  const user = open(`/store/products/${product.pid}`)
+  const title = (await screen.findAllByLabelText(m.store_title()))[0]!
+  await user.type(title, ' 2')
+  await user.click(screen.getByRole('button', { name: m.store_put_on_sale_action() }))
+  expect(await screen.findByRole('button', { name: m.store_take_off_sale() })).toBeDefined()
+  expect(screen.getAllByDisplayValue('SEO starter kit 2')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: m.save() }))
+  expect(await screen.findByRole('heading', { name: 'SEO starter kit 2' })).toBeDefined()
+  expect(sent('PUT', `/store/products/${product.pid}`)).toHaveLength(1)
+})
+
+test("an order shows its tax plainly and each item's own download end", async () => {
+  serve('finance', { [`GET /store/orders/${order.pid}`]: { body: { ...order, items: [{ ...order.items[0]!, downloadsUntil: '2027-02-10T10:00:00Z' }] } } })
+  open(`/store/orders/${order.pid}`)
+  expect(await screen.findByText(m.tax())).toBeDefined()
+  expect(screen.getByText(m.store_downloads_until({ date: formatDate('2027-02-10T10:00:00Z') }))).toBeDefined()
+  expect(screen.queryByText(m.store_downloads_until({ date: formatDate(order.downloadsUntil!) }))).toBeNull()
 })
