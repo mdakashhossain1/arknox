@@ -217,10 +217,12 @@ async fn redeem(
     ClientAddress(ip): ClientAddress,
     Path(token): Path<String>,
 ) -> Result<Response> {
-    let txn = ctx.db.begin().await?;
-    let file = downloads::redeem(&txn, &token, ip.as_deref()).await?;
-    // Counted only once its bytes were read; otherwise the link stays good.
+    // Read with no transaction open, so slow storage holds no connection. Counted only once
+    // the bytes are here; otherwise the link stays good.
+    let file = downloads::linked(&ctx.db, &token).await?;
     let response = files::download(&ctx, &file).await?;
+    let txn = ctx.db.begin().await?;
+    downloads::redeem(&txn, &token, ip.as_deref()).await?;
     txn.commit().await?;
     Ok(response)
 }

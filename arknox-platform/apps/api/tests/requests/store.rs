@@ -1505,6 +1505,70 @@ async fn a_download_counts_only_once_its_file_was_read() {
 
 #[tokio::test]
 #[serial]
+async fn no_more_links_work_than_downloads_are_left_and_the_newest_always_does() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let path = org(
+            &organization,
+            &format!(
+                "store/orders/{}/items/{}/files/{file}/link",
+                order["pid"].as_str().unwrap(),
+                order["items"][0]["pid"].as_str().unwrap()
+            ),
+        );
+        // The product allows two downloads.
+        let mut links = Vec::new();
+        for _ in 0..3 {
+            let link = ok(client.post(&server, &path, json!({})).await);
+            links.push(link["url"].as_str().unwrap().to_owned());
+        }
+        assert_eq!(client.download(&server, &links[0]).await.0, 404);
+        // One link used twice at once counts one download.
+        let (one, two) = (Browser::default(), Browser::default());
+        let (first, second) = Box::pin(async {
+            tokio::join!(
+                one.download(&server, &links[1]),
+                two.download(&server, &links[1])
+            )
+        })
+        .await;
+        let mut statuses = [first.0, second.0];
+        statuses.sort_unstable();
+        assert_eq!(statuses, [200, 404]);
+        assert_eq!(
+            number(&ctx, "SELECT count(*) FROM store_downloads").await,
+            1
+        );
+
+        // One is left: a new link ends the older one, and works.
+        let newest = ok(client.post(&server, &path, json!({})).await);
+        assert_eq!(client.download(&server, &links[2]).await.0, 404);
+        let newest = newest["url"].as_str().unwrap();
+        assert_eq!(client.download(&server, newest).await.0, 200);
+        client
+            .post(&server, &path, json!({}))
+            .await
+            .refused(409, "download_limit");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn a_cancelled_or_refunded_order_is_not_mailed() {
     environment();
     request::<App, _, _>(|server, ctx| async move {

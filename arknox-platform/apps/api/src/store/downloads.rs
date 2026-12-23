@@ -1,14 +1,15 @@
 //! Downloads of a paid order's files.
 //!
-//! A client asks for a link that works once, for a few minutes; using it is what counts against the item's limit. Staff may download a file of
-//! a paid order within its download time; that is logged, not counted.
+//! A client asks for a link that works once, for a few minutes; using it is what counts
+//! against the item's limit. Staff may download a file of a paid order within its download
+//! time; that is logged, not counted.
 
 use std::fmt::Write;
 
 use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
 use rand::RngCore;
-use sea_orm::{ActiveValue::Set, DatabaseTransaction, PaginatorTrait, QuerySelect};
+use sea_orm::{ActiveValue::Set, DatabaseTransaction, PaginatorTrait, QueryOrder, QuerySelect};
 use sha2::{Digest, Sha256};
 
 use super::orders::{self, downloads_until, Order, State};
@@ -17,7 +18,7 @@ use crate::{
     models::{
         _entities::{
             files as file_rows, store_download_links, store_downloads, store_order_items,
-            store_product_files,
+            store_orders, store_product_files,
         },
         audit_logs, users,
     },
@@ -79,6 +80,21 @@ pub async fn count<C: ConnectionTrait>(db: &C, item_id: i64, file_id: i64) -> Re
         .await?)
 }
 
+/// How many downloads of this file the client has left on this item.
+async fn left<C: ConnectionTrait>(
+    db: &C,
+    item: &store_order_items::Model,
+    file_id: i64,
+) -> Result<u64> {
+    let left = u64::try_from(item.download_limit)
+        .unwrap_or(0)
+        .saturating_sub(count(db, item.id, file_id).await?);
+    if left == 0 {
+        return Err(conflict("download_limit"));
+    }
+    Ok(left)
+}
+
 /// Refuses while the organization is suspended.
 async fn suspended<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<()> {
     let organization = crate::models::organizations::Entity::find_by_id(organization_id)
@@ -110,8 +126,20 @@ async fn open_for_download<C: ConnectionTrait>(
     Ok(())
 }
 
+/// Locks an order's item, so its links and downloads are counted one request at a time.
+async fn locked_item(txn: &DatabaseTransaction, id: i64) -> Result<store_order_items::Model> {
+    store_order_items::Entity::find_by_id(id)
+        .lock_exclusive()
+        .one(txn)
+        .await?
+        .ok_or_else(not_found)
+}
+
 /// Makes a single-use link for a client to download one file. Answers the token and when it
 /// stops working.
+///
+/// No more links work at a time than downloads are left: the oldest unused ones end. The new
+/// link always works, so a link that was lost on the way keeps nobody from the file.
 ///
 /// # Errors
 ///
@@ -126,9 +154,24 @@ pub async fn link(
     let Target { item, file } = target(txn, order, item, file).await?;
     suspended(txn, order.organization_id).await?;
     open_for_download(txn, order, &item).await?;
-    if count(txn, item.id, file.id).await? >= u64::try_from(item.download_limit).unwrap_or(0) {
-        return Err(conflict("download_limit"));
-    }
+    let item = locked_item(txn, item.id).await?;
+    let left = left(txn, &item, file.id).await?;
+    let surplus: Vec<i64> = store_download_links::Entity::find()
+        .filter(store_download_links::Column::ItemId.eq(item.id))
+        .filter(store_download_links::Column::ProductFileId.eq(file.id))
+        .filter(store_download_links::Column::UsedAt.is_null())
+        .filter(store_download_links::Column::ExpiresAt.gt(Utc::now()))
+        .order_by_desc(store_download_links::Column::Id)
+        .offset(left - 1)
+        .all(txn)
+        .await?
+        .into_iter()
+        .map(|link| link.id)
+        .collect();
+    store_download_links::Entity::delete_many()
+        .filter(store_download_links::Column::Id.is_in(surplus))
+        .exec(txn)
+        .await?;
     let mut bytes = [0_u8; 32];
     rand::rng().fill_bytes(&mut bytes);
     let token = bytes
@@ -151,55 +194,83 @@ pub async fn link(
     Ok((token, expires))
 }
 
-/// Uses a link: checks it once more under the item's lock, counts the download and answers
-/// the file to send. A link works once.
-///
-/// # Errors
-///
-/// `not_found` for an unknown, used or expired link; `not_paid`, `order_closed`,
-/// `download_expired`, `download_limit` or `forbidden` when the person no longer manages the
-/// organization.
-pub async fn redeem(
-    txn: &DatabaseTransaction,
-    token: &str,
-    ip: Option<&str>,
-) -> Result<file_rows::Model> {
+/// The link of a token, while it is unused and in time.
+async fn live_link<C: ConnectionTrait>(db: &C, token: &str) -> Result<store_download_links::Model> {
     if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(not_found());
     }
-    let link = store_download_links::Entity::find()
+    store_download_links::Entity::find()
         .filter(store_download_links::Column::TokenHash.eq(hash(token)))
-        .lock_exclusive()
-        .one(txn)
+        .one(db)
         .await?
-        .filter(|link| link.used_at.is_none() && link.expires_at > Utc::now())
-        .ok_or_else(not_found)?;
-    let item = store_order_items::Entity::find_by_id(link.item_id)
-        .lock_exclusive()
-        .one(txn)
-        .await?
-        .ok_or_else(not_found)?;
-    let order = crate::models::_entities::store_orders::Entity::find_by_id(item.order_id)
-        .one(txn)
+        .filter(is_live)
+        .ok_or_else(not_found)
+}
+
+fn is_live(link: &store_download_links::Model) -> bool {
+    link.used_at.is_none() && link.expires_at > Utc::now()
+}
+
+/// Whether the person of a link may download its file now: who it is and what they get.
+async fn allowed<C: ConnectionTrait>(
+    db: &C,
+    link: &store_download_links::Model,
+    item: &store_order_items::Model,
+) -> Result<(users::Model, store_product_files::Model)> {
+    let order = store_orders::Entity::find_by_id(item.order_id)
+        .one(db)
         .await?
         .ok_or_else(not_found)?;
     let user = users::Entity::find_by_id(link.user_id)
-        .one(txn)
+        .one(db)
         .await?
         .ok_or_else(not_found)?;
-    if !crate::billing::notices::still_manages(txn, &user, order.organization_id).await? {
+    if !crate::billing::notices::still_manages(db, &user, order.organization_id).await? {
         return Err(not_found());
     }
-    suspended(txn, order.organization_id).await?;
+    suspended(db, order.organization_id).await?;
     let file = store_product_files::Entity::find_by_id(link.product_file_id)
-        .one(txn)
+        .one(db)
         .await?
         .filter(|file| file.removed_at.is_none())
         .ok_or_else(not_found)?;
-    open_for_download(txn, &order, &item).await?;
-    if count(txn, item.id, file.id).await? >= u64::try_from(item.download_limit).unwrap_or(0) {
-        return Err(conflict("download_limit"));
-    }
+    open_for_download(db, &order, item).await?;
+    left(db, item, file.id).await?;
+    Ok((user, file))
+}
+
+/// The stored file a link is for, checked but not counted: the caller reads its bytes with no
+/// transaction open, then calls [`redeem`].
+///
+/// # Errors
+///
+/// As [`redeem`].
+pub async fn linked<C: ConnectionTrait>(db: &C, token: &str) -> Result<file_rows::Model> {
+    let link = live_link(db, token).await?;
+    let item = store_order_items::Entity::find_by_id(link.item_id)
+        .one(db)
+        .await?
+        .ok_or_else(not_found)?;
+    let (_, file) = allowed(db, &link, &item).await?;
+    file_rows::Entity::find_by_id(file.file_id)
+        .one(db)
+        .await?
+        .ok_or_else(not_found)
+}
+
+/// Uses a link: checks it once more under the item's lock and counts the download. A link
+/// works once.
+///
+/// # Errors
+///
+/// `not_found` for an unknown, used or expired link, or when the person no longer manages the
+/// organization; `organization_suspended`, `not_paid`, `order_closed`, `download_expired` or
+/// `download_limit`.
+pub async fn redeem(txn: &DatabaseTransaction, token: &str, ip: Option<&str>) -> Result<()> {
+    // The item first, as when a link is made; then the link as it is under the lock.
+    let item = locked_item(txn, live_link(txn, token).await?.item_id).await?;
+    let link = live_link(txn, token).await?;
+    let (user, file) = allowed(txn, &link, &item).await?;
     let mut spent = link.into_active_model();
     spent.used_at = Set(Some(Utc::now().into()));
     spent.update(txn).await?;
@@ -213,10 +284,7 @@ pub async fn redeem(
     }
     .insert(txn)
     .await?;
-    file_rows::Entity::find_by_id(file.file_id)
-        .one(txn)
-        .await?
-        .ok_or_else(not_found)
+    Ok(())
 }
 
 /// A staff download of a file of a paid order within its download time, logged.

@@ -116,7 +116,10 @@ Store                                                         [ My orders ]
    (1-100 downloads, 1-3650 days) and copied into the order when it is placed. Each item has
    its own last day (`downloadsUntil` on the item; the order's own is the first of them).
 2. A download link lasts 5 minutes and works once. It is used, and the download counted, only
-   when the file could be read. The daily clean-up deletes links that ended over a day ago.
+   when the file could be read; it is read before anything is locked, then the link is checked
+   again and counted. No more unused links work at a time than downloads are left for the file:
+   a new link always works, and ends the oldest ones above that number. The daily clean-up
+   deletes links that ended over a day ago.
 3. File types: PDF, PNG, JPEG, DOCX, XLSX and ZIP (not an Office macro file), up to 25 MB;
    pictures PNG or JPEG up to 10 MB and 4000 px. The upload body limit for product files is
    25 MB plus form overhead; the hosting front must allow it.
