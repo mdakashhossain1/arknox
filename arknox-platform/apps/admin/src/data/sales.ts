@@ -208,6 +208,8 @@ export type SendInput = {
 }
 
 export type AcceptanceInput = {
+  /** The version on screen; `version_changed` when another was issued meanwhile. */
+  version: number
   date: string
   how: AcceptanceMethod
   reference: string

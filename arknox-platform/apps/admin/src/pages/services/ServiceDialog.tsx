@@ -9,17 +9,13 @@ import { CurrencyField } from '../../components/CurrencyField'
 import { DateField } from '../../components/DateField'
 import { FormDialog } from '../../components/FormDialog'
 import { MoneyField } from '../../components/MoneyField'
+import { ClientsFailure } from '../../components/states'
 import { TextField } from '../../components/TextField'
 import { api, type Client } from '../../data'
 import { billingDayOf, servicesApi, type Service } from '../../data/services'
 import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
 import { useLoad } from '../../useLoad'
-
-const today = () => {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-}
 
 function DayField({ value, onValueChange }: { value: number | null; onValueChange: (value: number | null) => void }) {
   return (
@@ -39,13 +35,17 @@ function DayField({ value, onValueChange }: { value: number | null; onValueChang
 /** A new monthly service for a client; the client may be fixed when opened from their page. */
 export function NewServiceDialog({ onClose, client: fixed }: { onClose: () => void; client?: Client }) {
   const navigate = useNavigate()
-  const { data: clients } = useLoad(api.clients, 'clients')
+  const { data: clients, error: clientsError, reload: reloadClients } = useLoad(api.clients, 'clients')
+  // The service starts today as the server counts it, until another day is chosen.
+  const { data: defaults } = useLoad(api.salesDefaults, 'defaults')
   const [client, setClient] = useState<Client | null>(fixed ?? null)
   const [name, setName] = useState<string>(m.service_default_name())
   const [currency, setCurrency] = useState('INR')
   const [amount, setAmount] = useState<number | null>(null)
-  const [startsOn, setStartsOn] = useState<string | undefined>(today())
-  const [day, setDay] = useState<number | null>(billingDayOf(today()))
+  const [chosenStart, setStartsOn] = useState<string>()
+  const [chosenDay, setDay] = useState<number | null>()
+  const startsOn = chosenStart ?? defaults?.today
+  const day = chosenDay === undefined ? (startsOn ? billingDayOf(startsOn) : null) : chosenDay
   const [key] = useState(() => crypto.randomUUID())
 
   return (
@@ -81,6 +81,7 @@ export function NewServiceDialog({ onClose, client: fixed }: { onClose: () => vo
             </ComboboxPopup>
           </Combobox>
           <FieldError match="valueMissing">{m.field_required()}</FieldError>
+          {clientsError && <ClientsFailure onRetry={reloadClients} />}
         </Field>
       )}
       <TextField name="name" label={m.service_name()} required pattern=".*\S.*" autoComplete="off" value={name} onValueChange={setName} />

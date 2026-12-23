@@ -11,11 +11,13 @@ import {
   UserGroupIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardDescription, CardHeader, CardPanel, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { targetParts } from '../components/eventTarget'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { usePageTitle } from '../usePageTitle'
@@ -170,7 +172,13 @@ function Recent({ events }: { events: AuditEvent[] }) {
                     </Link>
                   )}
                   {event.organization && event.target && ' · '}
-                  {event.target && <bdi dir="ltr">{event.target}</bdi>}
+                  {event.target &&
+                    targetParts(event.target).map((part, index) => (
+                      <Fragment key={index}>
+                        {index > 0 && ' · '}
+                        {part.formatted ? part.text : <bdi dir="ltr">{part.text}</bdi>}
+                      </Fragment>
+                    ))}
                 </p>
               </div>
               <time className="shrink-0 text-muted-foreground text-xs" dateTime={event.at} title={formatDateTime(event.at)}>

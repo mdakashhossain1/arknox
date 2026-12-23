@@ -27,7 +27,7 @@ import { PersonAvatar } from '../../components/PersonAvatar'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { OrganizationStatusBadge, ProjectStatusBadge } from '../../components/status'
 import { api, type OrganizationDetail, type SalesClient } from '../../data'
-import { formatCountry, formatDate, formatDateTime, formatMoney, formatNumber, formatState } from '../../format'
+import { formatCountry, formatDate, formatDateTime, formatMoney, formatNumber, formatState, projectName } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
@@ -52,7 +52,8 @@ export function ClientDetail() {
       api
         .salesClient(pid)
         .then((found) => (found.account ? api.organization(pid) : undefined))
-        .catch(() => undefined),
+        .catch(() => undefined)
+        .then((organization) => ({ pid, organization })),
     pid,
   )
   usePageTitle(client.data?.legalName ?? m.nav_clients())
@@ -63,7 +64,9 @@ export function ClientDetail() {
     account.reload()
   }
   const data = client.data?.pid === pid ? client.data : undefined
-  const ready = !!data && (!data.account || !account.loading)
+  // While an action reloads the page, it keeps showing what it has, with the open dialog.
+  const loaded = account.data?.pid === pid ? account.data : undefined
+  const ready = !!data && (!data.account || !!loaded)
 
   const crumbs = (
     <Breadcrumb>
@@ -111,8 +114,7 @@ export function ClientDetail() {
     )
   }
 
-  const organization = account.data?.pid === pid ? account.data : undefined
-  return <Page client={data} organization={organization} crumbs={crumbs} billing={can(staff.role, 'billing')} reload={reload} />
+  return <Page client={data} organization={loaded?.organization} crumbs={crumbs} billing={can(staff.role, 'billing')} reload={reload} />
 }
 
 type PageProps = {
@@ -321,7 +323,7 @@ function ClientProjects({ pid }: { pid: string }) {
         {data.map((project) => (
           <li key={project.pid} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
             <Link to={`/projects/${project.pid}`} className="min-w-0 truncate font-semibold hover:underline">
-              <bdi>{project.name}</bdi>
+              <bdi>{projectName(project)}</bdi>
             </Link>
             <span className="flex items-center gap-3 text-sm">
               <bdi className="tabular-nums">{formatMoney(project.total, project.currency)}</bdi>

@@ -5,13 +5,14 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { Icon } from '../../components/Icon'
+import { copyText } from '../../copyText'
 import { api, ApiError } from '../../data'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { useMediaQuery } from '../../useMediaQuery'
 import { useReturnFocus } from '../../useReturnFocus'
 import { errorCode, useLoad } from '../../useLoad'
-import { copyText, downloadUnavailable } from './shared'
+import { downloadUnavailable } from './shared'
 
 type Props = {
   pid: string

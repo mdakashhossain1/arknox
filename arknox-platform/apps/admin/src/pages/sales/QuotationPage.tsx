@@ -28,17 +28,19 @@ import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { Icon } from '../../components/Icon'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { QuotationStatusBadge } from '../../components/status'
+import { copyText } from '../../copyText'
 import { api, type Quotation, type QuotationActivity, type SalesDefaults } from '../../data'
 import { daysUntil, lineAmount, stageAmounts } from '../../data/salesMath'
+import { errorMessage } from '../../errorMessage'
 import { formatDateTime, formatDueDate, formatMoney, formatNumber, formatRate } from '../../format'
 import { acceptanceLabel, dueKindLabel, errorText, taxLineLabel, unitLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
-import { errorCode, useLoad } from '../../useLoad'
+import { useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
 import { AcceptDialog } from './AcceptDialog'
 import { PreviewDialog } from './PreviewDialog'
 import { SendDialog } from './SendDialog'
-import { copyText, downloadPdf, Money, QuoteNumber, SalesOnly, useQuotationActions } from './shared'
+import { downloadPdf, Money, QuoteNumber, SalesOnly, useQuotationActions } from './shared'
 
 export function QuotationPage() {
   return (
@@ -116,21 +118,26 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
   const actions = useQuotationActions(reload)
   const latest = quote.versions.at(-1)
   if (!latest) return null
+  // The preview shows the draft when there is one, so its title and facts are the draft's too.
+  const draft = quote.draft && { version: latest.version + 1, document: quote.draft, totals: quote.totals }
+  const previewed = draft ?? latest
 
   const { document, totals } = latest
   // The server refuses sending, links, new versions and acceptance once a quotation is closed.
   const locked = quote.status === 'accepted' || quote.status === 'withdrawn'
   const validUntil = quote.link?.expiresAt ?? document.validUntil
   const open = quote.status === 'sent' || quote.status === 'viewed'
-  const left = daysUntil(validUntil)
+  const left = daysUntil(validUntil, defaults.today)
   const name = quote.number ?? document.title
 
   async function newVersion() {
+    // The server keeps one draft: an open one is continued.
+    if (quote.draft) return void navigate(`/sales/quotations/${quote.pid}/edit`)
     try {
       await api.newVersion(quote.pid)
       void navigate(`/sales/quotations/${quote.pid}/edit`)
     } catch (error) {
-      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+      toastManager.add({ type: 'error', title: errorMessage(error) })
     }
   }
 
@@ -160,16 +167,16 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
     {
       label: m.quote_opened(),
       value: quote.opened.count
-        ? m.quote_opened_times({ count: formatNumber(quote.opened.count), date: formatDateTime(quote.opened.at!) })
+        ? m.quote_opened_times({ count: quote.opened.count, date: formatDateTime(quote.opened.at!) })
         : m.quote_not_opened(),
     },
   ]
 
   const previewFacts = [
-    { label: m.quote_column_number(), value: <QuoteNumber number={quote.number} version={latest.version} /> },
+    { label: m.quote_column_number(), value: <QuoteNumber number={quote.number} version={previewed.version} /> },
     { label: m.column_client(), value: <bdi>{quote.client.legalName}</bdi> },
-    { label: m.money_total(), value: <Money amount={totals.total} currency={document.currency} /> },
-    { label: m.quote_valid_until(), value: formatDueDate(validUntil) },
+    { label: m.money_total(), value: <Money amount={previewed.totals.total} currency={previewed.document.currency} /> },
+    { label: m.quote_valid_until(), value: formatDueDate(draft ? draft.document.validUntil : validUntil) },
   ]
 
   return (
@@ -275,7 +282,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
           <AlertTitle>{m.quote_expired_banner({ date: formatDueDate(validUntil) })}</AlertTitle>
           <AlertAction>
             <Button size="sm" variant="outline" onClick={() => void newVersion()}>
-              {m.quote_new_version()}
+              {quote.draft ? m.quote_continue_draft() : m.quote_new_version()}
             </Button>
           </AlertAction>
         </Alert>
@@ -372,7 +379,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
       {dialog === 'preview' && (
         <PreviewDialog
           pid={quote.pid}
-          title={m.quote_preview_title({ name: `${name} v${latest.version}` })}
+          title={m.quote_preview_title({ name: `${name} v${previewed.version}` })}
           facts={previewFacts}
           link={quote.link?.url}
           onSend={locked ? undefined : () => setDialog('send')}
@@ -380,7 +387,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
         />
       )}
       {dialog === 'send' && <SendDialog quote={quote} defaults={defaults} onClose={() => setDialog(undefined)} onSent={reload} />}
-      {dialog === 'accept' && <AcceptDialog quote={quote} defaults={defaults} onClose={() => setDialog(undefined)} onAccepted={(project) => void navigate(`/projects/${project}`)} />}
+      {dialog === 'accept' && <AcceptDialog quote={quote} defaults={defaults} onClose={() => setDialog(undefined)} onAccepted={(project) => void navigate(`/projects/${project}`)} onChanged={reload} />}
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={reload} />
       {actions.dialog}
     </>
@@ -489,7 +496,7 @@ function Summary({ quote }: { quote: Quotation }) {
 }
 
 function Versions({ quote, onPreview }: { quote: Quotation; onPreview: () => void }) {
-  const current = quote.versions.length
+  const current = quote.versions.at(-1)?.version
   return (
     <Card>
       <ul className="divide-y text-sm">
@@ -500,7 +507,7 @@ function Versions({ quote, onPreview }: { quote: Quotation; onPreview: () => voi
             <Money amount={version.totals.total} currency={version.document.currency} />
             <span className="flex-1 text-muted-foreground">{version.version === current ? m.quote_current() : m.quote_replaced()}</span>
             <span className="flex gap-2">
-              {version.version === current && (
+              {version.version === current && !quote.draft && (
                 <Button size="sm" variant="outline" onClick={onPreview}>
                   {m.quote_preview_short()}
                 </Button>
@@ -519,6 +526,8 @@ function Versions({ quote, onPreview }: { quote: Quotation; onPreview: () => voi
 
 function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void }) {
   const [sending, setSending] = useState<string>()
+  // The server sends the current version, so an older version's mail cannot be sent again.
+  const current = quote.versions.at(-1)?.version
 
   const text = (item: QuotationActivity) =>
     ({
@@ -538,7 +547,7 @@ function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void 
       toastManager.add({ type: 'success', title: m.quote_sent({ email: item.to ?? '' }) })
       reload()
     } catch (error) {
-      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+      toastManager.add({ type: 'error', title: errorMessage(error) })
     }
     setSending(undefined)
   }
@@ -559,7 +568,7 @@ function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void 
                 {item.delivery === 'failed' ? m.quote_delivery_failed() : item.delivery === 'queued' ? m.quote_delivery_queued() : m.quote_delivery_sent()}
               </span>
             )}
-            {item.delivery === 'failed' && quote.status !== 'accepted' && quote.status !== 'withdrawn' && (
+            {item.delivery === 'failed' && item.version === current && quote.status !== 'accepted' && quote.status !== 'withdrawn' && (
               <Button size="sm" variant="outline" loading={sending === item.pid} onClick={() => void resend(item)}>
                 {m.quote_resend()}
               </Button>
@@ -580,7 +589,7 @@ function ViewLinkCard({ quote, reload }: { quote: Quotation; reload: () => void 
       await api.createViewLink(quote.pid)
       reload()
     } catch (error) {
-      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+      toastManager.add({ type: 'error', title: errorMessage(error) })
     }
   }
 

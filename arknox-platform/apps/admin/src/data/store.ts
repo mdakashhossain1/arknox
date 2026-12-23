@@ -1,6 +1,6 @@
 import type { Uploading } from './sales'
-import { request } from './staffApi'
-import { ApiError, errorCodes, type Client } from './types'
+import { objectUrl, request, upload } from './staffApi'
+import type { Client } from './types'
 
 // The store of digital products (docs/specs/store.md).
 
@@ -45,6 +45,8 @@ export type OrderItem = {
   downloadLimit: number
   downloadDays: number
   files: { pid: string; name: string; size: number; downloads: number }[]
+  /** When this item's downloads end; items paid apart can end on different days. */
+  downloadsUntil?: string
 }
 
 export type Order = {
@@ -52,6 +54,7 @@ export type Order = {
   number: string
   placedAt: string
   state: OrderState
+  /** The last status change's note, for staff only. */
   note?: string
   currency: string
   subtotal: number
@@ -73,43 +76,10 @@ const enc = encodeURIComponent
 const base = '/store'
 const product = (pid: string) => `${base}/products/${enc(pid)}`
 
-function upload<T>(path: string, file: File, onProgress: Uploading): Promise<T> {
+function add(path: string, file: File, onProgress: Uploading) {
   const form = new FormData()
   form.set('file', file)
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', `/api/v1/admin${path}`)
-    xhr.responseType = 'json'
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)))
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress(100)
-        resolve(xhr.response as T)
-        return
-      }
-      const code = errorCodes.find((known) => known === (xhr.response as { error?: string } | null)?.error)
-      reject(new ApiError(code ?? (xhr.status === 413 ? 'file_too_large' : 'network')))
-    }
-    xhr.onerror = () => reject(new ApiError('network'))
-    xhr.send(form)
-  })
-}
-
-/** A file of a paid order as an object URL; the server logs the download. */
-async function fileUrl(path: string): Promise<string> {
-  let response: Response
-  try {
-    response = await fetch(`/api/v1/admin${path}`)
-  } catch {
-    throw new ApiError('network')
-  }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => undefined)) as { error?: string } | undefined
-    throw new ApiError(errorCodes.find((known) => known === body?.error) ?? 'network')
-  }
-  return URL.createObjectURL(await response.blob())
+  return done(upload('POST', path, form, onProgress))
 }
 
 const done = async (call: Promise<unknown>) => void (await call)
@@ -125,17 +95,18 @@ export const storeApi = {
   createProduct: async (input: ProductInput) => (await request<{ pid: string }>('POST', `${base}/products`, input)).pid,
   saveProduct: (pid: string, input: ProductInput) => done(request('PUT', product(pid), input)),
   setProductStatus: (pid: string, status: ProductStatus) => done(request('POST', `${product(pid)}/status`, { status })),
-  addImage: (pid: string, file: File, onProgress: Uploading) => done(upload(`${product(pid)}/images`, file, onProgress)),
+  addImage: (pid: string, file: File, onProgress: Uploading) => add(`${product(pid)}/images`, file, onProgress),
   removeImage: (pid: string, image: string) => done(request('DELETE', `${product(pid)}/images/${enc(image)}`)),
-  addFile: (pid: string, file: File, onProgress: Uploading) => done(upload(`${product(pid)}/files`, file, onProgress)),
+  addFile: (pid: string, file: File, onProgress: Uploading) => add(`${product(pid)}/files`, file, onProgress),
   removeFile: (pid: string, file: string) => done(request('DELETE', `${product(pid)}/files/${enc(file)}`)),
 
   orders: () => request<Order[]>('GET', `${base}/orders`),
   order: (pid: string) => request<Order>('GET', `${base}/orders/${enc(pid)}`),
   setOrderStatus: (pid: string, status: 'open' | 'cancelled' | 'refunded', note: string) =>
     done(request('POST', `${base}/orders/${enc(pid)}/status`, { status, note })),
+  /** A file of a paid order as an object URL; the server logs the download. */
   downloadFile: (pid: string, item: string, file: string) =>
-    fileUrl(`${base}/orders/${enc(pid)}/items/${enc(item)}/files/${enc(file)}/download`),
+    objectUrl(`${base}/orders/${enc(pid)}/items/${enc(item)}/files/${enc(file)}/download`),
 }
 
 /** A slug made from English text: lowercase words joined by hyphens. */

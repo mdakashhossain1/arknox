@@ -63,12 +63,13 @@ export function AuthLayout({ title, description, wide, children }: Props) {
   )
 }
 
-export function AuthError({ error }: { error?: ErrorCode }) {
+/** `message` says more than the code's own text, such as what a quotation still needs. */
+export function AuthError({ error, message }: { error?: ErrorCode; message?: string }) {
   if (!error) return null
   return (
     <Alert variant="error">
       <Icon icon={SecurityCheckIcon} />
-      <AlertDescription>{errorText[error]()}</AlertDescription>
+      <AlertDescription>{message ?? errorText[error]()}</AlertDescription>
     </Alert>
   )
 }

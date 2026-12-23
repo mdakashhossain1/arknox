@@ -3,9 +3,23 @@ import type { Instalment, Project } from './types'
 export const minorUnits = (currency: string) =>
   10 ** (new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2)
 
+/** Today in the browser's time zone, for sample data and hints only. A date sent to the server starts from the
+ * company's billing day: `project.billingDay`, or `today` of the sales defaults. */
 export const today = () => new Date().toLocaleDateString('en-CA')
 
-export const taxOf = (amount: number, rate: number) => Math.round((amount * rate) / 10_000)
+/** `amount * part / whole` in integers, rounded half up exactly as the server does (`money.rs`). */
+export function share(amount: number, part: number, whole: number) {
+  const divisor = BigInt(whole)
+  return Number((BigInt(Math.round(amount)) * BigInt(Math.round(part)) + divisor / 2n) / divisor)
+}
+
+export const taxOf = (amount: number, rate: number) => share(amount, rate, 10_000)
+
+/** The receipt or payment number of a payment another one points to by its pid. */
+export function paymentNumber(project: Project, pid: string) {
+  const payment = project.payments.find((item) => item.pid === pid)
+  return payment ? (payment.receipt ?? payment.number) : '—'
+}
 
 export type InstalmentState = 'paid' | 'part_paid' | 'overdue' | 'due'
 export type InstalmentLine = Instalment & { paid: number; remaining: number; state: InstalmentState }

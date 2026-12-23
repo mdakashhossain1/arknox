@@ -15,15 +15,16 @@ import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
 import { api, jobStatuses, scheduleNames, type Job, type JobStatus, type ScheduleName, type ScheduleRun } from '../data'
+import { copyText } from '../copyText'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
-import { errorCode, useLoad } from '../useLoad'
+import { useLoad } from '../useLoad'
 import { usePageTitle } from '../usePageTitle'
-import { copyText } from './sales/shared'
 import { NotFound } from './NotFound'
 
+/** Every `Kind` of `api/src/jobs/mod.rs`. */
 const kindLabel: Record<string, () => string> = {
   'billing.autopay': m.job_kind_billing_autopay,
   'jobs.cleanup': m.job_kind_jobs_cleanup,
@@ -35,6 +36,15 @@ const kindLabel: Record<string, () => string> = {
   'mail.quotation_code': m.job_kind_mail_quotation_code,
   'mail.quotation_accepted': m.job_kind_mail_quotation_accepted,
   'mail.project_notice': m.job_kind_mail_project_notice,
+  'mail.bank_transfer': m.job_kind_mail_bank_transfer,
+  'billing.reminders': m.job_kind_billing_reminders,
+  'mail.payment_reminder': m.job_kind_mail_payment_reminder,
+  'mail.account_code': m.job_kind_mail_account_code,
+  birthdays: m.job_kind_birthdays,
+  'mail.birthday': m.job_kind_mail_birthday,
+  'sms.phone_code': m.job_kind_sms_phone_code,
+  'billing.services': m.job_kind_billing_services,
+  'mail.store_order': m.job_kind_mail_store_order,
 }
 /** A kind this screen does not know yet is named plainly, never by its code. */
 const jobKindLabel = (kind: string) => (kindLabel[kind] ?? m.job_kind_other)()
@@ -123,7 +133,7 @@ function Screen() {
 
   // A page past the end (an old link, rows that went) moves to the last page; a page the API refuses, to the first.
   const lastPage = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : undefined
-  const refused = page > 1 && !!list.error && errorCode(list.error) === 'invalid_request'
+  const refused = page > 1 && !!list.error && list.error === 'invalid_request'
   const movePageTo = refused ? 1 : lastPage !== undefined && page > lastPage ? lastPage : undefined
   useEffect(() => {
     if (movePageTo === undefined) return

@@ -4,13 +4,13 @@ import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
 import { toastManager } from '@/components/ui/toast'
 import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { PageHeader } from '../../components/PageHeader'
+import { copyText } from '../../copyText'
 import { api, type QuotationSummary } from '../../data'
+import { errorMessage } from '../../errorMessage'
 import { formatMoney, formatNumber } from '../../format'
-import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
-import { errorCode } from '../../useLoad'
 import { NotFound } from '../NotFound'
 
 export function SalesOnly({ children }: { children: ReactNode }) {
@@ -50,13 +50,6 @@ export function QuoteNumber({ number, version }: { number?: string; version: num
   )
 }
 
-export function copyText(text: string, done: string = m.copied()) {
-  return navigator.clipboard.writeText(text).then(
-    () => void toastManager.add({ type: 'success', title: done }),
-    () => void toastManager.add({ type: 'error', title: m.copy_failed() }),
-  )
-}
-
 export const downloadUnavailable = () => void toastManager.add({ type: 'info', title: m.quote_pdf_unavailable() })
 
 /** Downloads an issued version's PDF; without one, says there is none yet. */
@@ -78,7 +71,7 @@ export function useQuotationActions(reload: () => void) {
       toastManager.add({ type: 'success', title: m.quote_duplicated() })
       void navigate(`/sales/quotations/${copy}/edit`)
     } catch (error) {
-      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+      toastManager.add({ type: 'error', title: errorMessage(error) })
     }
   }
 
@@ -98,9 +91,17 @@ export function useQuotationActions(reload: () => void) {
       },
     })
 
-  const copyLink = (pid: string) => api.quotation(pid).then((quote) => (quote.link ? copyText(quote.link.url, m.quote_link_copied()) : undefined))
+  async function copyLink({ pid }: QuotationSummary) {
+    try {
+      const { link } = await api.quotation(pid)
+      if (link) await copyText(link.url, m.quote_link_copied())
+      else toastManager.add({ type: 'info', title: m.quote_no_link() })
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorMessage(error) })
+    }
+  }
 
   const dialog = <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={reload} />
 
-  return { duplicate, issueAndCopy, copyLink: (quote: QuotationSummary) => void copyLink(quote.pid), dialog }
+  return { duplicate, issueAndCopy, copyLink, dialog }
 }

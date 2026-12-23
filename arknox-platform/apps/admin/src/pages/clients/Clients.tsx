@@ -25,6 +25,7 @@ import { PersonAvatar } from '../../components/PersonAvatar'
 import { RowMenu } from '../../components/RowMenu'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState, LoadFailure } from '../../components/states'
+import { copyText } from '../../copyText'
 import { api, attentionFilters, type ClientSummary } from '../../data'
 import { formatCountry, formatMoney, formatNumber } from '../../format'
 import { errorText } from '../../labels'
@@ -33,7 +34,7 @@ import { can } from '../../permissions'
 import { useStaff } from '../../session'
 import { errorCode, useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
-import { useParamsUpdate } from '../../useParamsUpdate'
+import { useLastPage, useParamsUpdate } from '../../useParamsUpdate'
 import { suspendAction, unsuspendAction } from '../organizationActions'
 import { ClientDialog } from './ClientDialog'
 
@@ -95,6 +96,8 @@ export function Clients() {
   const query = { search, account, status, attention, sort, descending, page, pageSize }
   const { data, error, loading, reload } = useLoad(() => api.salesClients(query), JSON.stringify(query))
 
+  useLastPage({ page, pageSize, total: loading ? undefined : data?.total }, (last) => update({ page: String(last) }))
+
   const filtered = !!(search || account || status || attention)
   const clear = () => update({ q: undefined, account: undefined, status: undefined, attention: undefined })
   const sorting: SortingState = [{ id: sort, desc: descending }]
@@ -119,7 +122,7 @@ export function Clients() {
           {m.client_edit()}
         </MenuItem>
       )}
-      <MenuItem onClick={() => void navigator.clipboard.writeText(client.email).then(() => toastManager.add({ type: 'success', title: m.copied() }))}>
+      <MenuItem onClick={() => void copyText(client.email)}>
         <Icon icon={Copy01Icon} />
         {m.client_copy_email()}
       </MenuItem>
@@ -182,7 +185,7 @@ export function Clients() {
 
   return (
     <>
-      <PageHeader title={m.nav_clients()} description={data && m.clients_description({ count: formatNumber(data.totalUnfiltered) })}>
+      <PageHeader title={m.nav_clients()} description={data && m.clients_description({ count: data.totalUnfiltered })}>
         {addButton}
       </PageHeader>
       <div className="flex flex-col gap-3">

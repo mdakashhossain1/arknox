@@ -6,6 +6,7 @@ import { LoadFailure } from './components/states'
 import { Invite } from './auth/Invite'
 import { SignIn } from './auth/SignIn'
 import { TwoFactor } from './auth/TwoFactor'
+import { Crash } from './pages/Crash'
 import { api, onSessionLost, type ErrorCode, type Session } from './data'
 import { NotFound } from './pages/NotFound'
 import { SessionContext, useSession } from './session'
@@ -52,7 +53,7 @@ function Protected() {
 
 export default function App() {
   const [session, setSession] = useState<Session>()
-  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <Screens /> }]))
+  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <Screens />, errorElement: <Crash /> }]))
 
   const [failure, setFailure] = useState<ErrorCode>()
 

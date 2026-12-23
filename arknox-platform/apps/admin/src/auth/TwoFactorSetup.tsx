@@ -8,10 +8,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Form } from '@/components/ui/form'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { toastManager } from '@/components/ui/toast'
 import { CodeInput } from '../components/CodeInput'
 import { Icon } from '../components/Icon'
 import { LoadFailure } from '../components/states'
+import { copyText } from '../copyText'
 import { api } from '../data'
 import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
@@ -19,8 +19,6 @@ import { useSession } from '../session'
 import { useLoad } from '../useLoad'
 import { AuthError, AuthLayout } from './AuthLayout'
 import { useSubmit } from './useSubmit'
-
-const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toastManager.add({ type: 'success', title: m.copied() }))
 
 function download(codes: string[]) {
   const link = document.createElement('a')
@@ -105,7 +103,7 @@ export function Connect({ onDone, onConnected }: { onDone: (codes: string[]) => 
             <code className="min-w-0 flex-1 font-mono text-sm" dir="ltr">
               {key}
             </code>
-            <Button variant="outline" size="sm" onClick={() => void copy(secret.data!.secret)}>
+            <Button variant="outline" size="sm" onClick={() => void copyText(secret.data!.secret)}>
               <Icon icon={Copy01Icon} />
               {m.copy()}
             </Button>
@@ -151,7 +149,7 @@ export function BackupCodes({ codes, onFinish }: { codes: string[]; onFinish: ()
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => void copy(codes.join('\n'))}>
+        <Button variant="outline" onClick={() => void copyText(codes.join('\n'))}>
           <Icon icon={Copy01Icon} />
           {m.copy()}
         </Button>

@@ -145,3 +145,68 @@ test('finance staff have no content area', async () => {
   expect(await screen.findByText(m.not_found_hint(), undefined, { timeout: 8000 })).toBeTruthy()
   expect(screen.queryByRole('link', { name: m.nav_content() })).toBeNull()
 })
+
+const stored = {
+  ...post,
+  texts: { en: { title: 'Shipping a Rust API', excerpt: '', body: '<p>Hello</p>', seoTitle: '', seoDescription: '' } },
+  tags: [],
+  cover: null,
+  published: false,
+  status: 'draft' as string,
+  publishAt: null as string | null,
+}
+
+test('a post keeps its first publishing date when it is saved again', async () => {
+  const path = `/content/posts/${post.pid}`
+  const routes = {
+    'GET /auth/session': { body: ready() },
+    'GET /content/categories': { body: [] },
+    [`GET ${path}`]: { body: stored },
+    [`PUT ${path}`]: { body: { site: 'started' } },
+  }
+  const calls = serve(routes)
+  const user = open(path)
+  await user.click(await screen.findByRole('combobox', { name: m.content_status() }))
+  await user.click(await screen.findByRole('option', { name: m.content_status_published() }))
+  await user.click(screen.getByRole('button', { name: m.content_publish() }))
+  const saves = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body as { publishAt: string | null })
+  await waitFor(() => expect(saves()).toHaveLength(1))
+  // Published for the first time: the server dates it.
+  expect(saves()[0]!.publishAt).toBeNull()
+  routes[`GET ${path}`] = { body: { ...stored, published: true, status: 'published', publishAt: '2026-12-22T08:00:00.000Z' } }
+  await user.type(screen.getAllByLabelText(m.content_post_title())[0]!, '!')
+  await user.click(await screen.findByRole('button', { name: m.content_update() }))
+  await waitFor(() => expect(saves()).toHaveLength(2))
+  expect(saves()[1]!.publishAt).toBe('2026-12-22T08:00:00.000Z')
+})
+
+test('saving opens the language tab whose required field is empty', async () => {
+  const path = `/content/posts/${post.pid}`
+  const calls = serve({
+    'GET /auth/session': { body: ready() },
+    'GET /content/categories': { body: [] },
+    [`GET ${path}`]: { body: { ...stored, texts: { ...stored.texts, hi: { title: '', excerpt: 'सार', body: '<p>नमस्ते</p>', seoTitle: '', seoDescription: '' } } } },
+  })
+  const user = open(path)
+  await user.type((await screen.findAllByLabelText(m.content_post_title()))[0]!, '!')
+  const hindi = screen.getByRole('tab', { name: new RegExp(new Intl.DisplayNames(['hi'], { type: 'language' }).of('hi')!) })
+  expect(hindi.getAttribute('aria-selected')).toBe('false')
+  await user.click(screen.getByRole('button', { name: m.content_save_draft() }))
+  expect(hindi.getAttribute('aria-selected')).toBe('true')
+  expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+})
+
+test('a post without its text is stopped before it is sent', async () => {
+  const path = `/content/posts/${post.pid}`
+  const calls = serve({
+    'GET /auth/session': { body: ready() },
+    'GET /content/categories': { body: [] },
+    [`GET ${path}`]: { body: { ...stored, texts: { en: { ...stored.texts.en, body: '' } } } },
+  })
+  const user = open(path)
+  // The editor is lazy: wait for its own note that the text is needed.
+  await screen.findAllByText(m.field_required())
+  await user.type(screen.getAllByLabelText(m.content_post_title())[0]!, '!')
+  await user.click(screen.getByRole('button', { name: m.content_save_draft() }))
+  expect(calls.some((call) => call.method === 'PUT')).toBe(false)
+})

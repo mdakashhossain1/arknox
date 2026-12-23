@@ -131,8 +131,8 @@ function Detail({ lead, crumbs, reload }: { lead: Lead; crumbs: React.ReactNode;
             <bdi>{lead.title}</bdi>
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <Select items={items} value={lead.status} onValueChange={(value) => void changeStatus(value as LeadStatus)}>
-              <SelectTrigger aria-label={m.column_status()} className="w-auto min-w-44 bg-card">
+            <Select items={items} value={lead.status} onValueChange={(value) => void changeStatus(value as LeadStatus)} disabled={lead.status === 'won'}>
+              <SelectTrigger aria-label={m.column_status()} className="w-auto min-w-44 bg-card" title={lead.status === 'won' ? m.lead_won_locked() : undefined}>
                 <span className="text-muted-foreground">{m.column_status()}:</span>
                 <SelectValue />
               </SelectTrigger>

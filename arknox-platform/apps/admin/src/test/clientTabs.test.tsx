@@ -142,3 +142,24 @@ test("support resends a member's verification from the client page, with a reaso
   // Support cannot suspend.
   expect(screen.queryByRole('button', { name: m.suspend_menu() })).toBeNull()
 })
+
+test('an action refused because the page is out of date keeps its dialog and message while the page reloads', async () => {
+  let reads = 0
+  const revoked = { ...account, keys: [{ ...account.keys[0]!, revokedAt: '2026-12-20T00:00:00.000Z' }] }
+  serve('support', { [`GET /clients/${clientPid}`]: { ...client, account: true, status: 'active' } })
+  const others = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/revoke')) return new Response(JSON.stringify({ error: 'already_revoked' }), { status: 409 })
+    if (url.endsWith(`/clients/${clientPid}/account`)) return new Response(JSON.stringify(++reads === 1 ? account : revoked))
+    return others(url, init)
+  })
+  const user = open(`/clients/${clientPid}?tab=keys`)
+  await user.click((await screen.findAllByRole('button', { name: new RegExp(m.revoke()) }))[0]!)
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.type(dialog.getByLabelText(m.reason_label()), 'Posted publicly')
+  await user.click(dialog.getByRole('button', { name: new RegExp(m.revoke()) }))
+  await vi.waitFor(() => expect(reads).toBe(2))
+  expect(await screen.findByText(m.error_already_revoked())).toBeTruthy()
+  await new Promise((done) => setTimeout(done, 50))
+  expect(screen.getByText(m.error_already_revoked())).toBeTruthy()
+})

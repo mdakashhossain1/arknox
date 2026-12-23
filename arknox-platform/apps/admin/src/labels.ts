@@ -267,6 +267,20 @@ export const orderStateLabel: Record<OrderState, () => string> = {
   refunded: m.store_state_refunded,
 }
 
+/** What an `incomplete` quotation lacks, by the API's keys. */
+export const missingLabel: Record<string, () => string> = {
+  title: m.quote_missing_title,
+  items: m.quote_missing_item,
+  valid_until: m.quote_missing_validity,
+  stages: m.quote_missing_stages,
+  client_name: m.quote_missing_client_name,
+  client_address: m.quote_missing_address,
+  client_country: m.quote_missing_country,
+  client_region: m.quote_missing_region,
+  client_email: m.quote_missing_email,
+  company: m.quote_missing_company,
+}
+
 export const errorText: Record<ErrorCode, () => string> = {
   invalid_slug: m.error_invalid_slug,
   slug_taken: m.error_slug_taken,
@@ -344,6 +358,9 @@ export const errorText: Record<ErrorCode, () => string> = {
   already_reversed: m.error_already_reversed,
   already_decided: m.error_already_decided,
   no_recipient: m.error_no_recipient,
+  version_changed: m.error_version_changed,
+  store_order_bill: m.error_store_order_bill,
+  service_project: m.error_service_project,
   incomplete: m.error_incomplete,
   unsupported_characters: m.error_unsupported_characters,
   not_available: m.error_not_available,

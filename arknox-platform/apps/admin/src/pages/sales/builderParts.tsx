@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardHeader, CardPanel, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { DateField } from '../../components/DateField'
@@ -13,7 +13,7 @@ import { RichTextEditor } from '../../components/RichTextEditor'
 import { SelectField } from '../../components/SelectField'
 import { TextField } from '../../components/TextField'
 import { dueKinds, quoteUnits, type QuoteLine, type QuoteSection, type QuoteStage } from '../../data'
-import { lineAmount, stageAmounts } from '../../data/salesMath'
+import { lineAmount, stageAmounts, type QuoteProblems } from '../../data/salesMath'
 import { formatMoney, formatNumber } from '../../format'
 import { dueKindLabel, unitLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
@@ -89,30 +89,36 @@ function ListMenu<T extends { pid: string }>({ list, index, onChange, name, dupl
   )
 }
 
-export function Items({ lines, currency, onChange }: { lines: QuoteLine[]; currency: string; onChange: (lines: QuoteLine[]) => void }) {
+const numberText = { zero: m.number_above_zero, decimals: m.number_two_decimals }
+
+type ItemsProps = { lines: QuoteLine[]; currency: string; problems?: QuoteProblems['quantities']; onChange: (lines: QuoteLine[]) => void }
+
+export function Items({ lines, currency, problems, onChange }: ItemsProps) {
   return (
     <BuilderCard title={m.quote_items()} action={<AddButton label={m.quote_add_item()} onClick={() => onChange([...lines, blankLine()])} />}>
       <ul className="flex flex-col gap-3">
         {lines.map((line, index) => {
           const set = (changes: Partial<QuoteLine>) => onChange(replace(lines, line.pid, changes))
+          const quantity = problems?.[line.pid]
           const name = line.name || m.quote_item_numbered({ number: formatNumber(index + 1) })
           return (
             <li key={line.pid} className="flex flex-col gap-3 rounded-xl border p-3">
               <div className="flex items-start gap-2">
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
-                  <TextField name={`item-${line.pid}`} label={m.quote_item()} dir="auto" required pattern=".*\S.*" value={line.name} onValueChange={(value) => set({ name: value })} />
-                  <TextField name={`sac-${line.pid}`} label={m.quote_sac()} dir="ltr" inputMode="numeric" value={line.sac} onValueChange={(sac) => set({ sac })} />
+                  <TextField name={`item-${line.pid}`} label={m.quote_item()} dir="auto" required pattern=".*\S.*" maxLength={150} value={line.name} onValueChange={(value) => set({ name: value })} />
+                  <TextField name={`sac-${line.pid}`} label={m.quote_sac()} dir="ltr" inputMode="numeric" pattern="[A-Za-z0-9]*" maxLength={12} value={line.sac} onValueChange={(sac) => set({ sac })} />
                 </div>
                 <ListMenu list={lines} index={index} onChange={onChange} name={name} duplicate keep={1} />
               </div>
               <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[6rem_9rem_minmax(0,1fr)_auto]">
-                <Field name={`qty-${line.pid}`}>
+                <Field name={`qty-${line.pid}`} invalid={!!quantity}>
                   <FieldLabel>{line.unit === 'month' ? m.quote_months() : m.quote_quantity()}</FieldLabel>
-                  <NumberField required min={0} step="any" locale={getLocale()} value={line.quantity} onValueChange={(quantity) => set({ quantity: quantity ?? 0 })}>
+                  <NumberField required min={0} step="any" locale={getLocale()} value={line.quantity} onValueChange={(next) => set({ quantity: next ?? 0 })}>
                     <NumberFieldGroup>
                       <NumberFieldInput className="text-start tabular-nums" />
                     </NumberFieldGroup>
                   </NumberField>
+                  {quantity && <FieldError match>{numberText[quantity]()}</FieldError>}
                 </Field>
                 <SelectField
                   name={`unit-${line.pid}`}
@@ -154,11 +160,13 @@ export function Schedule({
   stages,
   currency,
   base,
+  problems,
   onChange,
 }: {
   stages: QuoteStage[]
   currency: string
   base: number
+  problems?: QuoteProblems['stages']
   onChange: (stages: QuoteStage[]) => void
 }) {
   const amounts = stageAmounts(stages, base)
@@ -173,17 +181,19 @@ export function Schedule({
         {stages.map((stage, index) => {
           const set = (changes: Partial<QuoteStage>) => onChange(replace(stages, stage.pid, changes))
           const percent = stage.basis === 'percent' ? stage.percent : base ? Math.round((stage.amount * 10_000) / base) / 100 : 0
+          const problem = problems?.[stage.pid]
+          const wrong = problem?.amount && numberText[problem.amount]()
           const name = stage.title || m.quote_stage_numbered({ number: formatNumber(index + 1) })
           return (
             <li key={stage.pid} className="flex flex-col gap-3 rounded-xl border p-3">
               <div className="flex items-start gap-2">
-                <TextField className="min-w-0 flex-1" name={`stage-${stage.pid}`} label={m.quote_stage()} dir="auto" required pattern=".*\S.*" value={stage.title} onValueChange={(title) => set({ title })} />
+                <TextField className="min-w-0 flex-1" name={`stage-${stage.pid}`} label={m.quote_stage()} dir="auto" required pattern=".*\S.*" maxLength={120} value={stage.title} onValueChange={(title) => set({ title })} />
                 <Button variant="ghost" size="icon-sm" className="mt-6" aria-label={m.quote_remove_stage({ name })} onClick={() => onChange(stages.toSpliced(index, 1))}>
                   <Icon icon={Delete02Icon} />
                 </Button>
               </div>
               <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1fr)]">
-                <Field name={`percent-${stage.pid}`}>
+                <Field name={`percent-${stage.pid}`} invalid={stage.basis === 'percent' && !!wrong}>
                   <FieldLabel>{m.quote_percent()}</FieldLabel>
                   <NumberField
                     min={0}
@@ -197,10 +207,12 @@ export function Schedule({
                       <NumberFieldInput className="text-start tabular-nums" />
                     </NumberFieldGroup>
                   </NumberField>
+                  {stage.basis === 'percent' && wrong && <FieldError match>{wrong}</FieldError>}
                 </Field>
                 <MoneyField
                   name={`amount-${stage.pid}`}
                   label={m.column_amount()}
+                  error={stage.basis === 'amount' ? wrong : undefined}
                   currency={currency}
                   value={amounts[index]!}
                   onValueChange={(amount) => amount !== amounts[index] && set({ basis: 'amount', amount: amount ?? 0 })}
@@ -213,7 +225,7 @@ export function Schedule({
                     onValueChange={(due) => set({ due })}
                     items={dueKinds.map((value) => ({ value, label: dueKindLabel[value]() }))}
                   />
-                  {stage.due === 'date' && <DateField label={m.column_due()} value={stage.date} onValueChange={(date) => set({ date })} />}
+                  {stage.due === 'date' && <DateField label={m.column_due()} value={stage.date} onValueChange={(date) => set({ date })} error={problem?.date && m.field_required()} />}
                 </div>
               </div>
             </li>
@@ -244,7 +256,7 @@ export function Sections({ sections, onChange }: { sections: QuoteSection[]; onC
           return (
             <li key={`${id}-${section.pid}`} className="flex flex-col gap-3 rounded-xl border p-3">
               <div className="flex items-start gap-2">
-                <TextField className="min-w-0 flex-1" name={`section-${section.pid}`} label={m.quote_heading()} dir="auto" required pattern=".*\S.*" value={section.heading} onValueChange={(heading) => set({ heading })} />
+                <TextField className="min-w-0 flex-1" name={`section-${section.pid}`} label={m.quote_heading()} dir="auto" required pattern=".*\S.*" maxLength={150} value={section.heading} onValueChange={(heading) => set({ heading })} />
                 <span className="mt-6">
                   <ListMenu list={sections} index={index} onChange={onChange} name={name} />
                 </span>

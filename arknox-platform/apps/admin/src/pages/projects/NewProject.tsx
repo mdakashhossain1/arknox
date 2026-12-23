@@ -12,6 +12,7 @@ import { Column, FormDialog } from '../../components/FormDialog'
 import { MethodName } from '../../components/MethodName'
 import { MoneyField } from '../../components/MoneyField'
 import { SelectField } from '../../components/SelectField'
+import { ClientsFailure } from '../../components/states'
 import { TextField } from '../../components/TextField'
 import { api, recordableMethods, referencedMethods, type Client, type PaymentMethod } from '../../data'
 import { formatDueDate, formatMoney } from '../../format'
@@ -36,7 +37,7 @@ function split(amount: number, count: number, first?: string) {
 
 export function NewProject({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
-  const { data: clients } = useLoad(api.clients, 'clients')
+  const { data: clients, error: clientsError, reload: reloadClients } = useLoad(api.clients, 'clients')
   const [client, setClient] = useState<Client | null>(null)
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState({ name: '', email: '' })
@@ -111,6 +112,7 @@ export function NewProject({ onClose }: { onClose: () => void }) {
                 </ComboboxPopup>
               </Combobox>
               <FieldError match="valueMissing">{m.field_required()}</FieldError>
+              {clientsError && <ClientsFailure onRetry={reloadClients} />}
             </Field>
             <Button variant="link" onClick={() => setAdding(true)}>
               {m.client_add()}

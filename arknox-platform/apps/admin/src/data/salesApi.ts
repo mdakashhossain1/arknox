@@ -1,74 +1,9 @@
 import type { ClientSummary, Company, Quotation, Registration, SalesApi, SalesClient, Uploading } from './sales'
-import { ApiError, errorCodes, type BankTransfer, type Page, type ProjectApi } from './types'
+import { objectUrl, request, upload } from './staffApi'
+import { ApiError, type BankTransfer, type Page, type ProjectApi } from './types'
 
 // Clients, leads, quotations (with sending, view links and acceptance), company settings and
 // the bank account come from the API.
-
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-
-type Failure = { error?: string; errors?: { reference?: string; missing?: string[]; characters?: string[] } }
-
-/** The API's names for a few codes the screens know by another name. */
-const renamed: Record<string, string> = { pdf_failed: 'build_failed', pdf_busy: 'build_failed', over_total: 'over_schedule' }
-
-function failure(status: number, data: unknown): ApiError {
-  const body = data as Failure | undefined
-  const name = body?.error && (renamed[body.error] ?? body.error)
-  const code = errorCodes.find((known) => known === name)
-  const detail = body?.errors?.reference ?? body?.errors?.missing?.join(', ') ?? body?.errors?.characters?.join(' ')
-  if (code) return new ApiError(code, detail)
-  return new ApiError(status === 413 ? 'file_too_large' : 'network')
-}
-
-/** A PDF as an object URL, for showing it in the page. */
-async function pdf(path: string): Promise<string> {
-  let response: Response
-  try {
-    response = await fetch(`/api/v1/admin${path}`, { method: 'POST' })
-  } catch {
-    throw new ApiError('network')
-  }
-  if (!response.ok) throw failure(response.status, await response.json().catch(() => undefined))
-  return URL.createObjectURL(await response.blob())
-}
-
-async function request<T>(method: Method, path: string, body?: object, headers?: Record<string, string>): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`/api/v1/admin${path}`, {
-      method,
-      headers: body && { 'Content-Type': 'application/json', ...headers },
-      body: body && JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError('network')
-  }
-  const data = await response.json().catch(() => undefined)
-  if (response.ok && data !== undefined) return data as T
-  throw failure(response.status, data)
-}
-
-/** A multipart upload with progress, which `fetch` cannot report. */
-function send<T = void>(method: 'POST' | 'PUT', path: string, form: FormData, onProgress: Uploading): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open(method, `/api/v1/admin${path}`)
-    xhr.responseType = 'json'
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)))
-    }
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress(100)
-        resolve(xhr.response as T)
-      } else {
-        reject(failure(xhr.status, xhr.response))
-      }
-    }
-    xhr.onerror = () => reject(new ApiError('network'))
-    xhr.send(form)
-  })
-}
 
 const done = async (call: Promise<unknown>) => void (await call)
 const query = (values: Record<string, string | number | boolean | undefined>) =>
@@ -131,6 +66,9 @@ type SalesPart = Pick<
 const lead = (pid: string) => `/leads/${encodeURIComponent(pid)}`
 const quotation = (pid: string, rest = '') => `/quotations/${encodeURIComponent(pid)}${rest}`
 
+/** An issued version's PDF, as a download. */
+export const versionPdfUrl = (pid: string, version: number) => `/api/v1/admin${quotation(pid, `/versions/${version}/pdf`)}`
+
 export const salesApi: SalesPart = {
   leads: (input) =>
     request(
@@ -150,7 +88,7 @@ export const salesApi: SalesPart = {
   addLeadFile: (pid, file, onProgress) => {
     const form = new FormData()
     form.set('file', file)
-    return send('POST', `${lead(pid)}/files`, form, onProgress)
+    return upload('POST', `${lead(pid)}/files`, form, onProgress)
   },
   removeLeadFile: (pid, filePid) => done(request('DELETE', `${lead(pid)}/files/${encodeURIComponent(filePid)}`)),
 
@@ -168,8 +106,15 @@ export const salesApi: SalesPart = {
         pageSize: input.pageSize,
       })}`,
     ),
-  clientOptions: async () =>
-    (await request<Page<ClientSummary>>('GET', `/clients/list?${query({ sort: 'name', dir: 'asc', page: 1, pageSize: 100 })}`)).items,
+  clientOptions: async () => {
+    // The API answers at most 100 clients a page.
+    const load = (page: number) =>
+      request<Page<ClientSummary>>('GET', `/clients/list?${query({ sort: 'name', dir: 'asc', page, pageSize: 100 })}`)
+    const first = await load(1)
+    const clients = [...first.items]
+    for (let page = 2; page <= Math.ceil(first.total / 100); page++) clients.push(...(await load(page)).items)
+    return clients
+  },
   salesClient: (pid) => request('GET', `/clients/${encodeURIComponent(pid)}`),
   findClient: async (email) => {
     try {
@@ -210,7 +155,7 @@ export const salesApi: SalesPart = {
   newVersion: (pid) => done(request('POST', quotation(pid, '/versions'), {})),
   issueQuotation: (pid) => request('POST', quotation(pid, '/issue'), {}),
   withdrawQuotation: (pid) => done(request('POST', quotation(pid, '/withdraw'), {})),
-  buildPreview: (pid) => pdf(quotation(pid, '/preview')),
+  buildPreview: (pid) => objectUrl(quotation(pid, '/preview'), 'POST'),
   sendQuotation: (pid, input, key) =>
     done(
       request(
@@ -219,7 +164,7 @@ export const salesApi: SalesPart = {
         { to: input.to, cc: input.copyTo, subject: input.subject, message: input.message, attach: input.attachPdf, linkExpiresOn: input.validUntil },
         // The dialog keeps one key while the request stays the same, so pressing Send again
         // after a lost answer sends nothing new.
-        { 'Idempotency-Key': key ?? crypto.randomUUID() },
+        key ?? crypto.randomUUID(),
       ),
     ),
   resendQuotation: (pid, activityPid) => done(request('POST', quotation(pid, `/activity/${encodeURIComponent(activityPid)}/resend`), {})),
@@ -227,13 +172,14 @@ export const salesApi: SalesPart = {
   createViewLink: (pid) => request('POST', quotation(pid, '/link'), {}),
   recordAcceptance: async (pid, input) => {
     const form = new FormData()
+    form.set('version', String(input.version))
     form.set('date', input.date)
     form.set('method', input.how)
     form.set('reference', input.reference)
     form.set('note', input.note)
     form.set('projectName', input.projectName)
     if (input.proof) form.set('file', input.proof)
-    const created = await send<{ projectPid: string }>('POST', quotation(pid, '/acceptance'), form, ignoreProgress)
+    const created = await upload<{ projectPid: string }>('POST', quotation(pid, '/acceptance'), form, ignoreProgress)
     return created.projectPid
   },
 
@@ -242,22 +188,22 @@ export const salesApi: SalesPart = {
   saveLogo: (file, onProgress) => {
     const form = new FormData()
     form.set('file', file)
-    return send('PUT', '/settings/company/logo', form, onProgress)
+    return upload('PUT', '/settings/company/logo', form, onProgress)
   },
   saveRegistration: ({ pid, ...input }, onProgress) =>
     pid
-      ? send('PUT', `/settings/certificates/${encodeURIComponent(pid)}`, registrationForm(input), onProgress)
-      : send('POST', '/settings/certificates', registrationForm(input), onProgress),
+      ? upload('PUT', `/settings/certificates/${encodeURIComponent(pid)}`, registrationForm(input), onProgress)
+      : upload('POST', '/settings/certificates', registrationForm(input), onProgress),
   removeRegistration: (pid) => done(request('DELETE', `/settings/certificates/${encodeURIComponent(pid)}`)),
-  saveSignature: ({ upload, remove, ...input }, code) => {
+  saveSignature: ({ upload: image, remove, ...input }, code) => {
     const form = new FormData()
     form.set('name', input.name)
     form.set('role', input.role)
     form.set('show', String(input.show))
     form.set('remove', String(!!remove))
     form.set('code', code)
-    if (upload) form.set('file', upload)
-    return send('PUT', '/settings/company/signature', form, ignoreProgress)
+    if (image) form.set('file', image)
+    return upload('PUT', '/settings/company/signature', form, ignoreProgress)
   },
   saveDefaultTerms: (terms) => done(request('PUT', '/settings/company/terms', { terms })),
   saveBankOnDocuments: (show, code) => done(request('PATCH', '/settings/bank-transfer', { show, code })),

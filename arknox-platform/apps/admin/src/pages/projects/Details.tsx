@@ -9,7 +9,7 @@ import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
 
 export function Details({ project, reload }: { project: Project; reload: () => void }) {
-  const { draft, set, dirty } = useDraft({ name: project.name, description: project.description })
+  const { draft, set, dirty, commit } = useDraft({ name: project.name, description: project.description })
   const facts = [
     {
       label: m.column_client(),
@@ -55,11 +55,16 @@ export function Details({ project, reload }: { project: Project; reload: () => v
         description={m.project_details_hint()}
         dirty={dirty}
         onSave={async () => {
-          await api.saveProjectDetails(project.pid, { name: draft.name.trim(), description: draft.description.trim() })
+          const next = { name: draft.name.trim(), description: draft.description.trim() }
+          await api.saveProjectDetails(project.pid, next)
+          commit(next)
           reload()
         }}
       >
-        <TextField name="name" label={m.project_name()} required pattern=".*\S.*" value={draft.name} onValueChange={(name) => set({ name })} />
+        {/* A store order's bill is named after the order everywhere. */}
+        {!project.storeOrder && (
+          <TextField name="name" label={m.project_name()} required pattern=".*\S.*" value={draft.name} onValueChange={(name) => set({ name })} />
+        )}
         <RichTextEditor
           label={m.project_description()}
           value={draft.description}

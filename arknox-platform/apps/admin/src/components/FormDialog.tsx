@@ -38,7 +38,7 @@ export function FormDialog({ onClose, ...props }: Props) {
 }
 
 function Body({ title, description, submitLabel, done, blocked, destructive, wide, extra, onSubmit, onClose, children }: Props) {
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, message, submit } = useSubmit(async () => {
     if ((await onSubmit()) === false) return
     toastManager.add({ type: 'success', title: done })
     onClose()
@@ -54,7 +54,7 @@ function Body({ title, description, submitLabel, done, blocked, destructive, wid
         <DialogPanel className={wide ? 'grid items-start gap-5 md:grid-cols-2' : 'flex flex-col gap-5'}>
           {error && (
             <div className="col-span-full">
-              <AuthError error={error} />
+              <AuthError error={error} message={message} />
             </div>
           )}
           {children}

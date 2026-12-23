@@ -44,15 +44,13 @@ function Page() {
   const tab = shown.find((value) => value === params.get('tab')) ?? 'due'
   const tabBar = useTabInView(tab)
   const billing = useLoad(api.billing, 'billing')
-  const hosting = useLoad(api.hostingTransfers, 'hosting-transfers')
   const deposits = useLoad(api.balanceDeposits, 'balance-deposits')
   const holds = useLoad(api.rateHolds, 'rate-holds')
   const { data } = billing
-  const error = billing.error ?? hosting.error ?? deposits.error
-  const transfers = data && hosting.data && deposits.data && transferItems(data.transfers, hosting.data, deposits.data)
+  const error = billing.error ?? deposits.error
+  const transfers = data && deposits.data && transferItems(data.transfers, deposits.data)
   const reload = () => {
     billing.reload()
-    hosting.reload()
     deposits.reload()
     holds.reload()
   }

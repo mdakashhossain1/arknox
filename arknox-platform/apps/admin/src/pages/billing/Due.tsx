@@ -7,7 +7,7 @@ import { FilterSelect } from '../../components/FilterSelect'
 import { EmptyState } from '../../components/states'
 import { InstalmentBadge } from '../../components/status'
 import type { DueItem } from '../../data'
-import { billTitle, formatDueDate, formatMoney } from '../../format'
+import { billTitle, formatDueDate, formatMoney, projectName } from '../../format'
 import { m } from '../../paraglide/messages'
 
 export function Due({ items }: { items: DueItem[] }) {
@@ -17,7 +17,7 @@ export function Due({ items }: { items: DueItem[] }) {
   const project = (item: DueItem) => (
     <div className="flex min-w-0 flex-col">
       <Link to={`/projects/${item.projectPid}`} className="truncate font-semibold hover:underline">
-        {item.project}
+        {projectName({ name: item.project, storeOrder: item.storeOrder })}
       </Link>
       <span className="truncate text-muted-foreground text-xs">{item.client}</span>
     </div>

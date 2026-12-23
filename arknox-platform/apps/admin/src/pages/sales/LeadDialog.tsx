@@ -32,9 +32,11 @@ export function LeadDialog({ lead, onClose, onSaved }: Props) {
   }))
   const set = (changes: Partial<LeadInput>) => setInput((current) => ({ ...current, ...changes }))
   const { data: defaults } = useLoad(api.salesDefaults, 'defaults')
+  // A lead with quotations stays with their client.
+  const bound = !!lead?.client && lead.quotations.length > 0
   const email = input.email.trim()
   const found = useLoad(() => (email.includes('@') ? api.findClient(email) : Promise.resolve(null)), email)
-  const match = !found.loading && found.data && found.data.pid !== input.clientPid ? found.data : undefined
+  const match = !bound && !found.loading && found.data && found.data.pid !== input.clientPid ? found.data : undefined
   const country = input.country || (defaults?.seller.country ?? '')
   const tendered = input.source === 'tender' || input.source === 'gem'
 
@@ -74,7 +76,7 @@ export function LeadDialog({ lead, onClose, onSaved }: Props) {
       </Column>
       <Column>
         <TextField name="contactName" label={m.client_contact_name()} dir="auto" required value={input.contactName} onValueChange={(contactName) => set({ contactName })} />
-        <TextField name="email" label={m.email()} type="email" dir="ltr" required value={input.email} onValueChange={(next) => set({ email: next, clientPid: undefined })} />
+        <TextField name="email" label={m.email()} type="email" dir="ltr" required value={input.email} onValueChange={(next) => set(bound ? { email: next } : { email: next, clientPid: undefined })} />
         {match && (
           <Alert variant="info">
             <Icon icon={InformationCircleIcon} />

@@ -49,7 +49,7 @@ stay Owner and Finance only.
 ```
 - Revoke is permanent and needs a reason. Who: Owner and Support.
 - Only the shown prefix ever appears; never the full key.
-- States: no keys; an already revoked key refreshes the list.
+- States: no keys; an already revoked key refreshes the list, and the dialog stays open to say so.
 
 ### Activity tab (`?tab=activity`)
 ```

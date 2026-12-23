@@ -93,9 +93,10 @@ test('an acceptance is sent as a form with the proof file and answers the projec
   }
   vi.stubGlobal('XMLHttpRequest', FakeRequest)
   const proof = new File(['%PDF-1.4'], 'po.pdf', { type: 'application/pdf' })
-  const project = await salesApi.recordAcceptance('q1', { date: '2026-12-19', how: 'purchase_order', reference: 'PO-7', proof, note: '', projectName: 'ERP' })
+  const project = await salesApi.recordAcceptance('q1', { version: 2, date: '2026-12-19', how: 'purchase_order', reference: 'PO-7', proof, note: '', projectName: 'ERP' })
   expect(project).toBe('p1')
   expect(sent).toMatchObject({ method: 'POST', url: '/api/v1/admin/quotations/q1/acceptance' })
+  expect(sent.form!.get('version')).toBe('2')
   expect(sent.form!.get('method')).toBe('purchase_order')
   expect((sent.form!.get('file') as File).name).toBe('po.pdf')
 })

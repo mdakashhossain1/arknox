@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import App from '../App'
 import type { Session, Staff, StaffRole } from '../data'
 import type { Service } from '../data/services'
-import { formatMoney } from '../format'
+import { formatDueDate, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 
 const person = (role: StaffRole): Staff => ({
@@ -136,4 +136,33 @@ test('support staff without billing cannot open services', async () => {
   serve('support', { 'GET /services': { body: [service] } })
   open('/services')
   expect(await screen.findByText(m.error_not_found(), {}, { timeout: 5000 })).toBeDefined()
+})
+
+test('an empty filter says nothing matches and can be cleared', async () => {
+  const sent = serve('finance', { 'GET /services': (call) => ({ body: call.search ? [] : [service] }) })
+  const user = open('/services?status=ended')
+  expect(await screen.findByText(m.no_match())).toBeDefined()
+  expect(screen.queryByText(m.services_empty())).toBeNull()
+  await user.click(screen.getByRole('button', { name: m.clear_filters() }))
+  expect((await screen.findAllByText('Monthly SEO')).length).toBeGreaterThan(0)
+  expect(sent('GET', '/services').at(-1)!.search).toBe('')
+})
+
+test("a new service starts on the server's day, and a client list that failed to load can be tried again", async () => {
+  let fail = true
+  serve('finance', {
+    'GET /services': { body: [] },
+    'GET /clients': () => (fail ? { status: 500 } : { body: [service.client] }),
+    'GET /quotations/defaults': { body: { taxRate: 1800, seller: { country: 'IN', state: 'TR' }, terms: '', companyName: 'Arknox', today: '2026-03-31' } },
+  })
+  const user = open('/services')
+  await user.click((await screen.findAllByRole('button', { name: m.service_new() }))[0]!)
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(await dialog.findByText(m.clients_load_failed())).toBeDefined()
+  expect(await dialog.findByRole('button', { name: formatDueDate('2026-03-31') })).toBeDefined()
+  // Billed on the start day, at most the 28th.
+  expect((dialog.getByLabelText(m.service_billing_day()) as HTMLInputElement).value).toBe('28')
+  fail = false
+  await user.click(dialog.getByRole('button', { name: m.retry() }))
+  await waitFor(() => expect(dialog.queryByText(m.clients_load_failed())).toBeNull())
 })

@@ -22,9 +22,14 @@ const clientPid = '4d1c2b3a-0000-4000-8000-0000000000c1'
 const design = '4d1c2b3a-0000-4000-8000-0000000000b1'
 const build = '4d1c2b3a-0000-4000-8000-0000000000b2'
 
+const wrong = '4d1c2b3a-0000-4000-8000-0000000000d1'
+const reversal = '4d1c2b3a-0000-4000-8000-0000000000d2'
+const cash = '4d1c2b3a-0000-4000-8000-0000000000d3'
+
 const project = (): Project => ({
   pid: projectPid,
   name: 'Shop website',
+  billingDay: '2026-12-22',
   client: { pid: clientPid, name: 'Meera Traders', email: 'accounts@example.com', customer: true },
   currency: 'INR',
   status: 'ongoing',
@@ -39,14 +44,14 @@ const project = (): Project => ({
     { pid: build, title: 'Build', amount: 2_000_000, due: '2027-03-01', held: true, overdue: false },
   ],
   payments: [
-    { pid: 'p1', number: 'PAY-7', date: '2026-11-20', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'upi', reference: 'UPI1', by: 'Asha Rao', reversedBy: 'PAY-9' },
-    { pid: 'p2', number: 'PAY-9', date: '2026-11-25', amount: -1_000_000, tax: -180_000, taxRate: 1800, method: 'upi', by: 'Asha Rao', reverses: 'PAY-7', reason: 'Wrong project' },
-    { pid: 'p3', number: 'PAY-10', receipt: 'RCT-00002', date: '2026-11-26', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'cash', by: 'Asha Rao' },
+    { pid: wrong, number: 'PAY-7', date: '2026-11-20', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'upi', reference: 'UPI1', by: 'Asha Rao', reversedBy: reversal },
+    { pid: reversal, number: 'PAY-9', date: '2026-11-25', amount: -1_000_000, tax: -180_000, taxRate: 1800, method: 'upi', by: 'Asha Rao', reverses: wrong, reason: 'Wrong project' },
+    { pid: cash, number: 'PAY-10', receipt: 'RCT-00002', date: '2026-11-26', amount: 1_000_000, tax: 180_000, taxRate: 1800, method: 'cash', by: 'Asha Rao' },
   ],
   applications: [
-    { paymentPid: 'p1', instalmentPid: design, amount: 1_000_000 },
-    { paymentPid: 'p2', instalmentPid: design, amount: -1_000_000 },
-    { paymentPid: 'p3', instalmentPid: design, amount: 1_000_000 },
+    { paymentPid: wrong, instalmentPid: design, amount: 1_000_000 },
+    { paymentPid: reversal, instalmentPid: design, amount: -1_000_000 },
+    { paymentPid: cash, instalmentPid: design, amount: 1_000_000 },
   ],
   messages: [{ pid: 'n1', at: '2026-11-25T06:00:00Z', channel: 'notification', kind: 'payment_reversed', to: 'accounts@example.com', status: 'delivered' }],
 })
@@ -320,14 +325,14 @@ test('an Owner lets clients report transfers from the billing settings with a co
 
 test('a receipt is downloaded as a PDF in the staff member\'s language', async () => {
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:receipt', revokeObjectURL: () => {} }))
-  const api = serve({ [`GET /projects/${projectPid}`]: { body: project() }, [`GET /projects/${projectPid}/payments/p3/receipt`]: { body: {} } })
+  const api = serve({ [`GET /projects/${projectPid}`]: { body: project() }, [`GET /projects/${projectPid}/payments/${cash}/receipt`]: { body: {} } })
   const user = open(`/projects/${projectPid}`)
   const buttons = await screen.findAllByRole('button', { name: m.payment_receipt() })
   await user.click(buttons.at(-1)!)
   const dialog = within(await screen.findByRole('dialog'))
   expect(dialog.getByText('RCT-00002')).toBeTruthy()
   await user.click(dialog.getByRole('button', { name: m.receipt_download() }))
-  await waitFor(() => expect(api.calls.some((call) => call.path === `/projects/${projectPid}/payments/p3/receipt` && call.query === 'lang=en')).toBe(true))
+  await waitFor(() => expect(api.calls.some((call) => call.path === `/projects/${projectPid}/payments/${cash}/receipt` && call.query === 'lang=en')).toBe(true))
 })
 
 test('money for a balance is approved with the authenticator code', async () => {

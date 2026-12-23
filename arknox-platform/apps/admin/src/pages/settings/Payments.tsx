@@ -8,12 +8,12 @@ import { Card, CardHeader, CardPanel } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Icon } from '../../components/Icon'
 import { LoadFailure } from '../../components/states'
+import { copyText } from '../../copyText'
 import { api, type RazorpayStatus } from '../../data'
 import { formatDateTime, formatList, formatMoney, formatRelative } from '../../format'
 import { gateways } from '../../gateways'
 import { m } from '../../paraglide/messages'
 import { useLoad } from '../../useLoad'
-import { copyText } from '../sales/shared'
 
 const razorpay = gateways.find((gateway) => gateway.id === 'razorpay')!
 

@@ -14,6 +14,7 @@ type Props = {
   value?: string
   onValueChange: (value: string | undefined) => void
   max?: string
+  error?: string
   className?: string
 }
 
@@ -25,7 +26,7 @@ const toDate = (value: string) => {
 const toValue = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-export function DateField({ label, value, onValueChange, max, className }: Props) {
+export function DateField({ label, value, onValueChange, max, error, className }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const selected = value ? toDate(value) : undefined
@@ -37,7 +38,7 @@ export function DateField({ label, value, onValueChange, max, className }: Props
       </p>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          render={<Button variant="outline" className="w-full justify-start font-normal" aria-describedby={id} />}
+          render={<Button variant="outline" className="w-full justify-start font-normal" aria-describedby={error ? `${id} ${id}-error` : id} aria-invalid={error ? true : undefined} />}
         >
           <Icon icon={Calendar03Icon} />
           {value ? formatDueDate(value) : <span className="text-muted-foreground">{m.pick_date()}</span>}
@@ -56,6 +57,11 @@ export function DateField({ label, value, onValueChange, max, className }: Props
           />
         </PopoverPopup>
       </Popover>
+      {error && (
+        <p id={`${id}-error`} className="mt-2 text-destructive-foreground text-xs">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
