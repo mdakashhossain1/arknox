@@ -126,7 +126,21 @@
   "store_product_title": "{name} | Arknox Store",
   "store_back": "All products",
   "store_downloads": "{limit} downloads per file within {days} days of payment",
-  "store_files": "{count} file(s)",
+  "store_files": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} file",
+        "countPlural=other": "{count: number} files"
+      }
+    }
+  ],
   "store_buy": "Buy in your panel",
   "store_buy_soon": "Buying opens soon.",
   "store_buy_note": "You sign in to your Arknox account to pay and download.",

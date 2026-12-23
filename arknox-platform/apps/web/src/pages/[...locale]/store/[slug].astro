@@ -61,7 +61,7 @@ const schema = {
       <p class="mt-1 text-sm text-muted">{m.store_tax_note()}</p>
       <ul class="mt-6 space-y-2 text-muted">
         <li class="flex items-center gap-2"><Icon name="download-04" class="size-5 text-accent" />{m.store_downloads({ limit: String(item.downloadLimit), days: String(item.downloadDays) })}</li>
-        <li class="flex items-center gap-2"><Icon name="file-02" class="size-5 text-accent" />{m.store_files({ count: String(item.files) })}</li>
+        <li class="flex items-center gap-2"><Icon name="file-02" class="size-5 text-accent" />{m.store_files({ count: item.files })}</li>
       </ul>
       {buy ? (
         <a href={buy} class="btn-primary mt-8">

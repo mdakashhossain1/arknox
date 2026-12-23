@@ -126,7 +126,7 @@
   "store_product_title": "{name} | متجر Arknox",
   "store_back": "كل المنتجات",
   "store_downloads": "{limit} تنزيلات لكل ملف خلال {days} يومًا من الدفع",
-  "store_files": "عدد الملفات: {count}",
+  "store_files": "عدد الملفات: {count: number}",
   "store_buy": "اشترِ من لوحتك",
   "store_buy_soon": "يبدأ الشراء قريبًا.",
   "store_buy_note": "تسجّل الدخول إلى حساب Arknox للدفع والتنزيل.",

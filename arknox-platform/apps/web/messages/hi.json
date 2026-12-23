@@ -126,7 +126,7 @@
   "store_product_title": "{name} | Arknox स्टोर",
   "store_back": "सभी प्रोडक्ट",
   "store_downloads": "भुगतान के {days} दिनों में हर फ़ाइल के {limit} डाउनलोड",
-  "store_files": "{count} फ़ाइल",
+  "store_files": "{count: number} फ़ाइल",
   "store_buy": "अपने पैनल में खरीदें",
   "store_buy_soon": "खरीदारी जल्द शुरू होगी।",
   "store_buy_note": "भुगतान और डाउनलोड के लिए आप अपने Arknox खाते में साइन इन करते हैं।",
