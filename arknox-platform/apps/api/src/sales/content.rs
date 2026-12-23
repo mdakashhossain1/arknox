@@ -24,6 +24,8 @@ const MAX_SECTIONS: usize = 20;
 /// The largest quantity, in hundredths.
 const MAX_QUANTITY: i64 = 100_000_000;
 const WHOLE: i64 = 10_000;
+/// The longest cleaned details of a line; a table row cannot break across pages.
+const DETAILS_LIMIT: usize = 2_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
@@ -34,6 +36,7 @@ pub struct Line {
     pub quantity: i64,
     pub unit: String,
     pub rate: i64,
+    /// Cleaned rich text; plain text in rows saved before 23 Dec 2026.
     pub details: String,
 }
 
@@ -148,6 +151,10 @@ fn line(input: &QuoteLine) -> loco_rs::Result<Line> {
     if !sac.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
         return Err(invalid("invalid_request"));
     }
+    let details = rich_text::clean_or_wrap(&input.details);
+    if details.chars().count() > DETAILS_LIMIT {
+        return Err(invalid("invalid_request"));
+    }
     Ok(Line {
         pid: pid(&input.pid)?,
         name: title(&input.name)?,
@@ -155,7 +162,7 @@ fn line(input: &QuoteLine) -> loco_rs::Result<Line> {
         quantity,
         unit: (*unit).to_owned(),
         rate: input.rate,
-        details: text(&input.details, 2_000, true)?,
+        details,
     })
 }
 
@@ -467,7 +474,8 @@ pub fn totals(content: &Content, rate_bp: i32, kind: TaxKind) -> loco_rs::Result
     };
     let stage_amounts = stage_amounts(&content.stages, taxable);
     let scheduled: i128 = stage_amounts.iter().map(|amount| i128::from(*amount)).sum();
-    if scheduled > i128::from(taxable) {
+    // Rounded percentages of a tiny amount can leave less than nothing for the last stage.
+    if scheduled > i128::from(taxable) || stage_amounts.iter().any(|amount| *amount < 0) {
         return Err(conflict("over_total"));
     }
     Ok(Totals {
@@ -590,6 +598,9 @@ mod tests {
         let thirds = vec![percent(3_333), percent(3_333), percent(3_334)];
         let totals = totals(&content(&[(100, 100_001)], 0, thirds), 1800, TaxKind::Igst).unwrap();
         assert_eq!(totals.stage_amounts.iter().sum::<i64>(), 100_001);
+        // Quarters of 2 units round up to 1 each, which would leave -1 for the last.
+        let quarters = vec![percent(2_500); 4];
+        assert!(super::totals(&content(&[(100, 2)], 0, quarters), 1800, TaxKind::Igst).is_err());
         let over = vec![percent(6_000), percent(5_000)];
         assert!(super::totals(&content(&[(100, 1_000)], 0, over), 1800, TaxKind::Igst).is_err());
         let mut fixed = percent(0);

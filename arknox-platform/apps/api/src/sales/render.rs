@@ -14,6 +14,7 @@ use crate::{
     pdf::{
         self,
         labels::Language,
+        places,
         quotation::{self as layout, Due, Party, Section, Signature, Stage, Tax, Unit},
         Image, PdfError, DEFAULT_LOGO,
     },
@@ -51,14 +52,16 @@ pub struct Snapshot {
     pub signer: Option<SnapshotSigner>,
 }
 
-/// The client's details as the quotation prints them.
+/// The client's details as a document in `language` prints them.
 #[must_use]
-pub fn client_party(client: &ClientResponse) -> SnapshotParty {
-    let place = [client.state.as_str(), client.country.as_str()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ");
+pub fn client_party(client: &ClientResponse, language: Language) -> SnapshotParty {
+    let place = places::joined(
+        language,
+        &[
+            &places::region(language, &client.country, &client.state),
+            places::country(language, &client.country),
+        ],
+    );
     SnapshotParty {
         name: client.legal_name.clone(),
         lines: [
@@ -79,22 +82,21 @@ pub fn client_party(client: &ClientResponse) -> SnapshotParty {
 }
 
 #[must_use]
-pub fn company_party(row: &company_profile::Model) -> SnapshotParty {
+pub fn company_party(row: &company_profile::Model, language: Language) -> SnapshotParty {
     let name = if row.trade_name.is_empty() {
         row.legal_name.clone()
     } else {
         row.trade_name.clone()
     };
-    let place = [
-        row.city.as_str(),
-        row.region.as_str(),
-        row.postal_code.as_str(),
-        row.country.as_str(),
-    ]
-    .into_iter()
-    .filter(|part| !part.is_empty())
-    .collect::<Vec<_>>()
-    .join(", ");
+    let place = places::joined(
+        language,
+        &[
+            &row.city,
+            &places::region(language, &row.country, &row.region),
+            &row.postal_code,
+            places::country(language, &row.country),
+        ],
+    );
     let contact = [row.email.as_str(), row.phone.as_str()]
         .into_iter()
         .filter(|part| !part.is_empty())
@@ -179,10 +181,10 @@ pub async fn company_snapshot<C: ConnectionTrait>(
     });
     Ok(Snapshot {
         company: if content.show.company {
-            company_party(&row)
+            company_party(&row, language)
         } else {
             SnapshotParty {
-                name: company_party(&row).name,
+                name: company_party(&row, language).name,
                 ..SnapshotParty::default()
             }
         },

@@ -4,8 +4,9 @@
 //!
 //! ```sh
 //! PDF_FONTS_DIR=/usr/share/fonts/truetype/noto TECTONIC=tectonic \
-//!   cargo run --example quotation_sample -- quotation-sample.pdf
+//!   cargo run --example quotation_sample -- quotation-sample.pdf en
 //! ```
+//! The second argument is the document language: `en` (the default), `hi` or `ar`.
 //! `TECTONIC_BUNDLE` picks another bundle, such as a local folder of TeX files;
 //! `TECTONIC_OFFLINE` forbids downloads once the cache is warm.
 
@@ -16,6 +17,7 @@ use arknox_api::{
     pdf::{
         self,
         labels::Language,
+        places,
         quotation::{Due, Line, Party, Quotation, Section, Signature, Stage, Tax, TaxKind, Unit},
         Image, PdfSettings, DEFAULT_LOGO,
     },
@@ -34,13 +36,25 @@ fn line(name: &str, details: &str, quantity: i64, unit: Unit, unit_price: i64) -
     }
 }
 
-fn parties() -> (Party, Party) {
+fn place(language: Language) -> String {
+    places::joined(
+        language,
+        &[
+            "Agartala",
+            &places::region(language, "IN", "16"),
+            "799001",
+            places::country(language, "IN"),
+        ],
+    )
+}
+
+fn parties(language: Language) -> (Party, Party) {
     (
         Party {
             name: "ARKnox".to_owned(),
             lines: vec![
                 "Akash Hossain (proprietor)".to_owned(),
-                "Tripura, India".to_owned(),
+                place(language),
                 "support@arknox.in · +91 87873 88949".to_owned(),
             ],
             tax_id: Some("GSTIN 16BIHPH4252H1ZE".to_owned()),
@@ -48,7 +62,8 @@ fn parties() -> (Party, Party) {
         Party {
             name: "नमूना ट्रेडर्स प्राइवेट लिमिटेड (Sample Traders Pvt Ltd)".to_owned(),
             lines: vec![
-                "12, Sample Road, Agartala, Tripura 799001".to_owned(),
+                "12, Sample Road".to_owned(),
+                place(language),
                 "Contact: Riya Sharma (रिया शर्मा)".to_owned(),
                 "Gulf office: مكتب دبي، شارع الشيخ زايد 12".to_owned(),
             ],
@@ -57,19 +72,22 @@ fn parties() -> (Party, Party) {
     )
 }
 
-fn sample() -> Quotation {
-    let (company, client) = parties();
-    let lines = vec![
+fn lines() -> Vec<Line> {
+    vec![
         line(
             "Business website",
-            "Design, development and launch (वेबसाइट डिज़ाइन और विकास)",
+            "<p><strong>Design</strong> <em>and</em> development (वेबसाइट डिज़ाइन और विकास):</p>\
+             <ul><li><p>Up to ten pages in English, Hindi and Arabic</p></li><li><p>Launch, \
+             <u>with a check of every page on phones and computers before it goes \
+             online</u></p></li></ul>",
             100,
             Unit::Fixed,
             12_000_000,
         ),
         line(
             "Arabic language mobile app for Android",
-            "تطبيق جوال باللغة العربية لنظام أندرويد",
+            "<p>تطبيق جوال <strong>باللغة العربية</strong> لنظام أندرويد</p><ol><li><p>التصميم</p>\
+             </li><li><p>النشر</p></li></ol>",
             100,
             Unit::Fixed,
             9_000_000,
@@ -81,7 +99,12 @@ fn sample() -> Quotation {
             Unit::Month,
             2_000_000,
         ),
-    ];
+    ]
+}
+
+fn sample(language: Language) -> Quotation {
+    let (company, client) = parties(language);
+    let lines = lines();
     let subtotal: i64 = lines.iter().map(|line| line.amount).sum();
     let discount = 1_000_000;
     let taxable = subtotal - discount;
@@ -100,7 +123,7 @@ fn sample() -> Quotation {
     ];
     let advance = taxable * 4 / 10;
     Quotation {
-        language: Language::En,
+        language,
         number: Some("Q-0001".to_owned()),
         draft: true,
         date: NaiveDate::from_ymd_opt(2026, 12, 19).expect("date"),
@@ -134,7 +157,10 @@ fn sample() -> Quotation {
             heading: "Scope".to_owned(),
             body: "<p>A business website and an Arabic Android app, with <strong>three rounds \
                    of changes</strong>:</p><ul><li>Design and build</li><li>Launch and \
-                   handover</li></ul>"
+                   handover</li></ul><p><u>Work that is not in this list is quoted apart, \
+                   and starts only after the client accepts that quotation in writing or by \
+                   its link</u>. <u>सूची से बाहर का काम अलग कोटेशन पर होगा</u>. <u>العمل خارج \
+                   هذه القائمة له عرض سعر منفصل</u>.</p>"
                 .to_owned(),
         }],
         terms: "<ol><li>Prices are valid until the date above.</li><li>Work starts after the \
@@ -164,6 +190,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let out = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "quotation-sample.pdf".to_owned());
+    let language = std::env::args()
+        .nth(2)
+        .and_then(|code| Language::from_code(&code))
+        .unwrap_or(Language::En);
     let mut settings = PdfSettings::default();
     if let Some(program) = std::env::var_os("TECTONIC") {
         settings.tectonic = PathBuf::from(program);
@@ -176,7 +206,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     settings.only_cached = std::env::var_os("TECTONIC_OFFLINE").is_some();
     let started = std::time::Instant::now();
     let logo = Image::new("logo.png", "logo.jpg", DEFAULT_LOGO.to_vec());
-    let pdf = pdf::compile(&settings, sample().document(), vec![logo]).await?;
+    let pdf = pdf::compile(&settings, sample(language).document(), vec![logo]).await?;
     std::fs::write(&out, &pdf)?;
     println!(
         "{out}: {} bytes in {} ms",

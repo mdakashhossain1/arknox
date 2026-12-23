@@ -518,7 +518,7 @@ pub async fn issue(
     };
     let mut snapshot =
         render::company_snapshot(txn, &content, today, language(&draft.language)).await?;
-    snapshot.client = render::client_party(&client);
+    snapshot.client = render::client_party(&client, language(&draft.language));
     let images = render::images(ctx, txn, snapshot.signer.is_some()).await?;
     let source = Source {
         number: Some(display_number(number)),
@@ -681,7 +681,7 @@ pub async fn preview(ctx: &AppContext, pid: Uuid) -> Result<Vec<u8>> {
     let totals = content::totals(&content, rate, kind)?;
     let mut snapshot =
         render::company_snapshot(&ctx.db, &content, today, language(&version.language)).await?;
-    snapshot.client = render::client_party(&client);
+    snapshot.client = render::client_party(&client, language(&version.language));
     let images = render::images(ctx, &ctx.db, snapshot.signer.is_some()).await?;
     let source = Source {
         number: quotation.number.map(display_number),
