@@ -318,6 +318,10 @@ impl Quotation {
                 .markup("}");
             if !line.details.trim().is_empty() {
                 doc.markup("\\par{\\small{}");
+                if self.language.rtl() {
+                    // In a table cell a right-to-left list is indented by its right margin.
+                    doc.markup("\\setlist{nosep,leftmargin=0pt,rightmargin=1.4em}");
+                }
                 if rich_text::is_rich(&line.details) {
                     rich::write(doc, &line.details);
                 } else {
@@ -330,7 +334,8 @@ impl Quotation {
                     .text(&labels.sac)
                     .markup(" ")
                     .text(&line.sac)
-                    .markup("\\par}");
+                    // No paragraph end: the cell would add an empty line after it.
+                    .markup("}");
             }
             doc.markup(" & ")
                 .text(&quantity(line.quantity))

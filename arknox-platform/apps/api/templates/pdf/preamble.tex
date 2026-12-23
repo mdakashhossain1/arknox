@@ -52,4 +52,7 @@
   \put(0,-\paperheight){\makebox(\paperwidth,\paperheight){%
     \rotatebox{45}{\fontsize{96}{96}\selectfont\color{black!7}#1}}}}}
 
-\newcommand\ArknoxHeading[1]{\vspace{6pt}{\large\bfseries\color{ArknoxBrand}#1}\par}
+% Near the end of a page a heading starts the next one, so it stays with its text.
+\newcommand\ArknoxHeading[1]{\par
+  \ifdim\pagetotal>0pt \ifdim\dimexpr\pagegoal-\pagetotal\relax<6\baselineskip \newpage\fi\fi
+  \vspace{6pt}{\large\bfseries\color{ArknoxBrand}#1}\par\nobreak}
