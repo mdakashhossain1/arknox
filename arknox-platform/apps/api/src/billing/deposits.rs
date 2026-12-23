@@ -331,44 +331,51 @@ pub async fn flag_reversal(
     gateway: &str,
     reversal: &Reversal,
 ) -> Result<bool> {
-    let credited = gateway_orders::Entity::find()
-        .filter(gateway_orders::Column::Gateway.eq(gateway))
-        .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
-        // Two deliveries of one event at once write one row: the second waits here.
-        .lock_exclusive()
-        .one(txn)
-        .await?;
-    // A payment refunded before it was captured never reached the balance, so no order names
-    // it; the order the event names still gets the mark, so staff know nothing is owed back.
-    let early = match (&credited, &reversal.order) {
-        (None, Some(order)) => {
-            gateway_orders::Entity::find()
-                .filter(gateway_orders::Column::Gateway.eq(gateway))
-                .filter(gateway_orders::Column::GatewayOrder.eq(order.as_str()))
-                .filter(gateway_orders::Column::GatewayPayment.is_null())
-                .lock_exclusive()
-                .one(txn)
-                .await?
+    // The event can arrive before the credit, or for a payment that is never credited, so the
+    // order it names is looked for first and the credited payment only without one. The row
+    // lock makes a second delivery of the event, or the credit, wait here.
+    let named = match &reversal.order {
+        Some(order) => {
+            gateway_orders::Model::find_by_gateway_order(txn, gateway, order, true).await?
         }
-        _ => None,
+        None => None,
     };
-    let before_credit = early.is_some();
-    let Some(order) = credited.or(early) else {
-        return Ok(false);
+    let order = if let Some(order) = named {
+        order
+    } else {
+        let credited = gateway_orders::Entity::find()
+            .filter(gateway_orders::Column::Gateway.eq(gateway))
+            .filter(gateway_orders::Column::GatewayPayment.eq(reversal.payment.as_str()))
+            .lock_exclusive()
+            .one(txn)
+            .await?;
+        let Some(order) = credited else {
+            return Ok(false);
+        };
+        order
     };
     let base = format!(
         "{gateway} {} {} of {} for order {}",
         reversal.event, reversal.id, reversal.payment, order.gateway_order
     );
-    let early = format!("{base}, before it was credited");
+    // Never captured: nothing was or will be credited. Captured: the credit may still come,
+    // and stays; staff decide.
+    let never = format!("{base}, before it was credited");
+    let early = format!("{base}, not credited yet");
     let action = "gateway_payment_reversed";
-    // One row per event and id, whichever way it was found the first time.
-    for seen in [&base, &early] {
+    // One row per event and id, however the payment stood the first time.
+    for seen in [&base, &never, &early] {
         if audit_logs::Model::exists(txn, action, seen).await? {
             return Ok(true);
         }
     }
-    let target = if before_credit { early } else { base };
+    let target = if order.gateway_payment.as_deref() == Some(reversal.payment.as_str()) {
+        base
+    } else if reversal.never_captured {
+        never
+    } else {
+        early
+    };
     let mut event = Actor::default().event(action, Some(order.organization_id));
     if crate::money::minor_digits(&reversal.currency).is_some() {
         event.amount = Some(reversal.amount);

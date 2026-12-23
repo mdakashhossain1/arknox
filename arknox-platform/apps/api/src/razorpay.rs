@@ -196,8 +196,10 @@ pub struct Reversal {
     pub id: String,
     pub payment: String,
     /// The order the payment belongs to, when the event carries the payment: it finds the
-    /// order of a payment refunded before it was captured, which no credit has named yet.
+    /// order of a payment no credit has named yet.
     pub order: Option<String>,
+    /// The event says the payment was never captured, so no money of it ever arrives.
+    pub never_captured: bool,
     pub amount: i64,
     pub currency: String,
 }
@@ -224,20 +226,19 @@ struct OrderEntity {
     captured: Option<bool>,
 }
 
-/// The order of `payment` as the event's own payment entity names it, only while that entity
-/// says the payment was never captured: events can arrive out of order, so a refund of a
-/// captured payment may come before its capture and must not read as before the credit.
-/// Read apart from the rest, so a payment entity with other fields missing does not hide the
-/// refund.
-fn order_of(body: &[u8], payment: &str) -> Option<String> {
+/// The order of `payment` as the event's own payment entity names it, and whether that entity
+/// says the payment was never captured. Events can arrive out of order, so a refund of a
+/// captured payment may come before its capture. Read apart from the rest, so a payment entity
+/// with other fields missing does not hide the refund.
+fn order_of(body: &[u8], payment: &str) -> Option<(String, bool)> {
     let entity = serde_json::from_slice::<OrderOnly>(body)
         .ok()?
         .payload
         .payment?
         .entity;
     let order = entity.order_id?;
-    (entity.id == payment && entity.captured == Some(false) && is_id(&order, "order_"))
-        .then_some(order)
+    (entity.id == payment && is_id(&order, "order_"))
+        .then_some((order, entity.captured == Some(false)))
 }
 
 /// The refund or dispute a webhook reports, or `None` for any other event or body.
@@ -261,8 +262,10 @@ pub fn reversal(body: &[u8]) -> Option<Reversal> {
             .currency
             .bytes()
             .all(|byte| byte.is_ascii_uppercase());
+    let (order, never_captured) = order_of(body, &entity.payment_id).unzip();
     valid.then(|| Reversal {
-        order: order_of(body, &entity.payment_id),
+        order,
+        never_captured: never_captured.unwrap_or(false),
         event: event.event,
         id: entity.id,
         payment: entity.payment_id,
@@ -391,6 +394,7 @@ mod tests {
                 id: "rfnd_Abc1".to_owned(),
                 payment: "pay_Test123".to_owned(),
                 order: None,
+                never_captured: false,
                 amount: 20000,
                 currency: "INR".to_owned(),
             })
@@ -403,20 +407,23 @@ mod tests {
                 "captured": false } } } });
         let read = reversal(with_payment.to_string().as_bytes()).unwrap();
         assert_eq!(read.order.as_deref(), Some("order_Abc9"));
+        assert!(read.never_captured);
         let other = json!({ "event": "refund.processed", "payload": {
             "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
                 "amount": 20000, "currency": "INR" } },
             "payment": { "entity": { "id": "pay_Other1", "order_id": "order_Abc9",
                 "captured": false } } } });
         assert_eq!(reversal(other.to_string().as_bytes()).unwrap().order, None);
-        // A captured payment, or one that does not say, is not read as refunded before capture.
+        // A captured payment, or one that does not say, is not read as never captured.
         for captured in [json!(true), json!(null)] {
             let late = json!({ "event": "refund.processed", "payload": {
                 "refund": { "entity": { "id": "rfnd_Abc1", "payment_id": "pay_Test123",
                     "amount": 20000, "currency": "INR" } },
                 "payment": { "entity": { "id": "pay_Test123", "order_id": "order_Abc9",
                     "captured": captured } } } });
-            assert_eq!(reversal(late.to_string().as_bytes()).unwrap().order, None);
+            let read = reversal(late.to_string().as_bytes()).unwrap();
+            assert_eq!(read.order.as_deref(), Some("order_Abc9"));
+            assert!(!read.never_captured);
         }
         let dispute = json!({ "event": "payment.dispute.lost", "payload": {
             "dispute": { "entity": { "id": "disp_Xyz9", "payment_id": "pay_Test123",

@@ -415,14 +415,15 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             1
         );
 
-        // A refund of a captured payment that arrives before its capture is not marked as
-        // before the credit; the capture still credits, and the refund is then found by payment.
+        // A refund of a captured payment that arrives before its capture is kept too, as not
+        // credited yet; the capture still credits, and the refund sent again adds nothing.
         let late = early
             .replace("rfnd_Early1", "rfnd_Late1")
             .replace("pay_Early1", "pay_Fake1")
             .replace(r#""captured":false"#, r#""captured":true"#);
         assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
-        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
+        assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 2);
         let body = captured(
             "payment.captured",
             "pay_Fake1",
@@ -438,7 +439,7 @@ async fn a_refund_before_capture_is_marked_on_its_order() {
             number(
                 &ctx,
                 "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
-                AND target LIKE '%rfnd_Late1%' AND target NOT LIKE '%before it was credited'"
+                AND target LIKE '%rfnd_Late1%order_Fake1, not credited yet'"
             )
             .await,
             1

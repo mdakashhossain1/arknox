@@ -66,10 +66,12 @@ route answers 404 and the panel offers no Razorpay.
   so staff decide whether to adjust the balance. For a payment we do not know, only a log line.
 - Refund before capture (decided by the user, 2026-12-20): a payment refunded before it was
   captured was never credited, so no order names it. When the event carries the payment with
-  `captured: false` and its `order_id` names one of our orders that has no payment yet (events
-  can arrive out of order, so a captured payment's refund is never read this way), the same
-  audit row is added
+  `captured: false` and its `order_id` names one of our orders, the same audit row is added
   on that order, its target ending "before it was credited", so staff know nothing is owed back.
+- Events can arrive out of order. The refund or dispute of a captured payment that is not
+  credited yet gets the same row, its target ending "not credited yet". The credit still comes
+  when the capture does, as above; staff decide. The same event sent again adds no second row,
+  whichever way the first one read.
 - Audit `balance_deposited` (new, actor: the system) with amount, currency and the balance
   before and after; target `razorpay <payment id>`.
 - The credit is committed on its own; auto-pay then runs in a second transaction. If auto-pay
