@@ -1,8 +1,8 @@
 // Website content written in the admin (blog, FAQ, testimonials, portfolio, banners), read
-// from the Arknox API once per build. With no API address, or when the API cannot be
-// reached, every list is empty and the pages show the text kept in this repository, so a
-// build never fails on it. Everything read is checked again here: only expected fields,
-// safe links and editor markup reach a page.
+// from the Arknox API once per build (see api.ts). With no API address every list is empty
+// and the pages show the text kept in this repository. Everything read is checked again
+// here: only expected fields, safe links and editor markup reach a page.
+import { fromApi, listFromApi } from './api';
 import { locales } from '../paraglide/runtime';
 
 export type Locale = (typeof locales)[number];
@@ -57,18 +57,7 @@ export type Content = {
 
 const empty = (): Content => ({ posts: [], categories: [], faq: [], testimonials: [], portfolio: [], banners: [] });
 
-const apiBase = () => (process.env.ARKNOX_API_URL ?? '').replace(/\/+$/, '');
-
-async function read(path: string): Promise<unknown> {
-  const api = apiBase();
-  if (!/^https?:\/\//.test(api)) return undefined;
-  try {
-    const response = await fetch(`${api}/api/v1/content${path}`, { signal: AbortSignal.timeout(5000) });
-    return response.ok ? await response.json() : undefined;
-  } catch {
-    return undefined;
-  }
-}
+const read = (path: string) => listFromApi(`/api/v1/content${path}`);
 
 // Checks of what the API sent.
 const text = (value: unknown, max = 100_000) => (typeof value === 'string' ? value.slice(0, max) : '');
@@ -103,12 +92,14 @@ const allowedTags = new Set(['p', 'br', 'h2', 'h3', 'strong', 'em', 'u', 'ul', '
 
 /**
  * The API stores only the editor's own markup. This checks it again: any other tag or
- * attribute, or a link that is not http(s) or mailto, and the body is shown as plain text.
+ * attribute, a tag that never closes, or a link that is not http(s) or mailto, and the body
+ * is shown as plain text.
  */
 export function editorHtml(html: string): string {
   const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const tags = html.match(/<[^>]*>/g) ?? [];
-  const fine = tags.every((tag) => {
+  const closed = !html.replace(/<[^>]*>/g, '').includes('<');
+  const fine = closed && tags.every((tag) => {
     const match = /^<\/?([a-z0-9]+)((?:\s+[a-z]+="[^"<>]*")*)\s*\/?>$/.exec(tag);
     if (!match || !allowedTags.has(match[1])) return false;
     const attributes = [...match[2].matchAll(/([a-z]+)="([^"]*)"/g)];
@@ -170,9 +161,14 @@ function post(value: unknown): Post | undefined {
 async function posts(locale: Locale): Promise<Post[]> {
   const found: Post[] = [];
   for (let page = 1; page <= 40; page++) {
-    const answer = record(await read(`/posts?lang=${locale}&full=true&perPage=50&page=${page}`));
-    found.push(...list(answer.items).flatMap((item) => post(item) ?? []));
-    if (typeof answer.pages !== 'number' || page >= answer.pages) break;
+    let pages = 1;
+    const items = await listFromApi(`/api/v1/content/posts?lang=${locale}&full=true&perPage=50&page=${page}`, (body) => {
+      const answer = record(body);
+      if (typeof answer.pages === 'number') pages = answer.pages;
+      return answer.items;
+    });
+    found.push(...items.flatMap((item) => post(item) ?? []));
+    if (page >= pages) break;
   }
   return found;
 }
@@ -188,12 +184,12 @@ async function load(locale: Locale): Promise<Content> {
   ]);
   return {
     posts: postList,
-    categories: list(categories).flatMap((value) => {
+    categories: categories.flatMap((value) => {
       const found = category(value);
       const posts = record(value).posts;
       return found && typeof posts === 'number' && posts > 0 ? [{ ...found, posts }] : [];
     }),
-    faq: list(faq).flatMap((value) => {
+    faq: faq.flatMap((value) => {
       const group = record(value);
       const items = list(group.items).flatMap((value) => {
         const item = record(value);
@@ -204,14 +200,14 @@ async function load(locale: Locale): Promise<Content> {
       const name = text(group.name, 100);
       return name && items.length ? [{ lang: lang(group.lang), name, items }] : [];
     }),
-    testimonials: list(testimonials).flatMap((value) => {
+    testimonials: testimonials.flatMap((value) => {
       const item = record(value);
       const name = text(item.name, 100);
       const quote = text(item.quote, 1000);
       const rating = typeof item.rating === 'number' && Number.isInteger(item.rating) && item.rating >= 1 && item.rating <= 5 ? item.rating : undefined;
       return name && quote ? [{ lang: lang(item.lang), name, role: text(item.role, 100), quote, rating, photo: image(item.photo) }] : [];
     }),
-    portfolio: list(portfolio).flatMap((value) => {
+    portfolio: portfolio.flatMap((value) => {
       const item = record(value);
       const found = slug(item.slug);
       const title = text(item.title, 150);
@@ -231,7 +227,7 @@ async function load(locale: Locale): Promise<Content> {
         updatedAt: time(item.updatedAt) ?? new Date(0).toISOString(),
       }];
     }),
-    banners: list(banners).flatMap((value) => {
+    banners: banners.flatMap((value) => {
       const item = record(value);
       const title = text(item.title, 100);
       return title
@@ -245,9 +241,9 @@ let everything: Promise<Map<Locale, Content>> | undefined;
 
 async function loadAll(): Promise<Map<Locale, Content>> {
   const all = new Map<Locale, Content>();
-  for (const locale of locales) all.set(locale, await load(locale).catch(empty));
+  for (const locale of locales) all.set(locale, await load(locale));
   await downloadImages();
-  // An item whose image could not be fetched is shown without it.
+  // An item whose image is gone is shown without it.
   const kept = (found?: Image) => (found && bytes.has(found.pid) ? found : undefined);
   for (const content of all.values()) {
     for (const item of content.posts) item.cover = kept(item.cover);
@@ -270,17 +266,14 @@ export async function content(locale: string): Promise<Content> {
 const bytes = new Map<string, ArrayBuffer>();
 
 async function downloadImages() {
-  const api = apiBase();
   const queue = [...images.values()];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      try {
-        const response = await fetch(`${api}/api/v1/content/images/${next.pid}`, { signal: AbortSignal.timeout(15000) });
-        const type = response.headers.get('content-type');
-        if (response.ok && type === next.type) bytes.set(next.pid, await response.arrayBuffer());
-      } catch {
-        // Left out: the item is shown without the image.
-      }
+      const { pid, type } = next;
+      const data = await fromApi(`/api/v1/content/images/${pid}`, async (response) =>
+        response.headers.get('content-type') === type ? response.arrayBuffer() : undefined,
+      );
+      if (data) bytes.set(pid, data);
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));

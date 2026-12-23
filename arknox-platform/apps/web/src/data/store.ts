@@ -1,9 +1,11 @@
-// The store catalog, read from the API when the site is built (docs/specs/store.md). With no
-// API address, or when the API cannot be reached, the catalog is empty and the store page
-// says products are coming, so a build never fails on it. Pictures are copied into the
-// build, so the site's content security policy stays `img-src 'self'`.
+// The store catalog, read from the API when the site is built (docs/specs/store.md, api.ts).
+// With no API address the catalog is empty and the store page says products are coming.
+// Pictures are copied into the build, so the site's content security policy stays
+// `img-src 'self'`.
 
+import { fromApi, listFromApi } from './api';
 import { directionOf } from './blog';
+import { editorHtml } from './content';
 
 export type StoreProduct = {
   pid: string;
@@ -22,11 +24,6 @@ export type StoreProduct = {
   updatedAt: string;
 };
 
-const api = () => {
-  const value = (process.env.ARKNOX_API_URL ?? '').replace(/\/+$/, '');
-  return /^https?:\/\//.test(value) ? value : undefined;
-};
-
 /** Where Buy goes: the panel puts the product in the cart. Missing, Buy is not shown. */
 export const panelUrl = (() => {
   const value = (process.env.ARKNOX_PANEL_URL ?? '').replace(/\/+$/, '');
@@ -39,21 +36,16 @@ const imageOk = (path: unknown): path is string =>
 
 function clean(item: StoreProduct): StoreProduct | undefined {
   if (!slugOk(item.slug) || typeof item.title !== 'string' || !Number.isInteger(item.gross)) return undefined;
-  return { ...item, images: Array.isArray(item.images) ? item.images.filter(imageOk) : [] };
+  return {
+    ...item,
+    description: typeof item.description === 'string' ? editorHtml(item.description) : undefined,
+    images: Array.isArray(item.images) ? item.images.filter(imageOk) : [],
+  };
 }
 
-async function read(locale: string, slug?: string): Promise<StoreProduct[]> {
-  const base = api();
-  if (!base) return [];
-  try {
-    const path = slug ? `/api/v1/store/products/${slug}` : '/api/v1/store/products';
-    const response = await fetch(`${base}${path}?lang=${locale}`, { signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return [];
-    const body = (await response.json()) as StoreProduct | StoreProduct[];
-    return (Array.isArray(body) ? body : [body]).flatMap((item) => clean(item) ?? []);
-  } catch {
-    return [];
-  }
+async function read(locale: string): Promise<StoreProduct[]> {
+  const items = (await listFromApi(`/api/v1/store/products?lang=${locale}`)) as StoreProduct[];
+  return items.flatMap((item) => clean(item) ?? []);
 }
 
 const catalogs = new Map<string, Promise<StoreProduct[]>>();
@@ -68,25 +60,19 @@ export const catalog = (locale: string) => {
   return found;
 };
 
-/** One product with its description, in `locale`. */
-export const product = async (locale: string, slug: string) => (await read(locale, slug))[0];
+/** One product with its description, in `locale`; undefined when it is gone. */
+export const product = (locale: string, slug: string) =>
+  fromApi(`/api/v1/store/products/${slug}?lang=${locale}`, async (response) => clean((await response.json()) as StoreProduct));
 
 type Picture = { bytes: ArrayBuffer; type: string; file: string };
 const pictures = new Map<string, Promise<Picture | undefined>>();
 
-async function fetchPicture(pid: string): Promise<Picture | undefined> {
-  const base = api();
-  if (!base) return undefined;
-  try {
-    const response = await fetch(`${base}/api/v1/store/images/${pid}`, { signal: AbortSignal.timeout(8000) });
+const fetchPicture = (pid: string) =>
+  fromApi(`/api/v1/store/images/${pid}`, async (response): Promise<Picture | undefined> => {
     const type = response.headers.get('content-type') ?? '';
     const extension = { 'image/png': 'png', 'image/jpeg': 'jpg' }[type];
-    if (!response.ok || !extension) return undefined;
-    return { bytes: await response.arrayBuffer(), type, file: `${pid}.${extension}` };
-  } catch {
-    return undefined;
-  }
-}
+    return extension ? { bytes: await response.arrayBuffer(), type, file: `${pid}.${extension}` } : undefined;
+  });
 
 /** A product picture, read once per build: its bytes and the file name it is built under. */
 export function picture(apiPath: string) {
@@ -99,7 +85,7 @@ export function picture(apiPath: string) {
   return found;
 }
 
-/** Where the built copies of a product's pictures are, leaving out any that could not be read. */
+/** Where the built copies of a product's pictures are, leaving out any that are gone. */
 export async function picturePaths(apiPaths: string[]) {
   const found = await Promise.all(apiPaths.map(picture));
   return found.flatMap((item) => (item ? [`/store/images/${item.file}`] : []));
