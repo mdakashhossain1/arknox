@@ -645,6 +645,7 @@
   "delete_blocked_title": "पहले इन organizations को सँभालें",
   "delete_blocker_members": "आप इसके अकेले owner हैं और इसमें दूसरे लोग भी हैं। इसे सौंपने या दूसरों को हटाने के लिए support टीम से कहें।",
   "delete_blocker_balance": "इसके balance में अभी पैसे हैं। उन्हें इस्तेमाल करें या refund के लिए support टीम से बात करें।",
+  "delete_blocker_transfer": "आपका बताया हुआ एक बैंक ट्रांसफ़र हमारी टीम की जाँच का इंतज़ार कर रहा है। उसके मंज़ूर या अस्वीकार होने के बाद आप अपना account delete कर सकते हैं।",
   "delete_code_explain": "हम {email} पर एक code भेजेंगे। पुष्टि के लिए उसे अपने password के साथ डालें।",
   "delete_send_code": "मुझे code भेजें",
   "delete_code_sent": "हमने {email} पर code भेजा है। यह 10 मिनट तक चलेगा।",

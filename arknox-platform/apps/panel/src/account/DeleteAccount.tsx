@@ -23,8 +23,14 @@ import { isolate } from '../format'
 import { usePanel } from '../shell/panel'
 import { CodeInput } from './CodeInput'
 
-type Blocker = { organization: string; name: string; reason: 'members' | 'balance' }
+type Blocker = { organization: string; name: string; reason: 'members' | 'balance' | 'transfer' }
 type Deletion = { blockers: Blocker[]; email: string }
+
+const blockerText: Record<Blocker['reason'], () => string> = {
+  members: m.delete_blocker_members,
+  balance: m.delete_blocker_balance,
+  transfer: m.delete_blocker_transfer,
+}
 
 /** The account page's last section: deleting the account for good. */
 export function DeleteAccount() {
@@ -164,7 +170,7 @@ function Steps() {
                   <li key={blocker.organization}>
                     <span className="font-semibold wrap-anywhere">{blocker.name}</span>
                     {': '}
-                    {blocker.reason === 'members' ? m.delete_blocker_members() : m.delete_blocker_balance()}
+                    {blockerText[blocker.reason]()}
                   </li>
                 ))}
               </ul>

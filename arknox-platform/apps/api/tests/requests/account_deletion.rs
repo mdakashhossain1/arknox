@@ -180,6 +180,49 @@ async fn an_only_owner_with_members_must_hand_over_first() {
 
 #[tokio::test]
 #[serial]
+async fn a_bank_transfer_waiting_for_staff_keeps_the_account() {
+    environment();
+    request::<App, _, _>(|mut request, ctx| async move {
+        let user = sign_in(&mut request, &ctx, EMAIL).await;
+        let organization = only_organization(&ctx, &user).await;
+        ctx.db
+            .execute_unprepared(&format!(
+                "INSERT INTO bank_transfers (organization_id, currency, amount, reference, \
+                 reference_key, by_pid, request_key) VALUES ({}, 'INR', 500000, 'UTR 1', \
+                 'UTR1', '{}', gen_random_uuid())",
+                organization.id, user.pid
+            ))
+            .await
+            .unwrap();
+
+        let state: Value = request.get("/api/v1/auth/account/deletion").await.json();
+        assert_eq!(
+            state["blockers"],
+            json!([{ "organization": organization.pid, "name": organization.name, "reason": "transfer" }])
+        );
+        let refused = request
+            .post("/api/v1/auth/account/deletion/code")
+            .expect_failure()
+            .await;
+        refused.assert_status(axum::http::StatusCode::CONFLICT);
+        assert_eq!(refused.json::<Value>()["error"], "account_blocked");
+
+        // Once staff decide, the transfer no longer keeps the account.
+        ctx.db
+            .execute_unprepared(
+                "UPDATE bank_transfers SET status = 'rejected', reason = 'Not received', \
+                 decided_at = now()",
+            )
+            .await
+            .unwrap();
+        let state: Value = request.get("/api/v1/auth/account/deletion").await.json();
+        assert_eq!(state["blockers"], json!([]));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn an_organization_with_records_stays_without_members_and_keys() {
     environment();
     request::<App, _, _>(|mut request, ctx| async move {

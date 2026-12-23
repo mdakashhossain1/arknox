@@ -645,6 +645,7 @@
   "delete_blocked_title": "First sort out these organizations",
   "delete_blocker_members": "you are its only owner and others belong to it. Ask our support team to hand it over or remove the others.",
   "delete_blocker_balance": "its balance still holds money. Use it or ask our support team about a refund.",
+  "delete_blocker_transfer": "a bank transfer you reported is waiting for our team to check it. You can delete your account once it is approved or rejected.",
   "delete_code_explain": "We will email a code to {email}. You enter it with your password to confirm.",
   "delete_send_code": "Email me a code",
   "delete_code_sent": "We sent a code to {email}. It works for 10 minutes.",

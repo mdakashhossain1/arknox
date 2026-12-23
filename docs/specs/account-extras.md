@@ -55,6 +55,9 @@ themselves. The new API had only a server task, `user:delete`.
     contact support);
   - the person is the **only member** of an organization whose **balance holds money** in
     any currency: use it or ask for a refund first. Money is never lost by a deletion.
+  - the person is the **only member** of an organization with a **bank transfer waiting for
+    staff** (for the balance or a project): wait until staff approve or reject it (added
+    23 Dec 2026, reason `transfer`).
 - **What goes**: the user row (name, email, password hash, phone, language), the profile
   photo (row and bytes), memberships, open codes, every session.
 - **Organizations the person alone belonged to**: deleted when nothing else refers to them
@@ -76,7 +79,7 @@ themselves. The new API had only a server task, `user:delete`.
 
 | Method | Path | Body | Answer |
 | :--- | :--- | :--- | :--- |
-| GET | `/api/v1/auth/account/deletion` | | `{ blockers: [{ organization (pid), name, reason: members \| balance }], email (masked) }` |
+| GET | `/api/v1/auth/account/deletion` | | `{ blockers: [{ organization (pid), name, reason: members \| balance \| transfer }], email (masked) }` |
 | POST | `/api/v1/auth/account/deletion/code` | | `{ email }`, or `account_blocked`, `too_many_attempts` |
 | POST | `/api/v1/auth/account/deletion/confirm` | `{ password, code }` | `{}` and a cleared session, or `account_blocked`, `invalid_current_password`, `invalid_code`, `too_many_attempts` |
 

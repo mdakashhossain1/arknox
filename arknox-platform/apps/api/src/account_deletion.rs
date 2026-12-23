@@ -18,7 +18,7 @@ use crate::{
     models::{
         _entities::{files as file_rows, memberships, organizations},
         account_codes::{self, Purpose},
-        api_keys, audit_logs,
+        api_keys, audit_logs, bank_transfers,
         users::{self, PasswordCheck},
     },
     staff_access,
@@ -32,6 +32,9 @@ pub enum Reason {
     Members,
     /// They alone belong to it and its balance holds money: spend or withdraw it first.
     Balance,
+    /// They alone belong to it and a bank transfer it reported, for the balance or a
+    /// project, waits for staff: wait until staff approve or reject it.
+    Transfer,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,6 +91,13 @@ async fn holds_money<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result
     Ok(row.is_some_and(|row| row.holds))
 }
 
+/// Whether a bank transfer the organization reported still waits for staff.
+async fn transfer_waiting<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<bool> {
+    Ok(!bank_transfers::Model::pending_of(db, organization_id)
+        .await?
+        .is_empty())
+}
+
 /// What keeps the person from deleting their account now. Empty when nothing does.
 ///
 /// # Errors
@@ -102,6 +112,10 @@ pub async fn blockers<C: ConnectionTrait>(db: &C, user: &users::Model) -> Result
             } else if membership.members == 1 && holds_money(db, membership.organization_id).await?
             {
                 Some(Reason::Balance)
+            } else if membership.members == 1
+                && transfer_waiting(db, membership.organization_id).await?
+            {
+                Some(Reason::Transfer)
             } else {
                 None
             };

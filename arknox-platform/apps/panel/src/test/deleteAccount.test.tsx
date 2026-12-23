@@ -55,6 +55,18 @@ test('an organization that keeps the account is named and nothing can be sent', 
   expect(within(dialog).queryByRole('button', { name: m.delete_send_code() })).toBeNull()
 })
 
+test('a bank transfer waiting for staff keeps the account', async () => {
+  serve({
+    'GET /auth/account/deletion': () => [
+      200,
+      { blockers: [{ organization: 'o1', name: 'Asha Studio', reason: 'transfer' }], email: 'a***@example.com' },
+    ],
+  })
+  const { dialog } = await openDialog()
+  expect(await within(dialog).findByText(m.delete_blocker_transfer(), { exact: false })).toBeTruthy()
+  expect(within(dialog).queryByRole('button', { name: m.delete_send_code() })).toBeNull()
+})
+
 test('a code and the password delete the account', async () => {
   let confirmed: unknown
   const fetch = serve({
