@@ -164,3 +164,11 @@ test('a server task in the audit log is named Server, without the staff badge', 
   expect((await screen.findAllByText(m.actor_server(), {}, { timeout: 5000 })).length).toBeGreaterThan(0)
   expect(within(screen.getByRole('table')).queryByText(m.actor_staff())).toBeNull()
 })
+
+test('an audit event about money alone shows its amount', async () => {
+  const event = { pid: 'e1', at: owner.invitedAt, actor: { pid: owner.pid, name: owner.name, kind: 'staff' }, action: 'balance_adjusted', amount: { amount: 5_000, currency: 'INR' } }
+  serve({ '/auth/session': () => ({ body: ready() }), '/staff': { body: [owner] }, '/audit': { body: { items: [event] } } })
+  open('/audit')
+  // In the table and on the phone's card.
+  expect(await screen.findAllByText(m.audit_amount({ amount: '₹50.00' }), {}, { timeout: 5000 })).toHaveLength(2)
+})

@@ -15,7 +15,7 @@ import {
 import { CharacterCount } from '@tiptap/extensions'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -39,7 +39,10 @@ export type RichTextEditorProps = {
 
 export default function RichTextEditorImpl({ label, value, onValueChange, required, maxLength, hint, error }: RichTextEditorProps) {
   const id = useId()
-  const missing = required && !value
+  const root = useRef<HTMLDivElement>(null)
+  // Whether an empty text is worth a remark: once it held something, or the form was sent.
+  const [touched, setTouched] = useState(!!value)
+  const missing = required && touched && !value
   const problem = missing ? m.field_required() : error
 
   const editor = useEditor({
@@ -68,11 +71,23 @@ export default function RichTextEditorImpl({ label, value, onValueChange, requir
         ...(problem && { 'aria-invalid': 'true' }),
       },
     },
-    onUpdate: ({ editor }) => onValueChange(editor.getText().trim() ? editor.getHTML() : ''),
+    onUpdate: ({ editor }) => {
+      const html = editor.getText().trim() ? editor.getHTML() : ''
+      if (html) setTouched(true)
+      onValueChange(html)
+    },
   })
 
+  useEffect(() => {
+    const form = root.current?.closest('form')
+    if (!required || !form) return
+    const show = () => setTouched(true)
+    form.addEventListener('submit', show, true)
+    return () => form.removeEventListener('submit', show, true)
+  }, [required])
+
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div ref={root} className="flex w-full flex-col gap-2">
       <span id={`${id}-label`} className="font-medium text-base/4.5 sm:text-sm/4" onClick={() => editor.commands.focus()}>
         {label}
       </span>

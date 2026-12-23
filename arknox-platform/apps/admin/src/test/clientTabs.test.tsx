@@ -163,3 +163,11 @@ test('an action refused because the page is out of date keeps its dialog and mes
   await new Promise((done) => setTimeout(done, 50))
   expect(screen.getByText(m.error_already_revoked())).toBeTruthy()
 })
+
+test('a client without a contact name, email or phone shows a dash for each', async () => {
+  serve('finance', { ...routes, [`GET /clients/${clientPid}`]: { ...client, contactName: '', email: '' } })
+  open(`/clients/${clientPid}`)
+  for (const label of [m.client_contact_name(), m.email(), m.phone()]) {
+    expect((await screen.findByText(label, { selector: 'dt' }, { timeout: 5000 })).nextElementSibling?.textContent).toBe('—')
+  }
+})

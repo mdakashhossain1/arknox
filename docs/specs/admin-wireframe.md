@@ -368,27 +368,36 @@ build as the design agents recommend"); the user reviews the look later. Both ar
   The dialog says what happens and asks for a reason (3 to 500 characters) and the authenticator
   code. It keeps one `Idempotency-Key` while it is open. Finance reads under the heading that an
   Owner can do it. A reversal and its payment name each other by receipt or payment number.
+  Money that came through the balance stays there after a reversal, so the dialog says so and names
+  Balance > Adjust: always for an online payment, and for a bank transfer when the client reported
+  it (a payment does not tell a reported transfer from one staff wrote down, so it says both).
 - **A store order's bill** is shown as "Store order SO-00001" in the reader's language wherever a
   project is named. Its amount and instalments are fixed, so those actions are left out with a
-  line that says why; recording a payment, reminding and reversing stay.
+  line that says why; recording a payment, reminding and reversing stay. The bill of a closed
+  order cannot be reopened: the button is off, with the same line.
 - **Monthly bills**: balance entries and amount changes name the month in the reader's language.
 - **Dates**: a payment starts on the company's billing day (`billingDay`), and a quotation and a
   new monthly service on the server's `today`, never on the browser's date.
 - **Quotations**: one draft at a time, so "Continue draft" opens it. The preview carries the
   version, total and date of what it shows. Download gives the issued version; a first draft has
   none. A failed mail can be sent again only for the current version. Recording an acceptance
-  sends the version on screen; if another was issued meanwhile, the dialog shows that one.
+  sends the version on screen; if another was issued meanwhile, the dialog shows that one. The
+  client's own acceptance reads "Accepted by", one staff wrote down "Recorded by".
 - **Builder**: every client can be picked, and the quotation's own client is always there. What
   the server would refuse is marked on its field before saving: a stage without its date, an
   amount or quantity of 0, more than 2 decimals, a discount that leaves nothing, stages over the
   total. Amounts are rounded in whole hundredths exactly as the server rounds them. What an
-  issue still lacks is listed in words.
+  issue still lacks is listed in words. Everything wrong is marked on the first try.
 - **Approvals** hold project and balance transfers; hosting transfers join when hosting is real.
 - **Forms with language tabs** open the first tab whose required field is empty.
 - **Currencies** offered are the ones the server takes.
+- **Amounts, quantities and percentages** take a decimal comma: `12,50` is 12.50. A comma before
+  groups of digits still separates thousands. A currency without decimals has no decimal comma.
+- **Required dates** cannot be emptied by choosing the selected day again; optional ones can.
+- **Nobody's name**: work of the server reads "System", a deleted client "Deleted account".
 - **Lists**: a page past the end moves to the last page.
 - **Errors**: a screen that fails to draw, or whose code file is gone after a release, shows
   "Something went wrong" with Reload; the second case first reloads by itself once.
-- **Maintenance mode** closes the customer panel's organization, billing and store pages, clients'
-  quotation links and API access. The public website, sign-in, the account page and this admin
-  stay open, and the texts say so.
+- **Maintenance mode** closes the whole customer panel, sign-in included (it shows only the
+  notice), clients' quotation links and API access. The public website and this admin stay open,
+  and the texts say so.

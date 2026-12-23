@@ -261,8 +261,8 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
 
 function Overview({ client, organization, onEdit }: { client: SalesClient; organization?: OrganizationDetail; onEdit?: () => void }) {
   const facts: { label: string; value: ReactNode }[] = [
-    { label: m.client_contact_name(), value: <bdi>{client.contactName}</bdi> },
-    { label: m.email(), value: <bdi dir="ltr">{client.email}</bdi> },
+    { label: m.client_contact_name(), value: client.contactName && <bdi>{client.contactName}</bdi> },
+    { label: m.email(), value: client.email && <bdi dir="ltr">{client.email}</bdi> },
     { label: m.phone(), value: client.phone && <bdi dir="ltr">{client.phone}</bdi> },
     { label: m.country(), value: client.country && formatCountry(client.country) },
     { label: m.state(), value: client.state && <bdi>{formatState(client.state)}</bdi> },

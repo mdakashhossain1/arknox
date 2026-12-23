@@ -229,3 +229,10 @@ test("an order shows its tax plainly and each item's own download end", async ()
   expect(screen.getByText(m.store_downloads_until({ date: formatDate('2027-02-10T10:00:00Z') }))).toBeDefined()
   expect(screen.queryByText(m.store_downloads_until({ date: formatDate(order.downloadsUntil!) }))).toBeNull()
 })
+
+test("an order of a deleted account says so instead of a missing name", async () => {
+  serve('finance', { [`GET /store/orders/${order.pid}`]: { body: { ...order, placedBy: '', downloadLog: [{ ...order.downloadLog[0]!, name: '' }] } } })
+  open(`/store/orders/${order.pid}`)
+  expect(await screen.findByText(new RegExp(m.store_placed_by_deleted({ date: formatDate(order.placedAt) })))).toBeDefined()
+  expect(screen.getByText(m.store_by_client({ name: m.deleted_account() }))).toBeDefined()
+})
