@@ -10,9 +10,10 @@ import { maintenanceEvent, PlatformContext, type PlatformStatus } from './status
 
 type Loaded = { status: PlatformStatus | null }
 
-async function readStatus(): Promise<PlatformStatus | null> {
+/** `fresh` goes past the browser's cache, which may still hold the answer from before. */
+async function readStatus(fresh: boolean): Promise<PlatformStatus | null> {
   try {
-    const response = await fetch(`/api/v1/platform?lang=${encodeURIComponent(getLocale())}`)
+    const response = await fetch(`/api/v1/platform?lang=${encodeURIComponent(getLocale())}`, fresh ? { cache: 'reload' } : undefined)
     if (!response.ok) return null
     const data: unknown = await response.json()
     // Anything else than the expected shape counts as unreadable, so the panel still works.
@@ -31,14 +32,15 @@ async function readStatus(): Promise<PlatformStatus | null> {
 export function PlatformGate({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState<Loaded>()
 
-  const load = useCallback(() => {
-    void readStatus().then((status) => setLoaded({ status }))
+  const load = useCallback((fresh: boolean) => {
+    void readStatus(fresh).then((status) => setLoaded({ status }))
   }, [])
 
   useEffect(() => {
-    load()
-    window.addEventListener(maintenanceEvent, load)
-    return () => window.removeEventListener(maintenanceEvent, load)
+    load(false)
+    const reload = () => load(true)
+    window.addEventListener(maintenanceEvent, reload)
+    return () => window.removeEventListener(maintenanceEvent, reload)
   }, [load])
 
   if (!loaded) {
@@ -56,7 +58,7 @@ export function PlatformGate({ children }: { children: ReactNode }) {
         message={status.maintenance.message}
         onRetry={() => {
           setLoaded(undefined)
-          load()
+          load(true)
         }}
       />
     )

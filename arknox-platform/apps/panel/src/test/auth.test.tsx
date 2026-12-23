@@ -66,6 +66,20 @@ test('registering ends on the neutral check-your-email state', async () => {
   expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ name: 'Asha', email: 'a@example.com', language: 'en' })
 })
 
+test('an address the server refuses is explained at sign up', async () => {
+  vi.stubGlobal('fetch', async (url: string) =>
+    String(url).endsWith('/auth/register')
+      ? new Response(JSON.stringify({ error: 'invalid_email' }), { status: 400 })
+      : new Response('null', { status: 401 }),
+  )
+  const user = open('/register')
+  await user.type(await screen.findByLabelText(m.field_name()), 'Asha')
+  await user.type(screen.getByLabelText(m.field_email()), 'a@example')
+  await user.type(screen.getByLabelText(m.field_password()), 'long-enough-password')
+  await user.click(screen.getByRole('button', { name: m.auth_register() }))
+  expect((await screen.findByRole('alert')).textContent).toBe(m.validation_email())
+})
+
 test('a reset link without a token is reported as not valid', async () => {
   serve({})
   open('/reset-password')
