@@ -336,8 +336,23 @@ async fn reported(
         Some(checked) => Some(files::save(ctx, &txn, user, checked).await?),
         None => None,
     };
-    let row = transfers::report(&txn, report, saved.as_ref(), ip).await?;
-    txn.commit().await?;
+    let written = async {
+        let row = transfers::report(&txn, report, saved.as_ref(), ip).await?;
+        // A repeat answers the transfer written before, which has its own file.
+        if saved.is_some() && row.file_id != saved.as_ref().map(|file| file.id) {
+            txn.rollback().await?;
+            return Ok((row, true));
+        }
+        txn.commit().await?;
+        Ok::<_, Error>((row, false))
+    }
+    .await;
+    // The bytes are stored before the report is checked; a refused report keeps none.
+    let unused = !matches!(written, Ok((_, false)));
+    if let Some(file) = saved.as_ref().filter(|_| unused) {
+        files::discard(ctx, file).await;
+    }
+    let (row, _) = written?;
     format::json(CreatedResponse {
         pid: row.pid.to_string(),
     })
