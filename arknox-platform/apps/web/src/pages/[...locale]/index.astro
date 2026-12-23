@@ -1,12 +1,19 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
 import Icon from '../../components/Icon.astro';
+import Banners from '../../components/content/Banners.astro';
+import PostCard from '../../components/content/PostCard.astro';
+import TestimonialCard from '../../components/content/TestimonialCard.astro';
+import { content } from '../../data/content';
 import { services } from '../../data/services';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
+
+const { banners, posts, testimonials } = await content(getLocale());
 
 const reasons = [
   [m.reason_team(), m.reason_team_text()],
@@ -34,7 +41,9 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
 <Base
   title={m.home_title()}
   description={m.home_description()}
+  feed={posts.length > 0}
 >
+  <Banners banners={banners} />
   <section class="wrap grid items-center gap-12 py-16 md:grid-cols-[1.5fr_1fr] md:py-24">
     <div>
       <h1 class="text-4xl leading-tight font-extrabold tracking-tight md:text-5xl">
@@ -110,6 +119,32 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
       {technologies.map((name) => <li class="rounded-lg border border-line px-4 py-2 font-medium">{name}</li>)}
     </ul>
   </section>
+
+  {testimonials.length > 0 && (
+    <section class="bg-surface py-16">
+      <div class="wrap">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <h2 class="h2">{m.home_testimonials()}</h2>
+          <a href={localePath('/testimonials')} class="btn-ghost">{m.home_testimonials_all()}</a>
+        </div>
+        <ul class="mt-10 grid gap-6 md:grid-cols-3">
+          {testimonials.slice(0, 3).map((item) => <li class="reveal"><TestimonialCard item={item} /></li>)}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  {posts.length > 0 && (
+    <section class="wrap py-16">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <h2 class="h2">{m.home_blog()}</h2>
+        <a href={localePath('/blog')} class="btn-ghost">{m.home_blog_all()}</a>
+      </div>
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {posts.slice(0, 3).map((post) => <PostCard post={post} level={3} />)}
+      </div>
+    </section>
+  )}
 
   <section class="wrap py-16">
     <div class="reveal grid items-center gap-8 border-y border-line py-10 md:grid-cols-[1fr_auto]">

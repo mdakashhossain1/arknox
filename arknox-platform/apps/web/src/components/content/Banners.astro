@@ -1,0 +1,62 @@
+---
+import { directionOf } from '../../data/blog';
+import type { Banner } from '../../data/content';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+import Icon from '../Icon.astro';
+
+interface Props {
+  banners: Banner[];
+}
+
+const locale = getLocale();
+const now = Date.now();
+// The site is built ahead of time: a banner carries its dates, and a small script shows it
+// from its start and hides it after its end on the visitor's own clock.
+const banners = Astro.props.banners.filter((banner) => !banner.endsAt || Date.parse(banner.endsAt) > now).slice(0, 3);
+---
+
+{banners.length > 0 && (
+  <section aria-label={m.banners_label()} class="wrap pt-8">
+    <ul class="grid gap-4">
+      {banners.map((banner) => {
+        const other = banner.lang !== locale;
+        const href = banner.link?.startsWith('/') ? localePath(banner.link) : banner.link;
+        const external = !!banner.link && !banner.link.startsWith('/');
+        return (
+          <li
+            data-banner
+            data-starts={banner.startsAt}
+            data-ends={banner.endsAt}
+            hidden={!!banner.startsAt && Date.parse(banner.startsAt) > now}
+            class="overflow-hidden rounded-lg bg-tint"
+          >
+            <div class:list={['grid items-center gap-6 p-6 md:p-8', banner.image && 'md:grid-cols-[1fr_16rem]']}>
+              <div lang={other ? banner.lang : undefined} dir={other ? directionOf(banner.lang) : undefined}>
+                <p class="text-xl font-bold md:text-2xl">{banner.title}</p>
+                {banner.text && <p class="mt-2 max-w-2xl whitespace-pre-line text-muted">{banner.text}</p>}
+                {href && (
+                  <a href={href} rel={external ? 'noopener noreferrer' : undefined} class="btn-primary mt-5">
+                    {banner.linkLabel || m.banner_more()}
+                    <Icon name={external ? 'arrow-up-right' : 'arrow-right'} class="size-5 rtl:-scale-x-100" />
+                  </a>
+                )}
+              </div>
+              {banner.image && <img src={banner.image.src} alt="" width="512" height="288" loading="lazy" decoding="async" class="hidden aspect-video w-full rounded-lg bg-page object-cover md:block" />}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+)}
+
+<script>
+  const now = Date.now();
+  for (const banner of document.querySelectorAll<HTMLElement>('[data-banner]')) {
+    const starts = Date.parse(banner.dataset.starts ?? '');
+    const ends = Date.parse(banner.dataset.ends ?? '');
+    banner.hidden = (!Number.isNaN(starts) && starts > now) || (!Number.isNaN(ends) && ends <= now);
+  }
+</script>

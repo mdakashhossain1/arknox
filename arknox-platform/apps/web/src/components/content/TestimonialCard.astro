@@ -1,0 +1,37 @@
+---
+import { directionOf } from '../../data/blog';
+import type { Testimonial } from '../../data/content';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+import Icon from '../Icon.astro';
+
+interface Props {
+  item: Testimonial;
+}
+
+const { item } = Astro.props;
+const locale = getLocale();
+const other = item.lang !== locale;
+const format = new Intl.NumberFormat(locale);
+---
+
+<figure class="flex h-full flex-col rounded-lg border border-line bg-page p-7">
+  <Icon name="quote" class="size-8 text-accent" />
+  {item.rating && (
+    <p class="mt-4 flex gap-0.5 text-accent" role="img" aria-label={m.testimonial_rating({ rating: format.format(item.rating), out: format.format(5) })}>
+      {Array.from({ length: 5 }, (_, index) => <Icon name="star" class:list={['size-4', index >= item.rating! && 'opacity-25']} />)}
+    </p>
+  )}
+  <blockquote class="mt-4 flex-1 text-lg whitespace-pre-line" lang={other ? item.lang : undefined} dir={other ? directionOf(item.lang) : undefined}>{item.quote}</blockquote>
+  <figcaption class="mt-6 flex items-center gap-3">
+    {item.photo ? (
+      <img src={item.photo.src} alt="" width="48" height="48" loading="lazy" decoding="async" class="size-12 rounded-full bg-surface object-cover" />
+    ) : (
+      <span class="flex size-12 items-center justify-center rounded-full bg-tint text-accent"><Icon name="user" class="size-6" /></span>
+    )}
+    <span>
+      <span class="block font-bold"><bdi>{item.name}</bdi></span>
+      {item.role && <span class="block text-sm text-muted" lang={other ? item.lang : undefined}>{item.role}</span>}
+    </span>
+  </figcaption>
+</figure>

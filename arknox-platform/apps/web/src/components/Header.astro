@@ -1,4 +1,5 @@
 ---
+import { content } from '../data/content';
 import { nav, site } from '../data/site';
 import { localePath, pagePath } from '../i18n';
 import { m } from '../paraglide/messages';
@@ -9,6 +10,10 @@ const current = pagePath(Astro.url.pathname);
 const locale = getLocale();
 const target = current === '/404' ? '/' : current;
 const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([code], { type: 'language' }).of(code) }));
+// The blog is in the menu once it has a post.
+const hasBlog = (await content(locale)).posts.length > 0;
+const links = hasBlog ? nav.flatMap((item) => (item.href === '/portfolio' ? [item, { href: '/blog', label: m.nav_blog }] : [item])) : nav;
+const isCurrent = (href: string) => current === href || (href === '/blog' && current.startsWith('/blog/'));
 ---
 
 <header class="sticky top-0 z-10 border-b border-line bg-page">
@@ -18,13 +23,14 @@ const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([co
       {site.name}
     </a>
     <nav aria-label={m.nav_main()} class="ms-auto hidden items-center gap-7 md:flex">
-      {nav.map((item) => (
-        <a href={localePath(item.href)} aria-current={current === item.href ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
+      {links.map((item) => (
+        <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
           {item.label()}
         </a>
       ))}
     </nav>
-    <details class="relative ms-auto md:ms-0" name="header-menu">
+    <a href={localePath('/search')} aria-label={m.search_open()} aria-current={current === '/search' ? 'page' : undefined} class="ms-auto flex p-2 text-muted hover:text-ink aria-[current=page]:text-accent md:ms-0"><Icon name="search" class="size-6" /></a>
+    <details class="relative" name="header-menu">
       <summary class="flex cursor-pointer list-none p-2 text-muted hover:text-ink" aria-label={m.language()}><Icon name="globe" class="size-6" /></summary>
       <ul class="absolute end-0 mt-2 grid w-40 rounded-lg border border-line bg-page p-2 shadow-lg">
         {languages.map((item) => (
@@ -39,7 +45,7 @@ const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([co
     <details class="relative md:hidden" name="header-menu">
       <summary class="flex cursor-pointer list-none p-2" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
       <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid w-48 rounded-lg border border-line bg-page p-2 shadow-lg">
-        {nav.map((item) => <a href={localePath(item.href)} aria-current={current === item.href ? 'page' : undefined} class="rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
+        {links.map((item) => <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
       </nav>
     </details>
   </div>

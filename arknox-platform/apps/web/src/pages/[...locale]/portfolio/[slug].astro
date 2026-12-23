@@ -1,0 +1,68 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ContactBand from '../../../components/ContactBand.astro';
+import Icon from '../../../components/Icon.astro';
+import { directionOf } from '../../../data/blog';
+import { content, type PortfolioItem } from '../../../data/content';
+import { site } from '../../../data/site';
+import { localeParams, localePath } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+import { baseLocale, getLocale } from '../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    for (const item of (await content(locale)).portfolio) paths.push({ params: { locale: param, slug: item.slug }, props: { item } });
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const { item } = Astro.props as { item: PortfolioItem };
+const locale = getLocale();
+const english = item.lang !== locale;
+const text = english ? { lang: item.lang, dir: directionOf(item.lang) } : {};
+const description = (item.description || m.portfolio_description()).slice(0, 160);
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: item.title,
+  description: item.description || undefined,
+  inLanguage: item.lang,
+  dateModified: item.updatedAt,
+  creator: { '@type': 'Organization', name: 'Arknox Technology' },
+  image: item.images.map((image) => new URL(image.src, Astro.site).href),
+  url: new URL(localePath(`/portfolio/${item.slug}`, english ? baseLocale : locale), Astro.site).href,
+};
+---
+
+<Base title={`${item.title} | ${site.name}`} description={description} englishContent={english} alternates={item.languages} image={item.images[0].src}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <article>
+    <header class="border-b border-line bg-surface">
+      <div class="wrap py-12 md:py-16">
+        <a href={localePath('/portfolio')} class="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"><Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.portfolio_heading()}</a>
+        {item.client && <p class="mt-6 font-semibold text-accent"><bdi>{item.client}</bdi></p>}
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight md:text-5xl" {...text}>{item.title}</h1>
+        {english && <p class="mt-6 max-w-2xl rounded-lg border border-line bg-page px-4 py-3 text-sm">{m.portfolio_english_only()}</p>}
+      </div>
+    </header>
+    <div class="wrap grid gap-10 py-12 lg:grid-cols-[1.6fr_1fr]">
+      <ul class="grid gap-4">
+        {item.images.map((image, index) => (
+          <li><img src={image.src} alt={m.portfolio_image({ title: item.title, number: new Intl.NumberFormat(locale).format(index + 1) })} width="1200" height="900" loading={index ? 'lazy' : undefined} fetchpriority={index ? undefined : 'high'} decoding="async" class="w-full rounded-lg bg-surface object-cover" /></li>
+        ))}
+      </ul>
+      <div class="lg:sticky lg:top-24 lg:self-start">
+        {item.description && <p class="text-lg whitespace-pre-line" {...text}>{item.description}</p>}
+        {item.tags.length > 0 && (
+          <ul class="mt-6 flex flex-wrap gap-2" aria-label={m.blog_tags()}>
+            {item.tags.map((tag) => <li class="rounded-full bg-surface px-3 py-1 text-sm text-muted"><bdi>{tag}</bdi></li>)}
+          </ul>
+        )}
+        {item.link && <a href={item.link} rel="noopener noreferrer" class="btn-primary mt-8">{m.portfolio_visit()}<Icon name="arrow-up-right" class="size-5 rtl:-scale-x-100" /></a>}
+      </div>
+    </div>
+  </article>
+  <ContactBand />
+</Base>

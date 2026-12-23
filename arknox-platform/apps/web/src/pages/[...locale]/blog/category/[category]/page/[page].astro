@@ -1,0 +1,33 @@
+---
+import type { GetStaticPaths } from 'astro';
+import BlogList from '../../../../../../components/content/BlogList.astro';
+import { categoryPath, pageCount, pageOf } from '../../../../../../data/blog';
+import { content } from '../../../../../../data/content';
+import { localeParams } from '../../../../../../i18n';
+import Base from '../../../../../../layouts/Base.astro';
+import { m } from '../../../../../../paraglide/messages';
+import { getLocale } from '../../../../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    const { posts, categories } = await content(locale);
+    for (const category of categories) {
+      const pages = pageCount(posts.filter((post) => post.category?.slug === category.slug));
+      for (let page = 2; page <= pages; page++) paths.push({ params: { locale: param, category: category.slug, page: String(page) } });
+    }
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const slug = Astro.params.category;
+const page = Number(Astro.params.page);
+const { posts, categories } = await content(getLocale());
+const category = categories.find((item) => item.slug === slug)!;
+const inCategory = posts.filter((post) => post.category?.slug === slug);
+const number = new Intl.NumberFormat(getLocale()).format(page);
+---
+
+<Base title={m.blog_category_page_title({ name: category.name, page: number })} description={m.blog_category_description({ name: category.name })} feed>
+  <BlogList heading={category.name} posts={pageOf(inCategory, page)} page={page} pages={pageCount(inCategory)} path={(next) => categoryPath(category.slug, next)} categories={categories} current={category.slug} />
+</Base>

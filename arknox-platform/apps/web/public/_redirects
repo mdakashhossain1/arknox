@@ -58,3 +58,8 @@
 /index.php/home/return /return 301
 /index.php/home/shipping /shipping 301
 /index.php/* / 301
+# Old blog tag and search addresses; tags are now part of each post.
+/blog/tag/* /blog 301
+/blog/search /search 301
+/blog/search/* /search 301
+/search/page/* /search 301

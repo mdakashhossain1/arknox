@@ -1,11 +1,17 @@
 ---
+import { content } from '../data/content';
 import { footerLinks, site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
+import { getLocale } from '../paraglide/runtime';
 import Icon from './Icon.astro';
 
 const social = await socialLinks();
+const hasBlog = (await content(getLocale())).posts.length > 0;
+const groups = footerLinks.map((group, index) =>
+  index === 0 && hasBlog ? { ...group, links: [...group.links.slice(0, 3), { href: '/blog', label: m.nav_blog }, ...group.links.slice(3)] } : group,
+);
 ---
 
 <footer class="border-t border-line bg-surface">
@@ -24,7 +30,7 @@ const social = await socialLinks();
       </ul>
       <a href={site.playStore} rel="noopener" class="btn-ghost mt-2"><Icon name="google-play-logo" />{m.footer_android()}</a>
     </div>
-    {footerLinks.map((group) => (
+    {groups.map((group) => (
       <nav aria-label={group.title()}>
         <p class="mb-3 font-bold">{group.title()}</p>
         <ul class="space-y-2 text-muted">
