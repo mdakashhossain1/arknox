@@ -430,8 +430,11 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
         .filter(|file_type| kind.accepts(*file_type))
         .ok_or_else(wrong_type)?;
     // A photo of a screen can carry where and when it was taken; only the pixels are kept.
-    let bytes = if matches!(kind, Kind::Avatar | Kind::Transfer | Kind::Content)
-        && file_type != Type::Pdf
+    // Store pictures are public, like the website's, so they lose it too.
+    let bytes = if matches!(
+        kind,
+        Kind::Avatar | Kind::Transfer | Kind::Content | Kind::ProductImage
+    ) && file_type != Type::Pdf
     {
         Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
     } else {
@@ -767,6 +770,19 @@ mod tests {
         assert!(!contains(&kept, b"tIME"));
         assert!(contains(&kept, b"IDAT"));
         assert_eq!(png_size(&kept), Some((16, 16)));
+
+        // A store picture is public, so it loses its metadata too.
+        let mut picture = png(16, 16)[..8].to_vec();
+        picture.extend(chunk(*b"IHDR", &[0, 0, 0, 16, 0, 0, 0, 16, 8, 2, 0, 0, 0]));
+        picture.extend(chunk(*b"eXIf", b"MM\0*GPS"));
+        picture.extend(chunk(*b"IDAT", b"pixels"));
+        picture.extend(chunk(*b"IEND", b""));
+        let kept = check(Kind::ProductImage, "kit.png", Bytes::from(picture))
+            .unwrap()
+            .bytes
+            .to_vec();
+        assert!(!contains(&kept, b"eXIf"));
+        assert!(contains(&kept, b"IDAT"));
     }
 
     #[test]
