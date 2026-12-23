@@ -7,7 +7,6 @@ import { Card, CardPanel } from '@/components/ui/card'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { toastManager } from '@/components/ui/toast'
 import { CurrencyField } from '../../components/CurrencyField'
@@ -20,6 +19,7 @@ import { Section } from '../../components/Section'
 import { SelectField } from '../../components/SelectField'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { TextField } from '../../components/TextField'
+import type { TextLanguage } from '../../data'
 import { storeApi, type Localized, type Product, type ProductInput } from '../../data/store'
 import { fileRules } from '../../files'
 import { formatFileSize, formatMoney } from '../../format'
@@ -31,12 +31,10 @@ import { useStaff } from '../../session'
 import { useDraft } from '../../useDraft'
 import { errorCode, useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
+import { LanguageTabs } from '../content/shared'
 import { NotFound } from '../NotFound'
 import { ProductStatusBadge } from './parts'
 
-const languages = ['en', 'hi', 'ar'] as const
-type Language = (typeof languages)[number]
-const languageLabel = { en: m.store_language_en, hi: m.store_language_hi, ar: m.store_language_ar }
 
 export function ProductEditor() {
   const staff = useStaff()
@@ -85,8 +83,8 @@ function Page() {
   return <Editor key={data.updatedAt} product={data} reload={reload} crumbs={crumbs} />
 }
 
-const text = (value: Localized, language: Language) => (language === 'en' ? value.en : (value[language] ?? ''))
-const set = (value: Localized, language: Language, next: string): Localized => ({ ...value, [language]: next })
+const text = (value: Localized, language: TextLanguage) => (language === 'en' ? value.en : (value[language] ?? ''))
+const set = (value: Localized, language: TextLanguage, next: string): Localized => ({ ...value, [language]: next })
 const clean = (value: Localized): Localized => ({ en: value.en.trim(), hi: value.hi?.trim() || undefined, ar: value.ar?.trim() || undefined })
 
 function Editor({ product, reload, crumbs }: { product: Product; reload: () => void; crumbs: ReactNode }) {
@@ -150,39 +148,33 @@ function Editor({ product, reload, crumbs }: { product: Product; reload: () => v
           commit(next)
         }}
       >
-        <Tabs defaultValue="en" className="gap-4">
-          <TabsList>
-            {languages.map((language) => (
-              <TabsTab key={language} value={language}>
-                {languageLabel[language]()}
-              </TabsTab>
-            ))}
-          </TabsList>
-          {languages.map((language) => (
-            <TabsPanel key={language} value={language} className="flex flex-col gap-4" lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'}>
+        <LanguageTabs filled={(code) => !!(text(draft.title, code).trim() || text(draft.summary, code).trim() || text(draft.description, code).trim())}>
+          {(code) => (
+            <>
               <TextField
-                name={`title_${language}`}
+                name={`title_${code}`}
                 label={m.store_title()}
-                required={language === 'en'}
-                minLength={language === 'en' ? 2 : undefined}
+                lang={code}
+                dir="auto"
+                required={code === 'en'}
+                minLength={code === 'en' ? 2 : undefined}
                 maxLength={150}
                 autoComplete="off"
-                value={text(draft.title, language)}
-                onValueChange={(value) => change({ title: set(draft.title, language, value) })}
+                value={text(draft.title, code)}
+                onValueChange={(value) => change({ title: set(draft.title, code, value) })}
               />
-              <Field name={`summary_${language}`}>
+              <Field name={`summary_${code}`}>
                 <FieldLabel>{m.store_summary()}</FieldLabel>
-                <Textarea maxLength={300} value={text(draft.summary, language)} onChange={(event) => change({ summary: set(draft.summary, language, event.target.value) })} />
+                <Textarea lang={code} dir="auto" maxLength={300} value={text(draft.summary, code)} onChange={(event) => change({ summary: set(draft.summary, code, event.target.value) })} />
               </Field>
               <RichTextEditor
                 label={m.store_description_label()}
-                value={text(draft.description, language)}
-                onValueChange={(html) => change({ description: set(draft.description, language, html) })}
+                value={text(draft.description, code)}
+                onValueChange={(html) => change({ description: set(draft.description, code, html) })}
               />
-              {language !== 'en' && <p className="text-muted-foreground text-xs">{m.store_fallback_hint()}</p>}
-            </TabsPanel>
-          ))}
-        </Tabs>
+            </>
+          )}
+        </LanguageTabs>
         <div className="grid gap-4 @xl:grid-cols-2">
           <TextField name="slug" label={m.store_slug()} hint={m.store_slug_hint()} required dir="ltr" pattern="[a-z0-9]+(-[a-z0-9]+)*" value={draft.slug} onValueChange={(slug) => change({ slug })} />
           <SelectField

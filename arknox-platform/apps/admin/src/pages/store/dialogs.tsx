@@ -6,6 +6,7 @@ import { MoneyField } from '../../components/MoneyField'
 import { TextField } from '../../components/TextField'
 import { slugOf, storeApi, type Category, type Localized } from '../../data/store'
 import { m } from '../../paraglide/messages'
+import { LanguageTabs } from '../content/shared'
 
 const slugPattern = '[a-z0-9]+(-[a-z0-9]+)*'
 
@@ -90,21 +91,25 @@ export function CategoryDialog({ category, onClose, onSaved }: { category?: Cate
         onSaved()
       }}
     >
-      <TextField
-        name="name_en"
-        label={m.store_name_en()}
-        required
-        minLength={2}
-        maxLength={80}
-        autoComplete="off"
-        value={name.en}
-        onValueChange={(en) => {
-          setName({ ...name, en })
-          if (!touched) setSlug(slugOf(en))
-        }}
-      />
-      <TextField name="name_hi" label={m.store_name_hi()} lang="hi" maxLength={80} autoComplete="off" value={name.hi ?? ''} onValueChange={(hi) => setName({ ...name, hi })} />
-      <TextField name="name_ar" label={m.store_name_ar()} lang="ar" dir="rtl" maxLength={80} autoComplete="off" value={name.ar ?? ''} onValueChange={(ar) => setName({ ...name, ar })} />
+      <LanguageTabs filled={(code) => !!name[code]?.trim()}>
+        {(code) => (
+          <TextField
+            name={`name_${code}`}
+            label={m.store_category_name()}
+            lang={code}
+            dir="auto"
+            required={code === 'en'}
+            minLength={code === 'en' ? 2 : undefined}
+            maxLength={80}
+            autoComplete="off"
+            value={name[code] ?? ''}
+            onValueChange={(value) => {
+              setName({ ...name, [code]: value })
+              if (code === 'en' && !touched) setSlug(slugOf(value))
+            }}
+          />
+        )}
+      </LanguageTabs>
       <TextField
         name="slug"
         label={m.store_slug()}

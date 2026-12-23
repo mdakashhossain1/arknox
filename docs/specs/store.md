@@ -44,6 +44,9 @@ Staff (Billing permission), Store in the admin app:
   page edits details per language (English required; Hindi and Arabic optional, falling back
   to English), category, price before tax, downloads per file, days to download, pictures
   (up to 8) and files (up to 10), and puts it on or off sale (on sale needs a file).
+  Since 23 Dec 2026 the product page and the category dialog use the content editors' language
+  tabs (each language in its own name, a dot on a written translation, the same "not machine
+  translated" hint), with one field per language, not separate Hindi and Arabic fields.
 - Orders: list; an order shows client, totals, items with files and download counts,
   receipts' bill, the download log; actions: Open bill (its project), Cancel (unpaid),
   Mark refunded (paid), Reopen (refunded), each with a note.

@@ -120,3 +120,26 @@ test('a paid order can be marked refunded with a note, and shows its download lo
   await waitFor(() => expect(sent('POST', `/store/orders/${order.pid}/status`)).toHaveLength(1))
   expect(sent('POST', `/store/orders/${order.pid}/status`)[0]!.body).toEqual({ status: 'refunded', note: 'Asked within 7 days' })
 })
+
+test('store editors use the same language tabs as the content editors', async () => {
+  const sent = serve('owner', {
+    'GET /store/categories': { body: [] },
+    'POST /store/categories': { body: { pid: '7a000000-0000-4000-8000-0000000000c1' } },
+    [`GET /store/products/${product.pid}`]: { body: product },
+  })
+  const user = open('/store?tab=categories')
+  await user.click(await screen.findByRole('button', { name: m.store_new_category() }, { timeout: 5000 }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const hindi = new Intl.DisplayNames(['hi'], { type: 'language' }).of('hi')!
+  const arabic = new Intl.DisplayNames(['ar'], { type: 'language' }).of('ar')!
+  expect(dialog.getByRole('tab', { name: hindi })).toBeDefined()
+  expect(dialog.queryByRole('tab', { name: 'Hindi' })).toBeNull()
+  // Panels stay mounted: one name field per language, in tab order.
+  await user.type(dialog.getAllByLabelText(m.store_category_name())[0]!, 'SEO kits')
+  await user.click(dialog.getByRole('tab', { name: arabic }))
+  expect((await dialog.findAllByText(m.content_translation_hint())).length).toBeGreaterThan(0)
+  await user.type(dialog.getAllByLabelText(m.store_category_name())[2]!, 'حزم')
+  await user.click(dialog.getByRole('button', { name: m.save() }))
+  await waitFor(() => expect(sent('POST', '/store/categories')).toHaveLength(1))
+  expect(sent('POST', '/store/categories')[0]!.body).toMatchObject({ slug: 'seo-kits', name: { en: 'SEO kits', ar: 'حزم' } })
+})
