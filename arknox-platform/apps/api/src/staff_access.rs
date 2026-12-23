@@ -72,10 +72,12 @@ pub enum Permission {
     Audit,
     Billing,
     AdjustBalance,
+    /// The public website's content: blog, FAQ, testimonials, portfolio and banners.
+    ManageContent,
 }
 
 impl Permission {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::ViewCustomers,
         Self::SupportActions,
         Self::Suspend,
@@ -84,6 +86,7 @@ impl Permission {
         Self::Audit,
         Self::Billing,
         Self::AdjustBalance,
+        Self::ManageContent,
     ];
 
     #[must_use]
@@ -97,6 +100,7 @@ impl Permission {
             Self::Audit => "audit",
             Self::Billing => "billing",
             Self::AdjustBalance => "adjust_balance",
+            Self::ManageContent => "manage_content",
         }
     }
 }
@@ -118,7 +122,7 @@ pub const fn grant(role: Role, permission: Permission) -> Grant {
         (_, P::Audit) => Grant::Own,
         (Role::Owner, _)
         | (_, P::ViewCustomers)
-        | (Role::Support, P::SupportActions)
+        | (Role::Support, P::SupportActions | P::ManageContent)
         | (Role::Finance, P::Billing) => Grant::Yes,
         _ => Grant::No,
     }

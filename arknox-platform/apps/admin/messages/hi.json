@@ -1360,5 +1360,13 @@
   "action_google_linked": "Google sign-in जोड़ा",
   "google_redirect_uri": "Authorized redirect URI",
   "google_redirect_uri_hint": "यही पता Google Cloud Console में OAuth client में जोड़ें।",
-  "action_phone_verified": "अपने phone number की पुष्टि की"
+  "action_phone_verified": "अपने phone number की पुष्टि की",
+  "action_content_published": "वेबसाइट सामग्री प्रकाशित की",
+  "action_content_unpublished": "वेबसाइट सामग्री हटाई (अप्रकाशित की)",
+  "action_content_deleted": "वेबसाइट सामग्री मिटाई",
+  "permission_manage_content": "वेबसाइट सामग्री संभालना (ब्लॉग, FAQ, प्रशंसापत्र, पोर्टफ़ोलियो, बैनर)",
+  "error_slug_taken": "यह वेब पता कोई और आइटम पहले से इस्तेमाल कर रहा है। कोई दूसरा चुनें।",
+  "error_invalid_slug": "वेब पते में केवल छोटे अंग्रेज़ी अक्षर, अंक और एक-एक हाइफ़न इस्तेमाल करें।",
+  "error_image_required": "कम से कम एक तस्वीर जोड़ें और एक को मुख्य तस्वीर चुनें।",
+  "error_group_not_empty": "पहले इस समूह के प्रश्न हटाएँ या दूसरे समूह में ले जाएँ।"
 }

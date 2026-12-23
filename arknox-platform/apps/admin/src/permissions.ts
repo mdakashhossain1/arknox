@@ -9,6 +9,7 @@ export const permissions = [
   { id: 'audit', roles: { owner: 'all', support: 'own', finance: 'own' } },
   { id: 'billing', roles: { owner: 'yes', support: 'no', finance: 'yes' } },
   { id: 'adjust_balance', roles: { owner: 'yes', support: 'no', finance: 'no' } },
+  { id: 'manage_content', roles: { owner: 'yes', support: 'yes', finance: 'no' } },
 ] as const
 
 export type PermissionId = (typeof permissions)[number]['id']

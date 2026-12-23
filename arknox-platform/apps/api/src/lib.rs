@@ -5,6 +5,7 @@ pub mod billing;
 pub mod birthdays;
 pub mod clients;
 pub mod company;
+pub mod content;
 pub mod controllers;
 pub mod data;
 pub mod dtos;

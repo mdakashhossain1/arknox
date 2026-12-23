@@ -71,6 +71,7 @@ impl Hooks for App {
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
             .add_routes(controllers::auth::account_routes(ctx))
             .add_route(controllers::platform::routes())
+            .add_route(controllers::content::routes())
             .add_route(rate_limit::apply_coded(ctx, controllers::google::routes()))
             .add_route(rate_limit::apply_coded(
                 ctx,
@@ -106,6 +107,7 @@ impl Hooks for App {
         // tasks-inject (do not remove)
         tasks.register(tasks::billing_autopay::BillingAutopay);
         tasks.register(tasks::jobs::Jobs);
+        tasks.register(tasks::content_due::ContentDue);
         tasks.register(tasks::exchange_rates::ExchangeRates);
         tasks.register(tasks::staff_owner::StaffOwner);
         tasks.register(tasks::user_create::UserCreate);

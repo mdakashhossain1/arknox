@@ -32,6 +32,10 @@ pub const UPLOAD_LIMIT: usize = 11 * 1024 * 1024;
 pub const AVATAR_MAX_SIZE: usize = 2 * 1024 * 1024;
 /// The body limit of the profile photo route: the photo plus the form around it.
 pub const AVATAR_UPLOAD_LIMIT: usize = AVATAR_MAX_SIZE + 64 * 1024;
+/// The largest website image accepted; the website shows it to every visitor.
+pub const CONTENT_MAX_SIZE: usize = 5 * 1024 * 1024;
+/// The body limit of the website image route.
+pub const CONTENT_UPLOAD_LIMIT: usize = CONTENT_MAX_SIZE + 64 * 1024;
 /// `XeTeX` needs pixels it can place on A4; larger images are refused.
 const MAX_SIDE: u32 = 4000;
 /// A profile photo is shown small; the panel scales a larger one down before sending it.
@@ -51,6 +55,9 @@ pub enum Kind {
     Avatar,
     /// A screenshot or PDF of a bank transfer a client reports, seen by billing staff.
     Transfer,
+    /// An image of the public website (a blog cover, a portfolio picture, a testimonial
+    /// photo, a banner), public once the item that uses it is published.
+    Content,
 }
 
 impl Kind {
@@ -65,12 +72,15 @@ impl Kind {
             Self::Quotation => "quotation",
             Self::Avatar => "avatar",
             Self::Transfer => "transfer",
+            Self::Content => "content",
         }
     }
 
     const fn accepts(self, kind: Type) -> bool {
         match self {
-            Self::Logo | Self::Signature | Self::Avatar => matches!(kind, Type::Png | Type::Jpeg),
+            Self::Logo | Self::Signature | Self::Avatar | Self::Content => {
+                matches!(kind, Type::Png | Type::Jpeg)
+            }
             Self::Certificate | Self::Proof | Self::Transfer => {
                 matches!(kind, Type::Pdf | Type::Png | Type::Jpeg)
             }
@@ -84,6 +94,7 @@ impl Kind {
             // A PDF the server made may be as large as the renderer allows.
             Self::Quotation => GENERATED_MAX_SIZE,
             Self::Avatar => AVATAR_MAX_SIZE,
+            Self::Content => CONTENT_MAX_SIZE,
             _ => MAX_SIZE,
         }
     }
@@ -401,7 +412,9 @@ pub fn check(kind: Kind, name: &str, bytes: Bytes) -> Result<Checked> {
         .filter(|file_type| kind.accepts(*file_type))
         .ok_or_else(wrong_type)?;
     // A photo of a screen can carry where and when it was taken; only the pixels are kept.
-    let bytes = if matches!(kind, Kind::Avatar | Kind::Transfer) && file_type != Type::Pdf {
+    let bytes = if matches!(kind, Kind::Avatar | Kind::Transfer | Kind::Content)
+        && file_type != Type::Pdf
+    {
         Bytes::from(strip_metadata(file_type, &bytes).ok_or_else(wrong_type)?)
     } else {
         bytes
@@ -545,6 +558,28 @@ pub async fn download(ctx: &AppContext, file: &files::Model) -> Result<Response>
 /// When the stored bytes cannot be read.
 pub async fn inline(ctx: &AppContext, file: &files::Model) -> Result<Response> {
     respond(ctx, file, HeaderValue::from_static("inline")).await
+}
+
+/// A website image that anyone may see. Its bytes never change under its public id, so
+/// it may be kept for a year. Call only after checking that a published item uses it.
+///
+/// # Errors
+///
+/// When the stored bytes cannot be read.
+pub async fn public_image(ctx: &AppContext, file: &files::Model) -> Result<Response> {
+    let bytes = bytes(ctx, file).await?;
+    Response::builder()
+        .header(header::CONTENT_TYPE, file.content_type.as_str())
+        .header(header::CONTENT_DISPOSITION, "inline")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; sandbox",
+        )
+        .header("cross-origin-resource-policy", "cross-origin")
+        .body(Body::from(bytes))
+        .map_err(|err| Error::Message(err.to_string()))
 }
 
 /// A PDF the server made, such as a receipt, as a download named `name`. Call only after

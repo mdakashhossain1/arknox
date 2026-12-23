@@ -1360,5 +1360,13 @@
   "action_google_linked": "Connected Google sign-in",
   "google_redirect_uri": "Authorized redirect URI",
   "google_redirect_uri_hint": "Add this exact address to the OAuth client in Google Cloud Console.",
-  "action_phone_verified": "Confirmed their phone number"
+  "action_phone_verified": "Confirmed their phone number",
+  "action_content_published": "Published website content",
+  "action_content_unpublished": "Took website content down",
+  "action_content_deleted": "Deleted website content",
+  "permission_manage_content": "Manage website content (blog, FAQ, testimonials, portfolio, banners)",
+  "error_slug_taken": "Another item already uses this web address. Choose a different one.",
+  "error_invalid_slug": "Use only lowercase English letters, numbers and single hyphens in the web address.",
+  "error_image_required": "Add at least one image and mark one as the main image.",
+  "error_group_not_empty": "Move or delete the questions in this group first."
 }

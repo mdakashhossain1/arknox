@@ -192,6 +192,9 @@ export const actionLabel: Record<AuditAction, () => string> = {
   organization_deleted: m.action_organization_deleted,
   google_linked: m.action_google_linked,
   phone_verified: m.action_phone_verified,
+  content_published: m.action_content_published,
+  content_unpublished: m.action_content_unpublished,
+  content_deleted: m.action_content_deleted,
   sign_in: m.action_sign_in,
   sign_in_failed: m.action_sign_in_failed,
   password_reset: m.action_password_reset,
@@ -231,6 +234,7 @@ export const permissionLabel: Record<PermissionId, () => string> = {
   audit: m.permission_audit,
   billing: m.permission_billing,
   adjust_balance: m.permission_adjust_balance,
+  manage_content: m.permission_manage_content,
 }
 
 // Server tasks arrive as staff with no name.
@@ -261,6 +265,10 @@ export const errorText: Record<ErrorCode, () => string> = {
   weak_password: m.error_weak_password,
   invalid_name: m.error_invalid_name,
   invalid_request: m.error_invalid_request,
+  slug_taken: m.error_slug_taken,
+  invalid_slug: m.error_invalid_slug,
+  image_required: m.error_image_required,
+  group_not_empty: m.error_group_not_empty,
   last_owner: m.error_last_owner,
   not_yourself: m.error_not_yourself,
   already_revoked: m.error_already_revoked,

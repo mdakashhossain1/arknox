@@ -1360,5 +1360,13 @@
   "action_google_linked": "ربط تسجيل الدخول عبر Google",
   "google_redirect_uri": "عنوان إعادة التوجيه المعتمد",
   "google_redirect_uri_hint": "أضف هذا العنوان كما هو إلى عميل OAuth في Google Cloud Console.",
-  "action_phone_verified": "أكّد رقم هاتفه"
+  "action_phone_verified": "أكّد رقم هاتفه",
+  "action_content_published": "نشر محتوى الموقع",
+  "action_content_unpublished": "أزال محتوى من الموقع",
+  "action_content_deleted": "حذف محتوى الموقع",
+  "permission_manage_content": "إدارة محتوى الموقع (المدونة، الأسئلة الشائعة، الشهادات، الأعمال، اللافتات)",
+  "error_slug_taken": "عنصر آخر يستخدم عنوان الويب هذا. اختر عنوانًا مختلفًا.",
+  "error_invalid_slug": "استخدم في عنوان الويب أحرفًا إنجليزية صغيرة وأرقامًا وشرطات مفردة فقط.",
+  "error_image_required": "أضف صورة واحدة على الأقل واجعل إحداها الصورة الرئيسية.",
+  "error_group_not_empty": "انقل الأسئلة في هذه المجموعة أو احذفها أولًا."
 }

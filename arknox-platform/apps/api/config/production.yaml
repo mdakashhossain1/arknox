@@ -144,6 +144,9 @@ settings:
       api_url: "<%= get_env(name="API_URL", default="") %>"
   # Daily exchange rates (ExchangeRate-API open access, free, no key). Empty: none.
   exchange_rate_url: "<%= get_env(name="EXCHANGE_RATE_URL", default="https://open.er-api.com/v6/latest/USD") %>"
+  # The website's deploy hook (a secret URL), called after published content changes so the
+  # static site rebuilds. Empty: the site picks up changes on its next build.
+  content_deploy_hook: "<%= get_env(name="CONTENT_DEPLOY_HOOK", default="") %>"
   # Razorpay, the first payment gateway. Off unless RAZORPAY_ENABLED=true; only test keys
   # (rzp_test_) are taken unless RAZORPAY_ALLOW_LIVE=true. See docs/specs/payments-razorpay.md.
   razorpay:
