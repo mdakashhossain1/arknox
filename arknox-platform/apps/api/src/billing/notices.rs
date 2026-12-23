@@ -17,6 +17,7 @@ use sea_orm::{
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use super::projects::shown_name;
 use crate::{
     email::{self, Purpose},
     jobs::{self, Kind, NewJob},
@@ -310,7 +311,7 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
     let language = user.mail_language();
     let mut locals = json!({
         "name": user.name,
-        "project": project.name,
+        "project": shown_name(&ctx.db, &project, language).await?,
         "date": language.mail_date(notice_day(&ctx.db, notice.id).await?),
         "link": format!(
             "{}/o/{}/projects/{}",
@@ -399,6 +400,10 @@ pub async fn deliver_transfer(ctx: &AppContext, transfer: Uuid, user: Uuid) -> R
         None => None,
     };
     let language = user.mail_language();
+    let project_name = match &project {
+        Some(project) => Some(shown_name(&ctx.db, project, language).await?),
+        None => None,
+    };
     let panel = Settings::load(&ctx.config)?.panel_url;
     let link = project.as_ref().map_or_else(
         || format!("{panel}/o/{}/balance", organization.pid),
@@ -410,7 +415,7 @@ pub async fn deliver_transfer(ctx: &AppContext, transfer: Uuid, user: Uuid) -> R
     let locals = json!({
         "name": user.name,
         "approved": approved,
-        "project": project.as_ref().map(|project| project.name.clone()),
+        "project": project_name,
         "amount": shown(transfer.received.unwrap_or_else(|| transfer.claimed()), &transfer.currency),
         "reference": transfer.reference,
         "reason": transfer.reason,

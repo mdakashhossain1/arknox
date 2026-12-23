@@ -490,6 +490,7 @@ async fn payments(
                 date: row.date.to_string(),
                 project_pid: row.project.as_ref().map(|(pid, _)| pid.to_string()),
                 project: row.project.map(|(_, name)| name),
+                store_order: row.store_order,
                 receipt: row.receipt,
                 method: row.method,
                 reference: row.reference,

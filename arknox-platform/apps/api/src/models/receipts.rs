@@ -23,7 +23,7 @@ impl Model {
         payment_ids: Vec<i64>,
     ) -> ModelResult<HashMap<i64, Self>> {
         Ok(Entity::find()
-            .filter(Column::PaymentId.is_in(payment_ids))
+            .filter(Column::PaymentId.eq_any(payment_ids))
             .all(db)
             .await?
             .into_iter()

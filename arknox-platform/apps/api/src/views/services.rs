@@ -62,20 +62,20 @@ pub async fn services<C: ConnectionTrait>(
     .await?;
     let project_ids: Vec<i64> = rows.iter().filter_map(|row| row.project_id).collect();
     let projects: HashMap<i64, projects::Model> = projects::Entity::find()
-        .filter(projects::Column::Id.is_in(project_ids))
+        .filter(projects::Column::Id.eq_any(project_ids))
         .all(db)
         .await?
         .into_iter()
         .map(|project| (project.id, project))
         .collect();
     let bills = service_bills::Entity::find()
-        .filter(service_bills::Column::ServiceId.is_in(ids))
+        .filter(service_bills::Column::ServiceId.eq_any(ids))
         .order_by_desc(service_bills::Column::Period)
         .all(db)
         .await?;
     let instalment_ids: Vec<i64> = bills.iter().map(|bill| bill.instalment_id).collect();
     let instalments: HashMap<i64, instalments::Model> = instalments::Entity::find()
-        .filter(instalments::Column::Id.is_in(instalment_ids.clone()))
+        .filter(instalments::Column::Id.eq_any(instalment_ids.clone()))
         .all(db)
         .await?
         .into_iter()
@@ -83,7 +83,7 @@ pub async fn services<C: ConnectionTrait>(
         .collect();
     let mut covered: HashMap<i64, Covered> = HashMap::new();
     for row in payment_allocations::Entity::find()
-        .filter(payment_allocations::Column::InstalmentId.is_in(instalment_ids))
+        .filter(payment_allocations::Column::InstalmentId.eq_any(instalment_ids))
         .all(db)
         .await?
     {

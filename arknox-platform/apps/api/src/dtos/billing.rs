@@ -42,6 +42,16 @@ pub struct BalanceLineResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub subject: Option<String>,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
+    /// The month (`2027-01`) of the monthly service bill this entry pays or reverses; the
+    /// subject ends with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bill_period: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub method: Option<String>,
@@ -93,6 +103,11 @@ pub struct WalletResponse {
 pub struct ProjectSummaryResponse {
     pub pid: String,
     pub name: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub currency: String,
     pub status: String,
     pub client: String,
@@ -193,6 +208,10 @@ pub struct ChangeResponse {
     #[ts(type = "number")]
     pub delta: i64,
     pub reason: String,
+    /// The month (`2027-01`) of the monthly service bill the server made the change for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bill_period: Option<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -231,6 +250,11 @@ pub struct MessageResponse {
 pub struct ProjectResponse {
     pub pid: String,
     pub name: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub client: ClientResponse,
     pub currency: String,
     pub status: String,
@@ -245,6 +269,8 @@ pub struct ProjectResponse {
     pub payments: Vec<PaymentResponse>,
     pub applications: Vec<ApplicationResponse>,
     pub messages: Vec<MessageResponse>,
+    /// Today in the company's billing time zone; a payment may not be dated after it.
+    pub billing_day: String,
 }
 
 #[derive(Serialize, TS)]
@@ -252,6 +278,11 @@ pub struct ProjectResponse {
 pub struct DueItemResponse {
     pub project_pid: String,
     pub project: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub client: String,
     pub currency: String,
     pub instalment_pid: String,
@@ -283,7 +314,7 @@ pub struct RevenueResponse {
 #[serde(rename_all = "camelCase")]
 pub struct CurrencyRevenueResponse {
     pub currency: String,
-    /// One point per UTC month, oldest first; a month without payments is 0.
+    /// One point per month of the billing time zone, oldest first; a month without payments is 0.
     pub months: Vec<MonthNetResponse>,
     #[ts(type = "number")]
     pub this_month: i64,
@@ -317,6 +348,11 @@ pub struct DueTotalResponse {
 pub struct HistoryItemResponse {
     pub project_pid: String,
     pub project: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub client: String,
     pub currency: String,
     pub payment: PaymentResponse,
@@ -358,6 +394,10 @@ pub struct PanelChangeResponse {
     #[ts(type = "number")]
     pub delta: i64,
     pub reason: String,
+    /// The month (`2027-01`) of the monthly service bill the server made the change for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bill_period: Option<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -413,6 +453,11 @@ pub struct PanelInstalmentResponse {
 pub struct PanelProjectResponse {
     pub pid: String,
     pub name: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub status: String,
     pub currency: String,
     pub agreed_at: String,
@@ -435,6 +480,11 @@ pub struct NotificationResponse {
     pub read: bool,
     pub project_pid: String,
     pub project_name: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub currency: String,
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -744,6 +794,11 @@ pub struct TransferResponse {
     pub decision: TransferDecisionResponse,
     pub project_pid: String,
     pub project: String,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     pub client: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -819,6 +874,11 @@ pub struct PaymentReportRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub project: Option<String>,
+    /// The number of the store order (`SO-00001`) the project belongs to. The apps show their own
+    /// translated name of it instead of the project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub receipt: Option<String>,

@@ -160,7 +160,9 @@ the money fills the project's oldest unpaid instalments, due or not, then the pa
 yet (written as a new instalment titled from the request), and whatever is left goes to the
 balance with the staff member's code. It is one payment row with one allocation per
 instalment. Before, it went only to the part not scheduled yet and answered `already_paid`
-while scheduled instalments were open. Decision the owner can change: instalments a waiting
+while scheduled instalments were open. A payment day still to come is refused with
+`invalid_date`; the staff project answer gives `billingDay`, today in the billing time zone, as
+the latest day to offer. Decision the owner can change: instalments a waiting
 bank transfer has reserved are filled too, since staff see the waiting transfer.
 
 ## Reporting a bank transfer (built 21 Dec 2026 without approval, owner reviews later)
@@ -485,7 +487,8 @@ Lead's defaults, no new screen; the user can change any of them.
   appears anywhere.
 - Each mail is in the recipient's language (`users.language`: English, Hindi or Arabic;
   Arabic right to left), with dates written as in that language and amounts with their
-  currency sign or code and digit groups. Payment methods are named in that language;
+  currency sign or code and digit groups. The project of a store order is named "Store order
+  SO-00001" in that language (`store.md`). Payment methods are named in that language;
   Razorpay, Cashfree and UPI keep their names. Every value people typed (names, project
   and instalment titles) is escaped in the HTML part.
 - Sent from the Billing purpose's sender. When that sender is switched off, nothing is sent

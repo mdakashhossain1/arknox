@@ -325,7 +325,7 @@ never the numbers. Remove asks once, then the same code.
   not `/admin/overview`, which Support can read. Support gets not found there.
 - **Revenue:** project payments of every method (balance and Razorpay included), before tax,
   less reversals (their negative rows count in the reversal's month), grouped by the project's
-  currency and the payment day's month, in UTC. Money put on a balance is not revenue until it
+  currency and the payment day's month; the current month is the billing day's. Money put on a balance is not revenue until it
   pays a bill. Months without payments are 0.
 - **One series per currency:** amounts are never added across currencies; the currency tabs
   pick one. Tabs list the currencies with a payment in the last 12 months, the one with most

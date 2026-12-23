@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::support::{
     admin, audits, balance, cash, count, covered, customer, day, detail, fresh_code, instalment,
-    line, number, ok, owner, project, record, staff,
+    line, number, ok, org, owner, project, record, staff,
 };
 use crate::requests::admin::support::{environment, wrong_code};
 
@@ -381,7 +381,10 @@ async fn a_bank_reference_is_used_once() {
         tomorrow["date"] = json!(day(&ctx, 1).await);
         record(&server, &mut owner, &one, tomorrow)
             .await
-            .refused(400, "invalid_amount");
+            .refused(400, "invalid_date");
+        // The day the admin form may choose up to.
+        let shown = detail(&server, &mut owner, &one).await;
+        assert_eq!(shown["billingDay"], day(&ctx, 0).await.as_str());
         for (field, value, code) in [
             ("amount", json!(0), "invalid_amount"),
             ("amount", json!(10_000_000_000_001_i64), "invalid_amount"),
@@ -436,6 +439,38 @@ async fn the_billing_overview_lists_what_is_due_and_what_was_paid() {
         assert_eq!(overview["history"][0]["payment"]["amount"], 100);
         assert_eq!(overview["transfers"], json!([]));
         assert_eq!(overview["bankTransfer"]["on"], false);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn money_in_another_currency_is_shared_out_over_the_bills_it_paid() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let pid = project(&server, &mut owner, &organization, "Site", "INR", 9_000).await;
+        for (title, amount, due) in [("A", 1_000, 1), ("B", 1_000, 2), ("C", 1_000, 3)] {
+            let due = day(&ctx, due).await;
+            instalment(&server, &mut owner, &pid, title, amount, Some(&due)).await;
+        }
+        // One payment of 100.00 US dollars pays all three.
+        let mut body = cash(&ctx, "", 3_000).await;
+        body.as_object_mut().unwrap().remove("instalmentPid");
+        body["charged"] = json!({ "amount": 10_000, "currency": "USD" });
+        ok(record(&server, &mut owner, &pid, body).await);
+
+        let shown = ok(client.get(&server, &org(&organization, "projects")).await);
+        let charged: Vec<i64> = ["A", "B", "C"]
+            .iter()
+            .map(|title| {
+                let paid = &line(&shown[0]["instalments"], "title", title)["paid"];
+                assert_eq!(paid["charged"]["currency"], "USD", "{paid}");
+                paid["charged"]["amount"].as_i64().unwrap()
+            })
+            .collect();
+        assert_eq!(charged, [3_333, 3_333, 3_334]);
     })
     .await;
 }

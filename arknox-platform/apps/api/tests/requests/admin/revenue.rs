@@ -13,14 +13,17 @@ use crate::requests::billing::support::{
 
 const REVENUE: &str = "/api/v1/admin/overview/revenue";
 
-/// The first day of the UTC month `back` months ago, or today when `back` is 0.
-async fn utc_day(ctx: &AppContext, back: u32) -> String {
+/// The first day of the month `back` months ago in the billing time zone, or today when `back`
+/// is 0.
+async fn billing_day(ctx: &AppContext, back: u32) -> String {
     let sql = if back == 0 {
-        "SELECT to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD')".to_owned()
+        "SELECT to_char((now() AT TIME ZONE time_zone)::date, 'YYYY-MM-DD') \
+         FROM billing_settings"
+            .to_owned()
     } else {
         format!(
-            "SELECT to_char((date_trunc('month', now() AT TIME ZONE 'UTC') \
-             - interval '{back} month')::date, 'YYYY-MM-DD')"
+            "SELECT to_char((date_trunc('month', now() AT TIME ZONE time_zone) \
+             - interval '{back} month')::date, 'YYYY-MM-DD') FROM billing_settings"
         )
     };
     ctx.db
@@ -91,7 +94,7 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
         assert_eq!(number(&ctx, from_balance).await, 1);
 
         let today = day(&ctx, 0).await;
-        let last = utc_day(&ctx, 1).await;
+        let last = billing_day(&ctx, 1).await;
         paid(&server, &mut owner, &site, ("Now", 2_000, "cash"), &today).await;
         paid(&server, &mut owner, &site, ("Undone", 800, "cash"), &today).await;
         // A gateway payment counts like any other method.
@@ -103,9 +106,9 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
             &last,
         )
         .await;
-        let older = utc_day(&ctx, 7).await;
+        let older = billing_day(&ctx, 7).await;
         paid(&server, &mut owner, &site, ("Older", 600, "card"), &older).await;
-        let too_old = utc_day(&ctx, 13).await;
+        let too_old = billing_day(&ctx, 13).await;
         paid(
             &server,
             &mut owner,
@@ -171,8 +174,8 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
             .iter()
             .map(|month| month["month"].as_str().unwrap())
             .collect();
-        assert_eq!(months[5], &utc_day(&ctx, 0).await[..7]);
-        assert_eq!(months[0], &utc_day(&ctx, 5).await[..7]);
+        assert_eq!(months[5], &billing_day(&ctx, 0).await[..7]);
+        assert_eq!(months[0], &billing_day(&ctx, 5).await[..7]);
         // Dated instalments of running projects: Late is overdue, Next is due, Undated is not.
         assert_eq!(
             six["due"],

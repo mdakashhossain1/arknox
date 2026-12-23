@@ -307,13 +307,15 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | POST `/notifications/read` | `{pids}` | `{}` | `forbidden` |
 
 - `Project`: `pid, name, status, currency, agreedAt, initialAmount, taxBasisPoints, gateways: [],
-  international: false, transfers: [], changes[{pid, at, delta, reason}], instalments[]`.
+  international: false, transfers: [], changes[{pid, at, delta, reason, billPeriod?}],
+  instalments[], storeOrder?`. `storeOrder` is on every answer that names a project (`store.md`),
+  `billPeriod` on what a monthly service's bill made (`seo-service.md`).
 - `Instalment`: `pid, title, amount, dueOn?, covered, held, overdue, paid?{at, method,
   charged{amount, currency}, exchangeRate?}, fromBalance?{amount, charged}`. `covered` is
   pre-tax. `overdue` is the server's: not fully paid and due before the billing day.
 - `Wallet`: `balances[{currency, amount}], autoPay{hosting, projects}, gateways: [],
   international: false, deposits: [], localPerUsd?, billingDay, entries[{pid, at, kind, amount,
-  currency, after, method?, subject?, period?}]`. `billingDay` is today in the billing time zone
+  currency, after, method?, subject?, period?, storeOrder?, billPeriod?}]`. `billingDay` is today in the billing time zone
   (`YYYY-MM-DD`); the balance forecast and the auto-pay question go by it.
 
 ### Staff, under `/api/v1/admin`
@@ -347,7 +349,10 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 - `BillingOverview.transfers` is `[]` and `bankTransfer.on` is false in this slice. `due` lists
   ongoing projects.
 - Ledger lists are returned whole for now; add a cursor before they grow large.
-- A payment `date` after today is `invalid_amount`, as the sample does.
+- A payment `date` after today is `invalid_date`. `Project.billingDay` is today in the billing time
+  zone.
+- What a payment charged in another currency is shared out over the bills it paid in proportion,
+  and the shares add up to all of it.
 
 ### Error codes
 

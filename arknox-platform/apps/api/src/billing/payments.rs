@@ -387,9 +387,9 @@ async fn plan(
 ///
 /// # Errors
 ///
-/// What [`PaymentEntry::check`] answers, and `already_paid`, `reference_used`,
-/// `idempotency_mismatch`, or `invalid_code` when the balance would be credited
-/// without a verified code.
+/// What [`PaymentEntry::check`] answers, and `invalid_date` for a day still to come,
+/// `already_paid`, `reference_used`, `idempotency_mismatch`, or `invalid_code` when the
+/// balance would be credited without a verified code.
 pub async fn record(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -413,7 +413,7 @@ pub(super) async fn record_only(
         return Ok(());
     }
     if entry.date > billing_settings::Model::today(txn).await? {
-        return Err(invalid("invalid_amount"));
+        return Err(invalid("invalid_date"));
     }
     let plan = plan(txn, project, &entry).await?;
     let filled = plan.filled();

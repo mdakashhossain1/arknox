@@ -55,7 +55,7 @@ impl Model {
         project_ids: Vec<i64>,
     ) -> ModelResult<Vec<Self>> {
         Ok(Entity::find()
-            .filter(Column::ProjectId.is_in(project_ids))
+            .filter(Column::ProjectId.eq_any(project_ids))
             .order_by_asc(Column::Id)
             .all(db)
             .await?)

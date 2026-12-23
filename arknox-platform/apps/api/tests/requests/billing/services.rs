@@ -8,7 +8,8 @@ use serial_test::serial;
 use uuid::Uuid;
 
 use super::support::{
-    admin, audits, cash, credit, customer, day, number, ok, org, owner, record, set_auto_pay,
+    admin, audits, cash, credit, customer, day, fresh_code, line, number, ok, org, owner, record,
+    set_auto_pay,
 };
 use crate::requests::{
     admin::support::{environment, Browser},
@@ -452,6 +453,133 @@ async fn rules_for_creating_and_removing_a_service() {
             )
             .await
             .refused(404, "not_found");
+    })
+    .await;
+}
+
+/// A service with this month's and next month's bill, made whatever the day is today.
+async fn two_bills(
+    server: &TestServer,
+    ctx: &AppContext,
+    owner: &mut Browser,
+    organization: &str,
+) -> (String, String) {
+    let later = day(ctx, 40).await;
+    let created = new_service(server, owner, organization, &later, 5).await;
+    let pid = created["pid"].as_str().unwrap().to_owned();
+    sql(
+        ctx,
+        "UPDATE recurring_services SET next_bill_on = \
+         (SELECT date_trunc('month', now() AT TIME ZONE time_zone)::date - 27 \
+          FROM billing_settings)",
+    )
+    .await;
+    sql(ctx, "UPDATE recurring_services SET billing_day = 1").await;
+    services::bill_all(&ctx.db).await.unwrap();
+    let service = detail(server, owner, &pid).await;
+    assert_eq!(service["bills"].as_array().unwrap().len(), 2, "{service}");
+    (pid, service["projectPid"].as_str().unwrap().to_owned())
+}
+
+#[tokio::test]
+#[serial]
+async fn a_running_service_s_project_cannot_be_completed() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (_, organization) = customer(&server, CLIENT).await;
+        let (service, project) = two_bills(&server, &ctx, &mut owner, &organization).await;
+        let status = admin(&format!("projects/{project}/status"));
+        let complete = json!({ "status": "completed" });
+        owner
+            .post(&server, &status, complete.clone())
+            .await
+            .refused(409, "service_project");
+        ok(owner
+            .post(&server, &status, json!({ "status": "on_hold" }))
+            .await);
+        ok(owner
+            .post(
+                &server,
+                &admin(&format!("services/{service}/status")),
+                json!({ "status": "ended" }),
+            )
+            .await);
+        ok(owner.post(&server, &status, complete).await);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn what_the_server_wrote_for_a_month_s_bill_names_its_month() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let (service, project) = two_bills(&server, &ctx, &mut owner, &organization).await;
+        ok(owner
+            .post_once(
+                &server,
+                &admin(&format!("projects/{project}/amount-changes")),
+                Uuid::new_v4(),
+                json!({ "delta": 100, "reason": "Bill for 2020-01" }),
+            )
+            .await);
+        let service = detail(&server, &mut owner, &service).await;
+        let months: Vec<&str> = service["bills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|bill| &bill["period"].as_str().unwrap()[..7])
+            .collect();
+
+        // The first bill made the project; the second changed its amount. Staff's own change
+        // is shown as they wrote it.
+        let changes = |shown: &Value| {
+            let changes = shown["changes"].as_array().unwrap().clone();
+            assert_eq!(changes.len(), 2);
+            assert_eq!(changes[0]["billPeriod"], months[0]);
+            assert!(changes[1].get("billPeriod").is_none(), "{changes:?}");
+        };
+        let path = admin(&format!("projects/{project}"));
+        changes(&ok(owner.get(&server, &path).await));
+        let shown = ok(client.get(&server, &org(&organization, "projects")).await);
+        changes(&shown[0]);
+
+        // One bill paid from the balance, then taken back; an adjustment is for no bill.
+        sql(
+            &ctx,
+            "UPDATE instalments SET due_on = CASE WHEN id = (SELECT min(id) FROM instalments) \
+             THEN current_date - 5 ELSE current_date + 40 END",
+        )
+        .await;
+        set_auto_pay(&server, &mut client, &organization, true).await;
+        credit(&server, &ctx, &mut owner, &organization, 1_180_000).await;
+        let shown = ok(owner.get(&server, &path).await);
+        let payment = shown["payments"][0]["pid"].as_str().unwrap();
+        ok(owner
+            .post_once(
+                &server,
+                &format!("{path}/payments/{payment}/reversal"),
+                Uuid::new_v4(),
+                json!({ "reason": "Wrong month", "code": fresh_code(&ctx).await }),
+            )
+            .await);
+        for entries in [
+            ok(client.get(&server, &org(&organization, "balance")).await),
+            ok(owner
+                .get(&server, &admin(&format!("balances/{organization}")))
+                .await),
+        ] {
+            let entries = &entries["entries"];
+            for kind in ["project", "reversal"] {
+                assert_eq!(line(entries, "kind", kind)["billPeriod"], months[1]);
+            }
+            assert!(line(entries, "kind", "adjustment")
+                .get("billPeriod")
+                .is_none());
+        }
     })
     .await;
 }
