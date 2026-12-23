@@ -103,7 +103,7 @@ function Folder({ service, reload, crumbs }: { service: Service; reload: () => v
   const columns: ColumnDef<ServiceBill>[] = [
     { id: 'period', accessorKey: 'period', header: m.service_month(), cell: ({ row }) => <span className="font-medium">{month(row.original.period)}</span> },
     { id: 'billOn', accessorKey: 'billOn', header: m.service_billed_on(), cell: ({ row }) => formatDueDate(row.original.billOn) },
-    { id: 'dueOn', accessorFn: (row) => row.dueOn ?? '', header: m.column_next_due(), cell: ({ row }) => (row.original.dueOn ? formatDueDate(row.original.dueOn) : '—') },
+    { id: 'dueOn', accessorFn: (row) => row.dueOn ?? '', header: m.column_due(), cell: ({ row }) => (row.original.dueOn ? formatDueDate(row.original.dueOn) : '—') },
     { id: 'gross', accessorKey: 'gross', header: m.service_with_tax(), cell: ({ row }) => <bdi className="tabular-nums">{money(row.original.gross)}</bdi> },
     { id: 'status', accessorKey: 'status', header: m.column_status(), cell: ({ row }) => <BillStatusBadge status={row.original.status} /> },
   ]

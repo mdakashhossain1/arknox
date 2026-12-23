@@ -92,6 +92,7 @@ export function NewServiceDialog({ onClose, client: fixed }: { onClose: () => vo
       <div className="grid gap-4 sm:grid-cols-2">
         <DateField
           label={m.service_starts_on()}
+          required
           value={startsOn}
           onValueChange={(value) => {
             setStartsOn(value)

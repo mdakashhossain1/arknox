@@ -87,11 +87,11 @@ export function Transfers({ transfers, reload }: { transfers: TransferItem[]; re
                 <li key={transfer.pid} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
                   <Summary transfer={transfer} />
                   <div className="flex flex-col gap-1 sm:max-w-xs sm:items-end sm:text-end">
-                    <Badge variant={transfer.status === 'approved' ? 'success' : 'error'}>
+                    <Badge variant={transfer.status === 'approved' ? 'success' : 'error'} className="self-start sm:self-end">
                       {transfer.status === 'approved' ? m.transfer_approved() : m.transfer_rejected()}
                     </Badge>
                     <span className="text-muted-foreground text-xs">
-                      {transfer.decidedBy} · {transfer.decidedAt && formatDateTime(transfer.decidedAt)}
+                      <bdi>{transfer.decidedBy}</bdi> · {transfer.decidedAt && formatDateTime(transfer.decidedAt)}
                     </span>
                     {transfer.reason && (
                       <span dir="auto" className="text-sm">

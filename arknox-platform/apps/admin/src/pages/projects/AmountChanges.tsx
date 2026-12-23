@@ -13,7 +13,7 @@ import { MoneyField } from '../../components/MoneyField'
 import { EmptyState } from '../../components/states'
 import { api, type Project } from '../../data'
 import { ledger } from '../../data/projectMath'
-import { formatDate, formatMoney, formatPeriod } from '../../format'
+import { formatDate, formatMoney, formatPeriod, projectCreator } from '../../format'
 import { m } from '../../paraglide/messages'
 import { reasonGiven, reasonLimit } from '../../reason'
 
@@ -22,9 +22,10 @@ type Row = { pid: string; at: string; by: string; delta: number; total: number; 
 export function AmountChanges({ project, reload }: { project: Project; reload: () => void }) {
   const [changing, setChanging] = useState(false)
   const rows: Row[] = [
-    { pid: project.pid, at: project.createdAt, by: project.createdBy, delta: project.agreedAmount, total: project.agreedAmount, agreed: true },
+    { pid: project.pid, at: project.createdAt, by: projectCreator(project), delta: project.agreedAmount, total: project.agreedAmount, agreed: true },
     ...project.changes.map((change, index) => ({
       ...change,
+      by: change.by || m.by_system(),
       reason: change.billPeriod ? m.bill_for_month({ month: formatPeriod(change.billPeriod) }) : change.reason,
       total: project.changes.slice(0, index + 1).reduce((sum, item) => sum + item.delta, project.agreedAmount),
       agreed: false,
@@ -86,7 +87,7 @@ export function AmountChanges({ project, reload }: { project: Project; reload: (
               <span className="font-semibold">{delta(row)}</span>
             </div>
             <span className="text-muted-foreground text-xs">
-              {formatDate(row.at)} · {row.by} · {m.column_new_total()} {money(row.total)}
+              {formatDate(row.at)} · <bdi>{row.by}</bdi> · {m.column_new_total()} {money(row.total)}
             </span>
             {row.reason && (
               <span dir="auto" className="text-sm">
