@@ -19,6 +19,7 @@ import { api, ApiError, errorText } from '../api'
 import { PasswordField } from '../auth/fields'
 import { FormError } from '../auth/parts'
 import { m } from '../paraglide/messages'
+import { isolate } from '../format'
 import { usePanel } from '../shell/panel'
 import { CodeInput } from './CodeInput'
 
@@ -172,7 +173,7 @@ function Steps() {
         )}
         {stage.kind === 'ready' && (
           <p className="text-sm text-muted-foreground">
-            {m.delete_code_explain({ email: stage.email })}
+            {m.delete_code_explain({ email: isolate(stage.email) })}
           </p>
         )}
         {stage.kind === 'code' && (
@@ -180,7 +181,7 @@ function Steps() {
             <input type="text" autoComplete="username" value={user.email} readOnly hidden />
             <p id={sentId} role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
               <HugeiconsIcon icon={Mail01Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>{m.delete_code_sent({ email: stage.email })}</span>
+              <span>{m.delete_code_sent({ email: isolate(stage.email) })}</span>
             </p>
             <CodeInput
               label={m.delete_code_label()}

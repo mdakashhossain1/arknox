@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Organization, User } from '../api'
 import App from '../App'
 import { m } from '../paraglide/messages'
+import { isolate } from '../format'
 
 const asha: User = {
   pid: 'u1',
@@ -64,7 +65,7 @@ test('a texted code verifies the saved number', async () => {
   await user.click(await screen.findByRole('button', { name: m.phone_verify() }))
   const dialog = await screen.findByRole('dialog')
   await user.click(within(dialog).getByRole('button', { name: m.phone_send_code() }))
-  expect(await within(dialog).findByText(m.phone_code_sent({ phone: '+••••••••••10' }))).toBeTruthy()
+  expect(await within(dialog).findByText(m.phone_code_sent({ phone: isolate('+••••••••••10') }))).toBeTruthy()
   await user.click(within(dialog).getAllByRole('textbox')[0]!)
   await user.keyboard('123456')
   await user.click(within(dialog).getByRole('button', { name: m.phone_verify_confirm() }))

@@ -18,6 +18,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { api, ApiError, errorText, type User } from '../api'
 import { FormError } from '../auth/parts'
 import { m } from '../paraglide/messages'
+import { isolate } from '../format'
 import { usePlatform } from '../platform/status'
 import { usePanel } from '../shell/panel'
 import { CodeInput } from './CodeInput'
@@ -106,7 +107,7 @@ function Steps({ onDone }: { onDone: () => void }) {
         {sentTo && (
           <>
             <p id={sentId} role="status" className="text-sm text-muted-foreground">
-              {m.phone_code_sent({ phone: sentTo })}
+              {m.phone_code_sent({ phone: isolate(sentTo) })}
             </p>
             <CodeInput
               label={m.phone_code_label()}

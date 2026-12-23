@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Organization, User } from '../api'
 import App from '../App'
+import { isolate } from '../format'
 import { m } from '../paraglide/messages'
 
 const asha: User = { pid: 'u1', name: 'Asha Sharma', email: 'asha@example.com', email_verified: true, language: 'en' }
@@ -66,9 +67,9 @@ test('a code and the password delete the account', async () => {
     },
   })
   const { user, dialog } = await openDialog()
-  expect(await within(dialog).findByText(m.delete_code_explain({ email: 'a***@example.com' }))).toBeTruthy()
+  expect(await within(dialog).findByText(m.delete_code_explain({ email: isolate('a***@example.com') }))).toBeTruthy()
   await user.click(within(dialog).getByRole('button', { name: m.delete_send_code() }))
-  expect(await within(dialog).findByText(m.delete_code_sent({ email: 'a***@example.com' }))).toBeTruthy()
+  expect(await within(dialog).findByText(m.delete_code_sent({ email: isolate('a***@example.com') }))).toBeTruthy()
 
   // Without the whole code nothing is sent.
   await user.type(within(dialog).getByLabelText(m.password_current()), 'correct-horse-battery')
