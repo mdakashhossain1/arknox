@@ -1,8 +1,9 @@
 use loco_rs::prelude::*;
-use sea_orm::{QueryOrder, QuerySelect};
+use sea_orm::{sea_query::Query, QueryOrder, QuerySelect};
 use uuid::Uuid;
 
 pub use super::_entities::balance_entries::{ActiveModel, Column, Entity, Model};
+use super::project_payments;
 
 impl ActiveModelBehavior for ActiveModel {}
 
@@ -94,7 +95,9 @@ impl Model {
             .is_some())
     }
 
-    /// Deductions made after the entry `seq`, newest first.
+    /// Deductions made after the entry `seq`, newest first. A payment that brought its own
+    /// money (a gateway payment or an approved bank transfer) spent none of the balance that
+    /// was there before, so it is left out.
     ///
     /// # Errors
     ///
@@ -110,6 +113,15 @@ impl Model {
             .filter(Column::Currency.eq(currency))
             .filter(Column::Kind.eq("project"))
             .filter(Column::Seq.gt(seq))
+            .filter(
+                Column::PaymentId.in_subquery(
+                    Query::select()
+                        .column(project_payments::Column::Id)
+                        .from(project_payments::Entity)
+                        .and_where(project_payments::Column::SourceKey.is_null())
+                        .to_owned(),
+                ),
+            )
             .order_by_desc(Column::Seq)
             .all(db)
             .await?)

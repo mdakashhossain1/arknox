@@ -2,7 +2,7 @@ use std::{collections::HashSet, hash::BuildHasher};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use loco_rs::prelude::*;
-use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction, SqlErr};
+use sea_orm::{prelude::Decimal, ActiveValue::Set, DatabaseTransaction, SqlErr, Statement};
 use uuid::Uuid;
 
 use super::{
@@ -137,14 +137,20 @@ impl PaymentEntry<'_> {
                 return Err(invalid("invalid_amount"));
             }
         }
-        let reference = self.reference.unwrap_or_default();
-        if reference.chars().count() > REFERENCE_LIMIT {
+        if self.reference.unwrap_or_default().chars().count() > REFERENCE_LIMIT {
             return Err(invalid("invalid_request"));
         }
-        if BANK_METHODS.contains(&self.method) && reference_key(reference)?.is_none() {
-            return Err(invalid("reference_required"));
+        self.bank_key().map(drop)
+    }
+
+    /// The form in which its bank reference counts once; `None` for a method without one.
+    fn bank_key(&self) -> Result<Option<String>> {
+        if !BANK_METHODS.contains(&self.method) {
+            return Ok(None);
         }
-        Ok(())
+        reference_key(self.reference.unwrap_or_default())?
+            .map(Some)
+            .ok_or_else(|| invalid("reference_required"))
     }
 }
 
@@ -445,6 +451,10 @@ pub(super) async fn record_only(
     let charged = entry
         .charged
         .map(|charged| conversion(charged, received, &project.currency));
+    let bank_key = entry.bank_key()?;
+    if let Some(key) = &bank_key {
+        claim_reference(txn, key).await?;
+    }
     let payment = insert_split_payment(
         txn,
         project,
@@ -459,8 +469,8 @@ pub(super) async fn record_only(
         },
     )
     .await?;
-    if BANK_METHODS.contains(&entry.method) {
-        keep_reference(txn, reference.unwrap_or_default(), payment.id).await?;
+    if let Some(key) = bank_key {
+        keep_reference(txn, key, Some(payment.id)).await?;
     }
 
     let mut note = project.name.clone();
@@ -760,18 +770,39 @@ fn conversion(charged: Charged<'_>, received: i64, project_currency: &str) -> Co
     }
 }
 
-async fn keep_reference(txn: &DatabaseTransaction, reference: &str, payment_id: i64) -> Result<()> {
-    let key = reference_key(reference)?.ok_or_else(|| invalid("reference_required"))?;
-    if bank_references::Entity::find_by_id(key.clone())
+/// Refuses a bank reference already counted, and keeps anyone else from counting it until
+/// this transaction ends.
+///
+/// Called before the payment is written: writing one holds the payment counter, and two
+/// writers that take the counter and the reference in different orders would wait on each
+/// other for ever.
+pub(super) async fn claim_reference(txn: &DatabaseTransaction, key: &str) -> Result<()> {
+    txn.execute_raw(Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        "SELECT pg_advisory_xact_lock(hashtextextended('bank_reference:' || $1, 0))",
+        [key.into()],
+    ))
+    .await?;
+    if bank_references::Entity::find_by_id(key.to_owned())
         .one(txn)
         .await?
         .is_some()
     {
         return Err(conflict("reference_used"));
     }
+    Ok(())
+}
+
+/// Keeps a claimed reference (see [`claim_reference`]) with the payment it made. Without a
+/// payment it is never released.
+pub(super) async fn keep_reference(
+    txn: &DatabaseTransaction,
+    key: String,
+    payment_id: Option<i64>,
+) -> Result<()> {
     bank_references::ActiveModel {
         reference_key: Set(key),
-        payment_id: Set(Some(payment_id)),
+        payment_id: Set(payment_id),
         ..Default::default()
     }
     .insert(txn)

@@ -204,7 +204,8 @@ Every money or schedule command is one transaction, in this lock order:
 
 1. staff row, through the existing `CurrentStaff::lock` (staff routes);
 2. `billing_profiles` row of the organization, `FOR UPDATE` (insert if missing);
-3. project, then instalment, then ledger (the triggers).
+3. the bank reference of a payment or an approved transfer, when it has one;
+4. project, then instalment, then payment counter and ledger (the triggers).
 
 The lock is per organization, which is stricter than the "organization and currency" of
 `balance.md` and cannot deadlock across currencies. Money commands run under read committed (the
@@ -489,7 +490,8 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
   are reversed too, each as its own reversal, until the extra can be taken back. If a refund or a
   negative adjustment after the extra left the balance in that currency below the extra, nothing
   is reversed and the answer is `insufficient_balance`, even when later credits have made up the
-  difference.
+  difference. A payment that brought its own money (a gateway payment or an approved bank
+  transfer) is no such deduction and is never reversed this way.
 - Every bill a reversal leaves owed (those the payment covered and those of the reopened
   deductions) is held from auto-pay: the daily task and every trigger skip it. It stays overdue,
   payable and recordable as usual. The hold ends when the bill is fully paid or staff release it,
