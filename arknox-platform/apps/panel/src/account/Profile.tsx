@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { api, ApiError, errorText, type User } from '../api'
 import { TextInput } from '../auth/fields'
 import { FormError } from '../auth/parts'
+import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { NameField } from '../shell/NameField'
@@ -19,7 +20,10 @@ import { AvatarImage } from './AvatarImage'
 import { BirthdayForm } from './BirthdayForm'
 import { VerifyPhone } from './VerifyPhone'
 import { AvatarError, preparePhoto, saveAvatar } from './avatar'
-import { browserCountry, callingCode, countryOptions, nationalPart, toE164 } from './phone'
+import { browserCountry, callingCode, countryOptions, nationalPart, phoneDigits, toE164 } from './phone'
+
+/** What the server checks: digits in the E.164 range, the calling code counted. */
+const phoneInvalid = () => m.phone_invalid({ min: formatNumber(phoneDigits.min), max: formatNumber(phoneDigits.max) })
 
 export function Profile() {
   return (
@@ -70,7 +74,8 @@ function Photo() {
             accept="image/png,image/jpeg"
             className="sr-only"
             tabIndex={-1}
-            aria-label={m.avatar_upload()}
+            // The visible button opens it; screen readers hear that button only.
+            aria-hidden="true"
             data-testid="avatar-input"
             onChange={(event) => {
               const file = event.target.files?.[0]
@@ -130,7 +135,7 @@ function Details() {
     event.preventDefault()
     setError('')
     if (typed === null) {
-      setPhoneError(country ? m.phone_invalid() : m.phone_country_missing())
+      setPhoneError(country ? phoneInvalid() : m.phone_country_missing())
       return
     }
     setBusy(true)
@@ -147,7 +152,7 @@ function Details() {
       if (updated.phone_country) setCountry(updated.phone_country)
       setSaved(true)
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === 'phone_invalid') setPhoneError(m.phone_invalid())
+      if (cause instanceof ApiError && cause.code === 'phone_invalid') setPhoneError(phoneInvalid())
       else if (cause instanceof ApiError && cause.code === 'phone_country') setPhoneError(m.phone_country_missing())
       else setError(errorText(cause))
     } finally {

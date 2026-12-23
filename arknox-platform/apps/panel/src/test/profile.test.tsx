@@ -95,7 +95,7 @@ test('a short phone is explained on the field and not sent', async () => {
   await user.clear(input)
   await user.type(input, '123')
   await user.click(screen.getByRole('button', { name: m.save() }))
-  expect(await screen.findByText(m.phone_invalid())).toBeTruthy()
+  expect(await screen.findByText(m.phone_invalid({ min: '8', max: '15' }))).toBeTruthy()
   expect(bodyOf(fetch, 'PATCH', '/auth/current')).toBeUndefined()
 })
 
@@ -105,7 +105,7 @@ test('a phone the server refuses is shown on the field', async () => {
   const input = await phoneInput()
   await user.type(input, '9')
   await user.click(screen.getByRole('button', { name: m.save() }))
-  expect(await screen.findByText(m.phone_invalid())).toBeTruthy()
+  expect(await screen.findByText(m.phone_invalid({ min: '8', max: '15' }))).toBeTruthy()
   expect(screen.queryByText(m.error_profile_name())).toBeNull()
 })
 
@@ -152,6 +152,10 @@ test('a wrong or too large photo is explained before or after sending', async ()
   const user = open()
   const input = await screen.findByTestId('avatar-input')
   const group = screen.getByRole('group', { name: m.avatar_label() })
+  // Only the visible button is announced; the file input behind it is hidden from screen readers.
+  expect(within(group).queryAllByLabelText(m.avatar_upload())).toHaveLength(0)
+  expect(within(group).getAllByRole('button', { name: m.avatar_upload() })).toHaveLength(1)
+  expect(input.getAttribute('aria-hidden')).toBe('true')
 
   await user.upload(input, new File(['GIF89a'], 'cat.gif', { type: 'image/gif' }))
   expect(await within(group).findByRole('alert')).toHaveProperty('textContent', m.avatar_wrong_type())

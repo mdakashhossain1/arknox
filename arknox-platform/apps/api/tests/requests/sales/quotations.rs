@@ -791,6 +791,28 @@ async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
             .await
             .refused(409, "locked");
 
+        // A stored mail that cannot be read fails with a fixed code: serde's text, which
+        // can quote the address, stays in the log.
+        sql(
+            &ctx,
+            "UPDATE quotation_activity SET mail_state = 'queued', \
+             mail = (mail - 'cc') || jsonb_build_object('kept_cc', mail->'cc', 'cc', 'accounts@example.org') \
+             WHERE kind = 'email'",
+        )
+        .await;
+        let broken = arknox_api::sales::mail::deliver(&ctx, uuid::Uuid::parse_str(&activity).unwrap())
+            .await
+            .unwrap_err();
+        assert_eq!(broken.to_string(), "mail_payload_invalid");
+        assert_eq!(arknox_api::jobs::error_code(&broken), "mail_payload_invalid");
+        sql(
+            &ctx,
+            "UPDATE quotation_activity SET mail_state = 'sent', \
+             mail = (mail - 'cc' - 'kept_cc') || jsonb_build_object('cc', mail->'kept_cc') \
+             WHERE kind = 'email'",
+        )
+        .await;
+
         // Revoking ends the link; a new one has another token.
         ok(owner.delete(&server, &path(&pid, "/link")).await);
         let shown = ok(owner.get(&server, &path(&pid, "")).await);

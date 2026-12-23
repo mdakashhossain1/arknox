@@ -14,6 +14,7 @@ import { errorCode } from './useLoad'
 
 const Account = lazy(() => import('./pages/Account').then((module) => ({ default: module.Account })))
 const Audit = lazy(() => import('./pages/Audit').then((module) => ({ default: module.Audit })))
+const Operations = lazy(() => import('./pages/Operations').then((module) => ({ default: module.Operations })))
 const ClientBalancePage = lazy(() => import('./pages/billing/ClientBalancePage').then((module) => ({ default: module.ClientBalancePage })))
 const Billing = lazy(() => import('./pages/billing/Billing').then((module) => ({ default: module.Billing })))
 const ClientDetail = lazy(() => import('./pages/clients/ClientDetail').then((module) => ({ default: module.ClientDetail })))
@@ -117,6 +118,7 @@ function Screens() {
           <Route path="staff/roles" element={<Roles />} />
           <Route path="staff/:pid" element={<Staff />} />
           <Route path="audit" element={<Audit />} />
+          <Route path="operations" element={<Operations />} />
           <Route path="settings" element={<Settings />} />
           <Route path="settings/:section" element={<Settings />} />
           <Route path="account" element={<Account />} />

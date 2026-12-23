@@ -24,11 +24,11 @@ const MOST_ID_LENGTH: usize = 64;
 
 /// The two events that mean a payment was captured; either may come first, and both
 /// may come for the same payment.
-const CAPTURED_EVENTS: &[&str] = &["payment.captured", "order.paid"];
+pub const CAPTURED_EVENTS: &[&str] = &["payment.captured", "order.paid"];
 
 /// Events that take back money a captured payment brought in: a refund made in Razorpay's
 /// dashboard, or a chargeback the bank opened or decided against us.
-const REVERSAL_EVENTS: &[&str] = &[
+pub const REVERSAL_EVENTS: &[&str] = &[
     "refund.processed",
     "payment.dispute.created",
     "payment.dispute.lost",

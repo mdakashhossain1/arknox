@@ -5,6 +5,10 @@ const byCountry = new Map(callingCodes)
 /** National numbers in these countries keep their leading 0 after the calling code. */
 const keepsLeadingZero = new Set(['CG', 'CI', 'GA', 'IT', 'SM', 'VA'])
 
+/** E.164 digits, the country's calling code counted; the server checks the same range. */
+export const phoneDigits = { min: 8, max: 15 }
+const e164 = new RegExp(`^\\+\\d{${phoneDigits.min},${phoneDigits.max}}$`)
+
 export const callingCode = (country: string) => byCountry.get(country)
 
 export type CountryOption = { value: string; label: string; code: string }
@@ -62,9 +66,9 @@ export function toE164(country: string | undefined, typed: string): string | nul
   if (!digits) return ''
   const code = country && byCountry.get(country)
   if (!code) return null
-  if (digits.startsWith('+')) return /^\+\d{8,15}$/.test(digits) && digits.startsWith(`+${code}`) ? digits : null
+  if (digits.startsWith('+')) return e164.test(digits) && digits.startsWith(`+${code}`) ? digits : null
   if (!/^\d+$/.test(digits)) return null
   if (digits.startsWith('0') && !keepsLeadingZero.has(country)) digits = digits.slice(1)
   const full = `+${code}${digits}`
-  return /^\+\d{8,15}$/.test(full) ? full : null
+  return e164.test(full) ? full : null
 }

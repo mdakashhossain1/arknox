@@ -448,25 +448,6 @@
   "error_split_too_large": "يجب أن يبقى جزء من المبلغ غير المدفوع في القسط الأصلي.",
   "error_not_pending": "تم البت في هذا التحويل بالفعل.",
   "error_keys_missing": "أضف المفتاحين قبل تشغيل هذه البوابة.",
-  "gateway_accept_international": "المدفوعات الدولية",
-  "gateway_domestic": "المدفوعات المحلية",
-  "gateway_enabled": "مفعّلة",
-  "gateway_fallback": "تُعرض البوابة التالية أيضًا وتتولى الأمر إذا كانت الأولى متوقفة أو تعذّر عليها بدء الدفع؛ ولا يُعاد دفع بدأ بالفعل عبر بوابة أخرى.",
-  "gateway_first": "الخيار الأول",
-  "gateway_international": "المدفوعات الدولية",
-  "gateway_is_live": "مفعّلة وتستقبل أموالًا حقيقية.",
-  "gateway_is_off": "متوقفة.",
-  "gateway_is_test": "مفعّلة في وضع الاختبار. لا تنتقل أموال حقيقية.",
-  "gateway_key_id": "معرّف المفتاح",
-  "gateway_key_secret": "المفتاح السري",
-  "gateway_live": "مباشر",
-  "gateway_mode": "الوضع",
-  "gateway_move_down": "تحريك {name} لأسفل في {region}",
-  "gateway_move_up": "تحريك {name} لأعلى في {region}",
-  "gateway_no_international": "الدولي متوقف",
-  "gateway_off": "متوقفة",
-  "gateway_order_title": "أي بوابة تأتي أولًا",
-  "gateway_test": "اختبار",
   "instalment_add": "إضافة قسط",
   "instalment_advance": "دفعة مقدمة",
   "instalment_count": "عدد الأقساط",
@@ -595,8 +576,6 @@
   "transfers_empty_hint": "تظهر هنا التحويلات التي يبلّغ عنها العملاء.",
   "transfers_hint": "تأكد من وصول المال إلى المصرف قبل الموافقة.",
   "error_already_paid": "هذا القسط مدفوع بالفعل. ارفض التحويل، أو سجّل المبلغ كدفعة مقدمة.",
-  "gateway_currencies_any": "يحصّل بأي عملة يسمح بها حسابك لدى البوابة.",
-  "gateway_currencies": "العملات: {list}",
   "editor_toolbar": "تنسيق النص",
   "editor_blocks": "نمط النص",
   "editor_format": "تنسيق الأحرف",
@@ -1360,5 +1339,166 @@
   "action_google_linked": "ربط تسجيل الدخول عبر Google",
   "google_redirect_uri": "عنوان إعادة التوجيه المعتمد",
   "google_redirect_uri_hint": "أضف هذا العنوان كما هو إلى عميل OAuth في Google Cloud Console.",
-  "action_phone_verified": "أكّد رقم هاتفه"
+  "action_phone_verified": "أكّد رقم هاتفه",
+  "attention_failed_jobs": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "مهام خلفية فاشلة",
+        "countPlural=one": "مهمة خلفية فاشلة",
+        "countPlural=two": "مهمتان خلفيتان فاشلتان",
+        "countPlural=few": "مهام خلفية فاشلة",
+        "countPlural=many": "مهمة خلفية فاشلة",
+        "countPlural=other": "مهمة خلفية فاشلة"
+      }
+    }
+  ],
+  "payments_razorpay_hint": "المدفوعات الإلكترونية التي يدفعها العملاء من لوحتهم.",
+  "payments_off_badge": "متوقف",
+  "payments_on_test": "مفعّل · وضع الاختبار",
+  "payments_on_live": "مفعّل · مباشر",
+  "payments_key_id": "معرّف المفتاح",
+  "payments_from_server": "من إعدادات الخادم",
+  "payments_webhook_secret": "سر الويب هوك",
+  "payments_secret_set": "مضبوط",
+  "payments_secret_missing": "غير مضبوط",
+  "payments_webhook_address": "عنوان الويب هوك",
+  "payments_webhook_path_hint": "ضع عنوان واجهة API قبل هذا المسار.",
+  "payments_events": "الأحداث",
+  "payments_events_hint": "فعّل هذه الأحداث للويب هوك في Razorpay.",
+  "payments_currencies": "العملات",
+  "payments_largest": "أكبر دفعة",
+  "payments_largest_hint": "لدفعة واحدة، بكل عملة",
+  "payments_last_credited": "آخر دفعة أُضيفت",
+  "payments_none_yet": "لا يوجد بعد",
+  "payments_off_title": "Razorpay متوقف",
+  "payments_off_body": "لا يستطيع العملاء الدفع إلكترونيًا حتى يُفعَّل بمفاتيحه على خادم API.",
+  "payments_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=one": "دفعة واحدة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=two": "دفعتان خلال آخر 30 يومًا أُخذتا ولم تُضافا إلى رصيد",
+        "countPlural=few": "{count: number} دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=many": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
+        "countPlural=other": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد"
+      }
+    }
+  ],
+  "payments_project_unpaid": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد دفعات مشاريع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=one": "دفعة مشروع واحدة خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فاتورتها",
+        "countPlural=two": "دفعتا مشروع خلال آخر 30 يومًا بقيتا في الرصيد بدل سداد فاتورتيهما",
+        "countPlural=few": "{count: number} دفعات مشاريع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=many": "{count: number} دفعة مشروع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها",
+        "countPlural=other": "{count: number} دفعة مشروع خلال آخر 30 يومًا بقيت في الرصيد بدل سداد فواتيرها"
+      }
+    }
+  ],
+  "payments_open_audit": "افتح في سجل التدقيق",
+  "payments_keys_note": "تُغيَّر المفاتيح على خادم API، لا هنا.",
+  "payments_keys_note_body": "لا يُرسل أي سر إلى هذه الشاشة أبدًا. بعد أي تغيير، أعد تشغيل API وتحقق من هذه الصفحة مجددًا.",
+  "payments_live_blocked": "يقبل هذا الخادم مفاتيح الاختبار فقط. تبقى المدفوعات المباشرة محظورة حتى يُسمح بالمفاتيح المباشرة على خادم API.",
+  "operations_description": "المهام الخلفية والتشغيلات المجدولة التي تبدؤها.",
+  "operations_no_daily": "لا يوجد تشغيل يومي خلال آخر 26 ساعة",
+  "operations_no_daily_body": "يبدأ الدفع التلقائي والتنظيف من التشغيل اليومي. تحقق من المجدول على خادم API.",
+  "operations_no_daily_never": "لم يُسجَّل أي تشغيل يومي بعد",
+  "operations_no_daily_never_body": "تحقق من إعداد المجدول على خادم API. يبدأ الدفع التلقائي والتنظيف من التشغيل اليومي.",
+  "operations_runs_title": "التشغيلات المجدولة",
+  "operations_runs_description": "آخر مرة بدأ فيها كل تشغيل مهامه.",
+  "operations_jobs_title": "المهام الخلفية",
+  "operations_jobs_description": "البريد والدفع التلقائي والتنظيف، الأحدث أولًا. تُحفظ المهام المنتهية 90 يومًا.",
+  "schedule_daily": "التشغيل اليومي",
+  "schedule_monthly": "التشغيل الشهري",
+  "schedule_sweep": "المسح",
+  "schedule_daily_cadence": "يعمل مرة يوميًا: الدفع التلقائي والتنظيف",
+  "schedule_monthly_cadence": "يعمل مرة شهريًا",
+  "schedule_sweep_cadence": "يعمل كل ساعة: يعيد إرسال المهام التي لم تُسلَّم",
+  "schedule_never": "لم يعمل بعد",
+  "schedule_outcome_ok": "انتهى",
+  "schedule_outcome_failed": "فشل",
+  "schedule_outcome_running": "قيد التشغيل",
+  "schedule_jobs_started": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لم تبدأ أي مهمة",
+        "countPlural=one": "بدأت مهمة واحدة",
+        "countPlural=two": "بدأت مهمتان",
+        "countPlural=few": "بدأت {count: number} مهام",
+        "countPlural=many": "بدأت {count: number} مهمة",
+        "countPlural=other": "بدأت {count: number} مهمة"
+      }
+    }
+  ],
+  "job_status_failed": "فاشلة",
+  "job_status_queued": "في الانتظار",
+  "job_status_running": "قيد التشغيل",
+  "job_status_done": "منتهية",
+  "jobs_empty_failed": "لا توجد مهام فاشلة",
+  "jobs_empty_queued": "لا توجد مهام في الانتظار",
+  "jobs_empty_running": "لا توجد مهام قيد التشغيل",
+  "jobs_empty_done": "لا توجد مهام منتهية",
+  "jobs_empty_hint": "تظهر المهام هنا عندما ترسل المنصة البريد وتنفّذ أعمالها المجدولة.",
+  "jobs_empty_kind_hint": "لا شيء من هذا النوع هنا. جرّب نوعًا آخر أو امسح عامل التصفية.",
+  "jobs_all_kinds": "كل الأنواع",
+  "jobs_kind_filter": "النوع",
+  "jobs_column_kind": "المهمة",
+  "jobs_column_status": "الحالة",
+  "jobs_column_tries": "المحاولات",
+  "jobs_column_started": "البدء",
+  "jobs_column_finished": "الانتهاء",
+  "job_detail_description": "ما حدث لهذه المهمة. يبقى محتواها على الخادم.",
+  "job_created": "الإنشاء",
+  "job_reference": "المرجع",
+  "job_last_error": "آخر خطأ",
+  "job_error_abandoned": "أُوقفت بعد أن توقفت في منتصفها مرارًا.",
+  "job_error_unknown_kind": "لا يعرف هذا الإصدار من Arknox هذا النوع من المهام.",
+  "job_error_superseded": "حلّت محلها مهمة أحدث للأمر نفسه.",
+  "job_error_mail_send_failed": "لم يقبل خادم البريد الرسالة. تحقق من إعدادات البريد.",
+  "job_error_mail_payload_invalid": "تعذّرت قراءة الرسالة المحفوظة، فلم تُرسَل.",
+  "job_error_job_args_invalid": "لا تذكر المهمة ما هي له، فلا يمكن تشغيلها.",
+  "job_error_job_failed": "واجهت المهمة خطأً. التفاصيل في سجل خادم API.",
+  "job_error_detail": "تفاصيل تقنية",
+  "job_retry_later": "إعادة المحاولة من هذه الشاشة تأتي لاحقًا. حتى ذلك الحين يمكن لمهندس إعادة تشغيلها على خادم API بهذا المرجع.",
+  "job_kind_billing_autopay": "الدفع التلقائي للفواتير المستحقة",
+  "job_kind_jobs_cleanup": "تنظيف المهام القديمة",
+  "job_kind_mail_account_verify": "بريد التحقق من البريد الإلكتروني",
+  "job_kind_mail_account_reset": "بريد إعادة تعيين كلمة المرور",
+  "job_kind_mail_staff_link": "بريد رابط دخول الموظفين",
+  "job_kind_mail_staff_code_locked": "بريد قفل رمز الموظفين",
+  "job_kind_mail_quotation": "بريد عرض السعر",
+  "job_kind_mail_quotation_code": "رمز قبول عرض السعر",
+  "job_kind_mail_quotation_accepted": "بريد قبول عرض السعر",
+  "job_kind_mail_project_notice": "بريد إشعار المشروع",
+  "job_kind_other": "مهمة أخرى",
+  "list_separator": "، "
 }

@@ -821,3 +821,43 @@ pub struct PaymentReportQuery {
 pub struct ReceiptQuery {
     pub lang: Option<String>,
 }
+
+/// Settings › Payments, read only (`payments-razorpay.md`, "Settings › Payments").
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentSettingsResponse {
+    pub razorpay: RazorpayStatus,
+}
+
+/// What the API host has set for Razorpay. Never a secret or a secret's length.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RazorpayStatus {
+    pub on: bool,
+    /// `test` or `live`, from the key id's prefix; missing while off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    pub live_allowed: bool,
+    /// The key id's last four characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key_id_end: Option<String>,
+    pub webhook_secret_set: bool,
+    /// The full webhook address, when the API's public address is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook_url: Option<String>,
+    pub webhook_path: String,
+    pub events: Vec<String>,
+    pub currencies: Vec<String>,
+    /// The largest single payment, in minor units of any currency.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number")]
+    pub max_amount: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_credited: Option<String>,
+    #[serde(rename = "uncredited30d")]
+    #[ts(type = "number")]
+    pub uncredited_30d: i64,
+    #[serde(rename = "projectUnpaid30d")]
+    #[ts(type = "number")]
+    pub project_unpaid_30d: i64,
+}

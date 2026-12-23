@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { formatDay, formatMoney } from '../format'
+import { formatDay, formatMoney, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { gateways, offeredGateways } from '../projects/gateways'
 import { projectsSource } from '../projects/source'
@@ -142,13 +142,13 @@ test('paying the balance shows the split before anything is charged', async () =
   expect(amount.value).toBe('30,000')
   const split = () => dialog.getByRole('list', { name: m.pay_split_title() }).textContent
   expect(split()).toBe(
-    `${m.pay_split_full({ title: 'Development' })}${formatMoney(2_000_000, 'INR')}${m.pay_split_balance()}${formatMoney(1_180_000, 'INR')}`,
+    `${m.pay_split_full({ title: isolate('Development') })}${formatMoney(2_000_000, 'INR')}${m.pay_split_balance()}${formatMoney(1_180_000, 'INR')}`,
   )
   expect(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(3_540_000, 'INR'), gateway: 'Razorpay' }) })).toBeTruthy()
 
   await user.clear(amount)
   await user.type(amount, '500')
-  expect(split()).toBe(`${m.pay_split_part({ title: 'Development' })}${formatMoney(50_000, 'INR')}`)
+  expect(split()).toBe(`${m.pay_split_part({ title: isolate('Development') })}${formatMoney(50_000, 'INR')}`)
   await user.keyboard('{Escape}')
 })
 
@@ -206,7 +206,7 @@ test('a reversed payment is explained in the bell', async () => {
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '1' }) }))
-  const text = m.notification_payment_reversed({ project: 'Shop website', amount: formatMoney(1_180_000, 'INR') })
+  const text = m.notification_payment_reversed({ project: isolate('Shop website'), amount: formatMoney(1_180_000, 'INR') })
   expect(await screen.findByText(text)).toBeTruthy()
 })
 
@@ -226,7 +226,7 @@ test('a new project is announced in the bell', async () => {
   const user = userEvent.setup()
   render(<App />)
   await user.click(await screen.findByRole('button', { name: m.notifications_unread({ count: '1' }) }))
-  const text = m.notification_project_created({ project: 'Shop website', amount: formatMoney(6_000_000, 'INR') })
+  const text = m.notification_project_created({ project: isolate('Shop website'), amount: formatMoney(6_000_000, 'INR') })
   expect(await screen.findByText(text)).toBeTruthy()
 })
 

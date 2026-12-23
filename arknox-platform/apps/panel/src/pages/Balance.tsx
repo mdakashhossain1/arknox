@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { nextBill, shortfall, type Bill } from '../balance/forecast'
 import type { Entry, Wallet } from '../balance/types'
 import { useForecast } from '../balance/useForecast'
-import { formatDay, formatMoney, formatMonth } from '../format'
+import { formatDay, formatMoney, formatMonth, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import type { BankAccount } from '../projects/types'
@@ -198,7 +198,8 @@ function Next({ bills, now }: { bills: Bill[]; now: string }) {
   )
 }
 
-function describe({ kind, subject = '', period }: Entry) {
+function describe({ kind, subject: typed = '', period }: Entry) {
+  const subject = typed && isolate(typed)
   if (kind === 'reversal') return subject ? m.balance_entry_reversal({ name: subject }) : m.balance_entry_reversal_plain()
   const month = period ? formatMonth(period) : ''
   if (kind === 'deposit') return m.balance_entry_deposit()

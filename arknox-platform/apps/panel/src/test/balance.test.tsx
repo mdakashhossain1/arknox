@@ -5,7 +5,7 @@ import App from '../App'
 import { available, forecast, nextBill, overdueBills, shortfall } from '../balance/forecast'
 import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
-import { formatMoney } from '../format'
+import { formatMoney, isolate } from '../format'
 import { hostingSource } from '../hosting/sample'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
@@ -93,7 +93,7 @@ test('the screen shows the server balance, history and auto-pay switches, with n
   const { user, state, calls } = open(path)
   expect((await screen.findAllByText(formatMoney(1_112_273, 'INR'))).length).toBeGreaterThan(0)
   expect(screen.queryByText(m.sample_data())).toBeNull()
-  expect(screen.getByText('Booking app: Test release')).toBeTruthy()
+  expect(screen.getByText(isolate('Booking app: Test release'))).toBeTruthy()
   expect(screen.getAllByRole('row')).toHaveLength(state.wallet.entries.length + 1)
   expect(screen.queryByText(m.balance_converted())).toBeNull()
   const projects = screen.getByRole('switch', { name: m.menu_projects() })
@@ -196,7 +196,7 @@ test('a reversal in the history says what it undid', async () => {
     subject: 'Booking app',
   }
   open(path, 'owner', { wallet: { ...wallet, balances: [{ currency: 'INR', amount: 1_010_000 }], entries: [reversal, ...wallet.entries] } })
-  expect(await screen.findByText(m.balance_entry_reversal({ name: 'Booking app' }))).toBeTruthy()
+  expect(await screen.findByText(m.balance_entry_reversal({ name: isolate('Booking app') }))).toBeTruthy()
 })
 
 test('an empty balance explains itself', async () => {

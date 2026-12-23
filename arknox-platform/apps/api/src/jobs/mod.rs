@@ -18,6 +18,7 @@ use crate::{
     models::{
         billing_settings,
         jobs::{self, Claim},
+        schedule_runs,
     },
     settings::{Delivery, Settings},
     workers::jobs::{JobArgs, JobWorker},
@@ -37,6 +38,36 @@ const SWEEP_LIMIT: u64 = 500;
 pub const KEEP_DONE_DAYS: i32 = 90;
 /// Most rows one clean-up deletes; the rest go on the next days.
 const CLEANUP_LIMIT: u64 = 10_000;
+
+/// The codes a job writes to `last_error`, which the staff Operations screen translates.
+///
+/// A failure's own text can quote an address, a mail body or a storage path, so it goes to
+/// the log only; any error not named here is stored as [`JOB_FAILED`].
+pub const ERROR_CODES: [&str; 7] = [
+    "abandoned",
+    "unknown_kind",
+    "superseded",
+    "mail_send_failed",
+    "mail_payload_invalid",
+    "job_args_invalid",
+    JOB_FAILED,
+];
+/// The stored code of a failure with no code of its own.
+pub const JOB_FAILED: &str = "job_failed";
+
+/// The code to store for a failed run: the error's own text when it is one of
+/// [`ERROR_CODES`], else [`JOB_FAILED`].
+#[must_use]
+pub fn error_code(err: &Error) -> &'static str {
+    let text = match err {
+        Error::Message(text) => text.as_str(),
+        _ => return JOB_FAILED,
+    };
+    ERROR_CODES
+        .into_iter()
+        .find(|code| *code == text)
+        .unwrap_or(JOB_FAILED)
+}
 
 /// Every kind of job. A row names its kind by [`Kind::name`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,19 +355,20 @@ pub async fn run(ctx: &AppContext, pid: Uuid) -> Result<Outcome> {
             Ok(Outcome::Done)
         }
         Err(err) => {
-            let error = err.to_string();
+            let code = error_code(&err);
             tracing::error!(
-                error = %error,
+                error = %err,
+                code,
                 job = %pid,
                 kind = kind.name(),
                 attempt = job.attempts,
                 "job failed"
             );
             if job.attempts >= MAX_ATTEMPTS {
-                job.mark_failed(&ctx.db, &error).await?;
+                job.mark_failed(&ctx.db, code).await?;
                 Ok(Outcome::Failed)
             } else {
-                job.release(&ctx.db, &error).await?;
+                job.release(&ctx.db, code).await?;
                 Ok(Outcome::Retry)
             }
         }
@@ -388,6 +420,8 @@ pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
              WHERE requested_from IS NOT NULL AND created_at < now() - interval '1 day'",
         )
         .await?;
+    let runs = schedule_runs::prune(&ctx.db).await?;
+    tracing::info!(runs, "old timed runs deleted");
     Ok(deleted)
 }
 
@@ -400,6 +434,17 @@ pub enum Schedule {
 }
 
 impl Schedule {
+    pub const ALL: [Self; 3] = [Self::Daily, Self::Monthly, Self::Sweep];
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Daily => "daily",
+            Self::Monthly => "monthly",
+            Self::Sweep => "sweep",
+        }
+    }
+
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {
@@ -431,23 +476,47 @@ impl Schedule {
     }
 }
 
-/// Runs a timed run: writes its jobs and sends them, or runs the sweep.
+/// Runs a timed run: writes its jobs and sends them, or runs the sweep. Each run is
+/// written to `schedule_runs` with its outcome, for the staff Operations screen.
 ///
 /// # Errors
 ///
 /// On a database error.
 pub async fn run_schedule(ctx: &AppContext, schedule: Schedule) -> Result<()> {
+    // The record is for the Operations screen: a run that cannot be written still runs.
+    let run = match schedule_runs::start(&ctx.db, schedule.name()).await {
+        Ok(run) => Some(run),
+        Err(err) => {
+            tracing::error!(error = %err, schedule = schedule.name(), "could not record the start of a timed run");
+            None
+        }
+    };
+    let outcome = run_schedule_jobs(ctx, schedule).await;
+    let (ok, started) = outcome
+        .as_ref()
+        .map_or((false, 0), |started| (true, *started));
+    if let Some(run) = run {
+        if let Err(err) = schedule_runs::finish(&ctx.db, run, ok, started).await {
+            tracing::error!(error = %err, schedule = schedule.name(), "could not record the end of a timed run");
+        }
+    }
+    outcome.map(|_| ())
+}
+
+/// The work of [`run_schedule`]; answers how many jobs it handed over.
+async fn run_schedule_jobs(ctx: &AppContext, schedule: Schedule) -> Result<usize> {
     if schedule == Schedule::Sweep {
         let sent = sweep(ctx).await?;
         tracing::info!(sent, "job sweep finished");
-        return Ok(());
+        return Ok(sent);
     }
     let mut pids = Vec::new();
     for job in schedule.jobs(ctx).await? {
         pids.push(enqueue(&ctx.db, job).await?);
     }
+    let started = pids.len();
     for pid in pids {
         dispatch_or_log(ctx, pid).await;
     }
-    Ok(())
+    Ok(started)
 }

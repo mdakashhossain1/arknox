@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type RefObject } from 'react'
 import { payThroughGateway } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
-import { formatMoney } from '../format'
+import { formatMoney, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import { splitPayment, type Part } from '../projects/split'
@@ -67,7 +67,7 @@ function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
 
   return (
     <PayForm
-      title={m.pay_title({ name: instalment?.title ?? project.name })}
+      title={m.pay_title({ name: isolate(instalment?.title ?? project.name) })}
       dueAmount={full}
       amount={amount}
       terms={project}
@@ -117,7 +117,8 @@ function Split({ parts, terms }: { parts: Part[]; terms: Pick<Project, 'currency
 
   function label({ instalmentPid, title, settles }: Part) {
     if (!instalmentPid) return m.pay_split_balance()
-    return settles ? m.pay_split_full({ title }) : m.pay_split_part({ title })
+    const named = { title: isolate(title) }
+    return settles ? m.pay_split_full(named) : m.pay_split_part(named)
   }
 
   return (

@@ -339,7 +339,9 @@ async fn avatar(
     let file = account::avatar(&ctx.db, &user)
         .await?
         .ok_or_else(no_avatar)?;
-    files::inline(&ctx, &file).await
+    files::inline_if_stored(&ctx, &file)
+        .await?
+        .ok_or_else(no_avatar)
 }
 
 /// Replaces the profile photo with the one uploaded as `file`. Its metadata (camera, place,

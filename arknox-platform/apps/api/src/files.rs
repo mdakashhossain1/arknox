@@ -537,14 +537,23 @@ pub async fn download(ctx: &AppContext, file: &files::Model) -> Result<Response>
     respond(ctx, file, disposition(&file.name)).await
 }
 
-/// An image to show in the page, such as a profile photo. Call only after access has been
-/// checked, and only for a file whose purpose takes images alone.
+/// An image to show in the page, such as a profile photo.
+///
+/// `None` when its stored bytes cannot be read (logged as a warning), so a missing photo
+/// reads as no photo rather than a server error. Call only after access has been checked,
+/// and only for a file whose purpose takes images alone.
 ///
 /// # Errors
 ///
-/// When the stored bytes cannot be read.
-pub async fn inline(ctx: &AppContext, file: &files::Model) -> Result<Response> {
-    respond(ctx, file, HeaderValue::from_static("inline")).await
+/// When the response cannot be built.
+pub async fn inline_if_stored(ctx: &AppContext, file: &files::Model) -> Result<Option<Response>> {
+    match bytes(ctx, file).await {
+        Ok(bytes) => build(file, HeaderValue::from_static("inline"), bytes).map(Some),
+        Err(err) => {
+            tracing::warn!(file = %file.pid, error = %err, "stored bytes of a shown file are missing");
+            Ok(None)
+        }
+    }
 }
 
 /// A PDF the server made, such as a receipt, as a download named `name`. Call only after
@@ -569,6 +578,10 @@ pub fn pdf_download(name: &str, bytes: Vec<u8>) -> Result<Response> {
 
 async fn respond(ctx: &AppContext, file: &files::Model, shown: HeaderValue) -> Result<Response> {
     let bytes = bytes(ctx, file).await?;
+    build(file, shown, bytes)
+}
+
+fn build(file: &files::Model, shown: HeaderValue, bytes: Vec<u8>) -> Result<Response> {
     Response::builder()
         .header(header::CONTENT_TYPE, file.content_type.as_str())
         .header(header::CONTENT_DISPOSITION, shown)

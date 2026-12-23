@@ -23,7 +23,7 @@ const sections = [
   { id: 'company', label: m.settings_company, Panel: Company },
   { id: 'email', label: m.settings_email, Panel: Email },
   { id: 'sign-in', label: m.settings_sign_in, Panel: SignInMethods },
-  { id: 'payments', label: m.settings_payments, Panel: Payments },
+  { id: 'payments', label: m.settings_payments, Panel: null },
   { id: 'tax', label: m.settings_tax, Panel: Tax },
 ]
 
@@ -57,7 +57,10 @@ function Sections({ section }: { section: string }) {
         </div>
         {sections.map(({ id, Panel }) => (
           <TabsPanel key={id} value={id} className="flex flex-col gap-6 pt-4">
-            {error ? (
+            {/* Payments reads the API host's settings itself, not the sample settings. */}
+            {!Panel ? (
+              id === section && <Payments />
+            ) : error ? (
               <LoadFailure error={error} onRetry={reload} />
             ) : data ? (
               <Panel settings={data} reload={reload} />

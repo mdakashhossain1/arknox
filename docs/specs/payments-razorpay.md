@@ -117,8 +117,8 @@ Indian default (CLAUDE.md, "Global from the start").
 - Refunds and chargebacks from Razorpay: they would be reversed by new ledger entries
   (`balance.md`); for now staff use a balance refund or adjustment.
 - Daily reconciliation against Razorpay settlements.
-- A staff screen or alert for payments that were not credited (today: the audit log, filter
-  "Gateway payment not credited").
+- A staff screen for payments that were not credited. Settings › Payments now warns with the
+  30-day count and links to the audit log, filter "Gateway payment not credited".
 - International payments and a second gateway.
 - A receipt voucher for advances if the CA asks for one.
 
@@ -280,3 +280,49 @@ row now freezes both columns too.
 Every Razorpay flow above passes against the local Razorpay stand-in in `cargo test`. The real
 Razorpay test window was not opened: the build computer's network does not reach Razorpay. The
 user chose to check the real test window in their own browser later, so it is not marked passed.
+
+## Settings › Payments: read-only status (built 2026-12-21)
+
+Decided by the design agent under the user's 2026-12-21 go-ahead; the user reviews the look
+later. Until now the admin's Payments tab was sample data with live-looking switches, secret
+fields, a Cashfree card and a gateway priority order, none of which the server has. The keys
+live only in the API host's environment, so the screen now reports them and changes nothing.
+
+```
+Settings › Payments
+┌───────────────────────────────────────────────────────────────┐
+│ [logo] Razorpay                              (● On · Test mode)│
+│        Online payments clients make from their panel.          │
+│ ───────────────────────────────────────────────────────────── │
+│ Key ID              …0001                                       │
+│  From the server's settings                                     │
+│ Webhook secret      ✓ Set                                       │
+│ Webhook address     https://<api>/api/v1/webhooks/razorpay [Copy]│
+│ Events              payment.captured  order.paid  refund.processed│
+│  Turn these on…     payment.dispute.created  payment.dispute.lost│
+│ Currencies          INR                                         │
+│ Largest payment     ₹5,00,000.00                                │
+│ Last payment credited  2 hours ago                              │
+└───────────────────────────────────────────────────────────────┘
+[! 2 payments in the last 30 days were taken but not credited… Open in the audit log ›]
+[i Keys are changed on the API host, not here. …]
+Off: "Razorpay is off — Clients can't pay online until it is turned on…" with the same note.
+```
+
+- `GET /api/v1/admin/settings/payments`, Owner only (`manage_settings`; others get not found).
+  Answer `{razorpay: {on, mode?, liveAllowed, keyIdEnd?, webhookSecretSet, webhookUrl?,
+  webhookPath, events, currencies, maxAmount?, lastCredited?, uncredited30d, projectUnpaid30d}}`.
+- No secret and no secret's length leaves the server: the key id is cut to its last four
+  characters; the secrets are reported as set or not. `mode` is `live` for an `rzp_live_` key.
+- `webhookUrl` is given only when the API's public address is known (`API_URL`, from the Cloud
+  Tasks settings); otherwise the screen shows the path and says to put the API address in front.
+- `events` are the ones the webhook reads: `payment.captured`, `order.paid` and the refund and
+  dispute events. Shown as Razorpay's own names, because they are typed into Razorpay.
+- `lastCredited` is the latest `gateway_orders.paid_at`. `uncredited30d` counts
+  `gateway_payment_uncredited` and `projectUnpaid30d` counts `gateway_project_unpaid` audit rows
+  of the last 30 days; each warning links to the audit log filtered to that action from 30 days
+  ago. Separate counts, so each link shows exactly the rows it counts.
+- Live warning: on a test key without `allow_live`, the note says live payments stay blocked.
+- Removed: the priority order, the Cashfree card, secret fields and the sample gateway data.
+  `gateways.ts` keeps the ids and logos (Cashfree stays a method staff can record).
+- The sample-data badge no longer shows on this tab.

@@ -22,6 +22,8 @@ mod m20261221_000002_project_created_notice;
 mod m20261221_000003_bank_for_clients;
 mod m20261221_000004_project_gateway_orders;
 mod m20261221_000005_user_phone_avatar;
+mod m20261221_000006_schedule_runs;
+mod m20261221_000007_jobs_list_index;
 mod m20261221_000010_bank_transfers;
 mod m20261221_000020_payment_reminders;
 mod m20261221_000030_receipts;
@@ -58,6 +60,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261221_000003_bank_for_clients::Migration),
             Box::new(m20261221_000004_project_gateway_orders::Migration),
             Box::new(m20261221_000005_user_phone_avatar::Migration),
+            Box::new(m20261221_000006_schedule_runs::Migration),
+            Box::new(m20261221_000007_jobs_list_index::Migration),
             Box::new(m20261221_000010_bank_transfers::Migration),
             Box::new(m20261221_000020_payment_reminders::Migration),
             Box::new(m20261221_000030_receipts::Migration),

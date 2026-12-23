@@ -301,6 +301,24 @@ async fn a_photo_is_stored_without_its_metadata_and_shown_only_to_its_owner() {
         assert_eq!(shown.header("content-type"), "image/png");
         assert!(!contains(shown.as_bytes(), b"from my phone"));
 
+        // Bytes gone from storage read as no photo, not a server error.
+        let user = users::Model::find_by_email(&ctx.db, EMAIL).await.unwrap();
+        let second = files::Entity::find_by_id(user.avatar_file_id.unwrap())
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap();
+        ctx.storage
+            .delete(Path::new(&second.storage_key))
+            .await
+            .unwrap();
+        let missing = request
+            .get("/api/v1/auth/current/avatar")
+            .expect_failure()
+            .await;
+        missing.assert_status_not_found();
+        assert_eq!(missing.json::<Value>()["error"], "not_found");
+
         let removed: Value = request.delete("/api/v1/auth/current/avatar").await.json();
         assert_eq!(removed["has_avatar"], false);
         request

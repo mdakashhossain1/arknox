@@ -76,7 +76,10 @@ fn named(args: &Value, key: &str) -> Result<Uuid> {
     args.get(key)
         .and_then(Value::as_str)
         .and_then(|pid| Uuid::parse_str(pid).ok())
-        .ok_or_else(|| Error::Message(format!("mail job without a valid `{key}`")))
+        .ok_or_else(|| {
+            tracing::warn!(key, "mail job without a valid public id");
+            Error::Message("job_args_invalid".to_owned())
+        })
 }
 
 pub(super) async fn account_verify(ctx: &AppContext, args: &Value) -> Result<()> {
