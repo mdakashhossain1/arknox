@@ -41,7 +41,7 @@ export function History({ items }: { items: HistoryItem[] }) {
 
   const columns: ColumnDef<HistoryItem>[] = [
     { id: 'date', header: m.column_date(), enableSorting: false, cell: ({ row }) => formatDueDate(row.original.payment.date) },
-    { id: 'number', header: m.column_receipt(), enableSorting: false, cell: ({ row }) => <bdi dir="ltr">{row.original.payment.number}</bdi> },
+    { id: 'number', header: m.column_receipt(), enableSorting: false, cell: ({ row }) => <bdi dir="ltr">{row.original.payment.receipt ?? row.original.payment.number}</bdi> },
     { id: 'project', header: m.column_project(), enableSorting: false, cell: ({ row }) => project(row.original) },
     { id: 'method', header: m.payment_method(), enableSorting: false, cell: ({ row }) => <MethodName method={row.original.payment.method} /> },
     { id: 'charged', header: m.payment_charged(), enableSorting: false, cell: ({ row }) => charged(row.original) },

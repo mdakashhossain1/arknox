@@ -97,7 +97,7 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
   )
   const number = (payment: Payment) => (
     <span className="flex flex-col">
-      <bdi dir="ltr">{payment.number}</bdi>
+      <bdi dir="ltr">{payment.receipt ?? payment.number}</bdi>
       {payment.reverses && <span className="text-muted-foreground text-xs">{m.payment_reversal_of({ number: payment.reverses })}</span>}
       {payment.reversedBy && <span className="text-muted-foreground text-xs">{m.payment_reversed_by({ number: payment.reversedBy })}</span>}
     </span>
