@@ -22,6 +22,13 @@ export type Staff = {
 }
 
 export const auditActions = [
+  'store_order_placed',
+  'store_catalog_changed',
+  'store_product_created',
+  'store_product_updated',
+  'store_product_status_changed',
+  'store_order_status_changed',
+  'store_file_downloaded',
   'service_created',
   'service_updated',
   'service_status_changed',
@@ -191,6 +198,19 @@ export type AuditPage = { items: AuditEvent[]; next?: string }
 export type Session = { step: 'anonymous' | 'code' | 'setup' } | { step: 'ready'; staff: Staff; expiresAt: number }
 
 export const errorCodes = [
+  'invalid_slug',
+  'slug_taken',
+  'invalid_summary',
+  'invalid_description',
+  'no_files',
+  'mixed_currency',
+  'already_owned',
+  'order_open',
+  'order_closed',
+  'not_paid',
+  'download_expired',
+  'download_limit',
+  'organization_suspended',
   'invalid_date',
   'service_ended',
   'service_billed',

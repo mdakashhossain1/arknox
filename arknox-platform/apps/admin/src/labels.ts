@@ -2,6 +2,7 @@ import type { SiteConnection } from './data/hosting'
 import type { AcceptanceMethod, BusinessType, DueKind, LeadSource, LeadStatus, QuotationStatus, QuoteBlock, QuoteUnit, TaxLine, TaxMode } from './data/sales'
 import type { IndianState } from './data/regions'
 import type { ServiceStatus } from './data/services'
+import type { OrderState } from './data/store'
 import type { AuditAction, AuditEvent, ErrorCode, StaffRole, PaymentMethod, ProjectStatus } from './data'
 import { gateways, type GatewayId } from './gateways'
 import type { PermissionId } from './permissions'
@@ -154,6 +155,13 @@ export const connectionLabel: Record<SiteConnection, () => string> = {
 }
 
 export const actionLabel: Record<AuditAction, () => string> = {
+  store_order_placed: m.action_store_order_placed,
+  store_catalog_changed: m.action_store_catalog_changed,
+  store_product_created: m.action_store_product_created,
+  store_product_updated: m.action_store_product_updated,
+  store_product_status_changed: m.action_store_product_status_changed,
+  store_order_status_changed: m.action_store_order_status_changed,
+  store_file_downloaded: m.action_store_file_downloaded,
   service_created: m.action_service_created,
   service_updated: m.action_service_updated,
   service_status_changed: m.action_service_status_changed,
@@ -248,7 +256,27 @@ export const serviceStatusLabel: Record<ServiceStatus, () => string> = {
   ended: m.service_status_ended,
 }
 
+export const orderStateLabel: Record<OrderState, () => string> = {
+  awaiting_payment: m.store_state_awaiting_payment,
+  paid: m.store_state_paid,
+  cancelled: m.store_state_cancelled,
+  refunded: m.store_state_refunded,
+}
+
 export const errorText: Record<ErrorCode, () => string> = {
+  invalid_slug: m.error_invalid_slug,
+  slug_taken: m.error_slug_taken,
+  invalid_summary: m.error_invalid_summary,
+  invalid_description: m.error_invalid_description,
+  no_files: m.error_no_files,
+  mixed_currency: m.error_mixed_currency,
+  already_owned: m.error_already_owned,
+  order_open: m.error_order_open,
+  order_closed: m.error_order_closed,
+  not_paid: m.error_not_paid,
+  download_expired: m.error_download_expired,
+  download_limit: m.error_download_limit,
+  organization_suspended: m.error_organization_suspended,
   invalid_date: m.error_invalid_date,
   service_ended: m.error_service_ended,
   service_billed: m.error_service_billed,

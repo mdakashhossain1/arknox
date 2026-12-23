@@ -6,6 +6,7 @@ import {
   Invoice01Icon,
   KanbanIcon,
   RepeatIcon,
+  ShoppingBag02Icon,
   Key01Icon,
   LockPasswordIcon,
   Logout01Icon,
@@ -65,6 +66,7 @@ function Results({ onDone }: { onDone: () => void }) {
   if (manages) {
     pages.push({ value: 'projects', label: m.menu_projects(), icon: KanbanIcon, run: go(`${home}/projects`) })
     pages.push({ value: 'services', label: m.menu_services(), icon: RepeatIcon, run: go(`${home}/services`) })
+    pages.push({ value: 'store', label: m.menu_store(), icon: ShoppingBag02Icon, run: go(`${home}/store`) })
     pages.push({ value: 'hosting', label: m.menu_hosting(), icon: CloudServerIcon, run: go(`${home}/hosting`) })
     pages.push({ value: 'balance', label: m.menu_balance(), icon: Wallet01Icon, run: go(`${home}/balance`) })
     pages.push({ value: 'payments', label: m.menu_payments(), icon: Invoice01Icon, run: go(`${home}/payments`) })

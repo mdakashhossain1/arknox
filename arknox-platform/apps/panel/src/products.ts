@@ -7,6 +7,7 @@ import {
   Mail01Icon,
   Pdf01Icon,
   RepeatIcon,
+  ShoppingBag02Icon,
   SmartPhone01Icon,
   Wallet01Icon,
   WhatsappIcon,
@@ -26,6 +27,7 @@ export type ProductId =
   | 'booking'
   | 'projects'
   | 'services'
+  | 'store'
   | 'hosting'
   | 'balance'
 
@@ -58,6 +60,7 @@ export const productGroups: { id: string; label: () => string; products: Product
       { id: 'booking', icon: Calendar03Icon, label: m.menu_booking },
       { id: 'projects', icon: KanbanIcon, label: m.menu_projects },
       { id: 'services', icon: RepeatIcon, label: m.menu_services },
+      { id: 'store', icon: ShoppingBag02Icon, label: m.menu_store },
       { id: 'hosting', icon: CloudServerIcon, label: m.menu_hosting },
       { id: 'balance', icon: Wallet01Icon, label: m.menu_balance },
     ],

@@ -23,6 +23,8 @@ import { OrganizationSettings } from './pages/OrganizationSettings'
 import { Project } from './pages/Project'
 import { Projects } from './pages/Projects'
 import { Services } from './pages/Services'
+import { Store, StoreAdd } from './pages/Store'
+import { StoreOrderPage, StoreOrders } from './pages/StoreOrders'
 import { m } from './paraglide/messages'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { NotFound } from './shell/Page'
@@ -136,6 +138,9 @@ function Screens() {
             <Route path="projects" element={<Projects />} />
             <Route path="projects/:project" element={<Project />} />
             <Route path="services" element={<Services />} />
+            <Route path="store" element={<Store />} />
+            <Route path="store/orders" element={<StoreOrders />} />
+            <Route path="store/orders/:order" element={<StoreOrderPage />} />
             <Route path="hosting" element={<Hosting />} />
             <Route path="hosting/:site" element={<HostingSite />} />
             <Route path="balance" element={<Balance />} />
@@ -143,6 +148,7 @@ function Screens() {
           </Route>
           <Route path="settings" element={<OrganizationSettings />} />
         </Route>
+        <Route path="/store/add/:slug" element={<StoreAdd />} />
         <Route path="/account" element={<Account />} />
         <Route path="*" element={<NotFound />} />
       </Route>

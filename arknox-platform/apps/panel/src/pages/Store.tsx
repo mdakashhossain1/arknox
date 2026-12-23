@@ -1,0 +1,219 @@
+import { Delete02Icon, Invoice01Icon, ShoppingBag02Icon, ShoppingCart01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Radio, RadioGroup } from '@/components/ui/radio-group'
+import { Skeleton } from '@/components/ui/skeleton'
+import { balanceSource } from '../balance/source'
+import { formatMoney } from '../format'
+import { m } from '../paraglide/messages'
+import { useSource } from '../projects/useSource'
+import { storeError } from '../store/errors'
+import { readCart, storeSource, writeCart, type StoreProduct } from '../store/source'
+import { LoadFailure, Message, Page, surface } from '../shell/Page'
+import { usePanel } from '../shell/panel'
+
+const loadProducts = () => storeSource.products()
+
+export function Store() {
+  const { current, notify } = usePanel()
+  const navigate = useNavigate()
+  const org = current!.pid
+  const { data, failed, reload } = useSource('catalog', loadProducts)
+  const orders = useSource(org, storeSource.orders)
+  const wallet = useSource(org, balanceSource.wallet)
+  const [cart, setCart] = useState<string[]>(() => readCart(org))
+  const [pay, setPay] = useState<'balance' | 'later'>('later')
+  const [busy, setBusy] = useState(false)
+  const [key, setKey] = useState(() => crypto.randomUUID())
+
+  useEffect(() => writeCart(org, cart), [org, cart])
+
+  const owned = useMemo(() => {
+    const held = new Map<string, 'owned' | 'open'>()
+    for (const order of orders.data ?? []) {
+      if (order.state !== 'paid' && order.state !== 'awaiting_payment') continue
+      for (const item of order.items) held.set(item.productPid, order.state === 'paid' ? 'owned' : 'open')
+    }
+    return held
+  }, [orders.data])
+
+  const chosen = (data ?? []).filter((product) => cart.includes(product.pid))
+  const currency = chosen[0]?.currency
+  const mixed = chosen.some((product) => product.currency !== currency)
+  const total = chosen.reduce((sum, product) => sum + product.gross, 0)
+  const available = wallet.data?.balances.find((money) => money.currency === currency)?.amount ?? 0
+
+  const toggle = (pid: string) => setCart((items) => (items.includes(pid) ? items.filter((item) => item !== pid) : [...items, pid]))
+
+  async function checkout() {
+    setBusy(true)
+    try {
+      const placed = await storeSource.place(org, chosen.map((product) => product.pid), pay, key)
+      setCart([])
+      setKey(crypto.randomUUID())
+      notify(m.store_order_placed())
+      void navigate(`/o/${org}/store/orders/${placed.pid}`)
+    } catch (cause) {
+      notify(storeError(cause))
+      orders.reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Page
+      title={m.menu_store()}
+      description={m.store_description()}
+      action={
+        <Button variant="outline" render={<Link to={`/o/${org}/store/orders`} />}>
+          <HugeiconsIcon icon={Invoice01Icon} aria-hidden="true" />
+          {m.store_my_orders()}
+        </Button>
+      }
+    >
+      {failed && <LoadFailure message={m.error_generic()} onRetry={reload} />}
+      {!data && !failed && (
+        <div role="status" aria-label={m.loading()} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Skeleton className="h-72 rounded-xl motion-reduce:animate-none" />
+          <Skeleton className="h-72 rounded-xl motion-reduce:animate-none" />
+        </div>
+      )}
+      {data?.length === 0 && (
+        <div className={surface}>
+          <Message icon={ShoppingBag02Icon} title={m.store_none()}>
+            <p className="px-6 text-muted-foreground">{m.store_none_text()}</p>
+          </Message>
+        </div>
+      )}
+      {!!data?.length && (
+        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            {data.map((product) => (
+              <li key={product.pid}>
+                <ProductCard product={product} held={owned.get(product.pid)} inCart={cart.includes(product.pid)} onToggle={() => toggle(product.pid)} />
+              </li>
+            ))}
+          </ul>
+          <section aria-labelledby="cart" className={`${surface} flex flex-col gap-4 p-5 xl:sticky xl:top-6`}>
+            <h2 id="cart" className="flex items-center gap-2 text-lg font-bold">
+              <HugeiconsIcon icon={ShoppingCart01Icon} className="size-5" aria-hidden="true" />
+              {m.store_cart()}
+            </h2>
+            {chosen.length === 0 ? (
+              <p className="text-muted-foreground">{m.store_cart_empty()}</p>
+            ) : (
+              <>
+                <ul className="divide-y">
+                  {chosen.map((product) => (
+                    <li key={product.pid} className="flex items-center justify-between gap-3 py-2">
+                      <bdi className="min-w-0 truncate font-semibold">{product.title}</bdi>
+                      <span className="flex items-center gap-1">
+                        <bdi className="tabular-nums">{formatMoney(product.gross, product.currency)}</bdi>
+                        <Button variant="ghost" size="icon-sm" aria-label={m.store_remove_named({ name: product.title })} onClick={() => toggle(product.pid)}>
+                          <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                        </Button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {mixed ? (
+                  <p role="alert" className="text-sm font-semibold text-destructive-foreground">{m.store_error_currency()}</p>
+                ) : (
+                  <p className="flex items-baseline justify-between font-bold">
+                    <span>{m.store_total_with_tax()}</span>
+                    <bdi className="text-xl tabular-nums">{formatMoney(total, currency!)}</bdi>
+                  </p>
+                )}
+                <RadioGroup value={pay} onValueChange={(value) => setPay(value as 'balance' | 'later')} className="gap-3">
+                  <Label className="flex items-start gap-2">
+                    <Radio value="balance" disabled={available < total} />
+                    <span className="flex flex-col gap-0.5">
+                      {m.store_pay_balance()}
+                      <span className="text-sm font-normal text-muted-foreground">
+                        {m.store_balance_available({ amount: formatMoney(available, currency ?? 'INR') })}
+                      </span>
+                    </span>
+                  </Label>
+                  <Label className="flex items-start gap-2">
+                    <Radio value="later" />
+                    <span className="flex flex-col gap-0.5">
+                      {m.store_pay_later()}
+                      <span className="text-sm font-normal text-muted-foreground">{m.store_pay_later_hint()}</span>
+                    </span>
+                  </Label>
+                </RadioGroup>
+                <Button loading={busy} disabled={mixed || (pay === 'balance' && available < total)} onClick={() => void checkout()}>
+                  {m.store_place_order()}
+                </Button>
+                <p className="text-xs text-muted-foreground">{m.store_tax_sample_note()}</p>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </Page>
+  )
+}
+
+function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduct; held?: 'owned' | 'open'; inCart: boolean; onToggle: () => void }) {
+  return (
+    <article className={`${surface} flex h-full flex-col overflow-hidden`}>
+      {product.images[0] ? (
+        <img src={product.images[0]} alt="" className="aspect-[4/3] w-full bg-stage object-cover" loading="lazy" />
+      ) : (
+        <div className="grid aspect-[4/3] place-items-center bg-stage text-muted-foreground">
+          <HugeiconsIcon icon={ShoppingBag02Icon} className="size-10" aria-hidden="true" />
+        </div>
+      )}
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <div className="flex flex-col gap-1">
+          {product.category && <span className="text-xs font-semibold text-muted-foreground">{product.category.name}</span>}
+          <h2 className="font-bold wrap-anywhere">
+            <bdi>{product.title}</bdi>
+          </h2>
+          {product.summary && <p className="text-sm text-muted-foreground">{product.summary}</p>}
+        </div>
+        <p className="mt-auto text-sm text-muted-foreground">
+          {m.store_downloads_terms({ limit: String(product.downloadLimit), days: String(product.downloadDays) })}
+        </p>
+        <div className="flex items-center justify-between gap-3">
+          <bdi className="text-lg font-bold tabular-nums">{formatMoney(product.gross, product.currency)}</bdi>
+          {held === 'owned' ? (
+            <Badge variant="success">{m.store_owned()}</Badge>
+          ) : held === 'open' ? (
+            <Badge variant="warning">{m.store_in_open_order()}</Badge>
+          ) : (
+            <Button size="sm" variant={inCart ? 'outline' : 'default'} onClick={onToggle} aria-pressed={inCart}>
+              {inCart && <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />}
+              {inCart ? m.store_in_cart() : m.store_add_to_cart()}
+            </Button>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+/** Where the website's Buy button lands: the product goes in the cart of the current organization. */
+export function StoreAdd() {
+  const { current } = usePanel()
+  const { slug } = useParams()
+  const navigate = useNavigate()
+  const { data, failed } = useSource('catalog', loadProducts)
+  useEffect(() => {
+    if (!current || !(data || failed)) return
+    const product = data?.find((item) => item.slug === slug)
+    if (product) writeCart(current.pid, [...readCart(current.pid), product.pid])
+    void navigate(`/o/${current.pid}/store`, { replace: true })
+  }, [current, data, failed, slug, navigate])
+  return (
+    <div role="status" aria-label={m.loading()} className="grid flex-1 place-items-center py-16">
+      <Skeleton className="h-24 w-72 rounded-xl" />
+    </div>
+  )
+}
