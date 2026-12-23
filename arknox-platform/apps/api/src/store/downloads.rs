@@ -79,6 +79,18 @@ pub async fn count<C: ConnectionTrait>(db: &C, item_id: i64, file_id: i64) -> Re
         .await?)
 }
 
+/// Refuses while the organization is suspended.
+async fn suspended<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<()> {
+    let organization = crate::models::organizations::Entity::find_by_id(organization_id)
+        .one(db)
+        .await?
+        .ok_or_else(not_found)?;
+    if organization.suspended_at.is_some() {
+        return Err(conflict("organization_suspended"));
+    }
+    Ok(())
+}
+
 /// Refuses unless the order is paid and still within the item's download time.
 async fn open_for_download<C: ConnectionTrait>(
     db: &C,
@@ -112,6 +124,7 @@ pub async fn link(
     file: Uuid,
 ) -> Result<(String, chrono::DateTime<Utc>)> {
     let Target { item, file } = target(txn, order, item, file).await?;
+    suspended(txn, order.organization_id).await?;
     open_for_download(txn, order, &item).await?;
     if count(txn, item.id, file.id).await? >= u64::try_from(item.download_limit).unwrap_or(0) {
         return Err(conflict("download_limit"));
@@ -177,6 +190,7 @@ pub async fn redeem(
     if !crate::billing::notices::still_manages(txn, &user, order.organization_id).await? {
         return Err(not_found());
     }
+    suspended(txn, order.organization_id).await?;
     let file = store_product_files::Entity::find_by_id(link.product_file_id)
         .one(txn)
         .await?

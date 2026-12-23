@@ -12,6 +12,7 @@ use crate::{
         store::{CategoryInput, OrderStatusInput, ProductInput, ProductStatusInput},
     },
     files::{self, Kind, PRODUCT_UPLOAD_LIMIT, UPLOAD_LIMIT},
+    models::_entities::{files as file_rows, store_product_images},
     staff_access::{gate, not_found, CurrentStaff, Gate, Permission},
     store::{
         catalog, downloads,
@@ -270,6 +271,25 @@ async fn download(
     files::download(&ctx, &stored).await
 }
 
+/// A product picture, on sale or not.
+#[debug_handler(state = AppContext)]
+async fn image(
+    _current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let image = store_product_images::Entity::find()
+        .filter(store_product_images::Column::Pid.eq(path_pid(&pid)?))
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(not_found)?;
+    let file = file_rows::Entity::find_by_id(image.file_id)
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(not_found)?;
+    files::inline(&ctx, &file).await
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     let billing = |route| gate(ctx, Gate::Allowed(Permission::Billing), route);
@@ -294,6 +314,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
             "/products/{pid}/images/{image}",
             billing(delete(remove_image)),
         )
+        .add("/images/{pid}", billing(get(image)))
         .add(
             "/products/{pid}/files",
             billing(post(add_file).layer(DefaultBodyLimit::max(PRODUCT_UPLOAD_LIMIT))),

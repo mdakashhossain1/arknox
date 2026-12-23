@@ -37,6 +37,12 @@ pub fn image_url(pid: Uuid) -> String {
     format!("/api/v1/store/images/{pid}")
 }
 
+/// The address staff load a product picture at, on sale or not.
+#[must_use]
+pub fn staff_image_url(pid: Uuid) -> String {
+    format!("/api/v1/admin/store/images/{pid}")
+}
+
 fn localized(en: &str, hi: Option<&String>, ar: Option<&String>) -> Localized {
     Localized {
         en: en.to_owned(),
@@ -247,7 +253,7 @@ pub async fn admin_products<C: ConnectionTrait>(
                 .filter(|image| image.product_id == row.id)
                 .map(|image| ImageResponse {
                     pid: image.pid.to_string(),
-                    url: image_url(image.pid),
+                    url: staff_image_url(image.pid),
                 })
                 .collect(),
             files: product_files

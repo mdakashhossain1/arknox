@@ -167,6 +167,12 @@ async fn the_catalog_shows_only_products_on_sale_in_the_language_asked() {
             ok(anyone.get(&server, "/api/v1/store/products").await),
             json!([])
         );
+        // Staff still see it, at their own address.
+        let detail = ok(owner.get(&server, &store(&format!("products/{pid}"))).await);
+        let staff_image = detail["images"][0]["url"].as_str().unwrap().to_owned();
+        assert!(staff_image.starts_with("/api/v1/admin/store/images/"));
+        assert_eq!(owner.download(&server, &staff_image).await.0, 200);
+        assert_eq!(anyone.download(&server, &staff_image).await.0, 404);
 
         // Slugs are unique and plain.
         owner
