@@ -331,9 +331,8 @@ impl Quotation {
             }
             if !line.sac.is_empty() {
                 doc.markup("\\par{\\small\\color{ArknoxMuted}")
-                    .text(&labels.sac)
-                    .markup(" ")
-                    .text(&line.sac)
+                    // One value, so the code follows its label in right-to-left text too.
+                    .text(&format!("{} {}", labels.sac, line.sac))
                     // No paragraph end: the cell would add an empty line after it.
                     .markup("}");
             }
@@ -571,5 +570,49 @@ mod tests {
         assert_eq!(rate(1825), "18.25%");
         assert_eq!(rate(-150), "-1.5%");
         assert_eq!(rate(5), "0.05%");
+    }
+
+    #[test]
+    fn the_sac_follows_its_label_in_right_to_left_text() {
+        let party = || Party {
+            name: "Arknox".to_owned(),
+            lines: Vec::new(),
+            tax_id: None,
+        };
+        let quotation = Quotation {
+            language: Language::Ar,
+            number: None,
+            draft: true,
+            date: NaiveDate::default(),
+            valid_until: NaiveDate::default(),
+            subject: String::new(),
+            currency: "INR".to_owned(),
+            logo: None,
+            company: party(),
+            client: party(),
+            lines: vec![Line {
+                name: "Website".to_owned(),
+                details: String::new(),
+                sac: "998314".to_owned(),
+                quantity: 100,
+                unit: Unit::Fixed,
+                unit_price: 100,
+                amount: 100,
+            }],
+            subtotal: 100,
+            discount: 0,
+            taxes: Vec::new(),
+            sample_tax: false,
+            total: 100,
+            stages: Vec::new(),
+            sections: Vec::new(),
+            terms: String::new(),
+            bank: Vec::new(),
+            registrations: Vec::new(),
+            signature: None,
+            preview: Vec::new(),
+        };
+        let source = quotation.document().finish().unwrap();
+        assert!(source.contains("\\ArknoxLR{SAC 998314}"), "{source}");
     }
 }

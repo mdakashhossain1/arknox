@@ -78,6 +78,26 @@ const fn prefix(c: char) -> bool {
     )
 }
 
+/// A longer run of Latin text without a space may break anywhere, as it can be wider than its
+/// table column.
+const LONG_WORD: usize = 24;
+
+/// Where such a break may come: before every character of a long word but the first. An accent
+/// stays with its letter.
+fn word_breaks(run: &[(char, Class)]) -> Vec<bool> {
+    let mut breaks = vec![false; run.len()];
+    let mut start = 0;
+    for word in run.split(|(_, class)| !matches!(class, Class::Latin | Class::Neutral)) {
+        if word.len() > LONG_WORD {
+            for (index, (c, _)) in word.iter().enumerate().skip(1) {
+                breaks[start + index] = !('\u{300}'..='\u{36F}').contains(c);
+            }
+        }
+        start += word.len() + 1;
+    }
+    breaks
+}
+
 const fn left_to_right(class: Class) -> bool {
     matches!(class, Class::Latin | Class::Devanagari)
 }
@@ -345,7 +365,8 @@ impl Document {
     /// Characters in their fonts; `base` is the font already selected.
     fn mixed(&mut self, run: &[(char, Class)], base: Font) {
         let mut current = base;
-        for &(c, class) in run {
+        let breaks = word_breaks(run);
+        for (&(c, class), may_break) in run.iter().zip(breaks) {
             if let Some(wanted) = font(class) {
                 if wanted != current {
                     if current != base {
@@ -356,6 +377,9 @@ impl Document {
                     }
                     current = wanted;
                 }
+            }
+            if may_break && base == Font::Latin {
+                self.out.push_str("\\ArknoxBreak{}");
             }
             // In right-to-left text TeX reverses the order but not the glyphs.
             let c = if base == Font::Arabic { mirrored(c) } else { c };
@@ -431,6 +455,17 @@ mod tests {
         assert_eq!(text("\n \n"), "");
         assert_eq!(text("a\tb"), "a b");
         assert_eq!(text("Cafe\u{301}"), "Cafe\u{301}");
+    }
+
+    #[test]
+    fn a_very_long_word_may_break() {
+        let word = "a".repeat(LONG_WORD);
+        assert_eq!(text(&format!("{word} b")), format!("{word} b"));
+        let long = text(&format!("to {word}_e\u{301} b"));
+        assert_eq!(long.matches("\\ArknoxBreak{}").count(), LONG_WORD + 1);
+        assert!(long.starts_with("to a\\ArknoxBreak{}a"));
+        assert!(long.ends_with("\\ArknoxBreak{}\\_\\ArknoxBreak{}e\u{301} b"));
+        assert!(rtl(&word.repeat(2)).contains("\\ArknoxBreak{}"));
     }
 
     #[test]

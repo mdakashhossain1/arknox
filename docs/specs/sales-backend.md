@@ -604,12 +604,13 @@ Step 1, up to the sample. Built in `src/pdf.rs`, `src/pdf/latex.rs`, `src/pdf/la
   which Debian's `fonts-noto-core` fills.
 - **Text.** Every value goes through the builder: escaped, control and bidi characters dropped,
   split by script into Noto Sans, Noto Sans Devanagari and Noto Naskh Arabic. Arabic in
-  left-to-right text is set with `bidi`'s `\RL`, with the digits and punctuation between and
-  right after its words; Latin and Devanagari in right-to-left text with `\LR`, with a sign
-  before them and brackets that close inside. Brackets outside are mirrored. Accepted
-  characters are those the regular and bold fonts cover (an ignored test checks against
-  `fc-query`); anything else answers `unsupported_characters`. TeX ligatures are off, so `--`
-  and quotes print as typed. Blank lines at the start and end of a value are dropped. This
+  left-to-right text is set with `bidi`'s `\RL`, with the digits and punctuation between and right
+  after its words; Latin and Devanagari in right-to-left text with `\LR`, with a sign before them
+  and brackets that close inside. Brackets outside are mirrored. Accepted characters are those the
+  regular and bold fonts cover (an ignored test checks against `fc-query`); anything else answers
+  `unsupported_characters`. TeX ligatures are off, so `--` and quotes print as typed. A run of
+  more than 24 Latin characters without a space may break anywhere when it does not fit its line,
+  so it stays in its table column. Blank lines at the start and end of a value are dropped. This
   follows the Unicode bidi algorithm for ordinary text, not for every case.
 - **Long content.** Parties and items are `longtable`s and terms are not boxed, so they break
   across pages. The header (company name and registrations) does not; the API must cap the

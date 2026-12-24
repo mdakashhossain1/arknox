@@ -24,6 +24,8 @@
 % Runs of the other direction, written only by the text builder.
 \newcommand\ArknoxArabic[1]{\RL{\ArknoxArabicFont #1}}
 \newcommand\ArknoxLR[1]{\LR{\ArknoxLatinFont #1}}
+% Where a very long word may break when it does not fit the line; a break at a space is better.
+\newcommand\ArknoxBreak{\penalty500\relax}
 % Ragged columns: L for the start side, R for numbers.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
