@@ -1,9 +1,9 @@
 # Leads, clients and quotations: technical design
 
-Status: steps 1 (sample approved) to 11 of the build order are built (2026-12-19, see "Built
-so far", "Renderer sample", "Quotations, step 7", "Quotation screens, step 8", "Staff
-acceptance, step 9", "Sending by mail, step 10" and "Client view and acceptance, step 11");
-step 12 (send popup polish, `/q` page) is next. Covers step 2 of the order in `sales-documents.md`. Screens and
+Status: all twelve steps of the build order are built (steps 1 to 11 on 2026-12-19, the client
+page of step 12 on 2026-12-20). "Built so far" and the sections after it say what each step
+does. Not proven yet: the image with Tectonic ("Image" below) and the R2 bucket, which wait for
+a build and an account outside this repository. Covers step 2 of the order in `sales-documents.md`. Screens and
 decisions D1 to D16 are in `sales-wireframe.md`. Questions for the user are at the end.
 
 ## Recommendation
@@ -15,6 +15,8 @@ Cloudflare R2 bucket through Loco storage, so the public page never compiles any
 service, queue or database.
 
 ## What has to exist first
+
+As it was when this was designed (2026-12-13). All of it is built since.
 
 | Needed | State today | Effect |
 | :--- | :--- | :--- |
@@ -299,7 +301,7 @@ support files mostly LPPL, fonts OFL. The image is private and only PDFs leave i
 
 ## Public view and accept
 
-Page `/q/<token>` in the panel app (D10), outside sign in, with `noindex`,
+Page `/q#<token>` in the panel app (D10), outside sign in, with `noindex`,
 `Referrer-Policy: no-referrer`, no third-party scripts.
 
 - Token: 32 random bytes. Look up by `token_hash` (`identity::token_hash`). Also keep it sealed
@@ -384,8 +386,9 @@ JSON in camelCase, errors `{"error": "<code>", "description": "..."}`. Every rou
 | GET, POST `/settings/certificates`; PUT, DELETE `.../{pid}`; GET `.../{pid}/file` | 12 | `Certificate` | file errors |
 | GET, PUT `/settings/bank-transfer` | Payments; `code` | `Bank` | code errors |
 
-`send` with a repeated `Idempotency-Key` sends nothing new. Creating a quotation and accepting
-it require that header too.
+`send` with a repeated `Idempotency-Key` sends nothing new. Creating a quotation requires that
+header too; accepting one does not, since the quotation's own `pid` is the key ("Staff
+acceptance, step 9").
 
 ### Public, under `/api/v1/sales/quotation-link`, all `POST`
 
@@ -561,7 +564,8 @@ differs from the text above, this is what the API does:
 - `GET /clients` stays billing's client picker (`Client[]`). The paged list of clients is
   `GET /clients/list` (`account`, `status`, `attention`, `q`, `sort` `name` or `createdAt`,
   `dir`, `page`, `pageSize`), answering `{items, total, totalUnfiltered}` like the other admin
-  lists. Suspending is not built, so `status=suspended` lists nothing.
+  lists. `status=suspended` lists the clients an Owner suspended
+  (`admin-client-account.md`).
 - `GET /settings/company` answers the whole Settings > Company screen: details, logo,
   certificates, the bank's name, ending and IFSC, signature and default terms.
 - Default terms are saved with `PUT /settings/company/terms` and need no code, as the
@@ -579,21 +583,27 @@ differs from the text above, this is what the API does:
   without a value answers no `currency`. Requirements are not audited, like drafts. Saving the
   details of a lead that has quotations keeps their client when `clientPid` is left out, and
   answers `locked` for another client.
+- When an upload to the admin API is above its limit, the rest of it is read and thrown away first (at most 64 MB
+  and 30 seconds), so that the client hears the answer. Closing early on a client that is still
+  sending resets the connection, and Windows then drops the 413 it had already received
+  (24 Dec 2026). The panel's own uploads (profile photo, transfer proof) still answer early.
 - An image above 4,000 pixels a side answers `file_too_large`. A download keeps its name but
   always ends with the extension of the type found in its content.
 - A route with a larger body (uploads 11 MB, lead saves 256 KB, terms 512 KB) checks the
   session before reading the body; a larger body then answers 413 with `file_too_large` on
   uploads and `invalid_request` on text.
 - Every field is checked before an authenticator code is spent.
-- Storage: memory in tests, the `storage/` folder in development. Production has no storage
-  yet: uploads fail there until the R2 bucket, its secrets and Loco's `storage_aws_s3`
-  feature are added (release step).
+- Storage: memory in tests, the `storage/` folder in development, and a private R2 bucket in
+  production (24 Dec 2026). `config/production.yaml` reads `R2_BUCKET`, `R2_ENDPOINT`,
+  `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, and the app does not start without them. The
+  cargo feature `r2` brings the S3 driver; only the image is built with it. Creating the bucket
+  and a token limited to it is a release step for the user.
 
 ## Renderer sample (2026-12-19)
 
 Step 1, up to the sample. Built in `src/pdf.rs`, `src/pdf/latex.rs`, `src/pdf/labels.rs`,
 `src/pdf/quotation.rs` and `templates/pdf/`; the sample is
-`cargo run --example quotation_sample -- out.pdf`. It waits for the user's approval.
+`cargo run --example quotation_sample -- out.pdf`. The user approved it, with a logo, on 2026-12-19.
 
 - **Run.** Private (0700) folder under the temporary directory, removed on drop;
   server-named copies of the six Noto files; child environment cleared except `HOME` (the
@@ -629,13 +639,16 @@ items and bank in the sample are made up.
 
 Still open in step 1:
 
-- Tectonic's own bundle server (`relay.fullyjustified.net`) was blocked in the cloud computer,
-  so the sample was compiled by Tectonic 0.17.0 with a folder of TeX Live 2023 files from
-  Ubuntu (`--bundle`). The image build must fetch the official bundle, run the warm-up and
-  compile the sample again with `--only-cached`; the image size is measured then.
-- Marking the API not dumpable, test 13, and timing on Cloud Run. `prlimit` is in place since
-  23 Dec 2026; the image must hold util-linux, and its limits must be tried with Tectonic.
-- The preamble loads `ulem` since 23 Dec 2026, so the warm-up document must load it too.
+- **Image** (written 24 Dec 2026, not built yet). Tectonic's own bundle server
+  (`relay.fullyjustified.net`) is blocked in the cloud computer, so the sample there was compiled
+  by Tectonic 0.17.0 with a folder of TeX Live 2023 files from Ubuntu (`--bundle`). The API's
+  `Dockerfile` pins Tectonic by checksum, warms the cache from the official bundle with the sample
+  quotation in English, Hindi and Arabic, and compiles all three again in the finished image as
+  the server's user, under `prlimit` and with no network; the build fails if one does not
+  compile. Tectonic checks its server for a new bundle every seven days even with
+  `--only-cached`, so the build dates the last check to 2100; a new bundle comes with a new image. The warm-up is the sample itself, so it always loads what the preamble loads. The first
+  build must run where that server and Docker can be reached; measure the image size then.
+- Marking the API not dumpable, test 13, and timing on Cloud Run.
 
 ## Quotations, step 7 (2026-12-19)
 
@@ -673,8 +686,11 @@ above, or settles what it left open:
   differ from the quotation's tax.
 - Audit: `quotation_issued` and `quotation_withdrawn`. Drafts, duplicates and deletes are not
   audited, like other drafts.
-- Not built yet: the `Idempotency-Key` on create (a double click makes two drafts, which
-  can be deleted).
+- `POST /quotations` needs an `Idempotency-Key` (24 Dec 2026; `quotations.request_key`, unique,
+  migration `m20261224_000201`). The same key with the same document answers the quotation it
+  made; with another client, lead or document it is `idempotency_mismatch`. Once the first draft
+  was saved again only the client and the lead are compared. The builder keeps one key until the
+  document changes, so a double click or a retry makes one draft. A duplicate needs no key.
 - For step 8 (the builder on the API): the client cannot change after create (`locked`; the
   table's trigger forbids it), so the builder fixes the client once a draft exists. A draft
   whose discount is at or above the subtotal, or whose stages ask for more than the amount,
@@ -692,7 +708,8 @@ above, or settles what it left open:
   (Unicode CLDR country names, as in the admin app). A code without a name prints as it is. The
   snapshot keeps the codes beside the printed lines, and issued documents do not change. Payment
   receipts use the same names.
-- Tests use `tests/fixtures/fake-tectonic`, which copies the LaTeX source into the "PDF".
+- Tests use `fake-tectonic`, a small program built with the tests on every system, which copies
+  the LaTeX source into the "PDF".
 
 ## Quotation screens, step 8 (2026-12-19)
 
@@ -797,7 +814,9 @@ keeps mail in memory (`email::test_outbox`); no test or task sent real mail.
 
 Public routes under `/api/v1/sales/quotation-link`, all `POST` with the token in the body,
 wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `no-store` and
-`X-Robots-Tag: noindex`. The `/q` page itself is step 12.
+`X-Robots-Tag: noindex`. The page is `/q` in the panel app (`apps/panel/src/quote`), built on
+2026-12-20 from section 11 of `sales-wireframe.md`: the quotation, its PDF, and accepting with the
+code, in English, Hindi and Arabic.
 
 - `/view` answers the page: `state` (`open`, `expired`, `accepted`), number, version, title,
   language, currency, valid-until and link expiry, the company as printed (name, lines, tax id,

@@ -46,7 +46,7 @@ A draft grouping of what exists today. The user decides what is kept, merged or 
 - Wireframes are text drawings; the look is judged on the real screen (2026-12-12).
 - Languages: English, Hindi and Arabic ship first (2026-12-12), with Paraglide JS.
 - First module to finish: Sales quotations, from lead to quotation to project to payment
-  (2026-12-19). Work on it starts once the user approves the quotation PDF sample.
+  (2026-12-19). The sample PDF was approved the same day and quotations are built.
 - Payments: India first. An international gateway is a later, separate decision (2026-12-19).
 - Hindi and Arabic text gets a check by a native reader before launch (2026-12-19).
 - Migration cutoff from the old system: the first day of the month after launch (2026-12-19).

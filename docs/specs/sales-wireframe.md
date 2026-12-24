@@ -216,7 +216,7 @@ Versions    v2  13 Dec  70,800  Current      [Preview] [Download]
 
 Activity    14 Dec  Opened by link
             13 Dec  Email to hello@asha...   Delivered        [Resend]
-View link   ...../q/8f3k...   Expires 28 Dec        [Copy] [Revoke]
+View link   ...../q#8f3k...   Expires 28 Dec        [Copy] [Revoke]
 ```
 - **Does:** `..` has New version, Duplicate, Withdraw. New version opens the builder as v3. The client keeps seeing v2 until v3 is sent. The view link sits under Activity [D7].
 - **States:** expired shows a banner with "New version"; accepted locks actions and shows "Project: Shop website"; a failed email shows the reason and Resend.
@@ -341,7 +341,7 @@ Settings   [General] [Company] [Email] [Sign in] [Payments] [Tax]
 | D7 | View link | One link per quotation, always the latest sent version, copyable until revoked (the token must be stored encrypted) | A new link per version, shown once |
 | D8 | Sender for quotations | New "Sales" purpose in Email settings | Use General |
 | D9 | Proof when staff record acceptance | A file or a reference is required | Optional |
-| D10 | Where the client page lives | Customer panel app, `/q/<token>`, never the admin app | Website app |
+| D10 | Where the client page lives | Customer panel app, `/q#<token>`, never the admin app (built on 2026-12-20) | Website app |
 | D11 | Proof of who accepts | Email code before accept | Link alone (anyone it is forwarded to can accept) |
 | D12 | Bank details | Stay in Settings > Payments, Company only shows them. One account for now | Move them to Company, or one account per currency |
 | D13 | 2FA code on Company changes | Yes for signature and legal details (bank already has it) | No code |
