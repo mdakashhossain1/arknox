@@ -6,6 +6,7 @@ import {
   LockPasswordIcon,
   MailValidation01Icon,
   MoneyReceiveSquareIcon,
+  MoneySendSquareIcon,
   ServerStack01Icon,
   UnavailableIcon,
   UserAdd01Icon,
@@ -109,6 +110,7 @@ function Attention({ attention, failedJobs }: { attention: Overview['attention']
   const items = [
     { count: failedJobs, label: m.attention_failed_jobs({ count: failedJobs }), icon: ServerStack01Icon, to: '/operations', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.uncredited ?? 0, label: m.attention_uncredited({ count: attention.uncredited ?? 0 }), icon: MoneyReceiveSquareIcon, to: '/billing?tab=approvals', tone: 'bg-warning/15 text-warning-foreground' },
+    { count: attention.reversals ?? 0, label: m.attention_reversals({ count: attention.reversals ?? 0 }), icon: MoneySendSquareIcon, to: '/billing?tab=approvals', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/clients?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
     { count: attention.unverified, label: m.attention_unverified(), icon: MailValidation01Icon, to: '/clients?attention=unverified', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.suspended, label: m.attention_suspended(), icon: UnavailableIcon, to: '/clients?status=suspended', tone: 'bg-muted text-foreground' },
@@ -125,7 +127,7 @@ function Attention({ attention, failedJobs }: { attention: Overview['attention']
       <CardPanel className="flex flex-col gap-2">
         {!items.length && <EmptyState icon={CheckmarkCircle02Icon} title={m.attention_empty()} />}
         {items.map((item) => (
-          <Link key={item.to} to={item.to} className="group flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60">
+          <Link key={item.label} to={item.to} className="group flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60">
             <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', item.tone)}>
               <Icon icon={item.icon} className="size-4.5" />
             </span>

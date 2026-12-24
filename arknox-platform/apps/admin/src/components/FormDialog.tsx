@@ -18,6 +18,8 @@ type Props = {
   wide?: boolean
   onSubmit: () => Promise<boolean | void>
   extra?: ReactNode
+  /** What gets the focus back; by default what had it when the dialog opened. */
+  opener?: Element
   onClose: () => void
   children?: ReactNode
 }
@@ -26,8 +28,8 @@ export function Column({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-4">{children}</div>
 }
 
-export function FormDialog({ onClose, ...props }: Props) {
-  useReturnFocus()
+export function FormDialog({ onClose, opener, ...props }: Props) {
+  useReturnFocus(opener)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogPopup className={props.wide ? 'max-w-3xl' : 'max-w-md'}>

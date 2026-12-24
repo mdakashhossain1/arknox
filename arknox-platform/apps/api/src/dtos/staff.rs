@@ -228,6 +228,10 @@ pub struct OverviewAttention {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "number")]
     pub uncredited: Option<i64>,
+    /// Refunds and lost disputes whose money is still in a balance; for the same people.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub reversals: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, TS)]

@@ -120,7 +120,7 @@ One migration for the ledger and one for projects, raw SQL like `staff_auth`. Ti
 | `seq` | set by trigger |
 | `amount` | signed, not 0 |
 | `balance_after` | set by trigger; **check `>= 0`** and `<=` the cap |
-| `kind` | `deposit`, `extra` (> 0); `project`, `hosting`, `refund` (< 0); `adjustment`, `reversal` (either) |
+| `kind` | `deposit`, `extra` (> 0); `project`, `hosting`, `refund`, `gateway_refund`, `dispute` (< 0); `adjustment`, `reversal` (either) |
 | `payment_id?` | FK to `project_payments` (added by the second migration) |
 | `subject?` | text copied at the time, for example "Shop website: Design" |
 | `reason?` | required for `refund`, `adjustment`, `reversal` |
@@ -290,6 +290,7 @@ Written in the same transaction, with `organization_id`, IP, `amount`, `currency
 | Auto-pay switch, by a client | `auto_pay_changed` (new), target such as `projects:on` |
 | Auto-pay deduction | `balance_deducted` (new) |
 | Gateway payment not credited; added to the balance or marked refunded by staff | `gateway_payment_uncredited`, `gateway_payment_credited`, `gateway_payment_refunded` |
+| Gateway refund or dispute reported; taken back from the balance or closed by an Owner | `gateway_payment_reversed`, `gateway_reversal_taken_back`, `gateway_reversal_closed` |
 | Exchange rate held, confirmed, rejected (decision 13) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
 
 The two new names go into `audit_logs.rs`, the admin `auditActions` and en, hi and ar messages.

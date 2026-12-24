@@ -60,10 +60,11 @@ route answers 404 and the panel offers no Razorpay.
 - A second, different payment on an already paid order is not credited; it is logged and
   audited as `gateway_payment_uncredited` too.
 - Refunds and chargebacks (decided by the user, 2026-12-20): `refund.processed`,
-  `payment.dispute.created` and `payment.dispute.lost` for one of our payments take nothing
-  from the balance. They add one `gateway_payment_reversed` audit row (actor: the system) per
+  `payment.dispute.created`, `payment.dispute.lost` and `payment.dispute.won` for one of our
+  payments take nothing from the balance. They add one `gateway_payment_reversed` audit row (actor: the system) per
   event and refund or dispute id, with the amount and currency, naming the payment and order,
-  so staff decide whether to adjust the balance. For a payment we do not know, only a log line.
+  and keep one row for each refund and dispute, which an Owner decides on ("Refunds, disputes and
+  the balance", below). For a payment we do not know, only a log line.
 - Refund before capture (decided by the user, 2026-12-20): a payment refunded before it was
   captured was never credited, so no order names it. When the event carries the payment with
   `captured: false` and its `order_id` names one of our orders, the same audit row is added
@@ -116,17 +117,21 @@ with `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`; the host with real clients never 
 ## What the user adds later
 
 1. In the Razorpay dashboard, in test mode: API keys (key id and secret) and a webhook to
-   `https://<api host>/api/v1/webhooks/razorpay` for `payment.captured` and `order.paid`, with
-   its own secret. Payment capture set to automatic.
+   `https://<api host>/api/v1/webhooks/razorpay` for the events listed in Settings › Payments
+   (`payment.captured`, `order.paid`, `refund.processed`, `payment.dispute.created`,
+   `payment.dispute.lost` and `payment.dispute.won`), with its own secret. Payment capture set to automatic.
 2. On the staging API host: `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`, `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
    `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_CURRENCIES=INR`.
 3. Live keys, `RAZORPAY_ALLOW_LIVE=true` and real money only after their own check.
 
 ## Not built, each a later decision
 
-- Taking a refund or lost dispute back from the balance: decided on 24 Dec 2026 that staff press a
-  button; its wireframe is under "Refunds, disputes and the balance" below and waits for the user's
-  yes. Until it is built nothing changes the balance (20 Dec 2026).
+- `payment.dispute.closed`, which Razorpay sends for a dispute that ends without being won or lost.
+  Until then such a dispute's card stays open; it takes nothing and is not counted.
+- A card for money that went back in another currency than the payment added; until then it is in the
+  audit log only.
+- Money taken back, and money staff refund from the balance, in the client's payments report. The
+  balance history shows both.
 - Daily reconciliation against Razorpay settlements.
 - International payments and a second gateway.
 - A receipt voucher for advances if the CA asks for one.
@@ -318,6 +323,7 @@ Settings › Payments
 │ Webhook address     https://<api>/api/v1/webhooks/razorpay [Copy]│
 │ Events              payment.captured  order.paid  refund.processed│
 │  Turn these on…     payment.dispute.created  payment.dispute.lost│
+│                     payment.dispute.won (since 24 Dec 2026)     │
 │ Currencies          INR                                         │
 │ Largest payment     ₹5,00,000.00                                │
 │ Last payment credited  2 hours ago                              │
@@ -439,12 +445,9 @@ decide with an authenticator code, as for bank transfers; Support sees nothing.
 ## Refunds, disputes and the balance (24 Dec 2026)
 
 **Decided by the user, 24 Dec 2026: B**, "Staff take it back with a button". Nothing leaves the
-balance by itself. The wireframe below is proposed and waits for the user's yes; no code before it.
-
-**What applies until it is built** is their decision of 20 Dec 2026: a refund or dispute of a
-credited payment writes an audit row and changes no balance.
-`balance.md` has an older rule, that such money is taken back by new entries which reopen the bills
-it paid. The two agree on how money is taken back, not on when or by whom.
+balance by itself (20 Dec 2026). Built the same day on the approved wireframe below.
+`balance.md` has the older rule, that such money is taken back by new entries which reopen the
+bills it paid; this says when and by whom.
 
 | | What happens | Good | Risk |
 | :-- | :--- | :--- | :--- |
@@ -458,7 +461,7 @@ again and held from auto-pay, the balance never goes below zero, and money staff
 from the balance is not taken twice (`insufficient_balance`; staff settle it with the client). An
 order opened for a project takes the project's payment back first, as "Reverse payment" does today.
 
-### Wireframe (proposed 24 Dec 2026)
+### Wireframe (approved by the user, 24 Dec 2026)
 
 Billing, Approvals tab, under "Online payments not credited". The tab's count and Home › Needs
 attention include the cards that can be decided.
@@ -526,7 +529,7 @@ Authenticator code   [ ______ ]
                                        ( Cancel )  ( Close )
 ```
 
-### Rules (proposed)
+### Rules
 
 - **Who:** Owners press either button, as for a refund or adjustment of a balance and for "Reverse
   payment" (`AdjustBalance`). Finance sees the cards and reads that an Owner can decide. Support
@@ -549,7 +552,8 @@ Authenticator code   [ ______ ]
   happens.
 - **Disputes:** the button comes only once Razorpay reports `payment.dispute.lost`. The webhook also
   reads `payment.dispute.won`, which ends the card; it joins the events listed in Settings › Payments
-  and must be turned on in Razorpay.
+  and must be turned on in Razorpay. Events may come in any order: a late `created` changes
+  nothing. A row staff decided never changes, whatever comes after.
 - **The client** sees a line "Razorpay refund" or "Payment dispute" in the balance, and gets the
   notice a reversal sends today when bills are owed again. Staff names and notes are never shown.
 - **Final and audited:** a ledger entry with its own `source_key`, so one refund is taken back once,
@@ -559,10 +563,45 @@ Authenticator code   [ ______ ]
   a balance by hand, the card is closed without taking back.
 - **Loading, error, empty, phone:** as "Online payments not credited".
 
-### Questions for the user
+### Decided with the wireframe (24 Dec 2026)
 
-| # | Question | Recommendation |
-| :-- | :--- | :--- |
-| T1 | Who presses it? | Owners only; crediting is Owner or Finance, taking money out has been the Owner's |
-| T2 | A dispute can be taken back when? | Only once it is lost |
-| T3 | Is a client told by mail when bills are owed again? | Yes, the notice a reversal sends today |
+T1: Owners only press it. T2: a dispute can be taken back only once it is lost. T3: the client gets
+the notice a reversal sends today when bills are owed again.
+
+### As built (24 Dec 2026)
+
+- Table `gateway_reversals` (migration `m20261224_000204_gateway_reversals`): `pid`, organization,
+  order, gateway, payment, kind `refund` or `dispute`, the gateway's id of it (unique per gateway),
+  amount, currency, status, ledger entry, note, who, when. The webhook writes it with the audit row.
+  Status: `open` (dispute not decided) or `won`; `waiting` (staff decide); `never_added` (a refund
+  left out when staff added its payment); `taken`; `closed`. Triggers keep a decided row final and
+  allow no delete. The migration fills it from the audit rows. Money in a currency Arknox does not
+  know stays in the audit log only.
+- A row is kept also when its payment is not in a balance (yet); staff see it only once the payment
+  was added. "Payments that were not credited" reads its refunds and disputes from this table too;
+  a won dispute no longer shows there.
+- Ledger kinds `gateway_refund` and `dispute` (always negative; the note is optional), `source_key`
+  `razorpay:<refund or dispute id>`. Bills are reversed exactly as "Reverse payment" does, each
+  with the reason `Razorpay refund <id>` or `Razorpay dispute <id>`, never the Owner's note.
+- The preview is the real command run in a transaction that is rolled back, so it cannot differ from
+  the press. The press sends back what the Owner saw (amount, balance and the bills) and is refused
+  with `changed` when any of it differs; the dialog then shows the new figures.
+- **Money staff took out.** A staff refund or reduction blocks the button (`insufficient_balance`)
+  when, at that moment, the balance and the payments made with this money together held less than
+  what is to be taken: then staff took part of this money, whatever came in later. Anything else
+  staff took out after the payment does not block it, but the ledger cannot tell whether it was the
+  same refund done by hand, so the dialog names the amount and the date and says to close the card
+  if it was.
+- A bill that is not owed again (its store order was refunded, or only this payment had made it) is
+  listed apart, without the auto-pay warning.
+- When a later refund, dispute or take-back leaves nothing of the payment to take, the dialog says so
+  and offers only to close.
+- API under `/api/v1/admin/gateway-payments/reversals`: `GET` the list (Owner, Finance); for Owners
+  `GET /{pid}/preview`, `POST /{pid}/take-back` `{take, balance, bills, note?, code}` and
+  `POST /{pid}/close` `{reason, code}`. Errors: `not_found`, `dispute_open`, `already_decided`,
+  `insufficient_balance`, `changed`, `invalid_code`. `GET /overview` answers `attention.reversals`
+  to those who may see billing.
+- Audit: `gateway_reversal_taken_back` (amount, the balance before and after, the note) and
+  `gateway_reversal_closed` (reason), besides `payment_reversed` for each bill.
+- The dialog that closes a card names its button "Close without taking back", as the dialog's own
+  corner button is already called "Close".

@@ -47,6 +47,7 @@ const billing = (payments: () => UncreditedPayment[]): Record<string, Reply | ((
   'GET /billing': { body: overview },
   'GET /bank-transfers/deposits': { body: [] },
   'GET /exchange-rates/holds': { body: [] },
+  'GET /gateway-payments/reversals': { body: [] },
   'GET /gateway-payments/uncredited': () => ({ body: payments() }),
 })
 

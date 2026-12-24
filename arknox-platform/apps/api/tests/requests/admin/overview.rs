@@ -52,7 +52,7 @@ async fn the_home_page_counts_accounts_keys_and_what_needs_attention() {
         assert_eq!(today["count"], first["lastDay"]["signUps"]);
         assert_eq!(
             first["attention"],
-            json!({ "failedSignIns": 0, "unverified": 0, "suspended": 0, "uncredited": 0 })
+            json!({ "failedSignIns": 0, "unverified": 0, "suspended": 0, "uncredited": 0, "reversals": 0 })
         );
 
         // Two failed sign-ins today and one older, and an address left unverified for four days.

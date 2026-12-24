@@ -783,6 +783,106 @@ pub struct RefundedPaymentInput {
     pub code: String,
 }
 
+/// A refund or dispute a gateway reported of money that was added to a balance
+/// (`payments-razorpay.md`).
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayReversalResponse {
+    pub pid: String,
+    pub client: ClientResponse,
+    /// `refund` or `dispute`.
+    pub kind: String,
+    /// What went back at the gateway.
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    /// The gateway's id of the refund or dispute.
+    pub reference: String,
+    pub reported_at: String,
+    /// The gateway's id of the payment, what it added to the balance and when.
+    pub payment: String,
+    #[ts(type = "number")]
+    pub added: i64,
+    pub added_at: String,
+    /// `open` (a dispute not decided yet), `waiting`, `taken` or `closed`.
+    pub status: String,
+    /// What was taken back from the balance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub taken: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+/// What taking the money back would do now. Without `after` it cannot be taken back.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackPreviewResponse {
+    /// What would be taken: never more than is left of what the payment added; zero when all
+    /// of it was taken back already.
+    #[ts(type = "number")]
+    pub take: i64,
+    #[ts(type = "number")]
+    pub balance: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub after: Option<i64>,
+    /// The balance's payments that would be reversed.
+    pub bills: Vec<TakeBackBillResponse>,
+    /// What staff took out of the balance since the money came. It may have been this money.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub staff_took: Option<StaffTookResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackBillResponse {
+    #[serde(flatten)]
+    pub line: BalanceLineResponse,
+    /// Whether what it paid is owed again; not for a refunded store order.
+    pub owed: bool,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffTookResponse {
+    #[ts(type = "number")]
+    pub amount: i64,
+    /// The newest of them.
+    pub at: String,
+}
+
+/// `take`, `balance` and `bills` (their `pid`s) repeat the preview the Owner saw; when they no
+/// longer hold, nothing is done (`changed`).
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackInput {
+    #[ts(type = "number")]
+    pub take: i64,
+    #[ts(type = "number")]
+    pub balance: i64,
+    pub bills: Vec<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub note: Option<String>,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseReversalInput {
+    pub reason: String,
+    pub code: String,
+}
+
 /// A part of a project a waiting transfer would pay; no instalment for the part not
 /// scheduled yet. `amount` is before tax.
 #[derive(Debug, Serialize, TS)]

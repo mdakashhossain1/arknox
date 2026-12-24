@@ -12,6 +12,8 @@ import {
   type RateHold,
   type RateHoldApi,
   type GatewayPaymentApi,
+  type GatewayReversal,
+  type TakeBackPreview,
   type UncreditedPayment,
   type ReminderSettings,
 } from './types'
@@ -85,6 +87,12 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & GatewayPaymentA
   rateHolds: () => request<RateHold[]>('GET', '/exchange-rates/holds'),
   confirmRateHold: (pid, code) => done(request('POST', `/exchange-rates/holds/${enc(pid)}/confirm`, { code })),
   rejectRateHold: (pid, reason, code) => done(request('POST', `/exchange-rates/holds/${enc(pid)}/reject`, { reason, code })),
+
+  gatewayReversals: () => request<GatewayReversal[]>('GET', '/gateway-payments/reversals'),
+  previewTakeBack: (pid) => request<TakeBackPreview>('GET', `/gateway-payments/reversals/${enc(pid)}/preview`),
+  takeBack: (pid, { take, balance, bills }, note, code) =>
+    done(request('POST', `/gateway-payments/reversals/${enc(pid)}/take-back`, { take, balance, bills: bills.map((bill) => bill.pid), note, code })),
+  closeReversal: (pid, reason, code) => done(request('POST', `/gateway-payments/reversals/${enc(pid)}/close`, { reason, code })),
 
   uncreditedPayments: () => request<UncreditedPayment[]>('GET', '/gateway-payments/uncredited'),
   creditPayment: (pid, note, code) => done(request('POST', `/gateway-payments/${enc(pid)}/credit`, { note, code })),

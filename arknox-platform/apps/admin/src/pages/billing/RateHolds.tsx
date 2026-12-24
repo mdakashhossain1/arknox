@@ -1,5 +1,5 @@
 import { ArrowRight01Icon, MoneyExchange02Icon } from '@hugeicons/core-free-icons'
-import { type ReactNode, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardFooter, CardPanel } from '@/components/ui/card'
@@ -15,6 +15,7 @@ import { m } from '../../paraglide/messages'
 import { getLocale } from '../../paraglide/runtime'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
+import { CardRow } from './CardRow'
 
 // Held exchange rates (billing-backend.md, decision 13, wireframe approved on 2026-12-19). Confirming or rejecting lets
 // client money convert again, so both need an Owner and the authenticator code.
@@ -152,19 +153,10 @@ function Pending({ hold, decides, onDecide }: { hold: RateHold; decides: boolean
   )
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 text-muted-foreground text-sm sm:w-28">{label}</dt>
-      <dd className="text-sm tabular-nums">{children}</dd>
-    </div>
-  )
-}
-
 function Details({ hold }: { hold: RateHold }) {
   return (
     <dl className="flex flex-col gap-2">
-      <Row label={m.rate_hold_stored()}>
+      <CardRow label={m.rate_hold_stored()}>
         {hold.storedRateMicros !== undefined ? (
           <>
             <bdi>{m.rate_per_usd({ rate: formatPerUsd(hold.storedRateMicros) })}</bdi>
@@ -173,22 +165,22 @@ function Details({ hold }: { hold: RateHold }) {
         ) : (
           m.rate_hold_first()
         )}
-      </Row>
-      <Row label={m.rate_hold_new()}>
+      </CardRow>
+      <CardRow label={m.rate_hold_new()}>
         <bdi className="font-medium">{m.rate_per_usd({ rate: formatPerUsd(hold.rateMicros) })}</bdi>
         <span className="text-muted-foreground"> · {m.rate_published({ date: formatDateTime(hold.ratedAt) })}</span>
-      </Row>
+      </CardRow>
       {hold.changeBp !== undefined && (
-        <Row label={m.rate_hold_change()}>
+        <CardRow label={m.rate_hold_change()}>
           {hold.previousRateMicros !== undefined && hold.previousRateMicros !== hold.storedRateMicros
             ? m.rate_hold_change_from({ change: formatChange(hold.changeBp), rate: formatPerUsd(hold.previousRateMicros) })
             : formatChange(hold.changeBp)}
-        </Row>
+        </CardRow>
       )}
-      <Row label={m.rate_hold_source()}>
+      <CardRow label={m.rate_hold_source()}>
         <bdi>{sources[hold.source] ?? hold.source}</bdi>
-      </Row>
-      <Row label={m.rate_hold_held_at()}>{formatDateTime(hold.heldAt)}</Row>
+      </CardRow>
+      <CardRow label={m.rate_hold_held_at()}>{formatDateTime(hold.heldAt)}</CardRow>
     </dl>
   )
 }

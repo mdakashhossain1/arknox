@@ -44,6 +44,7 @@ mod m20261224_000104_project_totals_zone;
 mod m20261224_000201_quotation_request_key;
 mod m20261224_000202_gateway_uncredited;
 mod m20261224_000203_organization_invitations;
+mod m20261224_000204_gateway_reversals;
 
 pub struct Migrator;
 
@@ -94,6 +95,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000201_quotation_request_key::Migration),
             Box::new(m20261224_000202_gateway_uncredited::Migration),
             Box::new(m20261224_000203_organization_invitations::Migration),
+            Box::new(m20261224_000204_gateway_reversals::Migration),
             // inject-above (do not remove this comment)
         ]
     }

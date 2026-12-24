@@ -192,6 +192,26 @@ fn balance_line(
     }
 }
 
+/// Some of an organization's ledger entries, without staff names or reasons.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn balance_lines<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+    entries: Vec<balance_entries::Model>,
+) -> Result<Vec<BalanceLineResponse>> {
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+    let paid_for = paid_for(db, organization_id).await?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| balance_line(entry, &paid_for))
+        .collect())
+}
+
 async fn auto_pay<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<AutoPay> {
     let (hosting, projects) = billing_profiles::Model::switches(db, organization_id).await?;
     Ok(AutoPay { hosting, projects })

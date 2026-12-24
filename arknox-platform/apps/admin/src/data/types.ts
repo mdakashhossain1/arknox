@@ -1,6 +1,6 @@
 import { gateways, type GatewayId } from '../gateways'
 
-import type { BalanceApi, Money } from './balance'
+import type { BalanceApi, BalanceLine, Money } from './balance'
 import type { HostingApi } from './hosting'
 import type { MailApi, MailSettings } from './mail'
 import type { SalesApi } from './sales'
@@ -102,6 +102,8 @@ export const auditActions = [
   'gateway_payment_credited',
   'gateway_payment_refunded',
   'gateway_payment_reversed',
+  'gateway_reversal_taken_back',
+  'gateway_reversal_closed',
   'gateway_project_unpaid',
   'payment_reversed',
   'exchange_rate_held',
@@ -187,8 +189,8 @@ export type Overview = {
   totals: { users: number; organizations: number; activeKeys: number }
   lastDay: { signUps: number; keysCreated: number; keysRevoked: number }
   signUps: { date: string; count: number }[]
-  /** `uncredited` is missing for staff who may not see billing. */
-  attention: { failedSignIns: number; unverified: number; suspended: number; uncredited?: number }
+  /** `uncredited` and `reversals` are missing for staff who may not see billing. */
+  attention: { failedSignIns: number; unverified: number; suspended: number; uncredited?: number; reversals?: number }
   recent: AuditEvent[]
 }
 
@@ -291,6 +293,7 @@ export const errorCodes = [
   'idempotency_mismatch',
   'already_reversed',
   'already_decided',
+  'changed',
   'not_failed',
   'payment_refunded',
   'partly_refunded',
@@ -635,7 +638,46 @@ export type UncreditedPayment = {
   note?: string
 }
 
+/** A refund or dispute Razorpay reported of money that was added to a balance (payments-razorpay.md, "Refunds,
+ * disputes and the balance"). Amounts are minor units. */
+export type GatewayReversal = {
+  pid: string
+  client: Client
+  kind: 'refund' | 'dispute'
+  amount: number
+  currency: string
+  /** Razorpay's id of the refund or dispute. */
+  reference: string
+  reportedAt: string
+  payment: string
+  /** What the payment added to the balance, and when. */
+  added: number
+  addedAt: string
+  /** `open` is a dispute the bank has not decided. */
+  status: 'open' | 'waiting' | 'taken' | 'closed'
+  taken?: number
+  decidedAt?: string
+  decidedBy?: string
+  note?: string
+}
+
+/** What taking the money back would do now. Without `after` the balance cannot give it. */
+export type TakeBackPreview = {
+  take: number
+  balance: number
+  after?: number
+  /** What the balance paid that would be reversed; `owed` when its bill is owed again. */
+  bills: (BalanceLine & { owed: boolean })[]
+  /** What staff took out of the balance since the money came, and the last time. */
+  staffTook?: { amount: number; at: string }
+}
+
 export interface GatewayPaymentApi {
+  gatewayReversals(): Promise<GatewayReversal[]>
+  previewTakeBack(pid: string): Promise<TakeBackPreview>
+  /** Refused with `changed` when it would no longer do what `seen` shows. */
+  takeBack(pid: string, seen: TakeBackPreview, note: string | undefined, code: string): Promise<void>
+  closeReversal(pid: string, reason: string, code: string): Promise<void>
   uncreditedPayments(): Promise<UncreditedPayment[]>
   creditPayment(pid: string, note: string | undefined, code: string): Promise<void>
   markPaymentRefunded(pid: string, refund: string, code: string): Promise<void>

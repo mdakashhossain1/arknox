@@ -349,6 +349,25 @@
       }
     }
   ],
+  "attention_reversals": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد مدفوعات استعادتها Razorpay",
+        "countPlural=one": "دفعة استعادتها Razorpay",
+        "countPlural=two": "دفعتان استعادتهما Razorpay",
+        "countPlural=few": "مدفوعات استعادتها Razorpay",
+        "countPlural=many": "دفعة استعادتها Razorpay",
+        "countPlural=other": "دفعة استعادتها Razorpay"
+      }
+    }
+  ],
   "recent_title": "أحدث إجراءات الموظفين",
   "recent_description": "كل ما هنا موجود أيضًا في سجل التدقيق.",
   "filter_all": "الكل",
@@ -960,6 +979,8 @@
   "balance_kind_hosting": "الاستضافة: {subject}",
   "balance_kind_project": "قسط: {subject}",
   "balance_kind_refund": "استرداد",
+  "balance_kind_gateway_refund": "استرداد عبر Razorpay",
+  "balance_kind_dispute": "نزاع على دفعة",
   "balance_kind_adjustment": "تسوية",
   "balance_kind_reversal": "عكس: {subject}",
   "balance_refund": "استرداد",
@@ -999,6 +1020,8 @@
   "action_gateway_payment_credited": "أضاف دفعة عبر البوابة إلى الرصيد",
   "action_gateway_payment_refunded": "سجّل دفعة عبر البوابة كمستردّة",
   "action_gateway_payment_reversed": "استرداد أو نزاع على دفعة عبر البوابة",
+  "action_gateway_reversal_taken_back": "استعادة مبلغ البوابة من الرصيد",
+  "action_gateway_reversal_closed": "إغلاق استرداد أو نزاع عبر البوابة",
   "action_gateway_project_unpaid": "دفعة عبر البوابة بقيت في الرصيد ولم يُدفع المشروع",
   "action_exchange_rate_held": "أوقف سعر صرف جديدًا",
   "action_exchange_rate_confirmed": "أكّد سعر صرف",
@@ -1542,6 +1565,7 @@
   "send_reset_title": "إرسال إعادة تعيين كلمة المرور إلى {name}؟",
   "send_reset_description": "يُرسل إلى {email} رابطًا لاختيار كلمة مرور جديدة. تبقى كلمة المرور الحالية صالحة حتى تُغيَّر.",
   "error_already_decided": "تم البتّ في هذا من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
+  "error_changed": "تغيّر رصيد العميل أو فواتيره في هذه الأثناء، فلم يُؤخذ شيء. راجع الأرقام وأكّد من جديد.",
   "error_partly_refunded": "أبلغ Razorpay عن استرداد جزء منه فقط. استرد الباقي هناك أولًا، أو أضف الباقي إلى الرصيد.",
   "error_not_failed": "لم تعد هذه المهمة فاشلة. ربما أعاد شخص آخر تشغيلها.",
   "error_payment_refunded": "استردّت Razorpay هذه الدفعة كاملة، فلا يوجد ما يُضاف.",
@@ -1604,6 +1628,73 @@
   "uncredited_refund_id": "معرّف الاسترداد",
   "uncredited_refund_submit": "تسجيل كمستردّة",
   "uncredited_refund_done": "سُجّلت كمستردّة",
+  "reversals_title": "مبالغ استعادتها Razorpay",
+  "reversals_hint": "أعادت Razorpay هذا المبلغ، لكنه ما زال في رصيد العميل.",
+  "reversals_refund": "استرداد",
+  "reversals_dispute": "نزاع",
+  "reversals_dispute_open": "نزاع مفتوح",
+  "reversals_dispute_lost": "نزاع خاسر",
+  "reversals_added": "{amount}، أُضيف في {date}",
+  "reversals_open_hint": "لا شيء مطلوب الآن. إذا أبلغت Razorpay بخسارته، يمكن استعادة المبلغ من هنا. وإذا كُسب، تختفي هذه البطاقة.",
+  "reversals_owner_decides": "يمكن لأحد المالكين استعادة هذا المبلغ أو إغلاق هذا البند.",
+  "reversals_close_action": "إغلاق دون استعادة…",
+  "reversals_take_action": "استعادة من الرصيد…",
+  "reversals_decided": "عمليات استرداد ونزاعات بُتّ فيها مؤخرًا",
+  "reversals_taken": "تمت استعادته",
+  "reversals_closed": "مغلق",
+  "reversals_take_title": "استعادة من الرصيد",
+  "reversals_of_refund": "{amount}، استرداد {id} للدفعة {payment}",
+  "reversals_of_dispute": "{amount}، نزاع {id} على الدفعة {payment}",
+  "reversals_balance_now": "رصيد {client} الآن",
+  "reversals_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=one": "ستصبح هذه الفاتورة مستحقة من جديد:",
+        "countPlural=two": "ستصبح هاتان الفاتورتان مستحقتين من جديد:",
+        "countPlural=few": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=many": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=other": "ستصبح هذه الفواتير مستحقة من جديد:"
+      }
+    }
+  ],
+  "reversals_bill_paid": "دُفعت في {date}",
+  "reversals_balance_after": "الرصيد بعد ذلك",
+  "reversals_capped": "لم يبقَ مما أضافته هذه الدفعة سوى {take}، فلن يؤخذ أكثر من ذلك.",
+  "reversals_bills_warning": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=one": "كان الرصيد قد سدّد هذه الفاتورة. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة.",
+        "countPlural=two": "كان الرصيد قد سدّد هاتين الفاتورتين. لن يسدّدهما الدفع التلقائي مجددًا حتى ترفع التعليق عنهما. وتصل العميل رسالة لكل منهما.",
+        "countPlural=few": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=many": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=other": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة."
+      }
+    }
+  ],
+  "reversals_take_submit": "استعادة {amount}",
+  "reversals_staff_took": "لا يمكن استعادة هذا المبلغ: سبق أن أخرج الموظفون {amount} من الرصيد، آخرها في {date}. سوِّ الباقي مع العميل، ثم أغلق هذا البند دون استعادة.",
+  "reversals_staff_took_hint": "أخرج الموظفون {amount} من الرصيد بعد هذه الدفعة، آخرها في {date}. إذا كان هذا هو المبلغ نفسه، فأغلق هذا البند دون استعادة، وإلا خُصم من العميل مرتين.",
+  "reversals_bills_not_owed": "يُستعاد أيضًا دون أن يصبح شيء مستحقًا عنه: أُعيد ثمن طلبه أو تُزال فاتورته.",
+  "reversals_not_enough": "لا يحتوي الرصيد على هذا المبلغ، ولا توجد فاتورة سدّدها يمكن أن تعيده. سوِّ الأمر مع العميل، ثم أغلق هذا البند دون استعادة.",
+  "reversals_nothing_left": "استُعيد كل ما أضافته هذه الدفعة من قبل. أغلق هذا البند دون استعادة.",
+  "reversals_close_title": "إغلاق دون استعادة",
+  "reversals_close_hint": "يبقى الرصيد كما هو. استخدم هذا عندما تكون التسوية قد تمت بطريقة أخرى.",
   "rate_credit": "الأسعار من Exchange Rate API",
   "error_incomplete": "ينقص عرض السعر تفاصيل يحتاجها قبل إصداره، مثل عنوان العميل أو بريده الإلكتروني، أو بيانات شركتك.",
   "error_unsupported_characters": "بعض الأحرف لا يمكن طباعتها في ملف PDF. احذف الرموز أو الوجوه التعبيرية وحاول مرة أخرى.",

@@ -94,7 +94,8 @@ async fn the_owner_reads_the_razorpay_status_without_any_secret() {
                 "order.paid",
                 "refund.processed",
                 "payment.dispute.created",
-                "payment.dispute.lost"
+                "payment.dispute.lost",
+                "payment.dispute.won"
             ])
         );
         let grew =

@@ -58,8 +58,8 @@ async fn razorpay_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> 
         let ours = deposits::flag_reversal(&txn, RAZORPAY, &reversal).await?;
         txn.commit().await?;
         if ours {
-            // The balance keeps any money it was given; staff see the audit row and decide.
-            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay took back money from a payment; marked in the audit");
+            // The balance keeps any money it was given; staff see that in Approvals and decide.
+            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay reported a refund or dispute; recorded");
         } else {
             tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay refund or dispute for an unknown payment");
         }

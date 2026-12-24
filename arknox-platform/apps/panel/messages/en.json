@@ -650,6 +650,8 @@
   "balance_entry_hosting": "Hosting: {name}, {month}",
   "balance_entry_extra": "Extra from a payment: {name}, {month}",
   "balance_entry_refund": "Refunded by Arknox",
+  "balance_entry_gateway_refund": "Razorpay refund",
+  "balance_entry_dispute": "Payment dispute",
   "balance_entry_adjustment": "Adjustment by Arknox",
   "balance_entry_reversal": "Reversed: {name}",
   "balance_entry_reversal_plain": "Payment reversed",

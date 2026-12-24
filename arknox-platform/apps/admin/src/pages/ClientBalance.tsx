@@ -12,28 +12,18 @@ import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
 import { api, type ErrorCode } from '../data'
 import type { BalanceChange, BalanceLine, ClientBalance } from '../data/balance'
-import { billTitle, formatDate, formatMoney, formatMonth, projectName } from '../format'
+import { formatDate, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
 import { BalanceChangeDialog } from './BalanceChangeDialog'
-
-function describe({ kind, subject = '', period, billPeriod, storeOrder }: BalanceLine) {
-  const name = projectName({ name: billTitle(subject, billPeriod), storeOrder })
-  const named = period ? `${name} · ${formatMonth(period.year, period.month)}` : name
-  if (kind === 'deposit') return named ? `${m.balance_kind_deposit()} · ${named}` : m.balance_kind_deposit()
-  if (kind === 'extra') return m.balance_kind_extra({ subject: named })
-  if (kind === 'hosting') return m.balance_kind_hosting({ subject: named })
-  if (kind === 'project') return m.balance_kind_project({ subject: named })
-  if (kind === 'reversal') return m.balance_kind_reversal({ subject: named })
-  return kind === 'refund' ? m.balance_kind_refund() : m.balance_kind_adjustment()
-}
+import { describeLine } from './balanceLine'
 
 function Description({ line }: { line: BalanceLine }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <bdi className="font-medium">{describe(line)}</bdi>
+      <bdi className="font-medium">{describeLine(line)}</bdi>
       {line.reason && (
         <span dir="auto" className="text-muted-foreground text-xs">
           {line.reason}

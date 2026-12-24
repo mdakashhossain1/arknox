@@ -24,6 +24,7 @@ pub use super::exchange_rate_holds::Entity as ExchangeRateHolds;
 pub use super::exchange_rates::Entity as ExchangeRates;
 pub use super::files::Entity as Files;
 pub use super::gateway_orders::Entity as GatewayOrders;
+pub use super::gateway_reversals::Entity as GatewayReversals;
 pub use super::gateway_uncredited::Entity as GatewayUncredited;
 pub use super::google_identities::Entity as GoogleIdentities;
 pub use super::instalments::Entity as Instalments;

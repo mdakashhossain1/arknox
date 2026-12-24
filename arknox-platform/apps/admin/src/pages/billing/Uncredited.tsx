@@ -1,5 +1,5 @@
-import { Alert02Icon, Copy01Icon } from '@hugeicons/core-free-icons'
-import { type ReactNode, useId, useState } from 'react'
+import { Alert02Icon } from '@hugeicons/core-free-icons'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -8,14 +8,15 @@ import { Card, CardFooter, CardPanel } from '@/components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { CodeInput } from '../../components/CodeInput'
+import { CopyId } from '../../components/CopyId'
 import { FormDialog } from '../../components/FormDialog'
 import { Icon } from '../../components/Icon'
 import { TextField } from '../../components/TextField'
-import { copyText } from '../../copyText'
 import { ApiError, api, type UncreditedPayment } from '../../data'
 import { balanceHref } from '../../data/balance'
 import { formatDate, formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
+import { CardRow } from './CardRow'
 
 // Money Razorpay took that no balance shows (payments-razorpay.md, wireframe approved on 2026-12-24). Owner and
 // Finance end each one with an authenticator code: into the balance, or as refunded in Razorpay.
@@ -107,15 +108,6 @@ function why(payment: UncreditedPayment) {
   return payment.currency === payment.askedCurrency ? m.uncredited_amount_differs() : m.uncredited_currency_differs()
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 text-muted-foreground text-sm sm:w-28">{label}</dt>
-      <dd className="min-w-0 text-sm tabular-nums">{children}</dd>
-    </div>
-  )
-}
-
 function Waiting({ payment, onDecide }: { payment: UncreditedPayment; onDecide: (add: boolean) => void }) {
   const title = useId()
   return (
@@ -131,7 +123,7 @@ function Waiting({ payment, onDecide }: { payment: UncreditedPayment; onDecide: 
           <Badge variant="warning">{m.uncredited_waiting()}</Badge>
         </div>
         <dl className="flex flex-col gap-2">
-          <Row label={m.uncredited_why()}>
+          <CardRow label={m.uncredited_why()}>
             {why(payment)}
             {payment.why === 'order_paid' && payment.paidBy && (
               <>
@@ -141,21 +133,14 @@ function Waiting({ payment, onDecide }: { payment: UncreditedPayment; onDecide: 
                 </bdi>
               </>
             )}
-          </Row>
-          <Row label={m.uncredited_asked()}>
+          </CardRow>
+          <CardRow label={m.uncredited_asked()}>
             <bdi>{formatMoney(payment.asked, payment.askedCurrency)}</bdi>
-          </Row>
-          <Row label={m.uncredited_payment()}>
-            <span className="flex flex-wrap items-center gap-1">
-              <bdi dir="ltr" className="break-all font-mono text-xs">
-                {payment.payment}
-              </bdi>
-              <Button variant="ghost" size="icon-xs" aria-label={m.copy()} onClick={() => void copyText(payment.payment)}>
-                <Icon icon={Copy01Icon} />
-              </Button>
-            </span>
-          </Row>
-          <Row label={m.uncredited_arrived()}>{formatDateTime(payment.arrivedAt)}</Row>
+          </CardRow>
+          <CardRow label={m.uncredited_payment()}>
+            <CopyId id={payment.payment} />
+          </CardRow>
+          <CardRow label={m.uncredited_arrived()}>{formatDateTime(payment.arrivedAt)}</CardRow>
         </dl>
         {(payment.refunded > 0 || payment.disputed) && (
           <Alert variant="warning">

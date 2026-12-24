@@ -13,11 +13,11 @@ use uuid::Uuid;
 use super::{
     conflict,
     payments::{self, FromGateway},
-    post, transfers, uncredited, with_balances, Actor, Posting,
+    post, reversals, transfers, uncredited, with_balances, Actor, Posting,
 };
 use crate::{
     models::{
-        audit_logs, billing_profiles, gateway_orders,
+        audit_logs, billing_profiles, gateway_orders, gateway_reversals,
         gateway_uncredited::{self, CREDITED},
         instalments, payment_allocations, project_totals, projects,
     },
@@ -322,7 +322,7 @@ pub async fn payable<C: ConnectionTrait>(db: &C, project: &projects::Model) -> R
 
 /// Records a refund or dispute the gateway reports for one of our payments, once each.
 ///
-/// Nothing is debited: staff decide what to do with the balance. Answers whether the
+/// Nothing is debited: staff decide what to do with the balance (`reversals`). Answers whether the
 /// payment was ours.
 ///
 /// # Errors
@@ -384,9 +384,18 @@ pub async fn flag_reversal(
     let refused = format!("{base}, never credited");
     let early = format!("{base}, not credited yet");
     let action = "gateway_payment_reversed";
+    let known_currency = crate::money::minor_digits(&reversal.currency).is_some();
     // One row per event and id, however the payment stood the first time.
     for seen in [&base, &never, &refused, &early] {
         if audit_logs::Model::exists(txn, action, seen).await? {
+            // An older version may have written the audit row alone.
+            if known_currency
+                && gateway_reversals::Model::find_by_reference(txn, gateway, &reversal.id)
+                    .await?
+                    .is_none()
+            {
+                reversals::record(txn, &order, reversal).await?;
+            }
             return Ok(true);
         }
     }
@@ -405,9 +414,10 @@ pub async fn flag_reversal(
         early
     };
     let mut event = Actor::default().event(action, Some(order.organization_id));
-    if crate::money::minor_digits(&reversal.currency).is_some() {
+    if known_currency {
         event.amount = Some(reversal.amount);
         event.currency = Some(reversal.currency.clone());
+        reversals::record(txn, &order, reversal).await?;
     }
     event.target = Some(target);
     audit_logs::Model::record_staff(txn, event).await?;

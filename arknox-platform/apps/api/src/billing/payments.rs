@@ -862,49 +862,76 @@ pub async fn reverse(
         {
             return Err(conflict("insufficient_balance"));
         }
-        reopen_deductions(txn, actor, &extra, reason).await?;
+        reopen_deductions(txn, actor, &extra, extra.amount, reason).await?;
     }
-    reverse_one(txn, actor, project, &original, reason, Some(key)).await
+    reverse_one(txn, actor, project, &original, reason, Some(key)).await?;
+    Ok(())
 }
 
-async fn reopen_deductions(
+/// A payment of the balance that was reversed: its ledger entry, and whether a bill it paid is
+/// owed again.
+pub struct Reopened {
+    pub entry: balance_entries::Model,
+    pub owed: bool,
+}
+
+/// Reverses the newest deductions made after `since` until the balance holds `needed`.
+pub(super) async fn reopen_deductions(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
-    extra: &balance_entries::Model,
+    since: &balance_entries::Model,
+    needed: i64,
     reason: &str,
-) -> Result<()> {
-    let organization = extra.organization_id;
+) -> Result<Vec<Reopened>> {
+    let organization = since.organization_id;
     let deductions =
-        balance_entries::Model::deductions_after(txn, organization, &extra.currency, extra.seq)
+        balance_entries::Model::deductions_after(txn, organization, &since.currency, since.seq)
             .await?;
+    let mut reopened = Vec::new();
     for deduction in deductions {
-        if balance_entries::Model::balance(txn, organization, &extra.currency).await?
-            >= extra.amount
-        {
+        if balance_entries::Model::balance(txn, organization, &since.currency).await? >= needed {
             break;
         }
         let Some(id) = deduction.payment_id else {
             continue;
         };
-        if project_payments::Model::reversal_of(txn, id)
-            .await?
-            .is_some()
-        {
-            continue;
-        }
         let payment = project_payments::Entity::find_by_id(id)
             .one(txn)
             .await?
             .ok_or(ModelError::EntityNotFound)?;
-        let project = projects::Entity::find_by_id(payment.project_id)
-            .one(txn)
-            .await?
-            .ok_or(ModelError::EntityNotFound)?;
-        reverse_one(txn, actor, &project, &payment, reason, None).await?;
+        if let Some(owed) = reopen(txn, actor, &payment, reason).await? {
+            reopened.push(Reopened {
+                entry: deduction,
+                owed,
+            });
+        }
     }
-    Ok(())
+    Ok(reopened)
 }
 
+/// Reverses a payment the balance made and answers whether a bill it paid is owed again, or
+/// `None` when it was reversed before.
+pub(super) async fn reopen(
+    txn: &DatabaseTransaction,
+    actor: Actor<'_>,
+    payment: &project_payments::Model,
+    reason: &str,
+) -> Result<Option<bool>> {
+    if project_payments::Model::reversal_of(txn, payment.id)
+        .await?
+        .is_some()
+    {
+        return Ok(None);
+    }
+    let project = projects::Entity::find_by_id(payment.project_id)
+        .one(txn)
+        .await?
+        .ok_or(ModelError::EntityNotFound)?;
+    let owed = reverse_one(txn, actor, &project, payment, reason, None).await?;
+    Ok(Some(owed))
+}
+
+/// Answers whether a bill the payment paid is owed again.
 async fn reverse_one(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -912,7 +939,7 @@ async fn reverse_one(
     original: &project_payments::Model,
     reason: &str,
     request_key: Option<Uuid>,
-) -> Result<()> {
+) -> Result<bool> {
     let reversal = project_payments::ActiveModel {
         project_id: Set(project.id),
         currency: Set(original.currency.clone()),
@@ -937,6 +964,7 @@ async fn reverse_one(
     .insert(txn)
     .await?;
     let mut note = project.name.clone();
+    let mut owed = false;
     for row in payment_allocations::Model::of_payment(txn, original.id).await? {
         allocation_rows::ActiveModel {
             payment_id: Set(reversal.id),
@@ -950,6 +978,8 @@ async fn reverse_one(
         .await?;
         if let Some(removed) = leave_owed(txn, row.instalment_id).await? {
             note = format!("{note}; removed {removed}");
+        } else {
+            owed = true;
         }
     }
     bank_references::Entity::delete_many()
@@ -1007,7 +1037,7 @@ async fn reverse_one(
     )
     .await?;
     audit_logs::Model::record_staff(txn, event).await?;
-    Ok(())
+    Ok(owed && !refunded)
 }
 
 /// Holds a bill a reversal left owed from auto-pay. A bill that only the wrong payment

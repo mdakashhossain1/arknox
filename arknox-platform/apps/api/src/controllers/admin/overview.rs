@@ -16,7 +16,10 @@ use super::{
 use crate::{
     clients::{FAILING_MEMBER, UNVERIFIED_MEMBER},
     dtos::staff::{DayCount, OverviewAttention, OverviewLastDay, OverviewResponse, OverviewTotals},
-    models::audit_logs::{self, ActorFilter, Search},
+    models::{
+        audit_logs::{self, ActorFilter, Search},
+        gateway_reversals::WAS_ADDED,
+    },
     staff_access::{gate, grant, CurrentStaff, Gate, Grant, Permission},
     views::billing as billing_view,
 };
@@ -36,6 +39,7 @@ struct Counts {
     unverified: i64,
     suspended: i64,
     uncredited: i64,
+    reversals: i64,
 }
 
 #[derive(FromQueryResult)]
@@ -57,7 +61,8 @@ fn counts_sql() -> String {
          (SELECT count(*) FROM organizations o WHERE EXISTS ({FAILING_MEMBER})) AS failed_sign_ins, \
          (SELECT count(*) FROM organizations o WHERE EXISTS ({UNVERIFIED_MEMBER})) AS unverified, \
          (SELECT count(*) FROM organizations WHERE suspended_at IS NOT NULL) AS suspended, \
-         (SELECT count(*) FROM gateway_uncredited WHERE status = 'waiting') AS uncredited"
+         (SELECT count(*) FROM gateway_uncredited WHERE status = 'waiting') AS uncredited, \
+         (SELECT count(*) FROM gateway_reversals WHERE status = 'waiting' AND {WAS_ADDED}) AS reversals"
     )
 }
 
@@ -121,6 +126,7 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
             unverified: counts.unverified,
             suspended: counts.suspended,
             uncredited: sees_money(&current).then_some(counts.uncredited),
+            reversals: sees_money(&current).then_some(counts.reversals),
         },
         recent: events(&ctx, rows).await?,
     })

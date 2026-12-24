@@ -18,11 +18,11 @@ use crate::requests::admin::support::Browser;
 
 const LIST: &str = "gateway-payments/uncredited";
 
-async fn deliver(server: &TestServer, body: &str) {
+pub(super) async fn deliver(server: &TestServer, body: &str) {
     assert_eq!(webhook(server, body, &sign(body)).await, 200);
 }
 
-async fn take(server: &TestServer, payment: &str, order: &str, amount: i64) {
+pub(super) async fn take(server: &TestServer, payment: &str, order: &str, amount: i64) {
     deliver(
         server,
         &captured("payment.captured", payment, order, amount, "INR"),
@@ -30,7 +30,7 @@ async fn take(server: &TestServer, payment: &str, order: &str, amount: i64) {
     .await;
 }
 
-fn refund(id: &str, payment: &str, order: &str, amount: i64) -> String {
+pub(super) fn refund(id: &str, payment: &str, order: &str, amount: i64) -> String {
     json!({ "event": "refund.processed", "payload": {
         "refund": { "entity": { "id": id, "payment_id": payment, "amount": amount,
             "currency": "INR" } },
@@ -39,7 +39,7 @@ fn refund(id: &str, payment: &str, order: &str, amount: i64) -> String {
 }
 
 /// A client whose order of INR 500.00 was paid by `pay_Fake1` and then by `pay_Fake2`.
-async fn paid_twice(server: &TestServer) -> (Browser, String) {
+pub(super) async fn paid_twice(server: &TestServer) -> (Browser, String) {
     let (mut client, organization) = customer(server, "client@example.org").await;
     ok(open(server, &mut client, &organization, Uuid::new_v4(), 50_000).await);
     take(server, "pay_Fake1", "order_Fake1", 50_000).await;

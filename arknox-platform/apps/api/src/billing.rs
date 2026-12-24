@@ -9,6 +9,7 @@ pub mod payments;
 pub mod projects;
 pub mod receipts;
 pub mod reminders;
+pub mod reversals;
 pub mod services;
 pub mod transfers;
 pub mod uncredited;

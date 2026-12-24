@@ -327,6 +327,21 @@
       }
     }
   ],
+  "attention_reversals": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "भुगतान जो Razorpay ने वापस लिया",
+        "countPlural=other": "भुगतान जो Razorpay ने वापस लिए"
+      }
+    }
+  ],
   "recent_title": "स्टाफ़ की हाल की कार्रवाइयाँ",
   "recent_description": "यहाँ का सब कुछ ऑडिट लॉग में भी है।",
   "filter_all": "सभी",
@@ -938,6 +953,8 @@
   "balance_kind_hosting": "होस्टिंग: {subject}",
   "balance_kind_project": "किस्त: {subject}",
   "balance_kind_refund": "रिफ़ंड",
+  "balance_kind_gateway_refund": "Razorpay का रिफ़ंड",
+  "balance_kind_dispute": "भुगतान पर विवाद",
   "balance_kind_adjustment": "समायोजन",
   "balance_kind_reversal": "वापसी: {subject}",
   "balance_refund": "रिफ़ंड करें",
@@ -977,6 +994,8 @@
   "action_gateway_payment_credited": "गेटवे का भुगतान बैलेंस में जोड़ा",
   "action_gateway_payment_refunded": "गेटवे का भुगतान रिफ़ंड हुआ दर्ज किया",
   "action_gateway_payment_reversed": "गेटवे के भुगतान पर refund या विवाद",
+  "action_gateway_reversal_taken_back": "गेटवे का पैसा बैलेंस से वापस लिया",
+  "action_gateway_reversal_closed": "गेटवे का refund या विवाद बंद किया",
   "action_gateway_project_unpaid": "गेटवे का भुगतान बैलेंस में रखा, प्रोजेक्ट का भुगतान नहीं हुआ",
   "action_exchange_rate_held": "नई विनिमय दर रोकी",
   "action_exchange_rate_confirmed": "विनिमय दर की पुष्टि की",
@@ -1484,6 +1503,7 @@
   "send_reset_title": "{name} को password reset भेजें?",
   "send_reset_description": "{email} पर नया password चुनने का link भेजा जाएगा। बदलने तक मौजूदा password चलता रहेगा।",
   "error_already_decided": "इस पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
+  "error_changed": "इस बीच क्लाइंट का बैलेंस या बिल बदल गए, इसलिए कुछ नहीं घटाया गया। आँकड़े देखकर फिर पुष्टि करें।",
   "error_partly_refunded": "Razorpay ने इसका सिर्फ़ एक हिस्सा रिफ़ंड बताया है। पहले बाकी रकम वहाँ रिफ़ंड करें, या बाकी रकम बैलेंस में जोड़ें।",
   "error_not_failed": "यह जॉब अब असफल नहीं है। शायद किसी ने इसे पहले ही दोबारा चला दिया है।",
   "error_payment_refunded": "Razorpay ने इस भुगतान की पूरी रकम रिफ़ंड कर दी है, इसलिए जोड़ने को कुछ नहीं बचा।",
@@ -1546,6 +1566,65 @@
   "uncredited_refund_id": "रिफ़ंड आईडी",
   "uncredited_refund_submit": "रिफ़ंड हुआ दर्ज करें",
   "uncredited_refund_done": "रिफ़ंड दर्ज हुआ",
+  "reversals_title": "पैसा जो Razorpay ने वापस लिया",
+  "reversals_hint": "Razorpay यह पैसा लौटा चुका है, पर यह अब भी क्लाइंट के बैलेंस में है।",
+  "reversals_refund": "रिफ़ंड",
+  "reversals_dispute": "विवाद",
+  "reversals_dispute_open": "विवाद, जारी",
+  "reversals_dispute_lost": "विवाद हारे",
+  "reversals_added": "{amount}, {date} को जोड़ा गया",
+  "reversals_open_hint": "अभी कुछ करना नहीं है। Razorpay इसे हारा हुआ बताए तो पैसा यहीं से वापस लिया जा सकेगा। जीतने पर यह कार्ड हट जाएगा।",
+  "reversals_owner_decides": "कोई ओनर यह पैसा वापस ले सकता है या इसे बंद कर सकता है।",
+  "reversals_close_action": "बिना वापस लिए बंद करें…",
+  "reversals_take_action": "बैलेंस से वापस लें…",
+  "reversals_decided": "हाल में तय हुए रिफ़ंड और विवाद",
+  "reversals_taken": "वापस लिया गया",
+  "reversals_closed": "बंद किया गया",
+  "reversals_take_title": "बैलेंस से वापस लें",
+  "reversals_of_refund": "{amount}, भुगतान {payment} का रिफ़ंड {id}",
+  "reversals_of_dispute": "{amount}, भुगतान {payment} का विवाद {id}",
+  "reversals_balance_now": "{client} का अभी का बैलेंस",
+  "reversals_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "यह बिल फिर बकाया होगा:",
+        "countPlural=other": "ये बिल फिर बकाया होंगे:"
+      }
+    }
+  ],
+  "reversals_bill_paid": "{date} को चुकाया गया",
+  "reversals_balance_after": "बाद का बैलेंस",
+  "reversals_capped": "इस भुगतान से जुड़े पैसे में से सिर्फ़ {take} बचा है, इसलिए उससे ज़्यादा नहीं लिया जाएगा।",
+  "reversals_bills_warning": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "बैलेंस यह बिल चुका चुका था। जब तक आप इसे नहीं छोड़ते, ऑटो-पे इसे दोबारा नहीं चुकाएगा। क्लाइंट को मेल जाएगा।",
+        "countPlural=other": "बैलेंस ये बिल चुका चुका था। जब तक आप इन्हें नहीं छोड़ते, ऑटो-पे इन्हें दोबारा नहीं चुकाएगा। क्लाइंट को हर बिल का मेल जाएगा।"
+      }
+    }
+  ],
+  "reversals_take_submit": "{amount} वापस लें",
+  "reversals_staff_took": "यह वापस नहीं लिया जा सकता: स्टाफ़ बैलेंस से {amount} पहले ही निकाल चुका है, आख़िरी बार {date} को। बाकी क्लाइंट से निपटाएँ, फिर इसे बिना वापस लिए बंद करें।",
+  "reversals_staff_took_hint": "इस भुगतान के बाद स्टाफ़ ने बैलेंस से {amount} निकाले, आख़िरी बार {date} को। अगर वह यही पैसा था, तो इसे बिना वापस लिए बंद करें, नहीं तो क्लाइंट से दो बार पैसा कटेगा।",
+  "reversals_bills_not_owed": "यह भी वापस लिया जाएगा, पर इसका कुछ बकाया नहीं होगा: इसका ऑर्डर रिफ़ंड हो चुका है या बिल हट जाएगा।",
+  "reversals_not_enough": "बैलेंस में यह पैसा नहीं है, और उससे चुकाया कोई बिल भी इसे वापस नहीं ला सकता। क्लाइंट से निपटाएँ, फिर इसे बिना वापस लिए बंद करें।",
+  "reversals_nothing_left": "इस भुगतान से जुड़ा सारा पैसा पहले ही वापस लिया जा चुका है। इसे बिना वापस लिए बंद करें।",
+  "reversals_close_title": "बिना वापस लिए बंद करें",
+  "reversals_close_hint": "बैलेंस जैसा है वैसा ही रहेगा। इसे तब चुनें जब पैसा किसी और तरीके से निपट चुका हो।",
   "rate_credit": "दरें Exchange Rate API द्वारा",
   "error_incomplete": "कोटेशन जारी करने से पहले कुछ जानकारी चाहिए, जैसे क्लाइंट का पता या ईमेल, या आपकी कंपनी की जानकारी।",
   "error_unsupported_characters": "कुछ अक्षर PDF में नहीं छप सकते। चिह्न या इमोजी हटाकर फिर कोशिश करें।",

@@ -650,6 +650,8 @@
   "balance_entry_hosting": "होस्टिंग: {name}, {month}",
   "balance_entry_extra": "भुगतान की अतिरिक्त रकम: {name}, {month}",
   "balance_entry_refund": "Arknox ने लौटाया",
+  "balance_entry_gateway_refund": "Razorpay का रिफ़ंड",
+  "balance_entry_dispute": "भुगतान पर विवाद",
   "balance_entry_adjustment": "Arknox का समायोजन",
   "balance_entry_reversal": "वापस लिया गया: {name}",
   "balance_entry_reversal_plain": "भुगतान वापस लिया गया",

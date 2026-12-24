@@ -17,7 +17,7 @@ use sea_orm::{
 use super::{conflict, invalid, post, with_balances, Actor, Posting};
 use crate::{
     models::{
-        audit_logs, billing_profiles, gateway_orders,
+        audit_logs, billing_profiles, gateway_orders, gateway_reversals,
         gateway_uncredited::{self, CREDITED, REFUNDED, WAITING},
     },
     razorpay::{is_id, Captured},
@@ -92,24 +92,19 @@ pub struct TakenBack {
     pub refunded_at: Option<DateTimeWithTimeZone>,
     /// The newest refund's id at the gateway.
     pub refund: Option<String>,
+    /// A dispute of it is open or was lost.
     pub disputed: bool,
 }
 
-// `deposits::flag_reversal` writes each refund and dispute once, as
-// `razorpay refund.processed rfnd_X of pay_Y for order order_Z`.
 const TAKEN_BACK: &str = r"
-SELECT split_part(target, ' ', 5) AS payment,
-    COALESCE(sum(amount) FILTER (WHERE split_part(target, ' ', 2) LIKE 'refund.%'), 0)::bigint
-        AS refunded,
-    max(created_at) FILTER (WHERE split_part(target, ' ', 2) LIKE 'refund.%') AS refunded_at,
-    (array_agg(split_part(target, ' ', 3) ORDER BY id DESC)
-        FILTER (WHERE split_part(target, ' ', 2) LIKE 'refund.%'))[1] AS refund,
-    bool_or(split_part(target, ' ', 2) LIKE '%.dispute.%') AS disputed
-FROM audit_logs
-WHERE action = 'gateway_payment_reversed'
-  AND split_part(target, ' ', 1) = $1
-  AND split_part(target, ' ', 5) = ANY($2)
-GROUP BY 1";
+SELECT payment,
+    COALESCE(sum(amount) FILTER (WHERE kind = 'refund'), 0)::bigint AS refunded,
+    max(created_at) FILTER (WHERE kind = 'refund') AS refunded_at,
+    (array_agg(reference ORDER BY id DESC) FILTER (WHERE kind = 'refund'))[1] AS refund,
+    bool_or(kind = 'dispute' AND status <> 'won') AS disputed
+FROM gateway_reversals
+WHERE gateway = $1 AND payment = ANY($2)
+GROUP BY payment";
 
 /// The refunds and disputes the gateway reported, by payment id.
 ///
@@ -217,6 +212,8 @@ pub async fn credit(
     event.reason = note.map(str::to_owned);
     with_balances(&mut event, &entry);
     audit_logs::Model::record_staff(txn, event).await?;
+    // Left out above, so there is nothing of them to take back later.
+    gateway_reversals::Model::never_added(txn, &row.gateway, &row.payment).await?;
     let mut active = decided(row, CREDITED, actor);
     active.balance_entry_id = Set(Some(entry.id));
     active.note = Set(note.map(str::to_owned));

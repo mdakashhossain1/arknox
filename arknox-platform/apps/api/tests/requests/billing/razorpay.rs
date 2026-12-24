@@ -194,7 +194,7 @@ pub(super) async fn open(
         .await
 }
 
-async fn pay_project(
+pub(super) async fn pay_project(
     server: &TestServer,
     client: &mut Browser,
     organization: &str,
@@ -218,12 +218,12 @@ async fn pay_project(
 }
 
 /// What `amount` before tax costs at the project's rate.
-async fn with_tax(ctx: &loco_rs::app::AppContext, amount: i64) -> i64 {
+pub(super) async fn with_tax(ctx: &loco_rs::app::AppContext, amount: i64) -> i64 {
     let tax = number(ctx, "SELECT tax_rate_bp::bigint FROM projects LIMIT 1").await;
     amount + (amount * tax + 5_000) / 10_000
 }
 
-async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
+pub(super) async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
     ctx.db
         .execute_unprepared(&format!(
             "UPDATE users SET email_verified_at = now() WHERE email = '{email}'"
@@ -233,7 +233,7 @@ async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
 }
 
 /// Captures the order Razorpay opened as `order`, with a payment of `amount`.
-async fn capture(server: &TestServer, payment: &str, order: &Value) -> u16 {
+pub(super) async fn capture(server: &TestServer, payment: &str, order: &Value) -> u16 {
     let body = captured(
         "payment.captured",
         payment,
