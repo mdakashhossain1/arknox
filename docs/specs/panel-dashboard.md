@@ -279,8 +279,8 @@ Account  /account                            (from the account menu)
 
 ## Not possible yet (no API)
 
-Members and invitations, activity history, leaving or deleting an organization, changing
-email, a list of signed-in devices, phone verification. No screen or placeholder is made for these.
+Activity history, deleting an organization, changing email, a list of signed-in devices.
+(Members, invitations and leaving came on 24 Dec 2026: `organization-members.md`.) No screen or placeholder is made for these.
 
 ## Suggestions to accept or refuse
 

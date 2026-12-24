@@ -199,6 +199,8 @@ function describe({ kind, subject: typed = '', period }: Entry) {
   if (kind === 'extra') return m.balance_entry_extra({ name: subject, month })
   if (kind === 'refund') return m.balance_entry_refund()
   if (kind === 'adjustment') return m.balance_entry_adjustment()
+  if (kind === 'gateway_refund') return m.balance_entry_gateway_refund()
+  if (kind === 'dispute') return m.balance_entry_dispute()
   return subject
 }
 

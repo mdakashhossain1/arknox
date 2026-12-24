@@ -192,6 +192,26 @@ fn balance_line(
     }
 }
 
+/// Some of an organization's ledger entries, without staff names or reasons.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn balance_lines<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+    entries: Vec<balance_entries::Model>,
+) -> Result<Vec<BalanceLineResponse>> {
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+    let paid_for = paid_for(db, organization_id).await?;
+    Ok(entries
+        .into_iter()
+        .map(|entry| balance_line(entry, &paid_for))
+        .collect())
+}
+
 async fn auto_pay<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<AutoPay> {
     let (hosting, projects) = billing_profiles::Model::switches(db, organization_id).await?;
     Ok(AutoPay { hosting, projects })
@@ -282,12 +302,8 @@ pub async fn wallet<C: ConnectionTrait>(
     Ok(WalletResponse {
         balances: balances(&history),
         auto_pay: auto_pay(db, organization_id).await?,
-        gateways: razorpay
-            .map(|_| vec![deposits::RAZORPAY.to_owned()])
-            .unwrap_or_default(),
-        gateway_currencies: razorpay
-            .map(|settings| settings.currencies().collect())
-            .unwrap_or_default(),
+        gateways: razorpay.map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
+        gateway_currencies: razorpay.map_or_default(|settings| settings.currencies().collect()),
         international: false,
         deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
@@ -707,8 +723,7 @@ pub async fn project<C: ConnectionTrait>(
             .filter(users::Column::Pid.eq(project.by_pid))
             .one(db)
             .await?
-            .map(|user| user.name)
-            .unwrap_or_default()
+            .map_or_default(|user| user.name)
     } else {
         project.by_name
     };
@@ -1257,8 +1272,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                 .filter(|settings| {
                     project.status != "completed" && settings.takes(&project.currency)
                 })
-                .map(|_| vec![deposits::RAZORPAY.to_owned()])
-                .unwrap_or_default(),
+                .map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
             international: false,
             transfers: transfers.remove(&project.id).unwrap_or_default(),
             changes: records

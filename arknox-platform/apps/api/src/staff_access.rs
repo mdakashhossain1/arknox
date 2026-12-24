@@ -5,16 +5,19 @@
 
 use std::future::{ready, Future};
 use std::iter::once;
+use std::time::Duration;
 
 use axum::{
-    body::{to_bytes, Body},
+    body::{Body, Bytes},
     extract::{DefaultBodyLimit, FromRequestParts, Request, State},
     http::{header, request::Parts, HeaderValue, StatusCode},
     middleware::{from_fn_with_state, Next},
     response::{IntoResponse, Response},
     routing::MethodRouter,
 };
+use bytes::BytesMut;
 use chrono::Utc;
+use http_body_util::BodyExt;
 use loco_rs::{auth::session::Session, prelude::*};
 use sea_orm::DatabaseTransaction;
 use sha2::{Digest, Sha256};
@@ -36,6 +39,9 @@ use crate::{
 pub const SESSION_KEY: &str = "staff_session";
 pub const PROXY_HEADER: &str = "x-admin-proxy-secret";
 const BODY_LIMIT: usize = 64 * 1024;
+/// How much of a body above its limit is still read, and for how long.
+const DISCARD_LIMIT: usize = 64 * 1024 * 1024;
+const DISCARD_TIME: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -351,6 +357,38 @@ struct Limit {
     too_large: Option<&'static str>,
 }
 
+/// The whole body, or `None` above the limit. An answer sent while the client is still
+/// sending closes the connection on it, and Windows then drops the answer unread. So on a
+/// route that names its error the rest is read and thrown away first, within bounds.
+async fn read_body(mut body: Body, limit: Limit) -> Option<Bytes> {
+    let mut kept = BytesMut::new();
+    while let Some(frame) = body.frame().await {
+        let Ok(data) = frame.ok()?.into_data() else {
+            continue;
+        };
+        if kept.len() + data.len() > limit.bytes {
+            drop(kept);
+            if limit.too_large.is_some() {
+                let _ = tokio::time::timeout(DISCARD_TIME, discard(body)).await;
+            }
+            return None;
+        }
+        kept.extend_from_slice(&data);
+    }
+    Some(kept.freeze())
+}
+
+async fn discard(mut body: Body) {
+    let mut left = DISCARD_LIMIT;
+    while let Some(Ok(frame)) = body.frame().await {
+        let read = frame.data_ref().map_or(0, Bytes::len);
+        if read > left {
+            return;
+        }
+        left -= read;
+    }
+}
+
 async fn admitted(ctx: &AppContext, parts: &Parts, gate: Gate) -> Result<bool> {
     let session = Session::from_parts(parts, ctx).await?;
     Ok(resolve(ctx, &session)
@@ -370,7 +408,7 @@ async fn check(
         return Err(not_found());
     }
     // The whole body first, so access is judged when the request can actually run.
-    let body = to_bytes(body, limit.bytes).await.map_err(|_| {
+    let body = read_body(body, limit).await.ok_or_else(|| {
         limit.too_large.map_or_else(not_found, |code| {
             coded_error(StatusCode::PAYLOAD_TOO_LARGE, code, code)
         })
@@ -455,4 +493,61 @@ pub fn behind_proxy(ctx: &AppContext, routes: Routes) -> Routes {
         .admin_proxy_secret()
         .map(str::to_owned);
     routes.layer(from_fn_with_state(secret, proxy))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{Read, Write},
+        net::TcpStream,
+    };
+
+    use axum::{routing::post, Router};
+
+    use super::*;
+
+    const LIMIT: Limit = Limit {
+        bytes: 1024 * 1024,
+        too_large: Some("file_too_large"),
+    };
+
+    async fn answer(request: Request) -> Response {
+        read_body(request.into_body(), LIMIT).await.map_or_else(
+            || StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+            |body| body.len().to_string().into_response(),
+        )
+    }
+
+    /// Sends the whole body before it reads, as a client does that hears nothing back. The
+    /// writes fail when the server closes early, on every system.
+    fn send(address: std::net::SocketAddr, size: usize) -> String {
+        let mut stream = TcpStream::connect(address).unwrap();
+        let head = format!(
+            "POST / HTTP/1.1\r\nhost: test\r\nconnection: close\r\ncontent-length: {size}\r\n\r\n"
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.write_all(&vec![b'.'; size]).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_body_above_the_limit_is_answered_after_it_was_sent() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let app = Router::new()
+            .route("/", post(answer))
+            .layer(DefaultBodyLimit::disable());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let (large, exact) = tokio::task::spawn_blocking(move || {
+            (send(address, 30 * 1024 * 1024), send(address, LIMIT.bytes))
+        })
+        .await
+        .unwrap();
+        server.abort();
+        assert!(large.starts_with("HTTP/1.1 413"), "{large}");
+        assert!(exact.starts_with("HTTP/1.1 200"), "{exact}");
+        assert!(exact.ends_with("1048576"), "{exact}");
+    }
 }

@@ -78,15 +78,15 @@ function Code({ children }: { children: ReactNode }) {
   )
 }
 
-function Warning({ count, text, action }: { count: number; text: (count: number) => string; action: string }) {
+function Warning({ count, text, to, link }: { count: number; text: (count: number) => string; to: string; link: string }) {
   if (!count) return null
   return (
     <Alert variant="warning">
       <Icon icon={Alert02Icon} />
       <AlertTitle>{text(count)}</AlertTitle>
       <AlertDescription>
-        <Link to={auditLink(action)} className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
-          {m.payments_open_audit()}
+        <Link to={to} className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline">
+          {link}
           <Icon icon={ArrowRight01Icon} className="size-4 rtl:-scale-x-100" />
         </Link>
       </AlertDescription>
@@ -178,8 +178,8 @@ function RazorpayCard({ status }: { status: RazorpayStatus }) {
           )}
         </CardPanel>
       </Card>
-      <Warning count={status.uncredited30d} text={(count) => m.payments_uncredited({ count })} action="gateway_payment_uncredited" />
-      <Warning count={status.projectUnpaid30d} text={(count) => m.payments_project_unpaid({ count })} action="gateway_project_unpaid" />
+      <Warning count={status.uncredited} text={(count) => m.payments_uncredited({ count })} to="/billing?tab=approvals" link={m.payments_open_approvals()} />
+      <Warning count={status.projectUnpaid30d} text={(count) => m.payments_project_unpaid({ count })} to={auditLink('gateway_project_unpaid')} link={m.payments_open_audit()} />
       <Alert variant="info">
         <Icon icon={InformationCircleIcon} />
         <AlertTitle>{m.payments_keys_note()}</AlertTitle>

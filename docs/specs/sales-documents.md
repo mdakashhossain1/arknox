@@ -7,7 +7,7 @@ Status:
 
 - Mail layout and invoices: approved on 2026-12-13.
 - Quotations and the sales flow: approved on 2026-12-13, with the style of the packages file.
-  Nothing is built.
+  Built in December 2026, from the lead to the client's acceptance (`sales-backend.md`).
 
 ## Company facts (from the certificates in `apps/web/public/assets/certificates`)
 

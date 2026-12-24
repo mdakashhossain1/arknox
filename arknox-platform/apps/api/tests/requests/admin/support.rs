@@ -39,6 +39,7 @@ pub fn environment() {
         env::set_var("ADMIN_PROXY_SECRET", PROXY_SECRET);
         env::set_var("STAFF_SECRET_KEY", STANDARD.encode(KEY));
         env::set_var("STAFF_SECRET_KEY_ID", "test");
+        env::set_var("FAKE_TECTONIC", env!("CARGO_BIN_EXE_fake-tectonic"));
     });
 }
 

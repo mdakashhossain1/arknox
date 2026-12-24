@@ -226,6 +226,13 @@
   "error_store_order_bill": "This bill belongs to a store order, so its amount and instalments cannot be changed. Once the order is cancelled or refunded, it cannot be reopened either.",
   "error_service_project": "This project belongs to a monthly service that has not ended. End the service first.",
   "action_store_order_placed": "Placed a store order",
+  "action_member_invited": "Invited a member",
+  "action_invitation_cancelled": "Cancelled a member invitation",
+  "action_member_joined": "Joined the organization",
+  "action_member_role_changed": "Changed a member role",
+  "action_member_owner_made": "Made a member an owner",
+  "action_member_removed": "Removed a member",
+  "action_member_left": "Left the organization",
   "action_store_catalog_changed": "Changed the store catalog",
   "action_store_product_created": "Added a store product",
   "action_store_product_updated": "Changed a store product",
@@ -333,6 +340,36 @@
   "attention_failed": "Accounts with repeated failed sign-ins (24 h)",
   "attention_unverified": "Accounts unverified for over 3 days",
   "attention_suspended": "Suspended organizations",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Online payment not credited",
+        "countPlural=other": "Online payments not credited"
+      }
+    }
+  ],
+  "attention_reversals": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Payment Razorpay took back",
+        "countPlural=other": "Payments Razorpay took back"
+      }
+    }
+  ],
   "recent_title": "Recent staff actions",
   "recent_description": "Everything here is also in the audit log.",
   "filter_all": "All",
@@ -486,6 +523,7 @@
   "my_account": "My account",
   "permission_manage_settings": "Change settings",
   "action_settings_updated": "Changed settings",
+  "action_job_retried": "Retried a background job",
   "action_test_email_sent": "Sent a test email",
   "action_profile_updated": "Updated own profile",
   "action_authenticator_changed": "Changed authenticator app",
@@ -943,6 +981,8 @@
   "balance_kind_hosting": "Hosting: {subject}",
   "balance_kind_project": "Instalment: {subject}",
   "balance_kind_refund": "Refund",
+  "balance_kind_gateway_refund": "Razorpay refund",
+  "balance_kind_dispute": "Payment dispute",
   "balance_kind_adjustment": "Adjustment",
   "balance_kind_reversal": "Reversal: {subject}",
   "balance_refund": "Refund",
@@ -979,7 +1019,11 @@
   "action_balance_deducted": "Paid from balance",
   "action_balance_deposited": "Money added to balance",
   "action_gateway_payment_uncredited": "Gateway payment not credited",
+  "action_gateway_payment_credited": "Added a gateway payment to a balance",
+  "action_gateway_payment_refunded": "Marked a gateway payment refunded",
   "action_gateway_payment_reversed": "Gateway payment refunded or disputed",
+  "action_gateway_reversal_taken_back": "Took gateway money back from a balance",
+  "action_gateway_reversal_closed": "Closed a gateway refund or dispute",
   "action_gateway_project_unpaid": "Gateway payment kept in balance, project not paid",
   "action_exchange_rate_held": "Held a new exchange rate",
   "action_exchange_rate_confirmed": "Confirmed an exchange rate",
@@ -998,6 +1042,8 @@
   "audit_amount": "Amount: {amount}",
   "audit_claimed": "Claimed: {amount}",
   "audit_target_tax": "Tax {rate}",
+  "audit_target_role": "Role: {role}",
+  "audit_target_role_change": "Role: {from} to {to}",
   "audit_target_tax_change": "Tax changed from {from} to {to}",
   "audit_target_added": "Added {item}",
   "audit_target_removed": "Removed {item}",
@@ -1512,7 +1558,12 @@
   "resend_verification_description": "Sends {email} a new link to verify the address.",
   "send_reset_title": "Send {name} a password reset?",
   "send_reset_description": "Sends {email} a link to choose a new password. The current password keeps working until it is changed.",
-  "error_already_decided": "This rate has already been decided. Reload the page to see the outcome.",
+  "error_already_decided": "This has already been decided. Reload the page to see the outcome.",
+  "error_changed": "The client's balance or bills changed meanwhile, so nothing was taken. Check the figures and confirm again.",
+  "error_partly_refunded": "Razorpay reported only a part of it as refunded. Refund the rest there first, or add the rest to the balance.",
+  "error_not_failed": "This job is no longer failed. Someone may have retried it already.",
+  "error_payment_refunded": "Razorpay refunded all of this payment, so there is nothing to add.",
+  "error_invalid_refund": "This is not a Razorpay refund id. It starts with rfnd_.",
   "rate_holds_title": "Exchange rates waiting for you",
   "rate_holds_hint": "Converted auto-pay from these currencies is paused until you decide.",
   "rate_holds_owner_only": "Only an Owner can confirm or reject a rate.",
@@ -1541,6 +1592,95 @@
   "rate_holds_decided": "Recently decided exchange rates",
   "rate_hold_change_from": "{change} from {rate}, the rate about a day old",
   "rate_holds_show_all": "Show all",
+  "uncredited_title": "Online payments not credited",
+  "uncredited_hint": "Razorpay took this money, but it is not in the client's balance.",
+  "uncredited_waiting": "Waiting",
+  "uncredited_why": "Why",
+  "uncredited_order_paid": "The order was already paid by another payment",
+  "uncredited_amount_differs": "The amount differs from the order",
+  "uncredited_currency_differs": "The currency differs from the order",
+  "uncredited_asked": "Asked for",
+  "uncredited_payment": "Payment",
+  "uncredited_arrived": "Arrived",
+  "uncredited_refund_part": "Razorpay reported a refund of {amount} on {date}.",
+  "uncredited_disputed": "Razorpay reported a dispute of this payment. The money may go back to the client.",
+  "uncredited_refund_unfinished": "Razorpay reported {refunded} of {amount} as refunded. Refund the rest there first, or add the rest to the balance.",
+  "uncredited_refunded_action": "Refunded in Razorpay…",
+  "uncredited_add_action": "Add to balance…",
+  "uncredited_decided": "Recently decided online payments",
+  "uncredited_credited": "Added to balance",
+  "uncredited_refunded": "Refunded",
+  "uncredited_add_title": "Add to balance",
+  "uncredited_add_from": "{amount} from Razorpay payment {payment}",
+  "uncredited_add_less": "{refunded} of it was already refunded, so only the rest is added.",
+  "uncredited_balance_of": "{client}'s balance",
+  "uncredited_auto_pay": "Auto-pay then pays what is due, as after any deposit.",
+  "uncredited_note": "Note (optional)",
+  "uncredited_note_hint": "Only staff see it.",
+  "uncredited_refund_title": "Refunded in Razorpay",
+  "uncredited_refund_hint": "Arknox does not send the refund. Refund {payment} in Razorpay first, then enter its refund id. The balance does not change.",
+  "uncredited_refund_id": "Refund id",
+  "uncredited_refund_submit": "Mark refunded",
+  "uncredited_refund_done": "Marked as refunded",
+  "reversals_title": "Money Razorpay took back",
+  "reversals_hint": "Razorpay returned this money, but it is still in the client's balance.",
+  "reversals_refund": "Refund",
+  "reversals_dispute": "Dispute",
+  "reversals_dispute_open": "Dispute, open",
+  "reversals_dispute_lost": "Dispute lost",
+  "reversals_added": "{amount}, added {date}",
+  "reversals_open_hint": "Nothing to do yet. If Razorpay reports it lost, you can take the money back here. If it is won, this card goes.",
+  "reversals_owner_decides": "An Owner can take this money back or close this.",
+  "reversals_close_action": "Close without taking back…",
+  "reversals_take_action": "Take back from balance…",
+  "reversals_decided": "Recently decided refunds and disputes",
+  "reversals_taken": "Taken back",
+  "reversals_closed": "Closed",
+  "reversals_take_title": "Take back from balance",
+  "reversals_of_refund": "{amount}, refund {id} of payment {payment}",
+  "reversals_of_dispute": "{amount}, dispute {id} of payment {payment}",
+  "reversals_balance_now": "{client}'s balance now",
+  "reversals_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "This bill is owed again:",
+        "countPlural=other": "These bills are owed again:"
+      }
+    }
+  ],
+  "reversals_bill_paid": "Paid {date}",
+  "reversals_balance_after": "Balance after",
+  "reversals_capped": "Only {take} is left of what this payment added, so no more is taken.",
+  "reversals_bills_warning": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "The balance had already paid this bill. Auto-pay will not pay it again until you release it. The client gets a mail.",
+        "countPlural=other": "The balance had already paid these bills. Auto-pay will not pay them again until you release them. The client gets a mail for each."
+      }
+    }
+  ],
+  "reversals_take_submit": "Take back {amount}",
+  "reversals_staff_took": "This cannot be taken back: staff already took {amount} out of the balance, last on {date}. Settle the rest with the client, then close this without taking back.",
+  "reversals_staff_took_hint": "Staff took {amount} out of the balance after this payment, last on {date}. If that was this same money, close this without taking back, or the client pays twice.",
+  "reversals_bills_not_owed": "Taken back too, with nothing owed for it: its order was refunded or the bill is removed.",
+  "reversals_not_enough": "The balance does not hold this money, and no bill it paid can bring it back. Settle it with the client, then close this without taking back.",
+  "reversals_nothing_left": "All the money this payment added was already taken back. Close this without taking back.",
+  "reversals_close_title": "Close without taking back",
+  "reversals_close_hint": "The balance stays as it is. Use this when the money was settled another way.",
   "rate_credit": "Rates By Exchange Rate API",
   "error_incomplete": "The quotation is missing details it needs before it can be issued, such as the client's address or email, or your company details.",
   "error_unsupported_characters": "Some characters cannot be printed in the PDF. Remove symbols or emoji and try again.",
@@ -1636,8 +1776,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count: number} payment in the last 30 days was taken but not credited to a balance",
-        "countPlural=other": "{count: number} payments in the last 30 days were taken but not credited to a balance"
+        "countPlural=one": "{count: number} payment was taken but is not in a balance",
+        "countPlural=other": "{count: number} payments were taken but are not in a balance"
       }
     }
   ],
@@ -1657,6 +1797,7 @@
     }
   ],
   "payments_open_audit": "Open in the audit log",
+  "payments_open_approvals": "Decide in Billing, Approvals",
   "payments_keys_note": "Keys are changed on the API host, not here.",
   "payments_keys_note_body": "No secret is ever sent to this screen. After a change, restart the API and check this page again.",
   "payments_live_blocked": "This server takes test keys only. Live payments stay blocked until live keys are allowed on the API host.",
@@ -1723,7 +1864,73 @@
   "job_error_job_args_invalid": "The job does not name what it is for, so it cannot run.",
   "job_error_job_failed": "The job hit an error. The details are in the API server log.",
   "job_error_detail": "Technical detail",
-  "job_retry_later": "Retrying from this screen comes later. Until then, an engineer can retry it on the API host with this reference.",
+  "job_retry": "Retry",
+  "job_retry_done": "The job is waiting to run again",
+  "job_error_check_mail": "Check the connection first.",
+  "job_error_mail_settings": "Email settings",
+  "jobs_retry_kind": "Kind: {kind}",
+  "jobs_retry_hint": "Each one runs again with five new tries. Mail that is no longer wanted is not sent.",
+  "jobs_retry_oldest": "The oldest {count: number} go first. Retry again for the rest.",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number} failed…",
+        "countPlural=other": "Retry all {count: number} failed…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number} failed job?",
+        "countPlural=other": "Retry {count: number} failed jobs?"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number}",
+        "countPlural=other": "Retry {count: number}"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} job put back to run again",
+        "countPlural=other": "{count: number} jobs put back to run again"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "Auto-pay of due bills",
   "job_kind_jobs_cleanup": "Clean-up of old jobs",
   "job_kind_mail_account_verify": "Email check mail",
@@ -1742,6 +1949,7 @@
   "job_kind_mail_account_code": "Account code mail",
   "job_kind_mail_birthday": "Birthday wish mail",
   "job_kind_mail_store_order": "Store order mail",
+  "job_kind_mail_organization_invitation": "Organization invitation mail",
   "job_kind_sms_phone_code": "Phone number check SMS",
   "job_kind_other": "Other job",
   "list_separator": ", ",

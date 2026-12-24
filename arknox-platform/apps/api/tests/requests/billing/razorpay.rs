@@ -41,7 +41,7 @@ const WEBHOOK_SECRET: &str = "fake-webhook-secret-for-tests";
 const WEBHOOK: &str = "/api/v1/webhooks/razorpay";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Mode {
+pub(super) enum Mode {
     Answers,
     Fails,
     WrongAmount,
@@ -49,7 +49,7 @@ enum Mode {
 
 /// What the stand-in was sent: the authorization header and the body.
 #[derive(Clone, Default)]
-struct Seen(Arc<Mutex<Vec<(String, Value)>>>);
+pub(super) struct Seen(Arc<Mutex<Vec<(String, Value)>>>);
 
 impl Seen {
     fn calls(&self) -> Vec<(String, Value)> {
@@ -91,7 +91,7 @@ async fn orders(
 }
 
 /// A local Orders API; answers its base URL and what it was sent.
-async fn stand_in(mode: Mode) -> (String, Seen) {
+pub(super) async fn stand_in(mode: Mode) -> (String, Seen) {
     let seen = Seen::default();
     let app = Router::new()
         .route("/v1/orders", post(orders))
@@ -123,7 +123,7 @@ async fn boot(razorpay: Value) -> loco_rs::Result<loco_rs::boot::BootResult> {
 }
 
 /// The test app with Razorpay turned on against `api_url`.
-async fn with_razorpay<F, Fut>(api_url: &str, callback: F)
+pub(super) async fn with_razorpay<F, Fut>(api_url: &str, callback: F)
 where
     F: FnOnce(TestServer, loco_rs::app::AppContext) -> Fut,
     Fut: std::future::Future<Output = ()>,
@@ -134,7 +134,7 @@ where
     callback(server, boot.app_context).await;
 }
 
-fn sign(body: &str) -> String {
+pub(super) fn sign(body: &str) -> String {
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(WEBHOOK_SECRET.as_bytes()).unwrap();
     mac.update(body.as_bytes());
     mac.finalize()
@@ -146,7 +146,13 @@ fn sign(body: &str) -> String {
         })
 }
 
-fn captured(event: &str, payment: &str, order: &str, amount: i64, currency: &str) -> String {
+pub(super) fn captured(
+    event: &str,
+    payment: &str,
+    order: &str,
+    amount: i64,
+    currency: &str,
+) -> String {
     json!({
         "entity": "event", "account_id": "acc_Fake", "event": event,
         "contains": ["payment"],
@@ -159,7 +165,7 @@ fn captured(event: &str, payment: &str, order: &str, amount: i64, currency: &str
     .to_string()
 }
 
-async fn webhook(server: &TestServer, body: &str, signature: &str) -> u16 {
+pub(super) async fn webhook(server: &TestServer, body: &str, signature: &str) -> u16 {
     server
         .post(WEBHOOK)
         .add_header("x-razorpay-signature", signature)
@@ -170,7 +176,7 @@ async fn webhook(server: &TestServer, body: &str, signature: &str) -> u16 {
         .as_u16()
 }
 
-async fn open(
+pub(super) async fn open(
     server: &TestServer,
     client: &mut Browser,
     organization: &str,
@@ -188,7 +194,7 @@ async fn open(
         .await
 }
 
-async fn pay_project(
+pub(super) async fn pay_project(
     server: &TestServer,
     client: &mut Browser,
     organization: &str,
@@ -212,12 +218,12 @@ async fn pay_project(
 }
 
 /// What `amount` before tax costs at the project's rate.
-async fn with_tax(ctx: &loco_rs::app::AppContext, amount: i64) -> i64 {
+pub(super) async fn with_tax(ctx: &loco_rs::app::AppContext, amount: i64) -> i64 {
     let tax = number(ctx, "SELECT tax_rate_bp::bigint FROM projects LIMIT 1").await;
     amount + (amount * tax + 5_000) / 10_000
 }
 
-async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
+pub(super) async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
     ctx.db
         .execute_unprepared(&format!(
             "UPDATE users SET email_verified_at = now() WHERE email = '{email}'"
@@ -227,7 +233,7 @@ async fn verified(ctx: &loco_rs::app::AppContext, email: &str) {
 }
 
 /// Captures the order Razorpay opened as `order`, with a payment of `amount`.
-async fn capture(server: &TestServer, payment: &str, order: &Value) -> u16 {
+pub(super) async fn capture(server: &TestServer, payment: &str, order: &Value) -> u16 {
     let body = captured(
         "payment.captured",
         payment,
@@ -1342,7 +1348,7 @@ async fn a_completed_project_takes_no_online_payment() {
         )
         .await
         .refused(409, "project_closed");
-        assert!(seen.calls().is_empty());
+        assert_eq!(seen.calls().len(), 0);
 
         // On hold, its unpaid instalments may still be paid.
         ctx.db.execute_unprepared(&set("on_hold")).await.unwrap();

@@ -38,6 +38,8 @@ pub struct Model {
     pub proof_file_id: Option<i64>,
     #[sea_orm(unique)]
     pub project_pid: Option<Uuid>,
+    #[sea_orm(unique)]
+    pub request_key: Option<Uuid>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

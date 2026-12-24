@@ -17,6 +17,7 @@ pub mod identity;
 pub mod initializers;
 pub mod jobs;
 pub mod mailers;
+pub mod members;
 pub mod models;
 pub mod money;
 pub mod pdf;

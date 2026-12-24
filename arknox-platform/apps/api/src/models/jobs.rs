@@ -101,6 +101,19 @@ SET status = 'queued', attempts = 0, finished_at = NULL, updated_at = now()
 WHERE pid = $1 AND status = 'failed'
 RETURNING *";
 
+// Rows another request is putting back are passed over, so two at once never answer the same job.
+const RETRY_FAILED: &str = r"
+UPDATE jobs
+SET status = 'queued', attempts = 0, finished_at = NULL, updated_at = now()
+WHERE id IN (
+    SELECT id FROM jobs
+    WHERE status = 'failed' AND ($1::text IS NULL OR kind = $1)
+    ORDER BY created_at, id
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING *";
+
 // Oldest first, so a run cut short by the limit leaves only newer rows.
 const PRUNE_DONE: &str = r"
 DELETE FROM jobs
@@ -357,6 +370,32 @@ impl Model {
             ))
             .one(db)
             .await
+    }
+
+    /// Puts up to `limit` failed jobs back in the queue with fresh attempts: the oldest
+    /// first, of one kind or of all. Answers them in the order they were written.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn retry_failed<C: ConnectionTrait>(
+        db: &C,
+        kind: Option<&str>,
+        limit: u64,
+    ) -> Result<Vec<Self>, DbErr> {
+        let mut jobs = Entity::find()
+            .from_raw_sql(Statement::from_sql_and_values(
+                db.get_database_backend(),
+                RETRY_FAILED,
+                [
+                    kind.map(str::to_owned).into(),
+                    i64::try_from(limit).unwrap_or(i64::MAX).into(),
+                ],
+            ))
+            .all(db)
+            .await?;
+        jobs.sort_by_key(|job| (job.created_at, job.id));
+        Ok(jobs)
     }
 
     /// Deletes up to `limit` jobs that finished as `done` more than `days` days ago.

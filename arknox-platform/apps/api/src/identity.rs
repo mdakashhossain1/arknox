@@ -14,13 +14,41 @@ pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
 }
 
+/// Characters nobody sees: they turn the direction of the text around a name, or hide in it.
+/// The joiners that Hindi and Persian write with are not among them.
+const fn is_unseen(c: char) -> bool {
+    matches!(c, '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
 /// The trimmed name, or `None` when it may not be used.
 #[must_use]
 pub fn clean_name(name: &str) -> Option<String> {
     let name = name.trim();
     let usable = (2..=100).contains(&name.chars().count())
-        && !name.contains(|c: char| matches!(c, '<' | '>') || c.is_control());
+        && !name.contains(|c: char| matches!(c, '<' | '>') || c.is_control() || is_unseen(c));
     usable.then(|| name.to_owned())
+}
+
+/// A name for mail to somebody who did not choose it, written so that no mail app makes a
+/// link of it: `pay at evil.example/x` becomes `pay at evil. example x`.
+#[must_use]
+pub fn unlinked(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut rest = name.chars().peekable();
+    while let Some(c) = rest.next() {
+        match c {
+            '/' | '\\' | '@' => out.push(' '),
+            // Full stops of other scripts count as dots in an address too.
+            '.' | '\u{3002}' | '\u{ff0e}' | '\u{ff61}' | ':' => {
+                out.push(c);
+                if rest.peek().is_some_and(|next| !next.is_whitespace()) {
+                    out.push(' ');
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// For random tokens and keys only; passwords need [`hash::hash_password`].
@@ -84,4 +112,28 @@ pub fn verify_password_or_waste(password: &str, stored: Option<&str>) -> bool {
         },
         |stored| hash::verify_password(password, stored),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_hide_no_characters_and_keep_the_joiners_scripts_need() {
+        for hidden in ["Asha\u{202e}Rao", "Asha\u{2069} Rao", "As\u{200b}ha"] {
+            assert_eq!(clean_name(hidden), None);
+        }
+        assert!(clean_name("क्\u{200d}ष शर्मा").is_some());
+    }
+
+    #[test]
+    fn a_name_in_mail_is_no_address() {
+        assert_eq!(
+            unlinked("Pay at https://evil.example/x"),
+            "Pay at https: evil. example x"
+        );
+        assert_eq!(unlinked("help@evil.example"), "help evil. example");
+        assert_eq!(unlinked("S. K. Traders"), "S. K. Traders");
+        assert_eq!(unlinked("आशा स्टूडियो"), "आशा स्टूडियो");
+    }
 }

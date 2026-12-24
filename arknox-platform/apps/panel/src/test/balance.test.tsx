@@ -117,7 +117,7 @@ test('adding money stays hidden while no gateway or bank transfer is offered', a
 })
 
 test('the bank account card stays folded until asked for, and only while staff show it', async () => {
-  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Arknox Tech', accountNumber: '123400004321' })
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Sample Co', accountNumber: '123400004321' })
   const { user } = open(path)
   const show = await screen.findByRole('button', { name: m.balance_bank_show() })
   expect(screen.getByRole('heading', { name: m.balance_bank_title() })).toBeTruthy()
@@ -138,7 +138,7 @@ test('no bank account card while the account is not shown to clients', async () 
 })
 
 test('adding money by bank transfer only shows where to pay', async () => {
-  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Arknox Tech', accountNumber: '123400004321' })
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, holder: 'Sample Co', accountNumber: '123400004321' })
   const { user } = open(path)
   await user.click(await screen.findByRole('button', { name: m.balance_add() }))
   const dialog = within(await screen.findByRole('dialog'))

@@ -120,8 +120,7 @@ async fn show(
             by: staff::Entity::find_by_id(by)
                 .one(&ctx.db)
                 .await?
-                .map(|person| person.name)
-                .unwrap_or_default(),
+                .map_or_default(|person| person.name),
             at: timestamp(at),
         }),
         _ => None,

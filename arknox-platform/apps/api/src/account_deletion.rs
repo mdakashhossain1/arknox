@@ -15,8 +15,9 @@ use crate::{
     controllers::coded_error,
     jobs::{self, NewJob},
     mailers::account::AccountMailer,
+    members,
     models::{
-        _entities::{files as file_rows, memberships, organizations},
+        _entities::{files as file_rows, memberships, organization_invitations, organizations},
         account_codes::{self, Purpose},
         api_keys, audit_logs, bank_transfers,
         users::{self, PasswordCheck},
@@ -245,6 +246,7 @@ pub async fn delete(
         .one(&txn)
         .await?
         .ok_or(Error::NotFound)?;
+    members::lock_organizations_of(&txn, user.id).await?;
     // Checked again under the lock: nobody joined or paid in since.
     if !blockers(&txn, &user).await?.is_empty() {
         return Err(blocked());
@@ -269,7 +271,8 @@ pub async fn delete(
     Ok(())
 }
 
-/// Deletes a locked account inside the caller's transaction.
+/// Deletes a locked account inside the caller's transaction, whose organizations the caller
+/// locked too ([`members::lock_organizations_of`]).
 ///
 /// Memberships, organizations it alone belonged to (see [`remove_or_close`]), open codes,
 /// the photo's row and the name on store orders and downloads go. Answers the photo, whose bytes go once the transaction has
@@ -300,6 +303,10 @@ pub async fn erase_locked(
     for organization_id in alone {
         remove_or_close(txn, organization_id, user.id, ip).await?;
     }
+    organization_invitations::Entity::delete_many()
+        .filter(organization_invitations::Column::Email.eq(&user.email))
+        .exec(txn)
+        .await?;
     audit_logs::Model::record(txn, None, Some(user.id), "account.deleted", ip).await?;
     users::Entity::delete_by_id(user.id).exec(txn).await?;
     // After the row went, which waits for a download still being counted for them.

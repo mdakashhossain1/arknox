@@ -712,6 +712,177 @@ pub struct RateRejectInput {
     pub code: String,
 }
 
+/// Money a gateway took that no balance shows (`payments-razorpay.md`).
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UncreditedPaymentResponse {
+    pub pid: String,
+    pub client: ClientResponse,
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    /// `order_paid` or `amount_differs`.
+    pub why: String,
+    /// What the order asked for, and its currency.
+    #[ts(type = "number")]
+    pub asked: i64,
+    pub asked_currency: String,
+    /// The gateway's id of this payment.
+    pub payment: String,
+    /// The payment that paid the order, when one did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paid_by: Option<String>,
+    pub arrived_at: String,
+    /// What the gateway reported as refunded of it, and the newest refund.
+    #[ts(type = "number")]
+    pub refunded: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub refunded_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub refund: Option<String>,
+    /// The gateway reported a dispute of it.
+    pub disputed: bool,
+    /// The client's balance in this currency now; only while waiting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub balance: Option<i64>,
+    /// `waiting`, `credited` or `refunded`.
+    pub status: String,
+    /// What was added to the balance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub credited: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CreditPaymentInput {
+    #[serde(default)]
+    #[ts(optional)]
+    pub note: Option<String>,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RefundedPaymentInput {
+    /// The refund's id at the gateway, such as `rfnd_X`.
+    pub refund: String,
+    pub code: String,
+}
+
+/// A refund or dispute a gateway reported of money that was added to a balance
+/// (`payments-razorpay.md`).
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayReversalResponse {
+    pub pid: String,
+    pub client: ClientResponse,
+    /// `refund` or `dispute`.
+    pub kind: String,
+    /// What went back at the gateway.
+    #[ts(type = "number")]
+    pub amount: i64,
+    pub currency: String,
+    /// The gateway's id of the refund or dispute.
+    pub reference: String,
+    pub reported_at: String,
+    /// The gateway's id of the payment, what it added to the balance and when.
+    pub payment: String,
+    #[ts(type = "number")]
+    pub added: i64,
+    pub added_at: String,
+    /// `open` (a dispute not decided yet), `waiting`, `taken` or `closed`.
+    pub status: String,
+    /// What was taken back from the balance.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub taken: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decided_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+}
+
+/// What taking the money back would do now. Without `after` it cannot be taken back.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackPreviewResponse {
+    /// What would be taken: never more than is left of what the payment added; zero when all
+    /// of it was taken back already.
+    #[ts(type = "number")]
+    pub take: i64,
+    #[ts(type = "number")]
+    pub balance: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub after: Option<i64>,
+    /// The balance's payments that would be reversed.
+    pub bills: Vec<TakeBackBillResponse>,
+    /// What staff took out of the balance since the money came. It may have been this money.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub staff_took: Option<StaffTookResponse>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackBillResponse {
+    #[serde(flatten)]
+    pub line: BalanceLineResponse,
+    /// Whether what it paid is owed again; not for a refunded store order.
+    pub owed: bool,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StaffTookResponse {
+    #[ts(type = "number")]
+    pub amount: i64,
+    /// The newest of them.
+    pub at: String,
+}
+
+/// `take`, `balance` and `bills` (their `pid`s) repeat the preview the Owner saw; when they no
+/// longer hold, nothing is done (`changed`).
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeBackInput {
+    #[ts(type = "number")]
+    pub take: i64,
+    #[ts(type = "number")]
+    pub balance: i64,
+    pub bills: Vec<String>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub note: Option<String>,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloseReversalInput {
+    pub reason: String,
+    pub code: String,
+}
+
 /// A part of a project a waiting transfer would pay; no instalment for the part not
 /// scheduled yet. `amount` is before tax.
 #[derive(Debug, Serialize, TS)]
@@ -946,9 +1117,9 @@ pub struct RazorpayStatus {
     pub max_amount: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_credited: Option<String>,
-    #[serde(rename = "uncredited30d")]
+    /// Payments taken that no balance shows and staff have not decided yet.
     #[ts(type = "number")]
-    pub uncredited_30d: i64,
+    pub uncredited: i64,
     #[serde(rename = "projectUnpaid30d")]
     #[ts(type = "number")]
     pub project_unpaid_30d: i64,

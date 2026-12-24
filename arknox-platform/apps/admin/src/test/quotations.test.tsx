@@ -333,6 +333,55 @@ test('every wrong field is marked on the first try, also when the discount is to
   expect(sent('PUT', `${path}/draft`)).toHaveLength(0)
 })
 
+test('saving a new quotation again keeps its key until the document changes', async () => {
+  const sent = serve('finance', {
+    [`GET /leads/${pid}`]: { body: { ...plainLead, client: { pid: client(1).pid, name: 'Client 1' } } },
+    'GET /quotations/defaults': { body: defaults },
+    'GET /clients/list': clientPage([client(1)]),
+    'POST /quotations': { status: 500, body: { error: 'internal' } },
+  })
+  const user = open(`/sales/quotations/new?lead=${pid}`)
+  const item = await screen.findByLabelText(m.quote_item())
+  await user.type(item, 'Design')
+  const save = screen.getByRole('button', { name: m.quote_save_draft() })
+  const posts = () => sent('POST', '/quotations')
+  await user.click(save)
+  await waitFor(() => expect(posts()).toHaveLength(1))
+  await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false))
+  await user.click(save)
+  await waitFor(() => expect(posts()).toHaveLength(2))
+  await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false))
+  await user.type(item, ' work')
+  await user.click(save)
+  await waitFor(() => expect(posts()).toHaveLength(3))
+  const [first, again, changed] = posts().map((call) => call.key)
+  expect(first).toMatch(/^[0-9a-f-]{36}$/)
+  expect(again).toBe(first)
+  expect(changed).not.toBe(first)
+})
+
+test('sending a new quotation that was made before and changed since opens it instead', async () => {
+  const draft = { ...document, title: 'Changed by a colleague' }
+  const made = { body: quotation({ status: 'draft', number: undefined, versions: [], revision: 2, draft }) }
+  const sent = serve('finance', {
+    [`GET /leads/${pid}`]: { body: { ...plainLead, client: { pid: client(1).pid, name: 'Client 1' } } },
+    [`GET ${path}`]: made,
+    'GET /quotations/defaults': { body: { ...defaults, sender: { fromName: 'Arknox', fromAddress: 'sales@example.com' } } },
+    'GET /clients/list': clientPage([client(1)]),
+    'POST /quotations': made,
+  })
+  const user = open(`/sales/quotations/new?lead=${pid}`)
+  await user.type(await screen.findByLabelText(m.quote_item()), 'Design')
+  const rate = screen.getByLabelText(m.quote_rate())
+  await user.clear(rate)
+  await user.type(rate, '10000')
+  await user.click(screen.getAllByRole('button', { name: m.quote_send() })[0]!)
+  await waitFor(() => expect(window.location.pathname).toBe(`${page}/edit`))
+  expect(await screen.findByDisplayValue('Changed by a colleague')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(sent('POST', '/quotations')).toHaveLength(1)
+})
+
 test('sending from a new quotation goes to its page, not through the editor', async () => {
   let issued = false
   const draft = { ...document, lines: document.lines }

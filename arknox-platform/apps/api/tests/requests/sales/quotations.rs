@@ -4,6 +4,7 @@ use loco_rs::testing::prelude::*;
 use sea_orm::ConnectionTrait;
 use serde_json::{json, Value};
 use serial_test::serial;
+use uuid::Uuid;
 
 use super::{with_file, PDF};
 use crate::requests::{
@@ -14,7 +15,7 @@ use crate::requests::{
 async fn company(ctx: &loco_rs::app::AppContext) {
     sql(
         ctx,
-        "UPDATE company_profile SET legal_name = 'Arknox Technology', trade_name = 'Arknox', \
+        "UPDATE company_profile SET legal_name = 'Sample Company', trade_name = 'Sample Trade', \
          address = 'Agartala', city = 'Agartala', region = '16', postal_code = '799001', \
          country = 'IN', email = 'hello@arknox.example.org'",
     )
@@ -81,9 +82,10 @@ async fn staff_draft_save_and_issue_a_quotation() {
         let until = day(&ctx, 30).await;
 
         let created = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &until) }),
             )
             .await);
@@ -130,25 +132,45 @@ async fn staff_draft_save_and_issue_a_quotation() {
         let mut bad = document(&client, &until);
         bad["tax"] = json!("none");
         owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": bad }),
+            )
             .await
             .refused(400, "invalid_request");
         let mut bad = document(&client, &until);
         bad["discount"] = json!(1_250_000);
         owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": bad }),
+            )
             .await
             .refused(400, "invalid_amount");
         let mut bad = document(&client, &until);
         bad["stages"][1]["percent"] = json!(70);
         owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": bad }),
+            )
             .await
             .refused(409, "over_total");
         let mut bad = document(&client, &until);
         bad["lines"][0]["quantity"] = json!(1.555);
         owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": bad }),
+            )
             .await
             .refused(400, "invalid_amount");
         let mut bad = document(&client, &until);
@@ -173,7 +195,12 @@ async fn staff_draft_save_and_issue_a_quotation() {
         ] {
             bad["lines"][0]["details"] = json!(details);
             let answer = owner
-                .post(&server, &admin("quotations"), json!({ "document": bad }))
+                .post_once(
+                    &server,
+                    &admin("quotations"),
+                    Uuid::new_v4(),
+                    json!({ "document": bad }),
+                )
                 .await;
             if fits {
                 ok(answer);
@@ -184,7 +211,12 @@ async fn staff_draft_save_and_issue_a_quotation() {
         let mut bad = document(&client, &until);
         bad["currency"] = json!("XYZ");
         owner
-            .post(&server, &admin("quotations"), json!({ "document": bad }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": bad }),
+            )
             .await
             .refused(400, "invalid_currency");
 
@@ -293,6 +325,70 @@ async fn staff_draft_save_and_issue_a_quotation() {
 
 #[tokio::test]
 #[serial]
+async fn a_repeated_key_makes_one_quotation() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let client = client(&server, &mut owner, "16").await;
+        let until = day(&ctx, 30).await;
+        let quotations = admin("quotations");
+        let body = json!({ "document": document(&client, &until) });
+
+        owner
+            .post(&server, &quotations, body.clone())
+            .await
+            .refused(400, "invalid_request");
+        assert_eq!(count(&ctx, "quotations").await, 0);
+
+        // A double click: both requests arrive together.
+        let key = Uuid::new_v4();
+        let mut again = owner.clone();
+        let (first, second) = tokio::join!(
+            owner.post_once(&server, &quotations, key, body.clone()),
+            again.post_once(&server, &quotations, key, body.clone()),
+        );
+        let (first, second) = (ok(first), ok(second));
+        assert_eq!(first["pid"], second["pid"]);
+        assert_eq!(count(&ctx, "quotations").await, 1);
+        assert_eq!(count(&ctx, "quotation_versions").await, 1);
+
+        let mut other = body.clone();
+        other["document"]["title"] = json!("Another title");
+        owner
+            .post_once(&server, &quotations, key, other.clone())
+            .await
+            .refused(409, "idempotency_mismatch");
+
+        // A late retry still finds the quotation after its draft was changed.
+        let pid = first["pid"].as_str().unwrap();
+        ok(owner
+            .put(
+                &server,
+                &path(pid, "/draft"),
+                json!({ "revision": 1, "document": other["document"] }),
+            )
+            .await);
+        let late = ok(owner
+            .post_once(&server, &quotations, key, body.clone())
+            .await);
+        assert_eq!(late["pid"], first["pid"]);
+        assert_eq!(late["draft"]["title"], json!("Another title"));
+
+        // The same document under another key is another quotation, and copies need no key.
+        let new = ok(owner
+            .post_once(&server, &quotations, Uuid::new_v4(), body)
+            .await);
+        assert_ne!(new["pid"], first["pid"]);
+        ok(owner
+            .post(&server, &path(pid, "/duplicate"), json!({}))
+            .await);
+        assert_eq!(count(&ctx, "quotations").await, 3);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
     environment();
     request::<App, _, _>(|server, ctx| async move {
@@ -300,9 +396,10 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
         let client = client(&server, &mut owner, "19").await;
         let until = day(&ctx, 30).await;
         let first = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &until) }),
             )
             .await);
@@ -325,7 +422,12 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
         empty["stages"] = json!([]);
         empty["title"] = json!("");
         let second = ok(owner
-            .post(&server, &admin("quotations"), json!({ "document": empty }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": empty }),
+            )
             .await);
         let second = second["pid"].as_str().unwrap().to_owned();
         let answer = owner
@@ -336,9 +438,10 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
         let mut unnamed = document(&client, &until);
         unnamed["stages"][0]["title"] = json!(" ");
         let third = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": unnamed }),
             )
             .await);
@@ -352,7 +455,12 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
         let mut long = document(&client, &until);
         long["stages"][0]["title"] = json!("a".repeat(121));
         owner
-            .post(&server, &admin("quotations"), json!({ "document": long }))
+            .post_once(
+                &server,
+                &admin("quotations"),
+                Uuid::new_v4(),
+                json!({ "document": long }),
+            )
             .await
             .refused(400, "invalid_name");
 
@@ -368,9 +476,10 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
             json!("igst")
         );
         let third = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &until) }),
             )
             .await);
@@ -382,9 +491,10 @@ async fn issuing_needs_a_complete_quotation_and_numbers_have_no_gaps() {
 
         let past = day(&ctx, -1).await;
         let late = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &past) }),
             )
             .await);
@@ -411,9 +521,10 @@ async fn twenty_parallel_issues_take_consecutive_numbers() {
         let mut pids = Vec::new();
         for _ in 0..20 {
             let created = ok(owner
-                .post(
+                .post_once(
                     &server,
                     &admin("quotations"),
+                    Uuid::new_v4(),
                     json!({ "document": document(&client, &until) }),
                 )
                 .await);
@@ -504,9 +615,10 @@ async fn issued(
     let lead = lead["pid"].as_str().unwrap().to_owned();
     let until = day(ctx, 30).await;
     let created = ok(owner
-        .post(
+        .post_once(
             server,
             &admin("quotations"),
+            Uuid::new_v4(),
             json!({ "leadPid": lead, "document": document(&client, &until) }),
         )
         .await);
@@ -698,9 +810,10 @@ async fn parallel_acceptances_make_one_project() {
         let client = client(&server, &mut owner, "20").await;
         let until = day(&ctx, 30).await;
         let draft = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &until) }),
             )
             .await);
@@ -748,15 +861,16 @@ async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
         let client = client(&server, &mut owner, "16").await;
         let until = day(&ctx, 30).await;
         let created = ok(owner
-            .post(
+            .post_once(
                 &server,
                 &admin("quotations"),
+                Uuid::new_v4(),
                 json!({ "document": document(&client, &until) }),
             )
             .await);
         let pid = created["pid"].as_str().unwrap().to_owned();
         let send = path(&pid, "/send");
-        let key = uuid::Uuid::new_v4();
+        let key = Uuid::new_v4();
         let before = arknox_api::email::test_outbox().await.len();
 
         owner
@@ -905,7 +1019,7 @@ async fn staff_send_a_quotation_by_mail_with_its_pdf_and_link() {
             .post_once(
                 &server,
                 &send,
-                uuid::Uuid::new_v4(),
+                Uuid::new_v4(),
                 sending("meher16@example.org", &until),
             )
             .await
@@ -951,7 +1065,7 @@ async fn sending_again_follows_the_version_and_the_address() {
             .post_once(
                 &server,
                 &path(&pid, "/send"),
-                uuid::Uuid::new_v4(),
+                Uuid::new_v4(),
                 sending("other@example.org", &until),
             )
             .await);
@@ -1080,7 +1194,7 @@ async fn mailed(
         .post_once(
             server,
             &path(&pid, "/send"),
-            uuid::Uuid::new_v4(),
+            Uuid::new_v4(),
             sending(&format!("meher{state}@example.org"), &until),
         )
         .await);
@@ -1308,7 +1422,7 @@ async fn codes_allow_five_tries_and_links_end() {
             .post_once(
                 &server,
                 &path(&pid, "/send"),
-                uuid::Uuid::new_v4(),
+                Uuid::new_v4(),
                 sending("meher19@example.org", &until),
             )
             .await);
@@ -1507,7 +1621,7 @@ async fn the_builder_defaults_carry_the_billing_day_and_company() {
         company(&ctx).await;
         let defaults = ok(owner.get(&server, &admin("quotations/defaults")).await);
         assert_eq!(defaults["today"], json!(day(&ctx, 0).await));
-        assert_eq!(defaults["companyName"], json!("Arknox"));
+        assert_eq!(defaults["companyName"], json!("Sample Trade"));
         assert_eq!(defaults["seller"]["country"], json!("IN"));
         assert_eq!(
             crate::requests::public_ids::leaks(&defaults),

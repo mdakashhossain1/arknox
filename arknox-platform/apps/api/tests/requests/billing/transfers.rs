@@ -141,7 +141,7 @@ async fn saving_the_bank_account_leaves_the_transfer_switch_alone() {
         // The account form sends `on: false`; only the audited switch may change it.
         let bank = json!({
             "on": false,
-            "holder": "Arknox Technology Pvt Ltd",
+            "holder": "Sample Company Pvt Ltd",
             "bankName": "State Bank of India",
             "accountNumber": "392100004821",
             "ifsc": "SBIN0001234",
@@ -155,7 +155,7 @@ async fn saving_the_bank_account_leaves_the_transfer_switch_alone() {
             .await);
         let saved = ok(owner.get(&server, &admin("settings/bank-transfer")).await);
         assert_eq!(saved["on"], json!(true));
-        assert_eq!(saved["holder"], json!("Arknox Technology Pvt Ltd"));
+        assert_eq!(saved["holder"], json!("Sample Company Pvt Ltd"));
         assert_eq!(audits(&ctx, "settings_updated").await, switches + 1);
 
         ok(owner
@@ -167,7 +167,7 @@ async fn saving_the_bank_account_leaves_the_transfer_switch_alone() {
             .await);
         let bank = json!({
             "on": true,
-            "holder": "Arknox Technology",
+            "holder": "Sample Company",
             "bankName": "State Bank of India",
             "accountNumber": "392100004821",
             "ifsc": "SBIN0001234",

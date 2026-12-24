@@ -61,8 +61,8 @@ const turnedOn: PaymentSettings = {
     currencies: ['INR'],
     maxAmount: 50_000_000,
     lastCredited: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-    uncredited30d: 2,
-    projectUnpaid30d: 0,
+    uncredited: 2,
+    projectUnpaid30d: 1,
   },
 }
 
@@ -78,15 +78,16 @@ test('Settings › Payments shows what the API host has set, read only, with no 
   expect(screen.getByText(formatMoney(50_000_000, 'INR'))).toBeDefined()
   expect(screen.getByText(m.payments_live_blocked())).toBeDefined()
   const warning = screen.getByText(m.payments_uncredited({ count: 2 })).closest('[role=alert]') as HTMLElement
-  const link = within(warning).getByRole('link', { name: m.payments_open_audit() })
+  const decide = within(warning).getByRole('link', { name: m.payments_open_approvals() })
+  expect(decide.getAttribute('href')).toBe('/billing?tab=approvals')
   // Both ends: the Audit page reads a lone `from` as that one day.
-  const href = new URL(link.getAttribute('href')!, 'http://admin.test')
+  const unpaid = screen.getByText(m.payments_project_unpaid({ count: 1 })).closest('[role=alert]') as HTMLElement
+  const href = new URL(within(unpaid).getByRole('link', { name: m.payments_open_audit() }).getAttribute('href')!, 'http://admin.test')
   expect(href.pathname).toBe('/audit')
-  expect(href.searchParams.get('action')).toBe('gateway_payment_uncredited')
+  expect(href.searchParams.get('action')).toBe('gateway_project_unpaid')
   const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   expect(href.searchParams.get('to')).toBe(day(new Date()))
   expect(href.searchParams.get('from')).toBe(day(new Date(Date.now() - 30 * 86_400_000)))
-  expect(screen.queryByText(m.payments_project_unpaid({ count: 0 }))).toBeNull()
   // Nothing on this screen can change a key, and Cashfree is not listed.
   expect(document.querySelector('input')).toBeNull()
   expect(screen.queryByRole('switch')).toBeNull()
@@ -95,7 +96,7 @@ test('Settings › Payments shows what the API host has set, read only, with no 
 
 test('Settings › Payments says when Razorpay is off', async () => {
   const off: PaymentSettings = {
-    razorpay: { on: false, liveAllowed: false, webhookSecretSet: false, webhookPath: '/api/v1/webhooks/razorpay', events: [], currencies: [], uncredited30d: 0, projectUnpaid30d: 0 },
+    razorpay: { on: false, liveAllowed: false, webhookSecretSet: false, webhookPath: '/api/v1/webhooks/razorpay', events: [], currencies: [], uncredited: 0, projectUnpaid30d: 0 },
   }
   serve('owner', { 'GET /settings/payments': { body: off } })
   open('/settings/payments')
@@ -144,8 +145,8 @@ test('an Owner opens Operations from the rail and reads a failed job in its shee
   expect(within(sheet).getByText(m.job_error_detail())).toBeDefined()
   expect(within(sheet).getByText('smtp refused the message')).toBeDefined()
   expect(within(sheet).getByText(failed.pid)).toBeDefined()
-  expect(within(sheet).getByText(m.job_retry_later())).toBeDefined()
-  expect(within(sheet).queryByRole('button', { name: /retry/i })).toBeNull()
+  expect(within(sheet).getByRole('button', { name: m.job_retry() })).toBeDefined()
+  expect(within(sheet).queryByText(m.job_error_check_mail())).toBeNull()
 
   await user.keyboard('{Escape}')
   await user.click(screen.getByRole('tab', { name: new RegExp(m.job_status_done()) }))
@@ -191,6 +192,7 @@ test('a known error code reads as words, never as its code', async () => {
   expect(within(sheet).getByText(m.job_error_mail_send_failed())).toBeDefined()
   expect(within(sheet).queryByText('mail_send_failed')).toBeNull()
   expect(within(sheet).queryByText(m.job_error_detail())).toBeNull()
+  expect(within(sheet).getByRole('link', { name: m.job_error_mail_settings() }).getAttribute('href')).toBe('/settings/email')
 })
 
 test('with no daily run ever recorded, Operations says so plainly instead of warning about 26 hours', async () => {
@@ -226,8 +228,8 @@ test('a page number past the end moves to the last page, and a refused one to th
 })
 
 test('counts in the new screens follow each language\'s plural forms', () => {
-  expect(m.payments_uncredited({ count: 1 }, { locale: 'en' })).toBe('1 payment in the last 30 days was taken but not credited to a balance')
-  expect(m.payments_uncredited({ count: 3 }, { locale: 'en' })).toMatch(/^3 payments .* were taken/)
+  expect(m.payments_uncredited({ count: 1 }, { locale: 'en' })).toBe('1 payment was taken but is not in a balance')
+  expect(m.payments_uncredited({ count: 3 }, { locale: 'en' })).toMatch(/^3 payments were taken/)
   expect(m.payments_project_unpaid({ count: 1 }, { locale: 'en' })).toMatch(/^1 project payment .* stayed in the balance instead of paying its bill$/)
   expect(m.schedule_jobs_started({ count: 1 }, { locale: 'en' })).toBe('1 job started')
   expect(m.schedule_jobs_started({ count: 2 }, { locale: 'en' })).toBe('2 jobs started')
@@ -249,7 +251,7 @@ test('counts in the new screens follow each language\'s plural forms', () => {
 })
 
 test('every kind of job the API runs has its own name', async () => {
-  const kinds = ['billing.autopay', 'billing.reminders', 'billing.services', 'birthdays', 'jobs.cleanup', 'mail.account_code', 'mail.account_reset', 'mail.account_verify', 'mail.bank_transfer', 'mail.birthday', 'mail.payment_reminder', 'mail.project_notice', 'mail.quotation', 'mail.quotation_accepted', 'mail.quotation_code', 'mail.staff_code_locked', 'mail.staff_link', 'mail.store_order', 'sms.phone_code']
+  const kinds = ['billing.autopay', 'billing.reminders', 'billing.services', 'birthdays', 'jobs.cleanup', 'mail.account_code', 'mail.account_reset', 'mail.account_verify', 'mail.bank_transfer', 'mail.birthday', 'mail.organization_invitation', 'mail.payment_reminder', 'mail.project_notice', 'mail.quotation', 'mail.quotation_accepted', 'mail.quotation_code', 'mail.staff_code_locked', 'mail.staff_link', 'mail.store_order', 'sms.phone_code']
   const items = kinds.map((kind, index) => ({ ...failed, pid: `${failed.pid.slice(0, -2)}${10 + index}`, kind }))
   serve('owner', { 'GET /jobs/summary': { body: summary }, 'GET /jobs': { body: { items, total: items.length, page: 1, pageSize: 25 } } })
   open('/operations')

@@ -37,12 +37,12 @@ export function companyApi(context: Context) {
   })
   const company: Omit<Company, 'bank'> = {
     details: {
-      legalName: 'Akash Hossain',
-      tradeName: 'ARKnox',
+      legalName: 'Sample Owner',
+      tradeName: 'Sample Studio',
       businessType: 'proprietorship',
-      website: 'https://arknox.in',
-      email: 'support@arknox.in',
-      phone: '+91 87873 88949',
+      website: 'https://studio.example',
+      email: 'hello@studio.example',
+      phone: '+91 90000 00000',
       address: 'Sample address line, replace before launch',
       city: 'Agartala',
       state: '16',
@@ -50,12 +50,12 @@ export function companyApi(context: Context) {
       country: 'IN',
     },
     registrations: [
-      registration('GST', '16BIHPH4252H1ZE', true, { from: '2024-08-05' }),
-      registration('Udyam', 'UDYAM-TR-02-0007126', true),
-      registration('ISO 9001:2015', 'E20240913795', true, { from: '2024-09-26', until: '2027-09-25' }),
-      registration('Trade Mark', '6590479', false),
+      registration('GST', '16AAAAA0000A1Z5', true, { from: '2024-04-01' }),
+      registration('Udyam', 'UDYAM-TR-00-0000000', true),
+      registration('ISO 9001:2015', 'ISO-0000001', true, { from: '2024-10-01', until: '2027-09-30' }),
+      registration('Trade Mark', '0000001', false),
     ],
-    signature: { name: 'Akash Hossain', role: 'Proprietor', show: true },
+    signature: { name: 'Sample Owner', role: 'Proprietor', show: true },
     defaultTerms:
       '<p>Prices are valid until the date on this quotation.</p><ul><li>Work starts after the advance is received.</li><li>Changes to the scope are quoted separately.</li><li>Third-party charges, such as hosting and domains, are billed at cost unless listed above.</li></ul>',
   }

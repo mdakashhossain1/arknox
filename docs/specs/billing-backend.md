@@ -1,7 +1,7 @@
 # Billing backend, first slice: technical design
 
-Status: steps 1 to 8 and 10 of the build order are built in `apps/api`, and step 9 connects the
-panel and admin screens to them. The hold on exchange rates that jump (decision 13) is built
+Status: every step of the build order is built, the panel and admin screens included, with the
+reversal button in the admin. The hold on exchange rates that jump (decision 13) is built
 in the API and in the admin app (Billing > Approvals). The
 decisions at the end are approved, and "As built" lists where the API differs from this design.
 Business rules come from `projects-billing.md`,
@@ -120,7 +120,7 @@ One migration for the ledger and one for projects, raw SQL like `staff_auth`. Ti
 | `seq` | set by trigger |
 | `amount` | signed, not 0 |
 | `balance_after` | set by trigger; **check `>= 0`** and `<=` the cap |
-| `kind` | `deposit`, `extra` (> 0); `project`, `hosting`, `refund` (< 0); `adjustment`, `reversal` (either) |
+| `kind` | `deposit`, `extra` (> 0); `project`, `hosting`, `refund`, `gateway_refund`, `dispute` (< 0); `adjustment`, `reversal` (either) |
 | `payment_id?` | FK to `project_payments` (added by the second migration) |
 | `subject?` | text copied at the time, for example "Shop website: Design" |
 | `reason?` | required for `refund`, `adjustment`, `reversal` |
@@ -157,7 +157,7 @@ covered; delete.
 `projects (id, currency)`), `amount` (pre-tax), `tax`, `tax_rate_bp`, `method`,
 `reference?`, `paid_on`, `charged_currency?`, `charged_amount?`, `fx_rate?` (numeric),
 `fx_source?`, `fx_at?` (charged fields all set or all empty), `by_pid?`, `by_name`,
-`request_key?` unique, `source_key?` unique, `reverses_id?` unique (unused until reversal),
+`request_key?` unique, `source_key?` unique, `reverses_id?` unique,
 `reason?`, `created_at`. Unique `(id, project_id)`.
 
 A payment has `amount > 0` and `tax >= 0`. A reversal (`reverses_id` set, FK within the same
@@ -289,6 +289,8 @@ Written in the same transaction, with `organization_id`, IP, `amount`, `currency
 | Tax rate saved | `settings_updated`, target `tax` |
 | Auto-pay switch, by a client | `auto_pay_changed` (new), target such as `projects:on` |
 | Auto-pay deduction | `balance_deducted` (new) |
+| Gateway payment not credited; added to the balance or marked refunded by staff | `gateway_payment_uncredited`, `gateway_payment_credited`, `gateway_payment_refunded` |
+| Gateway refund or dispute reported; taken back from the balance or closed by an Owner | `gateway_payment_reversed`, `gateway_reversal_taken_back`, `gateway_reversal_closed` |
 | Exchange rate held, confirmed, rejected (decision 13) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
 
 The two new names go into `audit_logs.rs`, the admin `auditActions` and en, hi and ar messages.
@@ -592,12 +594,13 @@ reversing a reversal), `insufficient_balance`, `idempotency_mismatch`.
   new instalment, split, payment and balance change sends one `Idempotency-Key` per opened form.
   A reference is required for bank transfer, UPI and cheque, including a new project's advance; a
   payment above what is owed asks for the authenticator code. Held instalments show a label and a
-  release action. Remind, Resend and the bank transfer settings tab are hidden. Approvals still
-  list sample hosting transfers.
-- Clients and sales are still sample data: project and balance links that would open a sample
-  client go to `/billing/balances/{pid}`, and the client page's balance tab is hidden. A project
-  made by accepting a sample quotation exists only in the sample store.
-- Not built: a reversal button in the admin (the API exists; the screen needs a wireframe first).
+  release action. Built since then: reminders, the bank details in Settings > Company, approvals
+  of real bank transfers (`projects-billing.md`), and clients, leads and quotations on the API
+  (`sales-backend.md`).
+- Reversal in the admin: a payment's row menu offers Owners "Reverse payment". The
+  dialog says where the money goes for a payment taken online, by bank transfer or by staff, asks
+  for a reason and the authenticator code, and keeps one `Idempotency-Key` while it is open. A
+  reversed payment and its reversal name each other in the list.
 - Overdue (2026-12-19): the server decides. Panel instalments and the admin project's
   instalments carry `overdue`; the panel's `Wallet.billingDay` dates the forecast, the next bill
   and what auto-pay would pay at once. The hosting pages are still sample data and use the

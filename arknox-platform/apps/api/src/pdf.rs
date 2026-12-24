@@ -4,7 +4,7 @@
 //! Built so far: a private folder, server-named font copies, a cleared environment,
 //! `--untrusted`, a time limit that waits for the kill, one compile at a time, an output size
 //! limit, `prlimit` where Linux has it, and logs without document text. Still to
-//! come with the image step: marking the API not dumpable.
+//! come: marking the API not dumpable.
 
 pub mod labels;
 pub mod latex;
@@ -301,6 +301,28 @@ fn prepare(fonts_dir: &Path, folder: &Path, source: &str, images: &[Image]) -> s
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(folder)?;
+    fill(fonts_dir, folder, source, images)
+}
+
+/// Writes a document's LaTeX source, fonts and pictures into a folder that exists, as a compile
+/// finds them. The image build warms Tectonic's cache with it.
+///
+/// # Errors
+///
+/// Characters no font covers, or a file that cannot be read or written.
+pub fn write_source(
+    fonts_dir: &Path,
+    folder: &Path,
+    document: latex::Document,
+    images: &[Image],
+) -> std::io::Result<()> {
+    let source = document.finish().map_err(|latex::Unsupported(chars)| {
+        std::io::Error::other(format!("unsupported characters: {chars:?}"))
+    })?;
+    fill(fonts_dir, folder, &source, images)
+}
+
+fn fill(fonts_dir: &Path, folder: &Path, source: &str, images: &[Image]) -> std::io::Result<()> {
     for (name, file) in FONTS {
         std::fs::copy(fonts_dir.join(file), folder.join(name))?;
     }

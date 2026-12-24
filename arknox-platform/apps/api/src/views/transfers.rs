@@ -65,11 +65,7 @@ pub async fn panel_transfers<C: ConnectionTrait>(
             .into_iter()
             .map(|part| TransferPartResponse {
                 instalment_pid: part.instalment.as_ref().map(|i| i.pid.to_string()),
-                title: part
-                    .instalment
-                    .as_ref()
-                    .map(|i| i.title.clone())
-                    .unwrap_or_default(),
+                title: part.instalment.as_ref().map_or_default(|i| i.title.clone()),
                 period: part
                     .instalment
                     .as_ref()

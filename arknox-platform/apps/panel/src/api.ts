@@ -53,13 +53,20 @@ const byCode: Record<string, () => string> = {
   invalid_email: m.validation_email,
   too_many_organizations: m.error_too_many_organizations,
   too_many_keys: m.error_too_many_keys,
+  already_member: m.error_already_member,
+  already_invited: m.error_already_invited,
+  too_many_invitations: m.error_too_many_invitations,
+  invitation_limit: m.error_invitation_mail_limit,
+  last_owner: m.error_last_owner,
+  already_owner: m.error_already_owner,
+  account_exists: m.error_account_exists,
   pdf_busy: m.error_pdf_busy,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {
   if (code && Object.hasOwn(byCode, code)) return byCode[code]()
   if (status === 400 || status === 422) {
-    if (path === '/auth/register') return m.error_register()
+    if (path === '/auth/register' || path === '/invitations/register') return m.error_register()
     if (path === '/auth/reset' || path === '/auth/password') return m.error_password()
     if (path === '/auth/current') return m.error_profile_name()
     return sendsName(path, method) ? m.error_name() : m.error_invalid()

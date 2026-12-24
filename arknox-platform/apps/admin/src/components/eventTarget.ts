@@ -31,8 +31,15 @@ function item(text: string) {
   return date ? m.audit_target_item({ title: name, amount, date }) : m.audit_target_item_no_due({ title: name, amount })
 }
 
+/** What a person is in a client's organization. */
+const memberRole: Record<string, () => string> = { owner: m.role_owner, admin: m.role_admin, member: m.role_member }
+
 function part(text: string): string | undefined {
   let found: RegExpExecArray | null
+  if ((found = /^role (owner|admin|member)(?:>(owner|admin|member))?$/.exec(text))) {
+    const from = memberRole[found[1]!]!()
+    return found[2] ? m.audit_target_role_change({ from, to: memberRole[found[2]]!() }) : m.audit_target_role({ role: from })
+  }
   if ((found = /^tax (\d+)$/.exec(text))) {
     const value = rate(found[1]!)
     return value && m.audit_target_tax({ rate: value })

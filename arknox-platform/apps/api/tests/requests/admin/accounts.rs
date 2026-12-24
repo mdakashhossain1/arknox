@@ -79,7 +79,7 @@ async fn every_role_reads_a_client_account_and_its_activity() {
             .iter()
             .all(|event| event["action"] == json!("sign_in")
                 || event["action"] == json!("sign_in_failed")));
-        assert!(!sign_ins.as_array().unwrap().is_empty());
+        assert_ne!(sign_ins.as_array().unwrap().len(), 0);
         help.get(&server, &client(&pid, "activity?scope=everything"))
             .await
             .refused(400, "invalid_request");

@@ -339,11 +339,8 @@ async fn every_change_asks_for_a_code_and_is_audited() {
             .post(&server, &format!("{EMAIL}/connections"), body)
             .await
             .refused(400, "invalid_code");
-        assert!(mail_connections::Entity::find()
-            .all(&ctx.db)
-            .await
-            .unwrap()
-            .is_empty());
+        let connections = mail_connections::Entity::find().all(&ctx.db).await.unwrap();
+        assert_eq!(connections.len(), 0);
 
         let state = set_up(&ctx, &mut browser, &server).await;
         let billing = pid_of(&state, "senders", "fromAddress", "billing@arknox.example");

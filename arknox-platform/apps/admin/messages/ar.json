@@ -216,6 +216,13 @@
   "error_store_order_bill": "هذه الفاتورة تخص طلبًا من المتجر، لذلك لا يمكن تغيير مبلغها أو أقساطها. وبعد إلغاء الطلب أو ردّ مبلغه لا يمكن إعادة فتحها أيضًا.",
   "error_service_project": "هذا المشروع يخص خدمة شهرية لم تنتهِ بعد. أنهِ الخدمة أولًا.",
   "action_store_order_placed": "قدّم طلبًا من المتجر",
+  "action_member_invited": "دعا عضوًا",
+  "action_invitation_cancelled": "ألغى دعوة عضو",
+  "action_member_joined": "انضم إلى المؤسسة",
+  "action_member_role_changed": "غيّر دور عضو",
+  "action_member_owner_made": "عيّن عضوًا مالكًا",
+  "action_member_removed": "أزال عضوًا",
+  "action_member_left": "غادر المؤسسة",
   "action_store_catalog_changed": "غيّر كتالوج المتجر",
   "action_store_product_created": "أضاف منتجًا إلى المتجر",
   "action_store_product_updated": "غيّر منتجًا في المتجر",
@@ -323,6 +330,44 @@
   "attention_failed": "حسابات بمحاولات دخول فاشلة متكررة (24 ساعة)",
   "attention_unverified": "حسابات غير موثّقة منذ أكثر من 3 أيام",
   "attention_suspended": "المؤسسات الموقوفة",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد مدفوعات لم تُضف إلى الرصيد",
+        "countPlural=one": "دفعة عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=two": "دفعتان عبر الإنترنت لم تُضافا إلى الرصيد",
+        "countPlural=few": "مدفوعات عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=many": "دفعة عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=other": "دفعة عبر الإنترنت لم تُضف إلى الرصيد"
+      }
+    }
+  ],
+  "attention_reversals": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد مدفوعات استعادتها Razorpay",
+        "countPlural=one": "دفعة استعادتها Razorpay",
+        "countPlural=two": "دفعتان استعادتهما Razorpay",
+        "countPlural=few": "مدفوعات استعادتها Razorpay",
+        "countPlural=many": "دفعة استعادتها Razorpay",
+        "countPlural=other": "دفعة استعادتها Razorpay"
+      }
+    }
+  ],
   "recent_title": "أحدث إجراءات الموظفين",
   "recent_description": "كل ما هنا موجود أيضًا في سجل التدقيق.",
   "filter_all": "الكل",
@@ -476,6 +521,7 @@
   "my_account": "حسابي",
   "permission_manage_settings": "تغيير الإعدادات",
   "action_settings_updated": "غيّر الإعدادات",
+  "action_job_retried": "أعاد تشغيل مهمة خلفية",
   "action_test_email_sent": "أرسل رسالة تجريبية",
   "action_profile_updated": "حدّث ملفه الشخصي",
   "action_authenticator_changed": "غيّر تطبيق المصادقة",
@@ -933,6 +979,8 @@
   "balance_kind_hosting": "الاستضافة: {subject}",
   "balance_kind_project": "قسط: {subject}",
   "balance_kind_refund": "استرداد",
+  "balance_kind_gateway_refund": "استرداد عبر Razorpay",
+  "balance_kind_dispute": "نزاع على دفعة",
   "balance_kind_adjustment": "تسوية",
   "balance_kind_reversal": "عكس: {subject}",
   "balance_refund": "استرداد",
@@ -969,7 +1017,11 @@
   "action_balance_deducted": "دُفع من الرصيد",
   "action_balance_deposited": "أُضيف مبلغ إلى الرصيد",
   "action_gateway_payment_uncredited": "دفعة عبر البوابة لم تُضف إلى الرصيد",
+  "action_gateway_payment_credited": "أضاف دفعة عبر البوابة إلى الرصيد",
+  "action_gateway_payment_refunded": "سجّل دفعة عبر البوابة كمستردّة",
   "action_gateway_payment_reversed": "استرداد أو نزاع على دفعة عبر البوابة",
+  "action_gateway_reversal_taken_back": "استعادة مبلغ البوابة من الرصيد",
+  "action_gateway_reversal_closed": "إغلاق استرداد أو نزاع عبر البوابة",
   "action_gateway_project_unpaid": "دفعة عبر البوابة بقيت في الرصيد ولم يُدفع المشروع",
   "action_exchange_rate_held": "أوقف سعر صرف جديدًا",
   "action_exchange_rate_confirmed": "أكّد سعر صرف",
@@ -988,6 +1040,8 @@
   "audit_amount": "المبلغ: {amount}",
   "audit_claimed": "المبلغ المذكور: {amount}",
   "audit_target_tax": "الضريبة {rate}",
+  "audit_target_role": "الدور: {role}",
+  "audit_target_role_change": "الدور: من {from} إلى {to}",
   "audit_target_tax_change": "تغيّرت الضريبة من {from} إلى {to}",
   "audit_target_added": "أُضيف: {item}",
   "audit_target_removed": "أُزيل: {item}",
@@ -1510,7 +1564,12 @@
   "resend_verification_description": "يُرسل إلى {email} رابطًا جديدًا للتحقق من العنوان.",
   "send_reset_title": "إرسال إعادة تعيين كلمة المرور إلى {name}؟",
   "send_reset_description": "يُرسل إلى {email} رابطًا لاختيار كلمة مرور جديدة. تبقى كلمة المرور الحالية صالحة حتى تُغيَّر.",
-  "error_already_decided": "تم البتّ في هذا السعر من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
+  "error_already_decided": "تم البتّ في هذا من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
+  "error_changed": "تغيّر رصيد العميل أو فواتيره في هذه الأثناء، فلم يُؤخذ شيء. راجع الأرقام وأكّد من جديد.",
+  "error_partly_refunded": "أبلغ Razorpay عن استرداد جزء منه فقط. استرد الباقي هناك أولًا، أو أضف الباقي إلى الرصيد.",
+  "error_not_failed": "لم تعد هذه المهمة فاشلة. ربما أعاد شخص آخر تشغيلها.",
+  "error_payment_refunded": "استردّت Razorpay هذه الدفعة كاملة، فلا يوجد ما يُضاف.",
+  "error_invalid_refund": "هذا ليس معرّف استرداد من Razorpay. يبدأ بـ rfnd_.",
   "rate_holds_title": "أسعار صرف تنتظر قرارك",
   "rate_holds_hint": "الدفع التلقائي بالتحويل من هذه العملات متوقف حتى تقرر.",
   "rate_holds_owner_only": "المالك وحده يمكنه تأكيد السعر أو رفضه.",
@@ -1539,6 +1598,103 @@
   "rate_holds_decided": "قرارات حديثة بشأن أسعار الصرف",
   "rate_hold_change_from": "{change} مقارنة بـ {rate}، السعر قبل نحو يوم",
   "rate_holds_show_all": "عرض الكل",
+  "uncredited_title": "مدفوعات عبر الإنترنت لم تُضف إلى الرصيد",
+  "uncredited_hint": "استلمت Razorpay هذا المبلغ، لكنه ليس في رصيد العميل.",
+  "uncredited_waiting": "في الانتظار",
+  "uncredited_why": "السبب",
+  "uncredited_order_paid": "سبق أن سُدّد الطلب بدفعة أخرى",
+  "uncredited_amount_differs": "المبلغ يختلف عن الطلب",
+  "uncredited_currency_differs": "العملة تختلف عن الطلب",
+  "uncredited_asked": "المبلغ المطلوب",
+  "uncredited_payment": "الدفعة",
+  "uncredited_arrived": "وصلت في",
+  "uncredited_refund_part": "أبلغت Razorpay عن استرداد {amount} في {date}.",
+  "uncredited_disputed": "أبلغت Razorpay عن نزاع على هذه الدفعة. قد يعود المبلغ إلى العميل.",
+  "uncredited_refund_unfinished": "أبلغ Razorpay عن استرداد {refunded} من {amount}. استرد الباقي هناك أولًا، أو أضف الباقي إلى الرصيد.",
+  "uncredited_refunded_action": "استُردّت في Razorpay…",
+  "uncredited_add_action": "إضافة إلى الرصيد…",
+  "uncredited_decided": "مدفوعات عبر الإنترنت بُتّ فيها مؤخرًا",
+  "uncredited_credited": "أُضيفت إلى الرصيد",
+  "uncredited_refunded": "مستردّة",
+  "uncredited_add_title": "إضافة إلى الرصيد",
+  "uncredited_add_from": "{amount} من دفعة Razorpay رقم {payment}",
+  "uncredited_add_less": "استُردّ منها {refunded} بالفعل، لذلك يُضاف الباقي فقط.",
+  "uncredited_balance_of": "رصيد {client}",
+  "uncredited_auto_pay": "بعدها يسدّد الدفع التلقائي المستحق، كما بعد أي إيداع.",
+  "uncredited_note": "ملاحظة (اختيارية)",
+  "uncredited_note_hint": "لا يراها إلا الموظفون.",
+  "uncredited_refund_title": "استُردّت في Razorpay",
+  "uncredited_refund_hint": "لا يرسل Arknox المبلغ المسترد. استردّ {payment} في Razorpay أولًا، ثم أدخل معرّف الاسترداد. لا يتغيّر الرصيد.",
+  "uncredited_refund_id": "معرّف الاسترداد",
+  "uncredited_refund_submit": "تسجيل كمستردّة",
+  "uncredited_refund_done": "سُجّلت كمستردّة",
+  "reversals_title": "مبالغ استعادتها Razorpay",
+  "reversals_hint": "أعادت Razorpay هذا المبلغ، لكنه ما زال في رصيد العميل.",
+  "reversals_refund": "استرداد",
+  "reversals_dispute": "نزاع",
+  "reversals_dispute_open": "نزاع مفتوح",
+  "reversals_dispute_lost": "نزاع خاسر",
+  "reversals_added": "{amount}، أُضيف في {date}",
+  "reversals_open_hint": "لا شيء مطلوب الآن. إذا أبلغت Razorpay بخسارته، يمكن استعادة المبلغ من هنا. وإذا كُسب، تختفي هذه البطاقة.",
+  "reversals_owner_decides": "يمكن لأحد المالكين استعادة هذا المبلغ أو إغلاق هذا البند.",
+  "reversals_close_action": "إغلاق دون استعادة…",
+  "reversals_take_action": "استعادة من الرصيد…",
+  "reversals_decided": "عمليات استرداد ونزاعات بُتّ فيها مؤخرًا",
+  "reversals_taken": "تمت استعادته",
+  "reversals_closed": "مغلق",
+  "reversals_take_title": "استعادة من الرصيد",
+  "reversals_of_refund": "{amount}، استرداد {id} للدفعة {payment}",
+  "reversals_of_dispute": "{amount}، نزاع {id} على الدفعة {payment}",
+  "reversals_balance_now": "رصيد {client} الآن",
+  "reversals_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=one": "ستصبح هذه الفاتورة مستحقة من جديد:",
+        "countPlural=two": "ستصبح هاتان الفاتورتان مستحقتين من جديد:",
+        "countPlural=few": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=many": "ستصبح هذه الفواتير مستحقة من جديد:",
+        "countPlural=other": "ستصبح هذه الفواتير مستحقة من جديد:"
+      }
+    }
+  ],
+  "reversals_bill_paid": "دُفعت في {date}",
+  "reversals_balance_after": "الرصيد بعد ذلك",
+  "reversals_capped": "لم يبقَ مما أضافته هذه الدفعة سوى {take}، فلن يؤخذ أكثر من ذلك.",
+  "reversals_bills_warning": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=one": "كان الرصيد قد سدّد هذه الفاتورة. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة.",
+        "countPlural=two": "كان الرصيد قد سدّد هاتين الفاتورتين. لن يسدّدهما الدفع التلقائي مجددًا حتى ترفع التعليق عنهما. وتصل العميل رسالة لكل منهما.",
+        "countPlural=few": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=many": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة.",
+        "countPlural=other": "كان الرصيد قد سدّد هذه الفواتير. لن يسدّدها الدفع التلقائي مجددًا حتى ترفع التعليق عنها. وتصل العميل رسالة لكل فاتورة."
+      }
+    }
+  ],
+  "reversals_take_submit": "استعادة {amount}",
+  "reversals_staff_took": "لا يمكن استعادة هذا المبلغ: سبق أن أخرج الموظفون {amount} من الرصيد، آخرها في {date}. سوِّ الباقي مع العميل، ثم أغلق هذا البند دون استعادة.",
+  "reversals_staff_took_hint": "أخرج الموظفون {amount} من الرصيد بعد هذه الدفعة، آخرها في {date}. إذا كان هذا هو المبلغ نفسه، فأغلق هذا البند دون استعادة، وإلا خُصم من العميل مرتين.",
+  "reversals_bills_not_owed": "يُستعاد أيضًا دون أن يصبح شيء مستحقًا عنه: أُعيد ثمن طلبه أو تُزال فاتورته.",
+  "reversals_not_enough": "لا يحتوي الرصيد على هذا المبلغ، ولا توجد فاتورة سدّدها يمكن أن تعيده. سوِّ الأمر مع العميل، ثم أغلق هذا البند دون استعادة.",
+  "reversals_nothing_left": "استُعيد كل ما أضافته هذه الدفعة من قبل. أغلق هذا البند دون استعادة.",
+  "reversals_close_title": "إغلاق دون استعادة",
+  "reversals_close_hint": "يبقى الرصيد كما هو. استخدم هذا عندما تكون التسوية قد تمت بطريقة أخرى.",
   "rate_credit": "الأسعار من Exchange Rate API",
   "error_incomplete": "ينقص عرض السعر تفاصيل يحتاجها قبل إصداره، مثل عنوان العميل أو بريده الإلكتروني، أو بيانات شركتك.",
   "error_unsupported_characters": "بعض الأحرف لا يمكن طباعتها في ملف PDF. احذف الرموز أو الوجوه التعبيرية وحاول مرة أخرى.",
@@ -1638,12 +1794,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=zero": "لا توجد دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=one": "دفعة واحدة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=two": "دفعتان خلال آخر 30 يومًا أُخذتا ولم تُضافا إلى رصيد",
-        "countPlural=few": "{count: number} دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=many": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=other": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد"
+        "countPlural=zero": "لا توجد دفعات أُخذت ولم تُضف إلى رصيد",
+        "countPlural=one": "دفعة واحدة أُخذت ولم تُضف إلى رصيد",
+        "countPlural=two": "دفعتان أُخذتا ولم تُضافا إلى رصيد",
+        "countPlural=few": "{count: number} دفعات أُخذت ولم تُضف إلى رصيد",
+        "countPlural=many": "{count: number} دفعة أُخذت ولم تُضف إلى رصيد",
+        "countPlural=other": "{count: number} دفعة أُخذت ولم تُضف إلى رصيد"
       }
     }
   ],
@@ -1667,6 +1823,7 @@
     }
   ],
   "payments_open_audit": "افتح في سجل التدقيق",
+  "payments_open_approvals": "البتّ فيها في الفوترة، الموافقات",
   "payments_keys_note": "تُغيَّر المفاتيح على خادم API، لا هنا.",
   "payments_keys_note_body": "لا يُرسل أي سر إلى هذه الشاشة أبدًا. بعد أي تغيير، أعد تشغيل API وتحقق من هذه الصفحة مجددًا.",
   "payments_live_blocked": "يقبل هذا الخادم مفاتيح الاختبار فقط. تبقى المدفوعات المباشرة محظورة حتى يُسمح بالمفاتيح المباشرة على خادم API.",
@@ -1737,7 +1894,89 @@
   "job_error_job_args_invalid": "لا تذكر المهمة ما هي له، فلا يمكن تشغيلها.",
   "job_error_job_failed": "واجهت المهمة خطأً. التفاصيل في سجل خادم API.",
   "job_error_detail": "تفاصيل تقنية",
-  "job_retry_later": "إعادة المحاولة من هذه الشاشة تأتي لاحقًا. حتى ذلك الحين يمكن لمهندس إعادة تشغيلها على خادم API بهذا المرجع.",
+  "job_retry": "إعادة التشغيل",
+  "job_retry_done": "المهمة في انتظار التشغيل من جديد",
+  "job_error_check_mail": "تحقّق من الاتصال أولًا.",
+  "job_error_mail_settings": "إعدادات البريد",
+  "jobs_retry_kind": "النوع: {kind}",
+  "jobs_retry_hint": "تعمل كل مهمة من جديد بخمس محاولات جديدة. البريد الذي لم يعد مطلوبًا لا يُرسل.",
+  "jobs_retry_oldest": "تبدأ أقدم {count: number} مهمة أولًا. أعد التشغيل مرة أخرى للباقي.",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة تشغيل المهام الفاشلة…",
+        "countPlural=one": "إعادة تشغيل المهمة الفاشلة…",
+        "countPlural=two": "إعادة تشغيل المهمتين الفاشلتين…",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام فاشلة…",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة فاشلة…",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة فاشلة…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة تشغيل المهام الفاشلة؟",
+        "countPlural=one": "إعادة تشغيل المهمة الفاشلة؟",
+        "countPlural=two": "إعادة تشغيل المهمتين الفاشلتين؟",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام فاشلة؟",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة فاشلة؟",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة فاشلة؟"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة التشغيل",
+        "countPlural=one": "إعادة تشغيل المهمة",
+        "countPlural=two": "إعادة تشغيل المهمتين",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لم تُعَد أي مهمة",
+        "countPlural=one": "أُعيدت مهمة واحدة للتشغيل",
+        "countPlural=two": "أُعيدت مهمتان للتشغيل",
+        "countPlural=few": "أُعيدت {count: number} مهام للتشغيل",
+        "countPlural=many": "أُعيدت {count: number} مهمة للتشغيل",
+        "countPlural=other": "أُعيدت {count: number} مهمة للتشغيل"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "الدفع التلقائي للفواتير المستحقة",
   "job_kind_jobs_cleanup": "تنظيف المهام القديمة",
   "job_kind_mail_account_verify": "بريد التحقق من البريد الإلكتروني",
@@ -1756,6 +1995,7 @@
   "job_kind_mail_account_code": "بريد رمز الحساب",
   "job_kind_mail_birthday": "بريد تهنئة عيد الميلاد",
   "job_kind_mail_store_order": "بريد طلب المتجر",
+  "job_kind_mail_organization_invitation": "بريد دعوة إلى مؤسسة",
   "job_kind_sms_phone_code": "رسالة التحقق من رقم الهاتف",
   "job_kind_other": "مهمة أخرى",
   "list_separator": "، ",

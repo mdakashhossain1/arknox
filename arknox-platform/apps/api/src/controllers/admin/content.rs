@@ -389,10 +389,7 @@ async fn posts(
         })
         .filter_map(|row| {
             let stored = texts::stored::<PostText>(&row.texts);
-            let title = stored
-                .get(EN)
-                .map(|text| text.title.clone())
-                .unwrap_or_default();
+            let title = stored.get(EN).map_or_default(|text| text.title.clone());
             if let Some(query) = &query {
                 if !title.to_lowercase().contains(query) && !row.slug.contains(query.as_str()) {
                     return None;

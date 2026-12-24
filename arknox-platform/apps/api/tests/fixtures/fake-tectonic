@@ -1,5 +1,0 @@
-#!/bin/sh
-# Stands in for Tectonic in tests (settings.pdf in config/test.yaml): writes a PDF header
-# followed by the LaTeX source, so tests can read what the document would print.
-printf '%%PDF-1.4\n' > main.pdf
-/bin/cat main.tex >> main.pdf

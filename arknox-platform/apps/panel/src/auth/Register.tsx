@@ -5,13 +5,12 @@ import { Form } from '@/components/ui/form'
 import { BotCheck } from '../platform/BotCheck'
 import { withBotCheck } from '../platform/botCheckField'
 import { api } from '../api'
-import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
 import { GoogleButton, GoogleNotice } from './Google'
 import { EmailField, PasswordField, TextInput } from './fields'
-import { AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
+import { Agreement, AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
 
 export function Register() {
   const [done, setDone] = useState(false)
@@ -61,28 +60,5 @@ export function Register() {
         </p>
       </div>
     </Screen>
-  )
-}
-
-function Agreement() {
-  const links = {
-    '[terms]': { href: siteLink('terms'), label: m.legal_terms() },
-    '[privacy]': { href: siteLink('privacy'), label: m.legal_privacy() },
-  }
-  const parts = m.auth_agree({ terms: '[terms]', privacy: '[privacy]' }).split(/(\[terms\]|\[privacy\])/)
-
-  return (
-    <p className="text-sm text-muted-foreground">
-      {parts.map((part) => {
-        const link = links[part as keyof typeof links]
-        return link ? (
-          <a key={part} href={link.href} target="_blank" rel="noopener" className="underline underline-offset-4">
-            {link.label}
-          </a>
-        ) : (
-          part
-        )
-      })}
-    </p>
   )
 }

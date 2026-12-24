@@ -206,8 +206,8 @@ impl Model {
     /// # Errors
     ///
     /// `EntityNotFound` for a stranger or an unknown id.
-    pub async fn find_for_member(
-        db: &DatabaseConnection,
+    pub async fn find_for_member<C: ConnectionTrait>(
+        db: &C,
         pid: Uuid,
         user_id: i64,
     ) -> ModelResult<(Self, Role)> {

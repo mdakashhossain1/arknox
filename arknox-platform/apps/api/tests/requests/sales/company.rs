@@ -12,8 +12,8 @@ use crate::requests::{
 
 fn details() -> serde_json::Value {
     json!({
-        "legalName": "Arknox Technology",
-        "tradeName": "Arknox",
+        "legalName": "Sample Company",
+        "tradeName": "Sample Trade",
         "businessType": "proprietorship",
         "website": "https://arknox.example.org",
         "email": "Hello@Arknox.example.org",
@@ -58,7 +58,7 @@ async fn company_details_need_a_fresh_code() {
             .await);
         assert_eq!(audits(&ctx, "settings_updated").await, before + 1);
         let saved = ok(owner.get(&server, &admin("settings/company")).await);
-        assert_eq!(saved["details"]["legalName"], json!("Arknox Technology"));
+        assert_eq!(saved["details"]["legalName"], json!("Sample Company"));
         assert_eq!(saved["details"]["email"], json!("hello@arknox.example.org"));
 
         let mut wrong = details();
@@ -193,7 +193,7 @@ async fn logo_signature_and_certificates_are_private_checked_files() {
         let signature = |code: String| {
             with_file(
                 MultipartForm::new()
-                    .add_text("name", "Akash Hossain")
+                    .add_text("name", "Sample Owner")
                     .add_text("role", "Proprietor")
                     .add_text("show", "true")
                     .add_text("code", code),
@@ -219,7 +219,7 @@ async fn logo_signature_and_certificates_are_private_checked_files() {
             )
             .await);
         let company = ok(owner.get(&server, &admin("settings/company")).await);
-        assert_eq!(company["signature"]["name"], json!("Akash Hossain"));
+        assert_eq!(company["signature"]["name"], json!("Sample Owner"));
         assert_eq!(company["signature"]["show"], json!(true));
         assert_eq!(company["signature"]["image"]["name"], json!("sign.png"));
 
@@ -227,7 +227,7 @@ async fn logo_signature_and_certificates_are_private_checked_files() {
             with_file(
                 MultipartForm::new()
                     .add_text("name", name.to_owned())
-                    .add_text("number", "E20240913795")
+                    .add_text("number", "ISO-0000001")
                     .add_text("from", "2024-09-13")
                     .add_text("until", "2027-09-12")
                     .add_text("show", "true"),
@@ -254,7 +254,7 @@ async fn logo_signature_and_certificates_are_private_checked_files() {
 
         let changed = MultipartForm::new()
             .add_text("name", "ISO 9001:2015")
-            .add_text("number", "E20240913795")
+            .add_text("number", "ISO-0000001")
             .add_text("from", "2024-09-13")
             .add_text("until", "2024-01-01")
             .add_text("show", "false");
@@ -302,7 +302,7 @@ async fn the_bank_account_needs_a_code_and_shows_only_its_ending() {
         let mut owner = owner(&server, &ctx).await;
         let bank = json!({
             "on": false,
-            "holder": "Arknox Technology",
+            "holder": "Sample Company",
             "bankName": "State Bank of India",
             "accountNumber": "3921 0000 4821",
             "ifsc": "sbin0001234",
@@ -411,7 +411,7 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
 
         let bank = json!({
             "on": false,
-            "holder": "Arknox Technology",
+            "holder": "Sample Company",
             "bankName": "State Bank of India",
             "accountNumber": "392100004821",
             "ifsc": "SBIN0001234",
@@ -429,7 +429,7 @@ async fn clients_see_the_bank_account_only_once_it_is_shown_to_them() {
             json!({
                 "on": true,
                 "transfers": false,
-                "holder": "Arknox Technology",
+                "holder": "Sample Company",
                 "bankName": "State Bank of India",
                 "accountNumber": "392100004821",
                 "ifsc": "SBIN0001234",

@@ -262,8 +262,7 @@ impl MailState {
 pub fn domain_of(address: &str) -> String {
     address
         .rsplit_once('@')
-        .map(|(_, domain)| domain.to_lowercase())
-        .unwrap_or_default()
+        .map_or_default(|(_, domain)| domain.to_lowercase())
 }
 
 #[derive(Debug, Clone)]

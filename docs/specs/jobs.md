@@ -93,8 +93,6 @@ Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS
 
 ## Not built yet
 
-- Retrying a failed job from the staff screen (the Operations screen shows them, read only).
-  Until then: `cargo run -- task jobs retry:<job pid>`.
 - The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
   service account, audience ending in `/schedules`) are created at deploy time.
 - Failed rows are kept until staff retry them; there is no clean-up for them yet.
@@ -122,7 +120,7 @@ Background jobs
 | Quotation mail    | ● Failed | 5     | 2 h ago    | 2 h ago    |
                                     Showing 1–1 of 1   [‹ Previous] [Next ›]
 Row → side sheet: kind, status, tries, created/started/finished, reference (pid, Copy),
-last error (cut to 300 characters), and "Retrying from this screen comes later".
+last error (cut to 300 characters), and Retry for a failed job (below).
 ```
 
 - Backend: migration `m20261221_000006_schedule_runs` (`name` daily|monthly|sweep,
@@ -155,5 +153,54 @@ last error (cut to 300 characters), and "Retrying from this screen comes later".
 - Index `jobs_status_newest_idx (status, created_at DESC, id DESC)` serves the list
   (migration `m20261221_000007_jobs_list_index`).
 - Counts in these screens use each language's plural forms (Paraglide variants; Arabic has six).
-- No Retry button yet (a later decision); until then `cargo run -- task jobs retry:<job pid>`, with
-  the reference from the sheet.
+
+## Retry on the Operations screen (approved and built 24 Dec 2026)
+
+The terminal way stays too: `cargo run -- task jobs retry:<job pid>`.
+
+```
+Background jobs
+[Failed 12] [Waiting 0] [Running 0] [Done 34]        [Kind: Quotation mail v]
+                                                     ( Retry all 12 failed... )
+| Job               | Status   | Tries | Started    | Finished   |
+| Quotation mail    | ● Failed | 5     | 2 h ago    | 2 h ago    |
+
+Row -> side sheet
++------------------------------------------------+
+| Quotation mail                            [x]  |
+| ● Failed        Tries 5                        |
+| Created   24 Dec, 09:10                        |
+| Finished  24 Dec, 09:31                        |
+| Reference 3f2a...  [Copy]                      |
+| Last error                                     |
+| The mail could not be sent.                    |
+| (i) Check the connection first. Email settings >|
+|------------------------------------------------|
+|                                    ( Retry )   |
++------------------------------------------------+
+```
+
+```
+Retry 12 failed jobs?                              (dialog)
+---------------------------------------------------------
+Kind: Quotation mail. Each one runs again with five new
+tries. Mail that is no longer wanted is not sent.
+                                 ( Cancel )  ( Retry 12 )
+```
+
+- **Retry** sits in the sheet of a failed job, where its error is read. It needs no second question
+  and no authenticator code: it only repeats work that was already asked for, a finished job does
+  nothing, and money moves once per bill. The button waits, then the sheet shows "Waiting", and the
+  list and counts load again.
+- **Retry all** appears on the Failed tab when there is more than one, for the chosen kind or for all.
+  It takes the 100 oldest at a time and asks first. It is for the common case, a mail server that was
+  down for an hour.
+- **It fails again:** the job comes back to Failed with its new error. **Someone else retried it:** 409
+  `not_failed`, a message, and the list loads again. **Loading, empty and error** stay as they are.
+  **Phone:** the sheet is full width with the button at its end.
+- Owner only, as the screen is. Audit `job_retried` with the kind and the job's `pid`, or one row for
+  each kind with how many when many go at once. A retry is not limited further.
+- API: `POST /api/v1/admin/jobs/{pid}/retry`, `POST /api/v1/admin/jobs/retry` `{kind?}` answering
+  how many. Parts: Button, Sheet, AlertDialog and toast, all in the admin already.
+
+J1, "Retry all" as well as one at a time: yes, a hundred at a time (the user, 24 Dec 2026).

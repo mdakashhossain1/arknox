@@ -645,10 +645,10 @@ mod tests {
 
     #[test]
     fn gstin_and_states() {
-        assert!(is_gstin("16BIHPH4252H1ZE"));
-        assert!(!is_gstin("16bihph4252h1ze"));
-        assert!(!is_gstin("16BIHPH4252H0ZE"));
-        assert!(!is_gstin("16BIHPH4252H1XE"));
+        assert!(is_gstin("16AAAAA0000A1Z5"));
+        assert!(!is_gstin("16aaaaa0000a1z5"));
+        assert!(!is_gstin("16AAAAA0000A0Z5"));
+        assert!(!is_gstin("16AAAAA0000A1X5"));
         assert!(is_indian_state("16"));
         assert!(!is_indian_state("25"));
         assert!(!is_indian_state("Tripura"));

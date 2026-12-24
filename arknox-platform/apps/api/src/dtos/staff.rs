@@ -224,6 +224,14 @@ pub struct OverviewAttention {
     pub unverified: i64,
     #[ts(type = "number")]
     pub suspended: i64,
+    /// Online payments no balance shows; only for those who may see billing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub uncredited: Option<i64>,
+    /// Refunds and lost disputes whose money is still in a balance; for the same people.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub reversals: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -352,6 +360,21 @@ pub struct JobResponse {
     /// The last error, cut to 300 characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+}
+
+/// Puts the oldest failed jobs back, of one kind when `kind` is set.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryJobsInput {
+    #[ts(optional)]
+    pub kind: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryJobsResponse {
+    /// How many went back to the queue.
+    pub retried: usize,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]

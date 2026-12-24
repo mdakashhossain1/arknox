@@ -26,13 +26,16 @@ const MOST_ID_LENGTH: usize = 64;
 /// may come for the same payment.
 pub const CAPTURED_EVENTS: &[&str] = &["payment.captured", "order.paid"];
 
-/// Events that take back money a captured payment brought in: a refund made in Razorpay's
-/// dashboard, or a chargeback the bank opened or decided against us.
+/// Events about money of a captured payment going back: a refund made in Razorpay's
+/// dashboard, or a chargeback the bank opened, or decided against us or for us.
 pub const REVERSAL_EVENTS: &[&str] = &[
     "refund.processed",
     "payment.dispute.created",
-    "payment.dispute.lost",
+    DISPUTE_LOST,
+    DISPUTE_WON,
 ];
+pub const DISPUTE_LOST: &str = "payment.dispute.lost";
+pub const DISPUTE_WON: &str = "payment.dispute.won";
 
 /// `gateway_unavailable` (503): Razorpay could not be reached or refused the order. The
 /// details go to the log, never to the client.

@@ -1,0 +1,1 @@
+دعاك ⁨{{inviter}}⁩ إلى ⁨{{organization}}⁩ في Arknox

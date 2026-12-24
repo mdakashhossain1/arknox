@@ -4,6 +4,8 @@ use arknox_api::{
     app::App,
     models::{
         _entities::{api_keys, audit_logs, memberships, organizations},
+        organization_invitations::Model as Invitation,
+        organizations::Role,
         users,
     },
 };
@@ -71,6 +73,15 @@ async fn a_person_deletes_their_account_with_password_and_code() {
         let state: Value = request.get("/api/v1/auth/account/deletion").await.json();
         assert_eq!(state["blockers"], json!([]));
         assert_eq!(state["email"], "l***@example.org");
+        // Someone else's organization had invited the address; that goes with the account.
+        register(&request, "inviter@example.org").await;
+        let inviter = users::Model::find_by_email(&ctx.db, "inviter@example.org")
+            .await
+            .unwrap();
+        let theirs = only_organization(&ctx, &inviter).await;
+        Invitation::create(&ctx.db, theirs.id, inviter.id, EMAIL, Role::Member)
+            .await
+            .unwrap();
 
         let asked = ask_code(&request).await;
         assert_eq!(asked["email"], "l***@example.org");
@@ -111,6 +122,10 @@ async fn a_person_deletes_their_account_with_password_and_code() {
         assert_eq!(sent(&ctx), before + 1);
         assert!(last_mail_text(&ctx).contains("Your Arknox account and your sign-in were deleted"));
 
+        assert_eq!(
+            Invitation::open_of(&ctx.db, theirs.id).await.unwrap(),
+            Vec::new()
+        );
         // Signed out, gone, and the organization nothing else used went with it.
         request
             .get("/api/v1/auth/current")

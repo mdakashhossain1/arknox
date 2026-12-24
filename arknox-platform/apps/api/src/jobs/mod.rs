@@ -18,7 +18,7 @@ use crate::{
     models::{
         billing_settings,
         jobs::{self, Claim},
-        schedule_runs,
+        organization_invitations, schedule_runs,
     },
     settings::{Delivery, Settings},
     workers::jobs::{JobArgs, JobWorker},
@@ -36,6 +36,8 @@ pub const MAILS_PER_HOUR: u64 = 5;
 pub const MOST_MAILS_PER_HOUR: u64 = 10;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
+/// Most failed jobs staff put back at once.
+pub const RETRY_LIMIT: u64 = 100;
 /// Days a `done` job is kept before the daily clean-up deletes it.
 ///
 /// Failed jobs stay until staff deal with them. A `unique_key` guards against a repeat
@@ -115,10 +117,12 @@ pub enum Kind {
     BillingServices,
     /// A store order's confirmation mailed to one of the client's owners or admins.
     MailStoreOrder,
+    /// An invitation to join a client organization, named by its row.
+    MailOrganizationInvitation,
 }
 
 impl Kind {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -138,6 +142,7 @@ impl Kind {
         Self::SmsPhoneCode,
         Self::BillingServices,
         Self::MailStoreOrder,
+        Self::MailOrganizationInvitation,
     ];
 
     #[must_use]
@@ -162,6 +167,7 @@ impl Kind {
             Self::SmsPhoneCode => "sms.phone_code",
             Self::BillingServices => "billing.services",
             Self::MailStoreOrder => "mail.store_order",
+            Self::MailOrganizationInvitation => "mail.organization_invitation",
         }
     }
 
@@ -192,6 +198,7 @@ impl Kind {
             Self::SmsPhoneCode => mail::phone_code(ctx, args).await,
             Self::BillingServices => crate::billing::services::run(ctx).await,
             Self::MailStoreOrder => mail::store_order(ctx, args).await,
+            Self::MailOrganizationInvitation => mail::organization_invitation(ctx, args).await,
         }
     }
 }
@@ -464,6 +471,8 @@ pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
             "DELETE FROM store_download_links WHERE expires_at < now() - interval '1 day'",
         )
         .await?;
+    let invitations = organization_invitations::Model::prune(&ctx.db).await?;
+    tracing::info!(invitations, "old invitations deleted");
     let runs = schedule_runs::prune(&ctx.db).await?;
     tracing::info!(runs, "old timed runs deleted");
     Ok(deleted)

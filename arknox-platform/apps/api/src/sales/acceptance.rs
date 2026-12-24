@@ -180,7 +180,7 @@ pub async fn by_client(
     input: ClientAcceptance<'_>,
 ) -> Result<Uuid> {
     open(&quotation)?;
-    let fallback = quotation.number.map(display_number).unwrap_or_default();
+    let fallback = quotation.number.map_or_default(display_number);
     let project_name = if title.trim().chars().count() >= 2 {
         title.trim().to_owned()
     } else {

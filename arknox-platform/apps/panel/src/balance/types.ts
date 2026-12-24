@@ -1,7 +1,7 @@
 import type { Period } from '../hosting/types'
 import type { PaymentMethod } from '../projects/types'
 
-export type EntryKind = 'deposit' | 'hosting' | 'project' | 'extra' | 'refund' | 'adjustment' | 'reversal'
+export type EntryKind = 'deposit' | 'hosting' | 'project' | 'extra' | 'refund' | 'adjustment' | 'reversal' | 'gateway_refund' | 'dispute'
 
 export type Entry = {
   pid: string

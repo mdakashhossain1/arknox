@@ -92,6 +92,23 @@ only after every secret and set of backup codes has been replaced. If the key is
 every staff member has to set up again, starting with the task above. Keep it in the host's
 secret store with one offline copy, apart from database backups.
 
+## Server image and files
+
+`apps/api/Dockerfile` builds the API for x86-64 with Tectonic, the fonts and everything a PDF
+needs, and compiles a sample quotation in each language before it finishes. The build has to
+reach Debian, GitHub and Tectonic's own server (`relay.fullyjustified.net`).
+
+The production settings keep uploads and PDFs in a private Cloudflare R2 bucket and need these
+values from the host's secret store. The app does not start without them.
+
+| Setting | Meaning |
+| :--- | :--- |
+| `R2_BUCKET` | the bucket's name; no public address |
+| `R2_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | an API token that reads and writes objects in this one bucket |
+
+The storage driver is the cargo feature `r2`, which only the image is built with.
+
 ## Website
 
 ```powershell

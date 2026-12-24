@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 
-export function useReturnFocus() {
-  const [opener] = useState(() => document.activeElement)
+/** `from` is for a dialog opened out of another one, whose own button goes away with it. */
+export function useReturnFocus(from?: Element) {
+  const [opener] = useState(() => from ?? document.activeElement)
   useEffect(
     () => () => {
       setTimeout(() => {

@@ -198,6 +198,13 @@
   "error_store_order_bill": "यह बिल स्टोर ऑर्डर का है, इसलिए इसकी रकम और किस्तें बदली नहीं जा सकतीं। ऑर्डर रद्द या रिफ़ंड होने के बाद इसे फिर खोला भी नहीं जा सकता।",
   "error_service_project": "यह प्रोजेक्ट एक मासिक सेवा का है जो अभी बंद नहीं हुई है। पहले सेवा बंद करें।",
   "action_store_order_placed": "स्टोर ऑर्डर दिया",
+  "action_member_invited": "सदस्य को आमंत्रित किया",
+  "action_invitation_cancelled": "सदस्य का आमंत्रण रद्द किया",
+  "action_member_joined": "संगठन से जुड़े",
+  "action_member_role_changed": "सदस्य की भूमिका बदली",
+  "action_member_owner_made": "सदस्य को मालिक बनाया",
+  "action_member_removed": "सदस्य को हटाया",
+  "action_member_left": "संगठन छोड़ा",
   "action_store_catalog_changed": "स्टोर कैटलॉग बदला",
   "action_store_product_created": "स्टोर प्रोडक्ट जोड़ा",
   "action_store_product_updated": "स्टोर प्रोडक्ट बदला",
@@ -305,6 +312,36 @@
   "attention_failed": "बार-बार विफल साइन-इन वाले खाते (24 घंटे)",
   "attention_unverified": "3 दिन से ज़्यादा से असत्यापित खाते",
   "attention_suspended": "निलंबित संगठन",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "ऑनलाइन भुगतान बैलेंस में नहीं जुड़ा",
+        "countPlural=other": "ऑनलाइन भुगतान बैलेंस में नहीं जुड़े"
+      }
+    }
+  ],
+  "attention_reversals": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "भुगतान जो Razorpay ने वापस लिया",
+        "countPlural=other": "भुगतान जो Razorpay ने वापस लिए"
+      }
+    }
+  ],
   "recent_title": "स्टाफ़ की हाल की कार्रवाइयाँ",
   "recent_description": "यहाँ का सब कुछ ऑडिट लॉग में भी है।",
   "filter_all": "सभी",
@@ -458,6 +495,7 @@
   "my_account": "मेरा खाता",
   "permission_manage_settings": "सेटिंग्स बदलना",
   "action_settings_updated": "सेटिंग्स बदलीं",
+  "action_job_retried": "बैकग्राउंड जॉब दोबारा चलाया",
   "action_test_email_sent": "टेस्ट ईमेल भेजा",
   "action_profile_updated": "अपनी प्रोफ़ाइल बदली",
   "action_authenticator_changed": "ऑथेंटिकेटर ऐप बदला",
@@ -915,6 +953,8 @@
   "balance_kind_hosting": "होस्टिंग: {subject}",
   "balance_kind_project": "किस्त: {subject}",
   "balance_kind_refund": "रिफ़ंड",
+  "balance_kind_gateway_refund": "Razorpay का रिफ़ंड",
+  "balance_kind_dispute": "भुगतान पर विवाद",
   "balance_kind_adjustment": "समायोजन",
   "balance_kind_reversal": "वापसी: {subject}",
   "balance_refund": "रिफ़ंड करें",
@@ -951,7 +991,11 @@
   "action_balance_deducted": "बैलेंस से चुकाया",
   "action_balance_deposited": "बैलेंस में पैसे जोड़े गए",
   "action_gateway_payment_uncredited": "गेटवे का भुगतान बैलेंस में नहीं जुड़ा",
+  "action_gateway_payment_credited": "गेटवे का भुगतान बैलेंस में जोड़ा",
+  "action_gateway_payment_refunded": "गेटवे का भुगतान रिफ़ंड हुआ दर्ज किया",
   "action_gateway_payment_reversed": "गेटवे के भुगतान पर refund या विवाद",
+  "action_gateway_reversal_taken_back": "गेटवे का पैसा बैलेंस से वापस लिया",
+  "action_gateway_reversal_closed": "गेटवे का refund या विवाद बंद किया",
   "action_gateway_project_unpaid": "गेटवे का भुगतान बैलेंस में रखा, प्रोजेक्ट का भुगतान नहीं हुआ",
   "action_exchange_rate_held": "नई विनिमय दर रोकी",
   "action_exchange_rate_confirmed": "विनिमय दर की पुष्टि की",
@@ -970,6 +1014,8 @@
   "audit_amount": "रकम: {amount}",
   "audit_claimed": "बताई रकम: {amount}",
   "audit_target_tax": "टैक्स {rate}",
+  "audit_target_role": "भूमिका: {role}",
+  "audit_target_role_change": "भूमिका: {from} से {to}",
   "audit_target_tax_change": "टैक्स {from} से बदलकर {to}",
   "audit_target_added": "जोड़ा गया: {item}",
   "audit_target_removed": "हटाया गया: {item}",
@@ -1456,7 +1502,12 @@
   "resend_verification_description": "{email} पर पता verify करने का नया link भेजा जाएगा।",
   "send_reset_title": "{name} को password reset भेजें?",
   "send_reset_description": "{email} पर नया password चुनने का link भेजा जाएगा। बदलने तक मौजूदा password चलता रहेगा।",
-  "error_already_decided": "इस दर पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
+  "error_already_decided": "इस पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
+  "error_changed": "इस बीच क्लाइंट का बैलेंस या बिल बदल गए, इसलिए कुछ नहीं घटाया गया। आँकड़े देखकर फिर पुष्टि करें।",
+  "error_partly_refunded": "Razorpay ने इसका सिर्फ़ एक हिस्सा रिफ़ंड बताया है। पहले बाकी रकम वहाँ रिफ़ंड करें, या बाकी रकम बैलेंस में जोड़ें।",
+  "error_not_failed": "यह जॉब अब असफल नहीं है। शायद किसी ने इसे पहले ही दोबारा चला दिया है।",
+  "error_payment_refunded": "Razorpay ने इस भुगतान की पूरी रकम रिफ़ंड कर दी है, इसलिए जोड़ने को कुछ नहीं बचा।",
+  "error_invalid_refund": "यह Razorpay की रिफ़ंड आईडी नहीं है। वह rfnd_ से शुरू होती है।",
   "rate_holds_title": "आपके फ़ैसले का इंतज़ार कर रही विनिमय दरें",
   "rate_holds_hint": "आपके फ़ैसले तक इन मुद्राओं से बदलकर होने वाला ऑटो-पे रुका है।",
   "rate_holds_owner_only": "दर की पुष्टि या अस्वीकार सिर्फ़ Owner कर सकता है।",
@@ -1485,6 +1536,95 @@
   "rate_holds_decided": "विनिमय दरों पर हाल के फ़ैसले",
   "rate_hold_change_from": "{change}, लगभग एक दिन पुरानी दर {rate} से",
   "rate_holds_show_all": "सभी दिखाएँ",
+  "uncredited_title": "ऑनलाइन भुगतान जो बैलेंस में नहीं जुड़े",
+  "uncredited_hint": "Razorpay ने यह पैसा लिया, पर यह क्लाइंट के बैलेंस में नहीं है।",
+  "uncredited_waiting": "इंतज़ार में",
+  "uncredited_why": "कारण",
+  "uncredited_order_paid": "ऑर्डर का भुगतान पहले ही दूसरे भुगतान से हो चुका था",
+  "uncredited_amount_differs": "रकम ऑर्डर से अलग है",
+  "uncredited_currency_differs": "मुद्रा ऑर्डर से अलग है",
+  "uncredited_asked": "माँगी गई रकम",
+  "uncredited_payment": "भुगतान",
+  "uncredited_arrived": "कब आया",
+  "uncredited_refund_part": "Razorpay ने {date} को {amount} के रिफ़ंड की सूचना दी।",
+  "uncredited_disputed": "Razorpay ने इस भुगतान पर विवाद की सूचना दी है। पैसा क्लाइंट को वापस जा सकता है।",
+  "uncredited_refund_unfinished": "Razorpay ने {amount} में से {refunded} रिफ़ंड बताया है। पहले बाकी रकम वहाँ रिफ़ंड करें, या बाकी रकम बैलेंस में जोड़ें।",
+  "uncredited_refunded_action": "Razorpay में रिफ़ंड हुआ…",
+  "uncredited_add_action": "बैलेंस में जोड़ें…",
+  "uncredited_decided": "हाल में तय हुए ऑनलाइन भुगतान",
+  "uncredited_credited": "बैलेंस में जोड़ा गया",
+  "uncredited_refunded": "रिफ़ंड हुआ",
+  "uncredited_add_title": "बैलेंस में जोड़ें",
+  "uncredited_add_from": "Razorpay भुगतान {payment} से {amount}",
+  "uncredited_add_less": "इसमें से {refunded} पहले ही रिफ़ंड हो चुका है, इसलिए सिर्फ़ बाकी रकम जुड़ेगी।",
+  "uncredited_balance_of": "{client} का बैलेंस",
+  "uncredited_auto_pay": "इसके बाद ऑटो-पे बकाया चुकाता है, जैसे किसी भी जमा के बाद।",
+  "uncredited_note": "नोट (वैकल्पिक)",
+  "uncredited_note_hint": "इसे सिर्फ़ स्टाफ़ देखता है।",
+  "uncredited_refund_title": "Razorpay में रिफ़ंड हुआ",
+  "uncredited_refund_hint": "Arknox रिफ़ंड नहीं भेजता। पहले Razorpay में {payment} का रिफ़ंड करें, फिर उसकी रिफ़ंड आईडी डालें। बैलेंस नहीं बदलता।",
+  "uncredited_refund_id": "रिफ़ंड आईडी",
+  "uncredited_refund_submit": "रिफ़ंड हुआ दर्ज करें",
+  "uncredited_refund_done": "रिफ़ंड दर्ज हुआ",
+  "reversals_title": "पैसा जो Razorpay ने वापस लिया",
+  "reversals_hint": "Razorpay यह पैसा लौटा चुका है, पर यह अब भी क्लाइंट के बैलेंस में है।",
+  "reversals_refund": "रिफ़ंड",
+  "reversals_dispute": "विवाद",
+  "reversals_dispute_open": "विवाद, जारी",
+  "reversals_dispute_lost": "विवाद हारे",
+  "reversals_added": "{amount}, {date} को जोड़ा गया",
+  "reversals_open_hint": "अभी कुछ करना नहीं है। Razorpay इसे हारा हुआ बताए तो पैसा यहीं से वापस लिया जा सकेगा। जीतने पर यह कार्ड हट जाएगा।",
+  "reversals_owner_decides": "कोई ओनर यह पैसा वापस ले सकता है या इसे बंद कर सकता है।",
+  "reversals_close_action": "बिना वापस लिए बंद करें…",
+  "reversals_take_action": "बैलेंस से वापस लें…",
+  "reversals_decided": "हाल में तय हुए रिफ़ंड और विवाद",
+  "reversals_taken": "वापस लिया गया",
+  "reversals_closed": "बंद किया गया",
+  "reversals_take_title": "बैलेंस से वापस लें",
+  "reversals_of_refund": "{amount}, भुगतान {payment} का रिफ़ंड {id}",
+  "reversals_of_dispute": "{amount}, भुगतान {payment} का विवाद {id}",
+  "reversals_balance_now": "{client} का अभी का बैलेंस",
+  "reversals_bills": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "यह बिल फिर बकाया होगा:",
+        "countPlural=other": "ये बिल फिर बकाया होंगे:"
+      }
+    }
+  ],
+  "reversals_bill_paid": "{date} को चुकाया गया",
+  "reversals_balance_after": "बाद का बैलेंस",
+  "reversals_capped": "इस भुगतान से जुड़े पैसे में से सिर्फ़ {take} बचा है, इसलिए उससे ज़्यादा नहीं लिया जाएगा।",
+  "reversals_bills_warning": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "बैलेंस यह बिल चुका चुका था। जब तक आप इसे नहीं छोड़ते, ऑटो-पे इसे दोबारा नहीं चुकाएगा। क्लाइंट को मेल जाएगा।",
+        "countPlural=other": "बैलेंस ये बिल चुका चुका था। जब तक आप इन्हें नहीं छोड़ते, ऑटो-पे इन्हें दोबारा नहीं चुकाएगा। क्लाइंट को हर बिल का मेल जाएगा।"
+      }
+    }
+  ],
+  "reversals_take_submit": "{amount} वापस लें",
+  "reversals_staff_took": "यह वापस नहीं लिया जा सकता: स्टाफ़ बैलेंस से {amount} पहले ही निकाल चुका है, आख़िरी बार {date} को। बाकी क्लाइंट से निपटाएँ, फिर इसे बिना वापस लिए बंद करें।",
+  "reversals_staff_took_hint": "इस भुगतान के बाद स्टाफ़ ने बैलेंस से {amount} निकाले, आख़िरी बार {date} को। अगर वह यही पैसा था, तो इसे बिना वापस लिए बंद करें, नहीं तो क्लाइंट से दो बार पैसा कटेगा।",
+  "reversals_bills_not_owed": "यह भी वापस लिया जाएगा, पर इसका कुछ बकाया नहीं होगा: इसका ऑर्डर रिफ़ंड हो चुका है या बिल हट जाएगा।",
+  "reversals_not_enough": "बैलेंस में यह पैसा नहीं है, और उससे चुकाया कोई बिल भी इसे वापस नहीं ला सकता। क्लाइंट से निपटाएँ, फिर इसे बिना वापस लिए बंद करें।",
+  "reversals_nothing_left": "इस भुगतान से जुड़ा सारा पैसा पहले ही वापस लिया जा चुका है। इसे बिना वापस लिए बंद करें।",
+  "reversals_close_title": "बिना वापस लिए बंद करें",
+  "reversals_close_hint": "बैलेंस जैसा है वैसा ही रहेगा। इसे तब चुनें जब पैसा किसी और तरीके से निपट चुका हो।",
   "rate_credit": "दरें Exchange Rate API द्वारा",
   "error_incomplete": "कोटेशन जारी करने से पहले कुछ जानकारी चाहिए, जैसे क्लाइंट का पता या ईमेल, या आपकी कंपनी की जानकारी।",
   "error_unsupported_characters": "कुछ अक्षर PDF में नहीं छप सकते। चिह्न या इमोजी हटाकर फिर कोशिश करें।",
@@ -1580,8 +1720,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "पिछले 30 दिनों में {count: number} भुगतान लिया गया पर बैलेंस में जमा नहीं हुआ",
-        "countPlural=other": "पिछले 30 दिनों में {count: number} भुगतान लिए गए पर बैलेंस में जमा नहीं हुए"
+        "countPlural=one": "{count: number} भुगतान लिया गया पर किसी बैलेंस में नहीं है",
+        "countPlural=other": "{count: number} भुगतान लिए गए पर किसी बैलेंस में नहीं हैं"
       }
     }
   ],
@@ -1601,6 +1741,7 @@
     }
   ],
   "payments_open_audit": "ऑडिट लॉग में खोलें",
+  "payments_open_approvals": "बिलिंग की मंज़ूरियाँ में तय करें",
   "payments_keys_note": "कीज़ API होस्ट पर बदली जाती हैं, यहाँ नहीं।",
   "payments_keys_note_body": "इस स्क्रीन पर कोई सीक्रेट कभी नहीं भेजा जाता। बदलाव के बाद API दोबारा शुरू करें और यह पेज फिर देखें।",
   "payments_live_blocked": "यह सर्वर सिर्फ़ टेस्ट कीज़ लेता है। जब तक API होस्ट पर लाइव कीज़ की अनुमति नहीं दी जाती, लाइव भुगतान बंद रहेंगे।",
@@ -1667,7 +1808,73 @@
   "job_error_job_args_invalid": "जॉब में यह नहीं लिखा कि वह किसके लिए है, इसलिए वह चल नहीं सकता।",
   "job_error_job_failed": "जॉब में त्रुटि आई। विवरण API सर्वर लॉग में है।",
   "job_error_detail": "तकनीकी विवरण",
-  "job_retry_later": "इस स्क्रीन से दोबारा कोशिश बाद में आएगी। तब तक कोई इंजीनियर इस संदर्भ से API होस्ट पर इसे दोबारा चला सकता है।",
+  "job_retry": "दोबारा चलाएँ",
+  "job_retry_done": "जॉब दोबारा चलने के इंतज़ार में है",
+  "job_error_check_mail": "पहले कनेक्शन जाँच लें।",
+  "job_error_mail_settings": "ईमेल सेटिंग्स",
+  "jobs_retry_kind": "प्रकार: {kind}",
+  "jobs_retry_hint": "हर जॉब पाँच नई कोशिशों के साथ फिर चलेगा। जिस मेल की अब ज़रूरत नहीं, वह नहीं भेजी जाएगी।",
+  "jobs_retry_oldest": "सबसे पुराने {count: number} पहले चलेंगे। बाकी के लिए फिर से दोबारा चलाएँ।",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} असफल जॉब दोबारा चलाएँ…",
+        "countPlural=other": "सभी {count: number} असफल जॉब दोबारा चलाएँ…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} असफल जॉब दोबारा चलाएँ?",
+        "countPlural=other": "{count: number} असफल जॉब दोबारा चलाएँ?"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} दोबारा चलाएँ",
+        "countPlural=other": "{count: number} दोबारा चलाएँ"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} जॉब दोबारा चलने के लिए रखा गया",
+        "countPlural=other": "{count: number} जॉब दोबारा चलने के लिए रखे गए"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "देय बिलों का ऑटो-पे",
   "job_kind_jobs_cleanup": "पुराने जॉब की सफ़ाई",
   "job_kind_mail_account_verify": "ईमेल जाँच मेल",
@@ -1686,6 +1893,7 @@
   "job_kind_mail_account_code": "खाते के कोड का मेल",
   "job_kind_mail_birthday": "जन्मदिन की शुभकामना का मेल",
   "job_kind_mail_store_order": "स्टोर ऑर्डर का मेल",
+  "job_kind_mail_organization_invitation": "संगठन के आमंत्रण का मेल",
   "job_kind_sms_phone_code": "फ़ोन नंबर जाँच का SMS",
   "job_kind_other": "अन्य जॉब",
   "list_separator": ", ",

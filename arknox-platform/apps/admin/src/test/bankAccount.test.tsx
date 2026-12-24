@@ -11,7 +11,7 @@ type Call = { method: string; path: string; body?: unknown }
 
 const saved: BankTransfer = {
   on: true,
-  holder: 'Arknox Technology',
+  holder: 'Sample Company',
   bankName: 'HDFC Bank',
   accountNumber: '50100012344321',
   ifsc: 'HDFC0001234',
@@ -96,12 +96,12 @@ test('saving sends the trimmed fields, the loaded "on" and the code', async () =
   // `on` has no server side yet, so the sheet does not show it.
   expect(within(sheet).queryByRole('switch')).toBeNull()
   await user.clear(holder)
-  await user.type(holder, '  Arknox Tech  ')
+  await user.type(holder, '  Sample Co  ')
   await user.type(within(sheet).getByLabelText(m.company_bank_upi()), 'arknox@hdfc')
   await user.click(within(sheet).getByRole('button', { name: m.company_bank_save() }))
   await enterCode(user, m.save())
   await waitFor(() => expect(sent('PUT')).toHaveLength(1))
-  expect(sent('PUT')[0]!.body).toEqual({ ...saved, holder: 'Arknox Tech', upiId: 'arknox@hdfc', on: true, code: '123456' })
+  expect(sent('PUT')[0]!.body).toEqual({ ...saved, holder: 'Sample Co', upiId: 'arknox@hdfc', on: true, code: '123456' })
   await waitFor(() => expect(reload).toHaveBeenCalled())
   await waitFor(() => expect(screen.queryByRole('dialog', { name: m.company_bank() })).toBeNull())
 })

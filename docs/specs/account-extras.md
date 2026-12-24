@@ -99,8 +99,8 @@ themselves. The new API had only a server task, `user:delete`.
   per-address rate limit (`too_many_attempts`).
 - **Blockers** (answer `409 account_blocked`):
   - the person is the **only owner** of an organization that **has other members**: hand it
-    over or remove them first (there is no member screen yet, so the panel asks them to
-    contact support);
+    over or remove them first, on the organization's Members page
+    (`organization-members.md`);
   - the person is the **only member** of an organization whose **balance holds money** in
     any currency: use it or ask for a refund first. Money is never lost by a deletion.
   - the person is the **only member** of an organization with a **bank transfer waiting for

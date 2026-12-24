@@ -11,4 +11,6 @@ export const opsApi: OpsApi = {
     if (kind) params.set('kind', kind)
     return request<JobPage>('GET', `/jobs?${params}`)
   },
+  retryJob: async (pid) => void (await request('POST', `/jobs/${encodeURIComponent(pid)}/retry`)),
+  retryJobs: async (kind) => (await request<{ retried: number }>('POST', '/jobs/retry', { kind })).retried,
 }

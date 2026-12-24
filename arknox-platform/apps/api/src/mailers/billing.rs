@@ -231,7 +231,7 @@ mod tests {
             "balance",
         ] {
             for language in Language::ALL {
-                assert!(!method_label(method, language).is_empty());
+                assert_ne!(method_label(method, language), "");
             }
         }
         assert_eq!(method_label("cash", Language::Hi), "नकद");

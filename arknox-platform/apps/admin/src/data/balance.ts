@@ -1,7 +1,7 @@
 import type { Period } from './hosting'
 import type { Client } from './types'
 
-export type BalanceKind = 'deposit' | 'extra' | 'hosting' | 'project' | 'refund' | 'adjustment' | 'reversal'
+export type BalanceKind = 'deposit' | 'extra' | 'hosting' | 'project' | 'refund' | 'adjustment' | 'reversal' | 'gateway_refund' | 'dispute'
 export type Money = { currency: string; amount: number }
 export type AutoPay = { hosting: boolean; projects: boolean }
 

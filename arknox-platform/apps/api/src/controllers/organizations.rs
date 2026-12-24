@@ -39,12 +39,12 @@ fn too_many(code: &str) -> Error {
     coded_error(StatusCode::CONFLICT, code, code)
 }
 
-pub(crate) async fn manageable(
-    ctx: &AppContext,
+pub(crate) async fn manageable<C: ConnectionTrait>(
+    db: &C,
     pid: Uuid,
     user: &users::Model,
 ) -> Result<(organizations::Model, Role)> {
-    let (organization, role) = organizations::Model::find_for_member(&ctx.db, pid, user.id).await?;
+    let (organization, role) = organizations::Model::find_for_member(db, pid, user.id).await?;
     if role.can_manage() {
         Ok((organization, role))
     } else {
@@ -97,7 +97,7 @@ async fn update(
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let (organization, role) = manageable(&ctx, pid, &user).await?;
+    let (organization, role) = manageable(&ctx.db, pid, &user).await?;
     let organization = organization.rename(&ctx.db, &params.checked()?).await?;
     audit_logs::Model::record(
         &ctx.db,
@@ -116,7 +116,7 @@ async fn list_keys(
     State(ctx): State<AppContext>,
     Path(pid): Path<Uuid>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
     let keys = api_keys::Model::list_active(&ctx.db, organization.id).await?;
     format::json(keys.iter().map(ApiKeyResponse::new).collect::<Vec<_>>())
 }
@@ -129,7 +129,7 @@ async fn create_key(
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
     if organization.is_suspended() {
         return Err(coded_error(
             StatusCode::FORBIDDEN,
@@ -149,6 +149,8 @@ async fn create_key(
     organizations::Model::lock_by_pid(&txn, organization.pid)
         .await?
         .ok_or(Error::NotFound)?;
+    // Read again under the lock: a person removed meanwhile must not get a key that stays.
+    manageable(&txn, organization.pid, &user).await?;
     if api_keys::Model::list_active(&txn, organization.id)
         .await?
         .len()
@@ -179,7 +181,7 @@ async fn revoke_key(
     ClientAddress(ip): ClientAddress,
     Path((pid, key_pid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx, pid, &user).await?;
+    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
     api_keys::Model::revoke(&ctx.db, organization.id, key_pid).await?;
     audit_logs::Model::record(
         &ctx.db,
