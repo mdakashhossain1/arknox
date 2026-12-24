@@ -62,6 +62,14 @@ const byCode: Record<string, () => string> = {
   account_exists: m.error_account_exists,
   pdf_busy: m.error_pdf_busy,
   activity_unavailable: m.error_activity_unavailable,
+  server_busy: m.error_busy,
+  daily_mail_limit: m.error_daily_limit,
+  sms_daily_limit: m.error_daily_limit,
+  email_not_verified: m.error_email_not_verified,
+  phone_country: m.error_phone_country,
+  password_too_long: m.error_password_too_long,
+  too_many_open_orders: m.error_too_many_open_orders,
+  payload_too_large: m.error_too_large,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {

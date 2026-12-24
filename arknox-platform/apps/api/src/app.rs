@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use axum::{middleware::from_fn, Router};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::{BackgroundWorker, Queue},
@@ -16,8 +17,9 @@ use std::{path::Path, sync::Arc};
 
 #[allow(unused_imports)]
 use crate::{
-    controllers,
+    controllers, identity,
     initializers::rate_limit,
+    input_guard,
     models::_entities::{exchange_rates, staff, users},
     platform::during_maintenance,
     settings::Settings,
@@ -51,7 +53,9 @@ impl Hooks for App {
     }
 
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
-        Settings::load(&ctx.config)?.check(&ctx.environment)?;
+        let settings = Settings::load(&ctx.config)?;
+        settings.check(&ctx.environment)?;
+        identity::configure_hashing(&settings.password_hashing);
         // Tests keep uploaded files in memory; other environments take `storage:` from
         // their configuration.
         if ctx.environment == Environment::Test {
@@ -67,8 +71,9 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
+            .add_route(rate_limit::apply_reads(ctx, controllers::auth::routes()))
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
+            .add_route(rate_limit::apply(ctx, controllers::auth::login_routes()))
             .add_routes(controllers::auth::account_routes(ctx))
             .add_route(controllers::platform::routes())
             .add_route(controllers::content::routes())
@@ -81,7 +86,7 @@ impl Hooks for App {
             // the account, staff routes and webhooks stay open.
             .add_route(during_maintenance(
                 ctx,
-                controllers::organizations::routes(),
+                rate_limit::apply_reads(ctx, controllers::organizations::routes()),
             ))
             .add_route(during_maintenance(
                 ctx,
@@ -96,7 +101,10 @@ impl Hooks for App {
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::members::invitation_routes()),
             ))
-            .add_route(during_maintenance(ctx, controllers::billing::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_reads(ctx, controllers::billing::routes()),
+            ))
             .add_route(during_maintenance(
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::billing::guarded_routes()),
@@ -106,7 +114,10 @@ impl Hooks for App {
                 rate_limit::apply_coded(ctx, controllers::quotation_link::routes()),
             ))
             .add_route(controllers::store::public_routes())
-            .add_route(during_maintenance(ctx, controllers::store::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_reads(ctx, controllers::store::routes()),
+            ))
             .add_route(during_maintenance(
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::store::guarded_routes()),
@@ -115,11 +126,18 @@ impl Hooks for App {
                 ctx,
                 controllers::store::download_routes(),
             ))
-            .add_route(during_maintenance(ctx, controllers::api_key_auth::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_api_keys(ctx, controllers::api_key_auth::routes()),
+            ))
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())
             .add_route(controllers::webhooks::routes())
     }
+    async fn after_routes(router: Router, _ctx: &AppContext) -> Result<Router> {
+        Ok(router.layer(from_fn(input_guard::guard)))
+    }
+
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(JobWorker::build(ctx)).await?;
         Ok(())

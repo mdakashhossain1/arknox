@@ -1,4 +1,5 @@
 use axum::http::StatusCode;
+use chrono::{Duration, Utc};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
 use serde::{Deserialize, Serialize};
@@ -35,6 +36,8 @@ impl NameParams {
 /// than anyone needs; they stop a script from filling the tables.
 const OWNED_LIMIT: usize = 20;
 const LIVE_KEY_LIMIT: usize = 50;
+/// Keys one organization may make in a day, so creating and revoking cannot be looped.
+const DAILY_KEY_LIMIT: u64 = 100;
 
 fn too_many(code: &str) -> Error {
     coded_error(StatusCode::CONFLICT, code, code)
@@ -174,6 +177,11 @@ async fn create_key(
     {
         return Err(too_many("too_many_keys"));
     }
+    let today = Utc::now() - Duration::hours(24);
+    if api_keys::Model::created_since(&txn, organization.id, today).await? >= DAILY_KEY_LIMIT {
+        return Err(too_many("too_many_keys"));
+    }
+    api_keys::Model::purge_revoked(&txn, organization.id).await?;
     let (row, key) = api_keys::Model::issue(&txn, organization.id, &name).await?;
     audit_logs::Model::record(
         &txn,

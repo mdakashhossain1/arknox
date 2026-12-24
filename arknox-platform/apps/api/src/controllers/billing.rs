@@ -1,4 +1,7 @@
-use axum::extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart};
+use axum::{
+    extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
+    http::HeaderValue,
+};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
 use serde_json::json;
@@ -222,6 +225,7 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
     if let Some(order) = deposits::repeated(&ctx.db, new).await? {
         return format::json(order_response(&order, &settings.key_id));
     }
+    deposits::check_room(&ctx.db, new.organization_id).await?;
     let order_pid = Uuid::new_v4();
     let opened =
         razorpay::create_order(settings, new.amount, new.currency, &order_pid.to_string()).await?;
@@ -469,7 +473,8 @@ async fn payments(
     query: ReportParams,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    format::json(payment_report(&ctx, &organization, query).await?)
+    let (rows, more) = payment_report(&ctx, &organization, query).await?;
+    report_response(rows, more)
 }
 
 /// The same report to be saved as a file: written in the activity log first, and refused when
@@ -483,11 +488,11 @@ async fn export_payments(
     query: ReportParams,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    let report = payment_report(&ctx, &organization, query).await?;
+    let (rows, more) = payment_report(&ctx, &organization, query).await?;
     let person = Person::customer(&user, &origin.place);
     let entry = Entry::new(Event::DataExported, person).of(Some(organization.pid));
     activity::record(&ctx, entry).await?;
-    format::json(report)
+    report_response(rows, more)
 }
 
 type ReportParams =
@@ -497,7 +502,7 @@ async fn payment_report(
     ctx: &AppContext,
     organization: &organizations::Model,
     query: ReportParams,
-) -> Result<Vec<PaymentReportRow>> {
+) -> Result<(Vec<PaymentReportRow>, bool)> {
     let axum::extract::Query(query) = query.map_err(|_| invalid_request())?;
     let project = match query.project.as_deref().filter(|text| !text.is_empty()) {
         Some(pid) => Some(
@@ -509,13 +514,20 @@ async fn payment_report(
         ),
         None => None,
     };
+    let per_page = query
+        .per_page
+        .unwrap_or(receipts::REPORT_PAGE_MAX)
+        .clamp(1, receipts::REPORT_PAGE_MAX);
+    let page = query.page.unwrap_or(1).clamp(1, 100_000);
     let report = ReportQuery {
         from: report_day(query.from.as_deref())?,
         to: report_day(query.to.as_deref())?,
         project,
+        offset: (page - 1) * per_page,
+        limit: per_page,
     };
-    let rows = receipts::report(&ctx.db, organization.id, report).await?;
-    Ok(rows
+    let (rows, more) = receipts::report(&ctx.db, organization.id, report).await?;
+    let rows = rows
         .into_iter()
         .map(|row| PaymentReportRow {
             kind: row.kind.to_owned(),
@@ -532,7 +544,17 @@ async fn payment_report(
             currency: row.currency,
             reversed: row.reversed,
         })
-        .collect())
+        .collect();
+    Ok((rows, more))
+}
+
+fn report_response(rows: Vec<PaymentReportRow>, more: bool) -> Result<Response> {
+    let mut response = format::json(rows)?;
+    response.headers_mut().insert(
+        "x-has-more",
+        HeaderValue::from_static(if more { "true" } else { "false" }),
+    );
+    Ok(response)
 }
 
 /// The receipt of one of the organization's payments as a PDF, in the person's language.

@@ -1471,3 +1471,24 @@ async fn what_a_waiting_transfer_would_pay_is_not_payable_online() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn an_organization_can_only_leave_so_many_orders_open() {
+    let (url, seen) = stand_in(Mode::Answers).await;
+    with_razorpay(&url, |server, _ctx| async move {
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let first = Uuid::new_v4();
+        for at in 0..10 {
+            let key = if at == 0 { first } else { Uuid::new_v4() };
+            ok(open(&server, &mut client, &organization, key, 50_000).await);
+        }
+        open(&server, &mut client, &organization, Uuid::new_v4(), 50_000)
+            .await
+            .refused(409, "too_many_open_orders");
+        assert_eq!(seen.calls().len(), 10);
+        let repeated = ok(open(&server, &mut client, &organization, first, 50_000).await);
+        assert_eq!(repeated["order"], "order_Fake1");
+    })
+    .await;
+}

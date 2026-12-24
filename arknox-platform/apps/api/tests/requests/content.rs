@@ -601,3 +601,38 @@ async fn publishing_asks_the_website_to_rebuild_through_the_hook() {
     assert_eq!((due, update), (1, content::SiteUpdate::Started));
     assert_eq!(*calls.0.lock().unwrap(), 2);
 }
+
+#[tokio::test]
+#[serial]
+async fn public_answers_carry_an_etag_and_a_matching_one_gets_304() {
+    environment();
+    request::<App, _, _>(|request, ctx| async move {
+        let mut owner = owner(&request, &ctx).await;
+        let cover = image(&request, &mut owner).await;
+        let mut input = post_input("with-cover", true);
+        input["cover"] = Value::from(cover.as_str());
+        ok(owner.post(&request, &content("/posts"), input).await);
+
+        for path in [
+            format!("{PUBLIC}/images/{cover}"),
+            format!("{PUBLIC}/posts"),
+        ] {
+            let first = request.get(&path).await;
+            first.assert_status_ok();
+            let etag = first.header("etag").to_str().unwrap().to_owned();
+            let again = request
+                .get(&path)
+                .add_header("if-none-match", etag.as_str())
+                .await;
+            assert_eq!(again.status_code().as_u16(), 304, "{path}");
+            assert!(again.as_bytes().is_empty());
+            assert_eq!(again.header("etag").to_str().unwrap(), etag);
+            let stale = request
+                .get(&path)
+                .add_header("if-none-match", "\"something-else\"")
+                .await;
+            stale.assert_status_ok();
+        }
+    })
+    .await;
+}

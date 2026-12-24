@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use crate::{
     activity::{self, Event, Origin, Person as Actor},
     clients,
-    identity::{check_password, clean_name, normalize_email},
+    identity::{check_password, clean_name, normalize_email, refusal},
     jobs::google::{self, form, Body, Jwk, Rejected},
     models::{
         audit_logs, google_identities,
@@ -418,7 +418,9 @@ async fn open_account(
         language: Some(language.code().to_owned()),
     };
     let txn = ctx.db.begin().await?;
-    let user = users::Model::create_with_password(&txn, &params).await?;
+    let user = users::Model::create_with_password(&txn, &params)
+        .await
+        .map_err(refusal)?;
     let user = user.into_active_model().verified(&txn).await?;
     google_identities::ActiveModel {
         user_id: Set(user.id),
@@ -460,7 +462,11 @@ pub async fn link(
         check_password(password.to_owned(), None).await?;
         return Ok(Err(LinkRefusal::Unavailable));
     };
-    match user.check_current_password(&ctx.db, password, ip).await? {
+    match user
+        .check_current_password(&ctx.db, password, ip)
+        .await
+        .map_err(refusal)?
+    {
         PasswordCheck::Correct => {}
         wrong => {
             let who = Actor::customer(&user, &origin.place);

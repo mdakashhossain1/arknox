@@ -1074,10 +1074,15 @@ pub struct PaymentReportRow {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PaymentReportQuery {
     pub from: Option<String>,
     pub to: Option<String>,
     pub project: Option<String>,
+    /// The page, from 1.
+    pub page: Option<u64>,
+    /// Rows to a page; up to 500, which is also the default.
+    pub per_page: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]

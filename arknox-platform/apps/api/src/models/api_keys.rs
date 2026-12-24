@@ -1,12 +1,19 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use chrono::{DateTime, Duration, Utc};
 use loco_rs::prelude::*;
 use rand::RngCore;
-use sea_orm::{sea_query::Expr, ActiveValue::Set, QueryOrder};
+use sea_orm::{sea_query::Expr, ActiveValue::Set, PaginatorTrait, QueryOrder};
 use uuid::Uuid;
 
 use crate::identity::token_hash;
 
 pub use super::_entities::api_keys::{self, ActiveModel, Column, Entity, Model};
+
+/// How often a key's `last_used_at` is written at most, so a busy integration does not turn
+/// every call into a database write.
+const LAST_USED_EVERY: Duration = Duration::minutes(5);
+/// How long a revoked key stays listed before it is deleted.
+const REVOKED_KEPT: Duration = Duration::days(90);
 
 const KEY_PREFIX: &str = "ak_";
 const SHOWN_PREFIX_LENGTH: usize = 10;
@@ -55,9 +62,49 @@ impl Model {
             .one(db)
             .await?
             .ok_or(ModelError::EntityNotFound)?;
+        let stale = row
+            .last_used_at
+            .is_none_or(|at| at.to_utc() < Utc::now() - LAST_USED_EVERY);
+        if !stale {
+            return Ok(row);
+        }
         let mut active: ActiveModel = row.into();
-        active.last_used_at = Set(Some(chrono::Utc::now().into()));
+        active.last_used_at = Set(Some(Utc::now().into()));
         Ok(active.update(db).await?)
+    }
+
+    /// How many keys of the organization were made since a moment, revoked ones too.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn created_since<C: ConnectionTrait>(
+        db: &C,
+        organization_id: i64,
+        since: DateTime<Utc>,
+    ) -> ModelResult<u64> {
+        Ok(Entity::find()
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::CreatedAt.gte(since))
+            .count(db)
+            .await?)
+    }
+
+    /// Deletes the organization's keys that were revoked long ago.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn purge_revoked<C: ConnectionTrait>(
+        db: &C,
+        organization_id: i64,
+    ) -> ModelResult<u64> {
+        Ok(Entity::delete_many()
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::RevokedAt.lt(Utc::now() - REVOKED_KEPT))
+            .exec(db)
+            .await?
+            .rows_affected)
     }
 
     /// # Errors

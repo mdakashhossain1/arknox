@@ -75,6 +75,24 @@ pub async fn repeated<C: ConnectionTrait>(
     }
 }
 
+/// Orders one organization may leave unpaid in a day. A new idempotency key opens a new order
+/// at the gateway and a row here, so without a cap one script could fill both.
+pub const OPEN_ORDERS_PER_DAY: u64 = 10;
+
+/// Refuses a new order while the organization has [`OPEN_ORDERS_PER_DAY`] unpaid ones from the
+/// last day. Checked before the gateway is called.
+///
+/// # Errors
+///
+/// `too_many_open_orders`, or on a database error.
+pub async fn check_room<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<()> {
+    let day = chrono::Utc::now() - chrono::Duration::hours(24);
+    if gateway_orders::Model::open_since(db, organization_id, day).await? >= OPEN_ORDERS_PER_DAY {
+        return Err(conflict("too_many_open_orders"));
+    }
+    Ok(())
+}
+
 /// Keeps an order the gateway opened as `gateway_order`. When the same request was kept
 /// meanwhile, that one is answered and this gateway order is left unused (an unpaid
 /// order expires at the gateway).

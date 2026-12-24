@@ -255,6 +255,8 @@ export const actionLabel: Record<AuditAction, () => string> = {
   two_factor_enrolled: m.action_two_factor_enrolled,
   backup_code_used: m.action_backup_code_used,
   account_locked: m.action_account_locked,
+  lockouts_repeated: m.action_lockouts_repeated,
+  sms_daily_limit: m.action_sms_daily_limit,
   code_failed: m.action_code_failed,
 }
 

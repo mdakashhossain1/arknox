@@ -1,10 +1,15 @@
 use serde_json::from_value;
-use std::fmt;
+use std::{env, fmt};
 
 use loco_rs::{config::Config, environment::Environment, Error, Result};
 use serde::Deserialize;
 
-use crate::{initializers::rate_limit::RateLimit, secrets::Keyring};
+use crate::{
+    identity::HashingSettings,
+    initializers::rate_limit::{KeyLimit, RateLimit, ReadLimit},
+    mail_caps::MailCaps,
+    secrets::Keyring,
+};
 
 const PROXY_SECRET_LENGTH: usize = 32;
 
@@ -24,6 +29,18 @@ pub struct Settings {
     /// Empty or missing: no country is known, and nobody is warned about a new one.
     #[serde(default)]
     client_country_header: Option<String>,
+    /// How fast one signed-in session may read; see `docs/specs/deploy-hardening.md`.
+    #[serde(default)]
+    pub read_rate_limit: ReadLimit,
+    /// How fast one API key may call.
+    #[serde(default)]
+    pub api_key_rate_limit: KeyLimit,
+    /// How many passwords are hashed at once; see `docs/specs/deploy-hardening.md`.
+    #[serde(default)]
+    pub password_hashing: HashingSettings,
+    /// Daily caps on account mail per client address and recipient domain.
+    #[serde(default)]
+    pub mail_caps: MailCaps,
     /// Where the daily exchange rates come from. Empty or missing: none are fetched, so
     /// once the stored rates are 36 hours old, bills in US dollars are paid only from a
     /// US dollar balance.
@@ -491,6 +508,13 @@ impl Settings {
         let problem = if !declared {
             "set CLIENT_IP_HEADER to the header your proxy sets, or CLIENT_IP_DIRECT=true \
              when clients reach the app directly"
+        } else if self
+            .auth_rate_limit
+            .as_ref()
+            .is_some_and(|limit| direct_behind_cloud_run(limit, env::var("K_SERVICE").ok()))
+        {
+            "CLIENT_IP_DIRECT must not be used on Cloud Run: every client would share the \
+             proxy's address; set CLIENT_IP_HEADER to the header the load balancer sets"
         } else if ring.is_none() {
             "set STAFF_SECRET_KEY and STAFF_SECRET_KEY_ID"
         } else if self
@@ -523,5 +547,35 @@ impl Settings {
             return Ok(());
         };
         Err(Error::Message(problem.to_owned()))
+    }
+}
+
+fn direct_behind_cloud_run(limit: &RateLimit, service: Option<String>) -> bool {
+    limit.direct_clients && service.is_some_and(|name| !name.is_empty())
+}
+
+#[cfg(test)]
+mod cloud_run_tests {
+    use super::*;
+
+    fn limit(direct: bool) -> RateLimit {
+        serde_json::from_value(serde_json::json!({
+            "burst": 10, "per_seconds": 60, "direct_clients": direct,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn direct_client_addresses_are_refused_on_cloud_run_only() {
+        assert!(direct_behind_cloud_run(
+            &limit(true),
+            Some("api".to_owned())
+        ));
+        assert!(!direct_behind_cloud_run(&limit(true), None));
+        assert!(!direct_behind_cloud_run(&limit(true), Some(String::new())));
+        assert!(!direct_behind_cloud_run(
+            &limit(false),
+            Some("api".to_owned())
+        ));
     }
 }

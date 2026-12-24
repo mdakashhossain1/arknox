@@ -1036,6 +1036,8 @@
   "action_two_factor_enrolled": "2FA सेट किया",
   "action_backup_code_used": "बैकअप कोड इस्तेमाल किया",
   "action_account_locked": "खाता लॉक हुआ",
+  "action_lockouts_repeated": "बार-बार खाता लॉक हुआ",
+  "action_sms_daily_limit": "SMS की दैनिक सीमा पूरी हुई",
   "action_code_failed": "ग़लत प्रमाणीकरण कोड",
   "actor_server": "सर्वर",
   "mail_tab_senders": "भेजने वाले",

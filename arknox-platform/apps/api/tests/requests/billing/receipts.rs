@@ -227,3 +227,102 @@ async fn the_payment_report_lists_payments_and_money_added() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn the_payment_report_comes_in_pages() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let site = project(&server, &mut owner, &organization, "Site", "INR", 3_000_000).await;
+        for title in ["One", "Two", "Three"] {
+            let part = instalment(&server, &mut owner, &site, title, 1_000_000, None).await;
+            ok(record(
+                &server,
+                &mut owner,
+                &site,
+                cash(&ctx, &part, 1_000_000).await,
+            )
+            .await);
+        }
+
+        let first = client
+            .get(&server, &org(&organization, "payments?perPage=2"))
+            .await;
+        assert_eq!(first.headers["x-has-more"], "true");
+        let first = first.ok();
+        assert_eq!(first.as_array().unwrap().len(), 2);
+        let second = client
+            .get(&server, &org(&organization, "payments?perPage=2&page=2"))
+            .await;
+        assert_eq!(second.headers["x-has-more"], "false");
+        let second = second.ok();
+        assert_eq!(second.as_array().unwrap().len(), 1);
+        let seen: Vec<_> = first
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(second.as_array().unwrap())
+            .map(|row| row["receipt"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(seen.len(), 3);
+        assert_eq!(
+            seen.iter().collect::<std::collections::HashSet<_>>().len(),
+            3,
+            "{seen:?}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_receipt_pdf_is_kept_per_payment_and_language_and_reused() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (client, organization) = customer(&server, CLIENT).await;
+        let site = project(&server, &mut owner, &organization, "Site", "INR", 1_000_000).await;
+        let design = instalment(&server, &mut owner, &site, "Design", 1_000_000, None).await;
+        ok(record(
+            &server,
+            &mut owner,
+            &site,
+            cash(&ctx, &design, 1_000_000).await,
+        )
+        .await);
+        let shown = detail(&server, &mut owner, &site).await;
+        let payment = shown["payments"][0]["pid"].as_str().unwrap().to_owned();
+        let path = org(
+            &organization,
+            &format!("projects/{site}/payments/{payment}/receipt"),
+        );
+        let kept = || async {
+            ctx.storage
+                .list(std::path::Path::new("receipts"), true)
+                .await
+                .unwrap()
+                .into_iter()
+                .filter(|entry| !entry.is_dir)
+                .map(|entry| entry.path)
+                .collect::<Vec<_>>()
+        };
+
+        let (_, _, first) = client.download(&server, &path).await;
+        assert!(String::from_utf8_lossy(&first).contains("RCT-00001"));
+        let files = kept().await;
+        assert_eq!(files.len(), 1, "{files:?}");
+
+        ctx.storage
+            .upload(
+                std::path::Path::new(&files[0]),
+                &bytes::Bytes::from_static(b"%PDF kept"),
+            )
+            .await
+            .unwrap();
+        let (_, _, again) = client.download(&server, &path).await;
+        assert_eq!(again, b"%PDF kept");
+    })
+    .await;
+}

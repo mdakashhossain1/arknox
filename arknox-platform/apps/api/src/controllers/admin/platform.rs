@@ -109,6 +109,7 @@ async fn record(
     let mut event = actor(current).event("settings_updated", None);
     event.target = Some(what.to_owned());
     audit_logs::Model::record_staff(txn, event).await?;
+    platform::forget_status();
     Ok(())
 }
 

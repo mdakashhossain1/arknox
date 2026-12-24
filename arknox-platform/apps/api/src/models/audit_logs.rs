@@ -25,6 +25,10 @@ pub struct StaffEvent<'a> {
     pub balance_after: Option<i64>,
 }
 
+/// A request for account mail from a stranger, counted by address and recipient domain. It
+/// names no person, so no log screen shows it.
+pub const MAIL_REQUESTED: &str = "auth.mail_requested";
+
 const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("auth.login", "sign_in"),
     ("auth.login_failed", "sign_in_failed"),
@@ -138,6 +142,8 @@ const STAFF_ACTIONS: &[&str] = &[
     "activity_delete_completed",
     "activity_delete_failed",
     "activity_retention_changed",
+    "sms_daily_limit",
+    "lockouts_repeated",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and
@@ -280,6 +286,49 @@ impl Model {
             .await?)
     }
 
+    /// The address of each time the staff member did `action` since a moment, where one was
+    /// recorded.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn staff_addresses_since<C: ConnectionTrait>(
+        db: &C,
+        staff_id: i64,
+        action: &str,
+        since: DateTime<Utc>,
+    ) -> ModelResult<Vec<String>> {
+        Ok(Entity::find()
+            .select_only()
+            .column(Column::Ip)
+            .filter(Column::StaffId.eq(staff_id))
+            .filter(Column::Action.eq(action))
+            .filter(Column::CreatedAt.gte(since))
+            .filter(Column::Ip.is_not_null())
+            .into_tuple()
+            .all(db)
+            .await?)
+    }
+
+    /// When the staff member last did `action`.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn last_staff_at<C: ConnectionTrait>(
+        db: &C,
+        staff_id: i64,
+        action: &str,
+    ) -> ModelResult<Option<DateTime<Utc>>> {
+        Ok(Entity::find()
+            .filter(Column::StaffId.eq(staff_id))
+            .filter(Column::Action.eq(action))
+            .order_by_desc(Column::CreatedAt)
+            .one(db)
+            .await?
+            .map(|row| row.created_at.to_utc()))
+    }
+
     /// # Errors
     ///
     /// On a database error.
@@ -295,6 +344,53 @@ impl Model {
             .filter(Column::CreatedAt.gte(since))
             .count(db)
             .await?)
+    }
+
+    /// How many requests of this kind came since a moment, from one client address and/or for
+    /// one recipient domain.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn count_requests<C: ConnectionTrait>(
+        db: &C,
+        action: &str,
+        ip: Option<&str>,
+        target: Option<&str>,
+        since: DateTime<Utc>,
+    ) -> ModelResult<u64> {
+        let mut query = Entity::find()
+            .filter(Column::Action.eq(action))
+            .filter(Column::CreatedAt.gte(since));
+        if let Some(ip) = ip {
+            query = query.filter(Column::Ip.eq(ip));
+        }
+        if let Some(target) = target {
+            query = query.filter(Column::Target.eq(target));
+        }
+        Ok(query.count(db).await?)
+    }
+
+    /// Writes one request that belongs to no account.
+    ///
+    /// # Errors
+    ///
+    /// When the row cannot be written.
+    pub async fn record_request<C: ConnectionTrait>(
+        db: &C,
+        action: &str,
+        ip: Option<&str>,
+        target: &str,
+    ) -> ModelResult<()> {
+        ActiveModel {
+            action: Set(action.to_owned()),
+            ip: Set(ip.map(str::to_owned)),
+            target: Set(Some(target.to_owned())),
+            ..Default::default()
+        }
+        .insert(db)
+        .await?;
+        Ok(())
     }
 
     /// The address of each time the person did `action` since then, where one was recorded.

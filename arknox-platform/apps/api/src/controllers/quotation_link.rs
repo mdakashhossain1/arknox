@@ -6,6 +6,7 @@
 use axum::{
     body::Body as ResponseBody,
     http::{header, HeaderValue},
+    middleware::map_response,
 };
 use loco_rs::prelude::*;
 use serde_json::json;
@@ -19,8 +20,8 @@ use crate::{
     sales::link::{self, AcceptInput},
 };
 
-/// Every answer from these routes keeps the page's address out of other sites' logs.
-fn private(mut response: Response) -> Response {
+/// Every answer from these routes, errors included, keeps the page's address out of other sites' logs.
+async fn private(mut response: Response) -> Response {
     let headers = response.headers_mut();
     headers.insert(
         header::REFERRER_POLICY,
@@ -39,9 +40,7 @@ async fn view(
     State(ctx): State<AppContext>,
     Body(input): Body<QuotationLinkToken>,
 ) -> Result<Response> {
-    Ok(private(format::json(
-        link::view(&ctx, &input.token).await?,
-    )?))
+    format::json(link::view(&ctx, &input.token).await?)
 }
 
 #[debug_handler]
@@ -67,7 +66,7 @@ async fn pdf(
         )
         .body(ResponseBody::from(bytes))
         .map_err(|err| Error::Message(err.to_string()))?;
-    Ok(private(response))
+    Ok(response)
 }
 
 #[debug_handler]
@@ -85,9 +84,7 @@ async fn code(
     let asked = link::ask_code(&txn, &input.token, from.as_deref()).await?;
     txn.commit().await?;
     jobs::dispatch_or_log(&ctx, asked.job).await;
-    Ok(private(format::json(
-        json!({ "email": asked.email, "ticket": asked.ticket }),
-    )?))
+    format::json(json!({ "email": asked.email, "ticket": asked.ticket }))
 }
 
 #[debug_handler]
@@ -110,7 +107,7 @@ async fn accept(
         },
     )
     .await?;
-    Ok(private(format::json(json!({}))?))
+    format::json(json!({}))
 }
 
 #[must_use]
@@ -121,4 +118,5 @@ pub fn routes() -> Routes {
         .add("/pdf", post(pdf))
         .add("/code", post(code))
         .add("/accept", post(accept))
+        .layer(map_response(private))
 }

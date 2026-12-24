@@ -1062,6 +1062,8 @@
   "action_two_factor_enrolled": "أعدّ التحقق بخطوتين",
   "action_backup_code_used": "استخدم رمزًا احتياطيًا",
   "action_account_locked": "قُفل الحساب",
+  "action_lockouts_repeated": "تكرّر قفل الحساب",
+  "action_sms_daily_limit": "تم بلوغ الحد اليومي للرسائل النصية",
   "action_code_failed": "رمز مصادقة خاطئ",
   "actor_server": "الخادم",
   "mail_tab_senders": "المرسلون",

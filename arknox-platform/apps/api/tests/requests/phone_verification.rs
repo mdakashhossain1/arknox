@@ -8,7 +8,10 @@ use loco_rs::{
 use serde_json::{json, Value};
 use serial_test::serial;
 
-use super::{admin::support::environment, prepare_data::sign_in};
+use super::{
+    admin::support::environment,
+    prepare_data::{sign_in, verify_email},
+};
 
 const NUMBER: &str = "+919876543210";
 
@@ -84,6 +87,7 @@ async fn it_is_hidden_while_no_sms_driver_is_set() {
 async fn a_texted_code_checks_the_number_until_it_changes() {
     with_sms(|mut server, ctx| async move {
         sign_in(&mut server, &ctx, "asha@example.org").await;
+        verify_email(&ctx, "asha@example.org").await;
         let platform: Value = server.get("/api/v1/platform").await.json();
         assert_eq!(platform["phone_verification"], true);
         let (status, body) = refused(&server, "/api/v1/auth/current/phone/code", json!({})).await;
@@ -151,6 +155,7 @@ async fn a_texted_code_checks_the_number_until_it_changes() {
 async fn a_code_for_an_old_number_proves_nothing_and_codes_are_limited() {
     with_sms(|mut server, ctx| async move {
         sign_in(&mut server, &ctx, "asha@example.org").await;
+        verify_email(&ctx, "asha@example.org").await;
         set_phone(&server, NUMBER).await;
         server
             .post("/api/v1/auth/current/phone/code")

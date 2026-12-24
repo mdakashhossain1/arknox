@@ -7,7 +7,7 @@
 
 use axum::http::StatusCode;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use loco_rs::prelude::*;
 use rand::Rng;
 use sea_orm::{sea_query::Expr, FromQueryResult, PaginatorTrait, Statement};
@@ -118,6 +118,27 @@ impl Model {
         }
         .insert(db)
         .await?)
+    }
+
+    /// How many codes of this kind were requested since a moment, for every account, or for
+    /// one `target` (a phone number) when given.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn requested_since<C: ConnectionTrait>(
+        db: &C,
+        purpose: Purpose,
+        target: Option<&str>,
+        since: DateTime<Utc>,
+    ) -> Result<u64> {
+        let mut query = Entity::find()
+            .filter(Column::Purpose.eq(purpose.as_str()))
+            .filter(Column::CreatedAt.gte(since));
+        if let Some(target) = target {
+            query = query.filter(Column::Target.eq(target));
+        }
+        Ok(query.count(db).await?)
     }
 
     /// Ends every open code of this kind, for instance once the change it guarded is made.

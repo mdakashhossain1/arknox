@@ -8,7 +8,7 @@ use std::{fmt::Write as _, path::Path};
 
 use axum::{
     body::{Body, Bytes},
-    http::{header, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
     response::Response,
 };
 
@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::{
     controllers::coded_error,
+    http_cache,
     models::{files, staff, users},
 };
 
@@ -604,19 +605,33 @@ pub async fn inline_if_stored(ctx: &AppContext, file: &files::Model) -> Result<O
     }
 }
 
-/// A website image that anyone may see. Its bytes never change under its public id, so
-/// it may be kept for a year. Call only after checking that a published item uses it.
+const PUBLIC_IMAGE_CACHE: &str = "public, max-age=31536000, immutable";
+
+/// A website image that anyone may see.
+///
+/// Its bytes never change under its public id, so it may be kept for a year; the stored checksum is its `ETag`, and a caller that holds it
+/// gets `304` without the bytes being read. Call only after checking that a published item
+/// uses it.
 ///
 /// # Errors
 ///
 /// When the stored bytes cannot be read.
-pub async fn public_image(ctx: &AppContext, file: &files::Model) -> Result<Response> {
+pub async fn public_image(
+    ctx: &AppContext,
+    file: &files::Model,
+    request: &HeaderMap,
+) -> Result<Response> {
+    let etag = format!("\"{}\"", file.sha256);
+    if http_cache::is_current(request, &etag) {
+        return http_cache::not_modified(&etag, PUBLIC_IMAGE_CACHE);
+    }
     let bytes = bytes(ctx, file).await?;
     Response::builder()
         .header(header::CONTENT_TYPE, file.content_type.as_str())
+        .header(header::ETAG, etag)
         .header(header::CONTENT_DISPOSITION, "inline")
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .header(header::CACHE_CONTROL, PUBLIC_IMAGE_CACHE)
         .header(
             header::CONTENT_SECURITY_POLICY,
             "default-src 'none'; sandbox",

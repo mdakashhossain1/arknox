@@ -1144,7 +1144,7 @@ async fn a_signed_in_user_can_ask_for_the_verification_mail_again() {
 async fn asking_for_the_verification_mail_is_rate_limited() {
     request::<App, _, _>(|mut request, ctx| async move {
         sign_in(&mut request, &ctx, EMAIL).await;
-        for _ in 0..8 {
+        for _ in 0..9 {
             request
                 .post("/api/v1/auth/verification")
                 .await

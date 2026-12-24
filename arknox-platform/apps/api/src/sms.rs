@@ -17,14 +17,48 @@ use async_trait::async_trait;
 use loco_rs::{environment::Environment, Error, Result};
 use serde::Deserialize;
 
-use crate::pdf::labels::Language;
+use crate::{pdf::labels::Language, phone};
 
 /// The `sms` block of the settings.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct SmsSettings {
     /// A key from [`REGISTRY`]; empty turns SMS off.
     #[serde(default)]
     pub driver: String,
+    /// Codes texted in any 24 hours, all accounts together. Past it every request answers
+    /// `sms_daily_limit` and staff find an `sms_daily_limit` entry in the audit log.
+    #[serde(default = "default_daily_cap")]
+    pub daily_cap: u64,
+    /// Codes texted to one number in 24 hours, whichever accounts ask.
+    #[serde(default = "default_per_number_daily")]
+    pub per_number_daily: u64,
+    /// Countries (ISO 3166 alpha-2) whose numbers may be texted. `*` allows every country;
+    /// to widen the list set `settings.sms.countries`, e.g. `["IN", "AE", "GB"]`.
+    #[serde(default = "default_countries")]
+    pub countries: Vec<String>,
+}
+
+const fn default_daily_cap() -> u64 {
+    200
+}
+
+const fn default_per_number_daily() -> u64 {
+    5
+}
+
+fn default_countries() -> Vec<String> {
+    vec!["IN".to_owned()]
+}
+
+impl Default for SmsSettings {
+    fn default() -> Self {
+        Self {
+            driver: String::new(),
+            daily_cap: default_daily_cap(),
+            per_number_daily: default_per_number_daily(),
+            countries: default_countries(),
+        }
+    }
 }
 
 /// One message to send.
@@ -120,10 +154,31 @@ pub fn provider(settings: &SmsSettings) -> Option<Box<dyn Provider>> {
 }
 
 impl SmsSettings {
+    /// Whether a number in E.164 form belongs to a country that may be texted.
+    #[must_use]
+    pub fn allows(&self, number: &str) -> bool {
+        let digits = number.trim_start_matches('+');
+        self.countries.iter().any(|country| {
+            let country = country.trim();
+            country == "*"
+                || phone::calling_code(&country.to_ascii_uppercase())
+                    .is_some_and(|code| digits.starts_with(code))
+        })
+    }
+
     /// # Errors
     ///
-    /// When the driver is unknown, or is not allowed in this environment.
+    /// When the driver is unknown, or is not allowed in this environment, or a country is
+    /// not one the phone table knows.
     pub fn check(&self, environment: &Environment) -> Result<()> {
+        if let Some(country) = self.countries.iter().find(|country| {
+            let country = country.trim();
+            country != "*" && phone::calling_code(&country.to_ascii_uppercase()).is_none()
+        }) {
+            return Err(Error::Message(format!(
+                "settings.sms.countries has `{country}`, which is not a known country code"
+            )));
+        }
         let key = self.driver.trim();
         if key.is_empty() {
             return Ok(());
@@ -161,11 +216,13 @@ mod tests {
         assert_eq!(masked("+919876543210"), "+••••••••••10");
         let log = SmsSettings {
             driver: "log".to_owned(),
+            ..SmsSettings::default()
         };
         assert!(log.check(&Environment::Development).is_ok());
         assert!(log.check(&Environment::Production).is_err());
         assert!(SmsSettings {
-            driver: "nope".to_owned()
+            driver: "nope".to_owned(),
+            ..SmsSettings::default()
         }
         .check(&Environment::Test)
         .is_err());
@@ -174,5 +231,28 @@ mod tests {
             .is_ok());
         assert!(provider(&SmsSettings::default()).is_none());
         assert_eq!(provider(&log).map(|driver| driver.key()), Some("log"));
+    }
+
+    #[test]
+    fn only_listed_countries_may_be_texted() {
+        let india = SmsSettings::default();
+        assert!(india.allows("+919876543210"));
+        assert!(!india.allows("+14155550100"));
+        let wider = SmsSettings {
+            countries: vec!["in".to_owned(), "GB".to_owned()],
+            ..SmsSettings::default()
+        };
+        assert!(wider.allows("+447911123456"));
+        assert!(!wider.allows("+971501234567"));
+        let all = SmsSettings {
+            countries: vec!["*".to_owned()],
+            ..SmsSettings::default()
+        };
+        assert!(all.allows("+971501234567"));
+        let unknown = SmsSettings {
+            countries: vec!["ZZ".to_owned()],
+            ..SmsSettings::default()
+        };
+        assert!(unknown.check(&Environment::Test).is_err());
     }
 }

@@ -25,9 +25,10 @@ use crate::{
     clients,
     controllers::admin::read_form,
     files::{self, Kind, AVATAR_UPLOAD_LIMIT},
-    identity::{check_password, clean_name, is_guessable, normalize_email},
+    identity::{check_password, clean_name, is_guessable, normalize_email, refusal},
     initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
+    mail_caps,
     models::{
         audit_logs,
         staff::is_email,
@@ -166,13 +167,14 @@ async fn register(
     }
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;
+    mail_caps::take(&ctx, ip.as_deref(), &params.email).await?;
 
     unhurried(&ctx, async {
         match users::Model::create_with_password(&ctx.db, &params).await {
             Ok(user) => send_account_mail(&ctx, user.id, AccountMail::Verification).await?,
             // Same answer as success, so the form cannot be used to find accounts.
             Err(ModelError::EntityAlreadyExists) => {}
-            Err(err) => return Err(err.into()),
+            Err(err) => return Err(refusal(err)),
         }
         format::json(())
     })
@@ -246,7 +248,8 @@ async fn verify(
         };
         if !user
             .check_sign_in(&ctx.db, &password, origin.ip.as_deref())
-            .await?
+            .await
+            .map_err(refusal)?
         {
             let person = Person::customer(&user, &origin.place);
             activity::refused(&ctx, Event::SignInFailedRepeated, person).await;
@@ -272,10 +275,22 @@ async fn resend_verification(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    mail_if_known(&ctx, &params.email, AccountMail::Verification).await
+    mail_if_known(
+        &ctx,
+        ip.as_deref(),
+        &params.email,
+        AccountMail::Verification,
+    )
+    .await
 }
 
-async fn mail_if_known(ctx: &AppContext, email: &str, mail: AccountMail) -> Result<Response> {
+async fn mail_if_known(
+    ctx: &AppContext,
+    ip: Option<&str>,
+    email: &str,
+    mail: AccountMail,
+) -> Result<Response> {
+    mail_caps::take(ctx, ip, &normalize_email(email)).await?;
     unhurried(ctx, async {
         match users::Model::find_by_email(&ctx.db, &normalize_email(email)).await {
             Ok(user) => send_account_mail(ctx, user.id, mail).await?,
@@ -304,7 +319,7 @@ async fn forgot(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    mail_if_known(&ctx, &params.email, AccountMail::Reset).await
+    mail_if_known(&ctx, ip.as_deref(), &params.email, AccountMail::Reset).await
 }
 
 #[debug_handler]
@@ -330,7 +345,8 @@ async fn reset(
         &params.password,
         ip.as_deref(),
     )
-    .await?
+    .await
+    .map_err(refusal)?
     .ok_or_else(invalid)?;
     session_store::sign_out_everywhere(&ctx, &before.session_id()).await?;
     // A reset proves the address too, so it claims a client staff added with it.
@@ -358,7 +374,11 @@ async fn login(
             }
             Err(err) => return Err(err.into()),
         };
-        if !user.check_sign_in(&ctx.db, &params.password, ip).await? {
+        if !user
+            .check_sign_in(&ctx.db, &params.password, ip)
+            .await
+            .map_err(refusal)?
+        {
             let person = Person::customer(&user, &origin.place);
             activity::refused(&ctx, Event::SignInFailedRepeated, person).await;
             return unauthorized("invalid credentials");
@@ -511,7 +531,8 @@ async fn change_password(
     };
     match user
         .check_current_password(&ctx.db, &params.current_password, ip.as_deref())
-        .await?
+        .await
+        .map_err(refusal)?
     {
         PasswordCheck::Correct => {}
         PasswordCheck::Wrong => return Err(wrong()),
@@ -533,7 +554,8 @@ async fn change_password(
         .ok_or_else(wrong)?
         .into_active_model()
         .reset_password(&txn, &params.password)
-        .await?;
+        .await
+        .map_err(refusal)?;
     audit_logs::Model::record(
         &txn,
         None,
@@ -565,8 +587,10 @@ async fn save_birthday(
 async fn phone_code(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
 ) -> Result<Response> {
-    let phone = phone_verification::request_code(&ctx, &user).await?;
+    let phone = phone_verification::request_code(&ctx, &user, &headers, ip.as_deref()).await?;
     format::json(serde_json::json!({ "phone": phone }))
 }
 
@@ -623,13 +647,20 @@ pub fn guarded_routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
         .add("/register", post(register))
-        .add("/login", post(login))
         .add("/verify", post(verify))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/password", post(change_password))
         .add("/resend-verification-mail", post(resend_verification))
         .add("/verification", post(send_verification))
+}
+
+/// Sign-in, with a counter of its own so the mail routes cannot use up a person's sign-ins
+/// from the same address.
+pub fn login_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth")
+        .add("/login", post(login))
 }
 
 /// Changes to the person's own profile; rate limited, answering `too_many_attempts`.
