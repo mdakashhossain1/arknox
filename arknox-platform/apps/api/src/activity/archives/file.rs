@@ -58,7 +58,7 @@ fn csv_name(month: &str) -> String {
 /// Every field is an id, a fixed word, a number, a time or a network, so none needs quotes.
 fn csv_line(row: &activity_events::Model) -> String {
     let time = |at: DateTimeWithTimeZone| at.to_utc().to_rfc3339_opts(SecondsFormat::Micros, true);
-    let pid = |pid: Option<Uuid>| pid.map(|pid| pid.to_string()).unwrap_or_default();
+    let pid = |pid: Option<Uuid>| pid.map_or_else(String::new, |pid| pid.to_string());
     format!(
         "{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
         row.pid,

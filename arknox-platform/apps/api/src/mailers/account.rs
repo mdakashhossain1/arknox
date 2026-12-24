@@ -128,7 +128,7 @@ impl AccountMailer {
         let locals = json!({
             "name": user.name,
             "country": places::country(language, country),
-            "device": device.map(Device::label).unwrap_or_default(),
+            "device": device.map_or_else(String::new, Device::label),
             "date": language.mail_date(at.date_naive()),
             "time": at.format("%H:%M").to_string(),
             "panelUrl": Settings::load(&ctx.config)?.panel_url,

@@ -11,7 +11,11 @@ use axum::{
     extract::FromRequestParts,
     http::{header::USER_AGENT, request::Parts},
 };
-use loco_rs::prelude::{cookie::CookieJar, *};
+use loco_rs::{
+    app::AppContext,
+    prelude::{cookie::CookieJar, Error},
+    Result,
+};
 use serde::Serialize;
 use ts_rs::TS;
 
