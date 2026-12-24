@@ -11,9 +11,11 @@ use arknox_api::{
     identity,
     models::{
         _entities::{api_keys, audit_logs, organizations, platform_settings},
+        audit_logs::StaffEvent,
         platform_settings::BOT_CHECK_SECRET_CONTEXT,
+        staff,
     },
-    staff_access,
+    staff_access::{self, Role},
 };
 use axum::{extract::State, routing::post, Json, Router};
 use loco_rs::{
@@ -29,7 +31,9 @@ use serde_json::{json, Value};
 use serial_test::serial;
 
 use super::{
-    admin::support::{environment, next_ip},
+    admin::support::{
+        environment, next_ip, seed, OWNER, PASSWORD as STAFF_PASSWORD, PROXY_HEADER, PROXY_SECRET,
+    },
     prepare_data::{register, sign_in, verify_email, PASSWORD},
 };
 
@@ -543,4 +547,99 @@ async fn keys_made_in_a_day_are_capped_and_old_revoked_ones_are_deleted() {
         api_keys::Entity::find().all(&ctx.db).await.unwrap().len(),
         1
     );
+}
+
+const STAFF_SIGN_IN: &str = "/api/v1/admin/auth/sign-in";
+
+async fn staff_attempt(server: &TestServer, ip: &str, password: &str) -> u16 {
+    server
+        .post(STAFF_SIGN_IN)
+        .add_header(PROXY_HEADER, PROXY_SECRET)
+        .add_header("x-test-client-ip", ip)
+        .json(&json!({ "email": OWNER, "password": password }))
+        .await
+        .status_code()
+        .as_u16()
+}
+
+async fn staff_entries(ctx: &AppContext, action: &str) -> usize {
+    audit_logs::Entity::find()
+        .filter(audit_logs::Column::Action.eq(action))
+        .all(&ctx.db)
+        .await
+        .unwrap()
+        .len()
+}
+
+async fn known_address(ctx: &AppContext, person: &staff::Model, ip: &str) {
+    let event = StaffEvent {
+        actor: Some(person),
+        action: "sign_in",
+        ip: Some(ip.to_owned()),
+        ..Default::default()
+    };
+    audit_logs::Model::record_staff(&ctx.db, event)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[serial]
+async fn strangers_guessing_cannot_lock_staff_out_of_an_address_they_use() {
+    let (server, ctx) = boot_with(json!({})).await;
+    let owner = seed(&ctx, OWNER, Role::Owner).await;
+    let office = next_ip();
+    known_address(&ctx, &owner, &office).await;
+    for _ in 0..5 {
+        assert_eq!(
+            staff_attempt(&server, &next_ip(), "not-the-password").await,
+            401
+        );
+    }
+    assert_eq!(
+        staff_attempt(&server, &next_ip(), STAFF_PASSWORD).await,
+        401
+    );
+    assert_eq!(staff_attempt(&server, &office, STAFF_PASSWORD).await, 200);
+}
+
+#[tokio::test]
+#[serial]
+async fn wrong_passwords_from_a_known_address_lock_that_address_alone() {
+    let (server, ctx) = boot_with(json!({})).await;
+    let owner = seed(&ctx, OWNER, Role::Owner).await;
+    let office = next_ip();
+    known_address(&ctx, &owner, &office).await;
+    for _ in 0..5 {
+        assert_eq!(
+            staff_attempt(&server, &office, "not-the-password").await,
+            401
+        );
+    }
+    assert_eq!(staff_attempt(&server, &office, STAFF_PASSWORD).await, 401);
+    assert_eq!(staff_entries(&ctx, "account_locked").await, 1);
+    assert_eq!(
+        staff_attempt(&server, &next_ip(), STAFF_PASSWORD).await,
+        200
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn an_account_locked_again_and_again_leaves_one_entry_for_staff() {
+    let (server, ctx) = boot_with(json!({})).await;
+    seed(&ctx, OWNER, Role::Owner).await;
+    for round in 0..4 {
+        for _ in 0..5 {
+            staff_attempt(&server, &next_ip(), "not-the-password").await;
+        }
+        assert_eq!(staff_entries(&ctx, "account_locked").await, round + 1);
+        ctx.db
+            .execute_unprepared(
+                "UPDATE staff SET failed_password_count = 0, password_locked_until = NULL",
+            )
+            .await
+            .unwrap();
+    }
+    assert_eq!(staff_entries(&ctx, "lockouts_repeated").await, 1);
 }

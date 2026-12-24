@@ -124,6 +124,7 @@ const STAFF_ACTIONS: &[&str] = &[
     "store_order_status_changed",
     "store_file_downloaded",
     "sms_daily_limit",
+    "lockouts_repeated",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and
@@ -253,6 +254,49 @@ impl Model {
             .filter(Column::CreatedAt.gte(since))
             .count(db)
             .await?)
+    }
+
+    /// The address of each time the staff member did `action` since a moment, where one was
+    /// recorded.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn staff_addresses_since<C: ConnectionTrait>(
+        db: &C,
+        staff_id: i64,
+        action: &str,
+        since: DateTime<Utc>,
+    ) -> ModelResult<Vec<String>> {
+        Ok(Entity::find()
+            .select_only()
+            .column(Column::Ip)
+            .filter(Column::StaffId.eq(staff_id))
+            .filter(Column::Action.eq(action))
+            .filter(Column::CreatedAt.gte(since))
+            .filter(Column::Ip.is_not_null())
+            .into_tuple()
+            .all(db)
+            .await?)
+    }
+
+    /// When the staff member last did `action`.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn last_staff_at<C: ConnectionTrait>(
+        db: &C,
+        staff_id: i64,
+        action: &str,
+    ) -> ModelResult<Option<DateTime<Utc>>> {
+        Ok(Entity::find()
+            .filter(Column::StaffId.eq(staff_id))
+            .filter(Column::Action.eq(action))
+            .order_by_desc(Column::CreatedAt)
+            .one(db)
+            .await?
+            .map(|row| row.created_at.to_utc()))
     }
 
     /// # Errors

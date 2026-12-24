@@ -1,9 +1,9 @@
-use std::time::Duration;
+use std::{net::IpAddr, time::Duration};
 
 use axum::http::StatusCode;
-use chrono::Utc;
+use chrono::{Duration as ChronoDuration, Utc};
 use loco_rs::{auth::session::Session, prelude::*};
-use sea_orm::TransactionTrait;
+use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde::Deserialize;
 use serde_json::json;
 use tokio::time::{sleep_until, Instant};
@@ -14,7 +14,7 @@ use crate::{
         AuthenticatorResponse, BackupCodesResponse, InviteResponse, SessionResponse, VerifyResponse,
     },
     identity::{check_password, hash_new_password, normalize_email},
-    initializers::rate_limit::{self, ClientAddress},
+    initializers::rate_limit::{self, bucket, ClientAddress},
     models::{
         audit_logs::{self, StaffEvent},
         staff::{self, is_weak_password, ATTEMPT_LIMIT, PASSWORD_LENGTH},
@@ -95,6 +95,91 @@ async fn sign_in(
     answer
 }
 
+/// How long an address a staff member signed in from lately stays known as theirs.
+const KNOWN_ADDRESS_DAYS: i64 = 90;
+/// Locks of one account in a day that make staff look at it.
+const REPEATED_LOCKS: u64 = 3;
+
+fn same_network(addresses: &[String], network: IpAddr) -> usize {
+    addresses
+        .iter()
+        .filter(|address| address.parse().ok().map(bucket) == Some(network))
+        .count()
+}
+
+/// Whether the staff member signed in completely from this network lately.
+async fn signed_in_from<C: ConnectionTrait>(
+    db: &C,
+    person: &staff::Model,
+    network: IpAddr,
+) -> Result<bool> {
+    let since = Utc::now() - ChronoDuration::days(KNOWN_ADDRESS_DAYS);
+    let addresses =
+        audit_logs::Model::staff_addresses_since(db, person.id, "sign_in", since).await?;
+    Ok(same_network(&addresses, network) > 0)
+}
+
+/// Checks one password attempt from an address the staff member signed in from lately. Wrong
+/// passwords count for that address alone, so strangers guessing from elsewhere cannot keep
+/// the person out; the answer is whether this address may still try.
+async fn known_address_attempt(
+    ctx: &AppContext,
+    person: &staff::Model,
+    network: IpAddr,
+    correct: bool,
+    ip: Option<&str>,
+) -> Result<bool> {
+    let txn = ctx.db.begin().await?;
+    staff::Model::lock_by_id(&txn, person.id).await?;
+    let window = Utc::now() - ChronoDuration::minutes(i64::from(staff::LOCK_MINUTES));
+    let since = audit_logs::Model::last_staff_at(&txn, person.id, "sign_in")
+        .await?
+        .map_or(window, |at| at.max(window));
+    let failures =
+        audit_logs::Model::staff_addresses_since(&txn, person.id, "sign_in_failed", since).await?;
+    let failures = same_network(&failures, network) as i64;
+    let open = failures < i64::from(ATTEMPT_LIMIT);
+    let locks_now = open && !correct && failures + 1 >= i64::from(ATTEMPT_LIMIT);
+    if open && !correct {
+        let mut actions = vec!["sign_in_failed"];
+        if locks_now {
+            actions.push("account_locked");
+        }
+        for action in actions {
+            let event = StaffEvent {
+                actor: Some(person),
+                action,
+                ip: ip.map(str::to_owned),
+                ..Default::default()
+            };
+            audit_logs::Model::record_staff(&txn, event).await?;
+        }
+    }
+    txn.commit().await?;
+    if locks_now {
+        note_repeated_locks(&ctx.db, person).await?;
+    }
+    Ok(open)
+}
+
+/// After a lock: tells staff, once a day, when one account is locked again and again.
+async fn note_repeated_locks(db: &DatabaseConnection, person: &staff::Model) -> Result<()> {
+    let day = Utc::now() - ChronoDuration::hours(24);
+    let locks = audit_logs::Model::count_staff_since(db, person.id, "account_locked", day).await?;
+    let told =
+        audit_logs::Model::count_staff_since(db, person.id, "lockouts_repeated", day).await?;
+    if locks >= REPEATED_LOCKS && told == 0 {
+        let event = StaffEvent {
+            actor: Some(person),
+            action: "lockouts_repeated",
+            reason: Some(locks.to_string()),
+            ..Default::default()
+        };
+        audit_logs::Model::record_staff(db, event).await?;
+    }
+    Ok(())
+}
+
 async fn check_credentials(
     ctx: &AppContext,
     ip: Option<String>,
@@ -106,7 +191,16 @@ async fn check_credentials(
         .as_ref()
         .filter(|person| person.disabled_at.is_none() && person.password_hash.is_some())
         .filter(|_| params.password.chars().count() <= *PASSWORD_LENGTH.end());
+    let network = ip
+        .as_deref()
+        .and_then(|address| address.parse().ok())
+        .map(bucket);
+    let known = match (usable, network) {
+        (Some(person), Some(network)) => signed_in_from(&ctx.db, person, network).await?,
+        _ => false,
+    };
     let attempt = match usable {
+        Some(_) if known => Some(0),
         Some(person) => person.claim_password_attempt(&ctx.db).await?,
         None => None,
     };
@@ -114,15 +208,23 @@ async fn check_credentials(
         .and(usable)
         .and_then(|person| person.password_hash.clone());
     let correct = check_password(params.password, stored).await?;
-
-    let Some(person) = usable.filter(|_| correct) else {
+    let open = match (usable, network) {
+        (Some(person), Some(network)) if known => {
+            known_address_attempt(ctx, person, network, correct, ip.as_deref()).await?
+        }
+        _ => true,
+    };
+    let Some(person) = usable.filter(|_| correct && open) else {
         let counted = usable.is_none() || attempt.is_some();
         let locked = |person: &&staff::Model| {
             person
                 .password_locked_until
                 .is_some_and(|until| until.to_utc() > Utc::now())
         };
-        if let Some(person) = found.as_ref().filter(|person| counted && !locked(person)) {
+        if let Some(person) = found
+            .as_ref()
+            .filter(|person| !known && counted && !locked(person))
+        {
             let mut actions = vec!["sign_in_failed"];
             if attempt == Some(ATTEMPT_LIMIT) {
                 actions.push("account_locked");
@@ -136,11 +238,16 @@ async fn check_credentials(
                 };
                 audit_logs::Model::record_staff(&ctx.db, event).await?;
             }
+            if attempt == Some(ATTEMPT_LIMIT) {
+                note_repeated_locks(&ctx.db, person).await?;
+            }
         }
         return Err(invalid_credentials());
     };
 
-    person.clear_password_attempts(&ctx.db).await?;
+    if !known {
+        person.clear_password_attempts(&ctx.db).await?;
+    }
     staff_sessions::Model::delete_ended(&ctx.db, person.id).await?;
     // A reset or disable may have landed while the password was being checked.
     let txn = ctx.db.begin().await?;
