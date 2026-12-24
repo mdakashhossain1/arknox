@@ -273,5 +273,8 @@
   "search_kind_post": "مقال",
   "search_kind_portfolio": "الأعمال",
   "search_kind_faq": "سؤال",
-  "search_open": "بحث"
+  "search_open": "بحث",
+  "season_pause": "إيقاف الحركة",
+  "season_play": "تشغيل الحركة",
+  "season_new_year": "سنة جديدة سعيدة"
 }

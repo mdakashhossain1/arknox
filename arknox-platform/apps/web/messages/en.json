@@ -287,5 +287,8 @@
   "search_kind_post": "Blog post",
   "search_kind_portfolio": "Portfolio",
   "search_kind_faq": "Question",
-  "search_open": "Search"
+  "search_open": "Search",
+  "season_pause": "Pause the animation",
+  "season_play": "Play the animation",
+  "season_new_year": "Happy New Year"
 }

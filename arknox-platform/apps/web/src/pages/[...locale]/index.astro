@@ -1,6 +1,7 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
 import Icon from '../../components/Icon.astro';
+import SeasonLook from '../../components/SeasonLook.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
 import TestimonialCard from '../../components/content/TestimonialCard.astro';
@@ -43,32 +44,35 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
   description={m.home_description()}
   feed={posts.length > 0}
 >
-  <Banners banners={banners} />
-  <section class="wrap grid items-center gap-12 py-16 md:grid-cols-[1.5fr_1fr] md:py-24">
-    <div>
-      <h1 class="text-4xl leading-tight font-extrabold tracking-tight md:text-5xl">
-        {m.home_heading()}
-      </h1>
-      <p class="mt-5 max-w-xl text-lg text-muted">{m.home_lead()}</p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <a href={localePath('/contact')} class="btn-primary">{m.contact_us()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-        <a href={localePath('/services')} class="btn-ghost">{m.see_services()}</a>
+  <SeasonLook>
+    <Banners banners={banners} />
+    <section class="wrap grid items-center gap-12 py-16 md:grid-cols-[1.5fr_1fr] md:py-24">
+      <div class="relative">
+        <p data-greeting="new-year" hidden class="absolute start-0 bottom-full mb-2 text-lg font-bold text-accent">{m.season_new_year()}</p>
+        <h1 class="text-4xl leading-tight font-extrabold tracking-tight md:text-5xl">
+          {m.home_heading()}
+        </h1>
+        <p class="mt-5 max-w-xl text-lg text-muted">{m.home_lead()}</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href={localePath('/contact')} data-ledge class="btn-primary">{m.contact_us()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+          <a href={localePath('/services')} data-ledge class="btn-ghost bg-page">{m.see_services()}</a>
+        </div>
       </div>
-    </div>
-    <ul class="grid gap-3">
-      {services.filter((service) => 'platforms' in service).map((service) => (
-        <li>
-          <a href={localePath('/services')} class="flex items-center gap-4 rounded-lg border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-accent">
-            <Icon name={service.icon} class="size-9 text-accent" />
-            <span>
-              <span class="block font-bold">{service.title()}</span>
-              <span class="block text-sm text-muted"><bdi>{service.platforms!.join(', ')}</bdi></span>
-            </span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </section>
+      <ul class="grid gap-3">
+        {services.filter((service) => 'platforms' in service).map((service) => (
+          <li>
+            <a href={localePath('/services')} data-ledge class="flex items-center gap-4 rounded-lg border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-accent">
+              <Icon name={service.icon} class="size-9 text-accent" />
+              <span>
+                <span class="block font-bold">{service.title()}</span>
+                <span class="block text-sm text-muted"><bdi>{service.platforms!.join(', ')}</bdi></span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </SeasonLook>
 
   <section class="wrap py-16">
     <h2 class="h2">{m.home_build()}</h2>
