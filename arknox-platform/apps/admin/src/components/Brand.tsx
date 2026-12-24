@@ -16,8 +16,8 @@ export function StaffBadge({ className }: { className?: string }) {
 
 export function Mark({ className }: { className?: string }) {
   return (
-    <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg bg-white', className)}>
-      <img src="/favicon.svg" alt="" className="size-6" />
+    <span className={cn('grid size-8 shrink-0 place-items-center', className)}>
+      <img src="/logo-orange.svg" alt="" className="size-full" />
     </span>
   )
 }

@@ -1,3 +1,4 @@
+import { Logo } from '@/components/Logo'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { LanguageSelect } from '../LanguageSelect'
 import { siteLink } from '../links'
@@ -19,7 +20,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-col gap-10 px-6 py-7 sm:px-10">
         <header className="mx-auto w-full max-w-md lg:max-w-105">
           <p className="flex w-fit items-center gap-2 text-2xl font-bold tracking-tight" dir="ltr">
-            <img src="/favicon.svg" alt="" className="size-9" />
+            <Logo className="size-9" />
             Arknox
           </p>
         </header>

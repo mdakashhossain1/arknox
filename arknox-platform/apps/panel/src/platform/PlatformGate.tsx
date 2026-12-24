@@ -1,3 +1,4 @@
+import { Logo } from '@/components/Logo'
 import { RefreshIcon, Settings02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
@@ -73,7 +74,7 @@ function Maintenance({ title, message, onRetry }: { title: string; message: stri
     <main className="grid min-h-svh place-items-center bg-window px-6 py-16">
       <div className="flex max-w-md flex-col items-center gap-4 text-center">
         <p className="flex items-center gap-2 text-2xl font-bold tracking-tight" dir="ltr">
-          <img src="/favicon.svg" alt="" className="size-9" />
+          <Logo className="size-9" />
           Arknox
         </p>
         <span className="grid size-16 place-items-center rounded-2xl bg-accent text-primary">

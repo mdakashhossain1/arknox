@@ -1,3 +1,4 @@
+import { Logo } from '@/components/Logo'
 import {
   Add01Icon,
   BubbleChatIcon,
@@ -152,7 +153,7 @@ export function EmailScene() {
       <Panel at={0.45} className="hidden flex-col gap-2.5 p-3.5 @md:flex">
         <p className="text-sm font-bold">{m.mail_welcome()}</p>
         <div className="flex flex-col gap-2.5 rounded-lg bg-stage p-3">
-          <img src="/favicon.svg" alt="" className="size-6" />
+          <Logo className="size-6" />
           {['w-11/12', 'w-full', 'w-3/5'].map((width, index) => (
             <span
               key={width}

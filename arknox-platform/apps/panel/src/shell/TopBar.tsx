@@ -1,3 +1,4 @@
+import { Logo } from '@/components/Logo'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Link } from 'react-router'
@@ -23,7 +24,7 @@ export function TopBar() {
           className="flex shrink-0 items-center gap-2 rounded-md text-lg font-bold tracking-tight sm:text-xl"
           dir="ltr"
         >
-          <img src="/favicon.svg" alt="" className="size-7" />
+          <Logo className="size-7" />
           Arknox
         </Link>
         <span aria-hidden="true" className="h-6 w-px shrink-0 bg-border" />
