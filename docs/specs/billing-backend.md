@@ -329,7 +329,7 @@ Every route can answer `not_found` and `invalid_request`. Writes answer `{}` unl
 | POST `/projects` | Billing | `NewProjectInput` | `{pid}` | `invalid_name`, `invalid_amount`, `invalid_currency`, `over_unscheduled`, `client_exists`, `reference_required`, `reference_used` |
 | GET `/projects/{pid}` | Billing | | `Project` | |
 | PATCH `/projects/{pid}` | Billing | `{name, description}` | | `invalid_name` |
-| POST `/projects/{pid}/status` | Billing | `{status}` | | `service_project` |
+| POST `/projects/{pid}/status` | Billing | `{status}` | | `service_project`, `store_order_bill` |
 | POST `/projects/{pid}/amount-changes` | Billing | `{delta, reason}` | | `invalid_amount`, `below_paid`, `below_scheduled`, `store_order_bill` |
 | POST `/projects/{pid}/instalments` | Billing | `{title, amount, due?}` | | `invalid_amount`, `over_unscheduled`, `store_order_bill` |
 | PUT `/projects/{pid}/instalments/{ipid}` | Billing | `{title, amount, due?}` | | above, `already_paid`, `below_paid` |

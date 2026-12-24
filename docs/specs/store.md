@@ -45,7 +45,8 @@ order and are logged"; "Only ... active products are in the sitemap"), `controll
   again. An order that was paid and whose payment was reversed can be marked refunded or
   cancelled; one that was never paid only cancelled.
 - The bill of an order is changed only through the order: changing the amount or adding,
-  editing, splitting or removing an instalment on its project is refused (`store_order_bill`).
+  editing, splitting or removing an instalment on its project is refused (`store_order_bill`),
+  and so is reopening the completed project of a cancelled or refunded order.
   The order counts as paid once its project received what the order costs.
 - External file links (old Google Drive / Dropbox redirects) are not carried over.
 - The order confirmation mail goes to the organization's owners and admins with a checked

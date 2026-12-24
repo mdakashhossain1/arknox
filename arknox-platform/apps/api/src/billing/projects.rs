@@ -442,8 +442,9 @@ async fn refuse_running_service(txn: &DatabaseTransaction, project: &Model) -> R
 
 /// # Errors
 ///
-/// `invalid_request` for an unknown status, or `service_project` to complete the project of a
-/// monthly service that has not ended.
+/// `invalid_request` for an unknown status, `service_project` to complete the project of a
+/// monthly service that has not ended, or `store_order_bill` to reopen the project of a
+/// cancelled or refunded store order.
 pub async fn set_status(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -458,6 +459,13 @@ pub async fn set_status(
     }
     if status == "completed" {
         refuse_running_service(txn, &project).await?;
+    }
+    if project.status == "completed"
+        && store_order(txn, project.id)
+            .await?
+            .is_some_and(|order| order.status != "open")
+    {
+        return Err(conflict("store_order_bill"));
     }
     let (held, organization_id) = (project.status == "on_hold", project.organization_id);
     write_status(txn, actor, project, status).await?;

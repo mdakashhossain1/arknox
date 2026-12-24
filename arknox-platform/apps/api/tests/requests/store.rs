@@ -902,7 +902,18 @@ async fn a_refunded_order_whose_money_was_returned_owes_nothing() {
             let books = detail(&server, &mut owner, order["projectPid"].as_str().unwrap()).await;
             assert_eq!(books["status"], "completed");
             assert_eq!(books["instalments"], json!([]));
-            // Nobody could pay it again.
+            // Nobody could pay it again, and its project is not opened apart from it.
+            owner
+                .post(
+                    &server,
+                    &admin(&format!(
+                        "projects/{}/status",
+                        order["projectPid"].as_str().unwrap()
+                    )),
+                    json!({ "status": "ongoing" }),
+                )
+                .await
+                .refused(409, "store_order_bill");
             change(&server, &mut owner, order, "open")
                 .await
                 .refused(409, "order_closed");
