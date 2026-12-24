@@ -1018,6 +1018,8 @@
   "action_two_factor_enrolled": "Set up 2FA",
   "action_backup_code_used": "Used a backup code",
   "action_account_locked": "Account locked",
+  "action_lockouts_repeated": "Repeated account lockouts",
+  "action_sms_daily_limit": "SMS daily limit reached",
   "action_code_failed": "Wrong authentication code",
   "actor_server": "Server",
   "mail_tab_senders": "Senders",

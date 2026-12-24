@@ -61,6 +61,8 @@ export const auditActions = [
   'two_factor_enrolled',
   'backup_code_used',
   'account_locked',
+  'lockouts_repeated',
+  'sms_daily_limit',
   'code_failed',
   'project_created',
   'project_updated',

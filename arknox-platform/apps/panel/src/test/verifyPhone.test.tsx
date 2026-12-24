@@ -20,9 +20,9 @@ const studio: Organization = { pid: 'o1', name: 'Asha Studio', role: 'owner' }
 
 type Reply = [status: number, body?: unknown]
 
-function serve(routes: Record<string, (init?: RequestInit) => Reply>, sms = true) {
+function serve(routes: Record<string, (init?: RequestInit) => Reply>, sms = true, botCheck: unknown = null) {
   const all: Record<string, (init?: RequestInit) => Reply> = {
-    'GET /platform': () => [200, { maintenance: { on: false }, links: [], bot_check: null, phone_verification: sms }],
+    'GET /platform': () => [200, { maintenance: { on: false }, links: [], bot_check: botCheck, phone_verification: sms }],
     'GET /auth/current': () => [200, asha],
     'GET /organizations': () => [200, [studio]],
     'GET /organizations/o1/api-keys': () => [200, []],
@@ -40,6 +40,7 @@ function serve(routes: Record<string, (init?: RequestInit) => Reply>, sms = true
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  delete window.turnstile
 })
 
 test('no verify button while SMS is off', async () => {
@@ -71,4 +72,39 @@ test('a texted code verifies the saved number, in whatever digits it is typed', 
   await user.click(within(dialog).getByRole('button', { name: m.phone_verify_confirm() }))
   expect(await screen.findByText(m.phone_verified())).toBeTruthy()
   expect(sent).toEqual({ code: '123456' })
+})
+
+test('the security check token travels with the code request and a refusal is explained', async () => {
+  window.turnstile = {
+    render: (element, options) => {
+      const field = document.createElement('input')
+      field.type = 'hidden'
+      field.name = String(options['response-field-name'])
+      field.value = 'token-1'
+      element.append(field)
+      return 'widget'
+    },
+    remove: () => {},
+  }
+  let headers: HeadersInit | undefined
+  serve(
+    {
+      'POST /auth/current/phone/code': (init) => {
+        headers = init?.headers
+        return [429, { error: 'sms_daily_limit' }]
+      },
+    },
+    true,
+    { site_key: 'site' },
+  )
+  window.history.pushState(null, '', '/account')
+  render(<App />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: m.phone_verify() }))
+  const dialog = await screen.findByRole('dialog')
+  await within(dialog).findByTestId('bot-check')
+  await vi.waitFor(() => expect(dialog.querySelector('input[type=hidden]')).toBeTruthy())
+  await user.click(within(dialog).getByRole('button', { name: m.phone_send_code() }))
+  expect(await within(dialog).findByText(m.error_daily_limit())).toBeTruthy()
+  expect(headers).toMatchObject({ 'cf-turnstile-response': 'token-1' })
 })

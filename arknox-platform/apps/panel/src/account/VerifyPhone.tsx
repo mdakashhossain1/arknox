@@ -19,6 +19,8 @@ import { api, ApiError, errorText, type User } from '../api'
 import { FormError } from '../auth/parts'
 import { m } from '../paraglide/messages'
 import { isolate } from '../format'
+import { BotCheck } from '../platform/BotCheck'
+import { withBotCheck } from '../platform/botCheckField'
 import { usePlatform } from '../platform/status'
 import { usePanel } from '../shell/panel'
 import { CodeInput } from './CodeInput'
@@ -53,6 +55,12 @@ export function VerifyPhone({ saved }: { saved: boolean }) {
   )
 }
 
+function textFields(form: HTMLFormElement) {
+  const fields: Record<string, string> = {}
+  for (const [name, value] of new FormData(form)) if (typeof value === 'string') fields[name] = value
+  return fields
+}
+
 function Steps({ onDone }: { onDone: () => void }) {
   const { setUser } = usePanel()
   const [sentTo, setSentTo] = useState('')
@@ -60,13 +68,15 @@ function Steps({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [codeError, setCodeError] = useState('')
+  const [round, setRound] = useState(0)
   const sentId = useId()
 
-  async function send() {
+  async function send(form: HTMLFormElement | null) {
+    const [, headers] = withBotCheck(form ? textFields(form) : {})
     setBusy(true)
     setError('')
     try {
-      const sent = await api<{ phone: string }>('/auth/current/phone/code', 'POST')
+      const sent = await api<{ phone: string }>('/auth/current/phone/code', 'POST', undefined, headers)
       setSentTo(sent.phone)
       setCode('')
       setCodeError('')
@@ -74,6 +84,7 @@ function Steps({ onDone }: { onDone: () => void }) {
       setError(errorText(cause))
     } finally {
       setBusy(false)
+      setRound((last) => last + 1)
     }
   }
 
@@ -104,6 +115,7 @@ function Steps({ onDone }: { onDone: () => void }) {
       </DialogHeader>
       <DialogPanel className="flex flex-col gap-4">
         <FormError error={error} />
+        <BotCheck round={round} />
         {sentTo && (
           <>
             <p id={sentId} role="status" className="text-sm text-muted-foreground">
@@ -120,7 +132,7 @@ function Steps({ onDone }: { onDone: () => void }) {
               disabled={busy}
               describedBy={sentId}
             />
-            <Button type="button" variant="link" className="self-start px-0" disabled={busy} onClick={() => void send()}>
+            <Button type="button" variant="link" className="self-start px-0" disabled={busy} onClick={(event) => void send(event.currentTarget.form)}>
               {m.delete_send_again()}
             </Button>
           </>
@@ -136,7 +148,7 @@ function Steps({ onDone }: { onDone: () => void }) {
             {m.phone_verify_confirm()}
           </Button>
         ) : (
-          <Button type="button" disabled={busy} onClick={() => void send()}>
+          <Button type="button" disabled={busy} onClick={(event) => void send(event.currentTarget.form)}>
             {busy && <Spinner aria-hidden="true" />}
             {m.phone_send_code()}
           </Button>
