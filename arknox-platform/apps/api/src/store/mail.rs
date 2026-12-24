@@ -18,7 +18,7 @@ use crate::{
     jobs::{self, Kind, NewJob},
     models::{
         _entities::{store_order_items, store_orders},
-        organizations, projects,
+        billing_settings, organizations, projects,
         users::Model as User,
     },
     money::{gross, shown},
@@ -107,7 +107,7 @@ pub async fn deliver(ctx: &AppContext, order: Uuid, user: Uuid) -> Result<()> {
     let locals = json!({
         "name": user.name,
         "number": order.number,
-        "date": language.mail_date(order.created_at.date_naive()),
+        "date": language.mail_date(billing_settings::Model::day_of(&ctx.db, order.created_at).await?),
         "items": lines,
         "subtotal": shown(order.subtotal, &order.currency),
         "total": shown(total, &order.currency),

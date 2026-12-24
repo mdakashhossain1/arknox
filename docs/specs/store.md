@@ -187,6 +187,10 @@ Error codes: `invalid_slug`, `slug_taken`, `invalid_name`, `invalid_summary`,
 `download_expired`, `download_limit`, `organization_suspended`, `idempotency_mismatch`,
 `price_changed`, `store_order_bill`, `project_closed`, `not_found`.
 
-Audit: `store_order_placed` (client), `store_catalog_changed`, `store_product_created`,
+Mail about an order, its payments and their reversals links to the order's page in the panel,
+not to its project, which the panel leaves out once the order is closed.
+
+Audit: `store_order_placed` (client; the order number, with its total in the amount and
+currency columns), `store_catalog_changed`, `store_product_created`,
 `store_product_updated`, `store_product_status_changed`, `store_order_status_changed`,
 `store_file_downloaded`.

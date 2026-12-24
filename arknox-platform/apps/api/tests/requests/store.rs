@@ -20,8 +20,9 @@ use uuid::Uuid;
 use crate::requests::{
     admin::support::{environment, Browser},
     billing::support::{
-        admin, audits, balance, cash, change_balance, credit, customer, day, detail, fresh_code,
-        instalment, line, number, ok, open_transfers, org, owner, project, record, set_auto_pay,
+        admin, another_day_than_utc, audits, balance, cash, change_balance, credit, customer, day,
+        detail, fresh_code, instalment, line, mail_day, number, ok, open_transfers, org, owner,
+        project, record, set_auto_pay,
     },
     mailbox::{mail_texts, sent},
 };
@@ -231,6 +232,7 @@ async fn an_order_paid_from_the_balance_is_mailed_and_its_files_download_a_limit
         let (product, file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
         let (mut client, organization) = customer(&server, CLIENT).await;
         verify(&ctx, CLIENT).await;
+        another_day_than_utc(&ctx).await;
 
         place(&server, &mut client, &organization, &[&product], "balance")
             .await
@@ -248,6 +250,8 @@ async fn an_order_paid_from_the_balance_is_mailed_and_its_files_download_a_limit
             .find(|mail| mail.contains("Thank you for your order SO-"))
             .unwrap_or_else(|| panic!("{mails:?}"));
         assert!(mail.contains("It is paid"), "{mail}");
+        let today = mail_day(&day(&ctx, 0).await);
+        assert!(mail.contains(&today), "{mail}");
         assert!(
             mail.contains(&format!("/o/{organization}/store/orders/{order}")),
             "{mail}"
@@ -586,11 +590,11 @@ async fn product_files_are_private_and_checked() {
             .refused(409, "no_files");
         // Nothing serves a product file but a download link.
         let anyone = Browser::default();
+        let (client, _) = customer(&server, CLIENT).await;
         let stored: String = ctx
             .db
             .query_one_raw(sea_orm::Statement::from_string(
                 ctx.db.get_database_backend(),
-        let (client, _) = customer(&server, CLIENT).await;
                 "SELECT pid::text FROM files WHERE kind = 'product_file'",
             ))
             .await
@@ -1318,6 +1322,22 @@ async fn whatever_names_an_order_s_project_gives_the_order_number() {
             "{mails:?}"
         );
         assert!(mails.iter().all(|mail| !mail.contains("Store order")));
+        // Every mail about it links to the order's page, which stays when it is closed.
+        let page = format!(
+            "/o/{organization}/store/orders/{}",
+            order["pid"].as_str().unwrap()
+        );
+        assert!(mails.iter().all(|mail| mail.contains(&page)), "{mails:?}");
+        // The activity names the order, with its money apart.
+        let activity = ok(owner
+            .get(&server, &admin(&format!("clients/{organization}/activity")))
+            .await);
+        let placed = line(&activity, "action", "store_order_placed");
+        assert_eq!(placed["target"], number);
+        assert_eq!(
+            placed["amount"],
+            json!({ "amount": 118_000, "currency": "INR" })
+        );
 
         let mine = |rest: &str| org(&organization, rest);
         let projects = ok(client.get(&server, &mine("projects")).await);
@@ -1548,8 +1568,11 @@ async fn no_more_links_work_than_downloads_are_left_and_the_newest_always_does()
             links.push(link["url"].as_str().unwrap().to_owned());
         }
         assert_eq!(client.download(&server, &links[0]).await.0, 404);
+        // A link is only for the person who asked for it; nobody else can use it up.
+        let (stranger, _) = customer(&server, "stranger@example.org").await;
+        assert_eq!(stranger.download(&server, &links[1]).await.0, 404);
+        assert_eq!(Browser::default().download(&server, &links[1]).await.0, 401);
         // One link used twice at once counts one download.
-        let (one, two) = (Browser::default(), Browser::default());
         let (first, second) = Box::pin(async {
             tokio::join!(
                 client.download(&server, &links[1]),
@@ -1579,10 +1602,6 @@ async fn no_more_links_work_than_downloads_are_left_and_the_newest_always_does()
 }
 
 #[tokio::test]
-        // A link is only for the person who asked for it; nobody else can use it up.
-        let (stranger, _) = customer(&server, "stranger@example.org").await;
-        assert_eq!(stranger.download(&server, &links[1]).await.0, 404);
-        assert_eq!(Browser::default().download(&server, &links[1]).await.0, 401);
 #[serial]
 async fn a_cancelled_or_refunded_order_is_not_mailed() {
     environment();

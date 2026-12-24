@@ -1,6 +1,6 @@
 use chrono::{NaiveDate, Utc};
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, FromQueryResult, Statement};
+use sea_orm::{prelude::DateTimeWithTimeZone, ActiveValue::Set, FromQueryResult, Statement};
 
 pub use super::_entities::billing_settings::{ActiveModel, Column, Entity, Model};
 
@@ -36,6 +36,43 @@ impl Model {
         .await?
         .map(|row| row.day)
         .ok_or(ModelError::EntityNotFound)
+    }
+
+    /// The dates of these times in the company's billing time zone, in the same order.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn days<C: ConnectionTrait>(
+        db: &C,
+        times: Vec<DateTimeWithTimeZone>,
+    ) -> ModelResult<Vec<NaiveDate>> {
+        Ok(Day::find_by_statement(Statement::from_sql_and_values(
+            db.get_database_backend(),
+            "SELECT (t.at AT TIME ZONE s.time_zone)::date AS day FROM billing_settings s, \
+             unnest($1::timestamptz[]) WITH ORDINALITY AS t (at, n) ORDER BY t.n",
+            [times.into()],
+        ))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| row.day)
+        .collect())
+    }
+
+    /// The date of one time in the company's billing time zone.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn day_of<C: ConnectionTrait>(
+        db: &C,
+        at: DateTimeWithTimeZone,
+    ) -> ModelResult<NaiveDate> {
+        Self::days(db, vec![at])
+            .await?
+            .pop()
+            .ok_or(ModelError::EntityNotFound)
     }
 
     /// # Errors

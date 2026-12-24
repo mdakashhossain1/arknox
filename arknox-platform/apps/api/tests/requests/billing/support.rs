@@ -1,4 +1,4 @@
-use arknox_api::staff_access::Role;
+use arknox_api::{pdf::labels::Language, staff_access::Role};
 use chrono::{Days, NaiveDate};
 use loco_rs::{app::AppContext, TestServer};
 use sea_orm::{ConnectionTrait, Statement};
@@ -108,6 +108,23 @@ pub async fn balance(ctx: &AppContext, organization: &str, currency: &str) -> i6
         ),
     )
     .await
+}
+
+/// Moves the company to a time zone where it is another day than in UTC just now.
+pub async fn another_day_than_utc(ctx: &AppContext) {
+    ctx.db
+        .execute_unprepared(
+            "UPDATE billing_settings SET time_zone = \
+             CASE WHEN (now() AT TIME ZONE 'UTC')::time >= '11:00' \
+             THEN 'Pacific/Kiritimati' ELSE 'Etc/GMT+12' END",
+        )
+        .await
+        .unwrap();
+}
+
+/// A day as an English mail writes it.
+pub fn mail_day(day: &str) -> String {
+    Language::En.mail_date(day.parse().unwrap())
 }
 
 /// The billing day, `offset` days from today.

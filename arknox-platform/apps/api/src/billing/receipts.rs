@@ -16,8 +16,8 @@ use crate::{
     clients, company,
     mailers::billing::method_label,
     models::{
-        balance_entries, instalments, organizations, payment_allocations, project_payments,
-        projects, receipts,
+        balance_entries, billing_settings, instalments, organizations, payment_allocations,
+        project_payments, projects, receipts,
     },
     pdf::{
         self,
@@ -240,11 +240,11 @@ pub async fn report<C: ConnectionTrait>(
         });
     }
     if query.project.is_none() {
-        for entry in balance_entries::Model::history(db, organization_id).await? {
-            if entry.kind != "deposit" {
-                continue;
-            }
-            let day = entry.created_at.date_naive();
+        let mut deposits = balance_entries::Model::history(db, organization_id).await?;
+        deposits.retain(|entry| entry.kind == "deposit");
+        let times = deposits.iter().map(|entry| entry.created_at).collect();
+        let days = billing_settings::Model::days(db, times).await?;
+        for (entry, day) in deposits.into_iter().zip(days) {
             let used = entry
                 .source_key
                 .as_ref()

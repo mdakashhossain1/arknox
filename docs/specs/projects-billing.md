@@ -437,8 +437,8 @@ Admin > Project > Payments > Receipt (dialog)   ... [ Close ] [ Download PDF ]
   reversed payment marked) and the money it added to its balance (gateway and bank transfer
   deposits), newest first. A deposit that paid a project at once shows as that project payment;
   only what it left in the balance shows as "Added to your balance". Staff adjustments and
-  refunds are not listed. A project filter leaves money added out. Days are the payment day
-  (billing time zone) for payments and the UTC day for money added.
+  refunds are not listed. A project filter leaves money added out. Days are the payment day for
+  payments and the day money was added, both in the billing time zone.
 - **CSV** is made in the browser from what the page shows: date, what for, receipt, method,
   reference, currency, amount with tax and tax as plain numbers in major units, headers in the
   person's language, with a byte order mark; every field is quoted and a field starting with

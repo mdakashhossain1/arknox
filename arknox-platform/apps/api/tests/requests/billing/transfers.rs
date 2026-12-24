@@ -10,8 +10,9 @@ use serial_test::serial;
 use uuid::Uuid;
 
 use super::support::{
-    admin, audits, balance, cash, count, covered, credit, customer, day, detail, fresh_code,
-    instalment, line, number, ok, open_transfers, org, owner, project, record, staff,
+    admin, another_day_than_utc, audits, balance, cash, count, covered, credit, customer, day,
+    detail, fresh_code, instalment, line, mail_day, number, ok, open_transfers, org, owner,
+    project, record, staff,
 };
 use crate::requests::{
     admin::support::{environment, Answer, Browser},
@@ -285,6 +286,16 @@ async fn a_report_reserves_its_bills_and_is_checked() {
             .await,
             1
         );
+        // The client's activity names the project and the reference, with the money apart.
+        let activity = ok(owner
+            .get(&server, &admin(&format!("clients/{organization}/activity")))
+            .await);
+        let row = line(&activity, "action", "transfer_reported");
+        assert_eq!(row["target"], json!("Site; reference UTR-555 01"));
+        assert_eq!(
+            row["amount"],
+            json!({ "amount": 2_950_000, "currency": "INR" })
+        );
     })
     .await;
 }
@@ -556,6 +567,7 @@ async fn money_for_the_balance_is_credited_on_approval() {
     request::<App, _, _>(|server, ctx| async move {
         let mut owner = owner(&server, &ctx).await;
         open_transfers(&server, &ctx, &mut owner).await;
+        another_day_than_utc(&ctx).await;
         let (mut client, organization) = customer(&server, CLIENT).await;
         verify(&ctx, CLIENT).await;
         let path = org(&organization, "balance/transfers");
@@ -605,12 +617,16 @@ async fn money_for_the_balance_is_credited_on_approval() {
         let mails = mail_texts(&ctx, before);
         assert_eq!(mails.len(), 1, "{mails:?}");
         assert!(mails[0].contains("₹4,000.00"), "{}", mails[0]);
+        // Days are the company's.
+        let today = day(&ctx, 0).await;
+        assert!(mails[0].contains(&mail_day(&today)), "{}", mails[0]);
         let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
         assert_eq!(wallet["deposits"], json!([]));
         assert_eq!(wallet["entries"][0]["method"], json!("bank_transfer"));
         let report = ok(client.get(&server, &org(&organization, "payments")).await);
         assert_eq!(report[0]["kind"], json!("deposit"));
         assert_eq!(report[0]["amount"], json!(400_000));
+        assert_eq!(report[0]["date"], json!(today));
         assert_eq!(report[0]["method"], json!("bank_transfer"));
     })
     .await;

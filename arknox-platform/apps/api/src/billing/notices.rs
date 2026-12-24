@@ -24,6 +24,7 @@ use crate::{
     mailers::billing::{method_label, transfer_template, ProjectMail},
     models::{
         _entities::{bank_transfers, memberships, project_notices, users},
+        billing_settings,
         organizations::{self, Role},
         project_totals, projects,
         users::Model as User,
@@ -312,12 +313,12 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
     let mut locals = json!({
         "name": user.name,
         "project": shown_name(&ctx.db, &project, language).await?,
-        "date": language.mail_date(notice_day(&ctx.db, notice.id).await?),
+        "date": language.mail_date(billing_settings::Model::day_of(&ctx.db, notice.created_at).await?),
         "link": format!(
-            "{}/o/{}/projects/{}",
+            "{}/o/{}/{}",
             Settings::load(&ctx.config)?.panel_url,
             organization.pid,
-            project.pid
+            bill_page(&ctx.db, &project).await?
         ),
     });
     let price = |amount: Option<i64>| amount.map(|amount| shown(amount, &project.currency));
@@ -336,9 +337,10 @@ pub async fn deliver(ctx: &AppContext, notice: Uuid, user: Uuid) -> Result<()> {
             "method": method,
         }),
         ProjectMail::ServiceBill => {
-            let due = notice
-                .due_on
-                .unwrap_or_else(|| chrono::Utc::now().date_naive());
+            let due = match notice.due_on {
+                Some(day) => day,
+                None => billing_settings::Model::today(&ctx.db).await?,
+            };
             let period = crate::billing::services::period_of_notice(&ctx.db, &project, due).await?;
             json!({
                 "amount": price(notice.amount),
@@ -405,13 +407,15 @@ pub async fn deliver_transfer(ctx: &AppContext, transfer: Uuid, user: Uuid) -> R
         None => None,
     };
     let panel = Settings::load(&ctx.config)?.panel_url;
-    let link = project.as_ref().map_or_else(
-        || format!("{panel}/o/{}/balance", organization.pid),
-        |project| format!("{panel}/o/{}/projects/{}", organization.pid, project.pid),
-    );
-    let day = transfer
-        .decided_at
-        .map_or_else(|| chrono::Utc::now().date_naive(), |at| at.date_naive());
+    let page = match &project {
+        Some(project) => bill_page(&ctx.db, project).await?,
+        None => "balance".to_owned(),
+    };
+    let link = format!("{panel}/o/{}/{page}", organization.pid);
+    let day = match transfer.decided_at {
+        Some(at) => billing_settings::Model::day_of(&ctx.db, at).await?,
+        None => billing_settings::Model::today(&ctx.db).await?,
+    };
     let locals = json!({
         "name": user.name,
         "approved": approved,
@@ -433,22 +437,15 @@ pub async fn deliver_transfer(ctx: &AppContext, transfer: Uuid, user: Uuid) -> R
     jobs::without_detail(sent.map(drop))
 }
 
-/// The day the notice was written, in the billing time zone.
-async fn notice_day<C: ConnectionTrait>(db: &C, notice_id: i64) -> Result<NaiveDate> {
-    #[derive(FromQueryResult)]
-    struct Day {
-        day: NaiveDate,
-    }
-    Day::find_by_statement(Statement::from_sql_and_values(
-        db.get_database_backend(),
-        "SELECT (n.created_at AT TIME ZONE b.time_zone)::date AS day \
-         FROM project_notices n CROSS JOIN billing_settings b WHERE n.id = $1",
-        [notice_id.into()],
-    ))
-    .one(db)
-    .await?
-    .map(|row| row.day)
-    .ok_or_else(|| Error::Message("no billing settings".to_owned()))
+/// The panel page, within the organization, where the client reads this bill: a store order
+/// has its own page, which stays when the order is closed.
+async fn bill_page<C: ConnectionTrait>(db: &C, project: &projects::Model) -> Result<String> {
+    Ok(super::projects::store_order(db, project.id)
+        .await?
+        .map_or_else(
+            || format!("projects/{}", project.pid),
+            |order| format!("store/orders/{}", order.pid),
+        ))
 }
 
 #[derive(FromQueryResult)]
