@@ -1,4 +1,5 @@
-import { api, apiFile, apiPage } from '../api'
+import { ApiError, api, apiFile, apiPage } from '../api'
+import { m } from '../paraglide/messages'
 import { projectTitle } from '../format'
 
 /** One row of the payment report; `amount` includes tax and is negative for a reversal. */
@@ -34,12 +35,13 @@ export const paymentsSource = {
   /** Every row of the report for the file, page after page, through the endpoint that writes the activity log. */
   exportAll: async (orgPid: string, filter: ReportFilter = {}) => {
     const all: PaymentRow[] = []
-    for (let page = 1; page <= 200; page++) {
+    for (let page = 1; ; page++) {
       const params = new URLSearchParams({ page: String(page) })
       for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value)
       const { rows, more } = await apiPage<PaymentRow>(`${base(orgPid)}/payments/export?${params}`)
       all.push(...rows)
       if (!more) break
+      if (page >= 200) throw new ApiError(0, m.error_too_large())
     }
     return all.map((row) => (row.project ? { ...row, project: projectTitle(row.project, row.storeOrder) } : row))
   },
