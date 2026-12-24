@@ -74,6 +74,13 @@ required-features = []
 name = "tool"
 path = "src/bin/tool.rs"
 required-features = []
+# Stands in for Tectonic in tests. `cargo test` builds the binaries and names this one to the
+# tests, on every system. The image is built without it.
+[[bin]]
+name = "fake-tectonic"
+path = "tests/fixtures/fake_tectonic.rs"
+test = false
+doc = false
 
 [dev-dependencies]
 # `testing-core` leaves out the HTML selector assertions (`assert_css_*`);
