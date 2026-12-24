@@ -70,7 +70,8 @@ themselves. The new API had only a server task, `user:delete`.
 4. The person enters the 6-digit code and their current password and presses **Delete
    account for good** (`POST /api/v1/auth/account/deletion/confirm`).
 5. The account is deleted, every session ends, a confirmation mail goes to the old address,
-   and the dialog says so; **Close** goes to the sign-in page.
+   and the dialog says so; closing it in any way goes to the sign-in page. While the server
+   deletes, the dialog cannot be closed.
 
 ```
 ┌ Delete your account? ─────────────────────────────┐
@@ -113,6 +114,8 @@ themselves. The new API had only a server task, `user:delete`.
   members, their API keys stay: keys belong to the organization.
 - **What stays**: payment, balance, quotation and audit records. They name the account only by
   its random public id, which now points to nothing (also where staff sent the account a mail).
+  They keep the organization's name, which can be the person's own name, and its billing
+  details; the Account page and the confirmation mail say so.
   Store orders and downloads keep no name of the client who made them (staff see the account's
   name while it exists); a name kept by an older row, and the address a download came from, are
   blanked with the account. The audit log keeps the event

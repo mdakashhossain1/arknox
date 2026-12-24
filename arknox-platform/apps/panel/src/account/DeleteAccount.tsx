@@ -35,6 +35,14 @@ const blockerText: Record<Blocker['reason'], () => string> = {
 /** The account page's last section: deleting the account for good. */
 export function DeleteAccount() {
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [deleted, setDeleted] = useState(false)
+
+  /** Once the account is gone, every way of closing leaves its page. */
+  function onOpenChange(next: boolean) {
+    if (deleted) window.location.replace('/login')
+    else if (!busy) setOpen(next)
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -47,8 +55,10 @@ export function DeleteAccount() {
         <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
         {m.delete_account_open()}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogPopup className="max-w-md">{open && <Steps />}</DialogPopup>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogPopup className="max-w-md" showCloseButton={!busy}>
+          {open && <Steps busy={busy} setBusy={setBusy} onDeleted={() => setDeleted(true)} />}
+        </DialogPopup>
       </Dialog>
     </div>
   )
@@ -62,11 +72,12 @@ type Stage =
   | { kind: 'code'; email: string }
   | { kind: 'done' }
 
-function Steps() {
+type StepsProps = { busy: boolean; setBusy: (busy: boolean) => void; onDeleted: () => void }
+
+function Steps({ busy, setBusy, onDeleted }: StepsProps) {
   const { user } = usePanel()
   const [stage, setStage] = useState<Stage>({ kind: 'loading' })
   const [round, setRound] = useState(0)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [code, setCode] = useState('')
   const [codeError, setCodeError] = useState('')
@@ -121,6 +132,7 @@ function Steps() {
     try {
       await api('/auth/account/deletion/confirm', 'POST', { password, code })
       setStage({ kind: 'done' })
+      onDeleted()
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'invalid_current_password') setPasswordError(m.password_wrong_current())
       else if (cause instanceof ApiError && cause.code === 'invalid_code') setCodeError(m.delete_code_wrong())
@@ -140,7 +152,7 @@ function Steps() {
           <DialogDescription>{m.delete_done_text()}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button onClick={() => window.location.replace('/login')}>{m.close()}</Button>
+          <DialogClose render={<Button />}>{m.close()}</DialogClose>
         </DialogFooter>
       </>
     )
