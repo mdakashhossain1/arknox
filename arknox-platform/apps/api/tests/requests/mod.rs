@@ -1,6 +1,7 @@
 mod account_deletion;
 mod activity;
 pub mod admin;
+mod attention;
 mod auth;
 pub mod billing;
 mod birthdays;
@@ -18,3 +19,4 @@ pub mod public_ids;
 pub mod sales;
 mod security;
 mod store;
+mod tour;

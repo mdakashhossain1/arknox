@@ -46,6 +46,7 @@ mod m20261224_000202_gateway_uncredited;
 mod m20261224_000203_organization_invitations;
 mod m20261224_000204_gateway_reversals;
 mod m20261224_000301_activity_log;
+mod m20261224_000302_tour_and_attention;
 
 pub struct Migrator;
 
@@ -98,6 +99,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000203_organization_invitations::Migration),
             Box::new(m20261224_000204_gateway_reversals::Migration),
             Box::new(m20261224_000301_activity_log::Migration),
+            Box::new(m20261224_000302_tour_and_attention::Migration),
             // inject-above (do not remove this comment)
         ]
     }

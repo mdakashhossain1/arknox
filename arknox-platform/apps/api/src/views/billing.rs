@@ -112,7 +112,7 @@ pub async fn clients<C: ConnectionTrait>(db: &C) -> Result<Vec<ClientResponse>> 
 }
 
 /// The latest balance of each currency, from entries newest first.
-fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse> {
+pub(crate) fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse> {
     let mut latest: BTreeMap<&str, (i64, i64)> = BTreeMap::new();
     for entry in history {
         let slot = latest
