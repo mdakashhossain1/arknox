@@ -6,8 +6,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { api, ApiError, errorText, type User } from './api'
 import { AuthShell } from './auth/AuthShell'
 import { ForgotPassword } from './auth/ForgotPassword'
+import { Join } from './auth/Join'
 import { GoogleLink } from './auth/Google'
 import { FormError, primaryButton } from './auth/parts'
+import { pendingInvitation } from './auth/pendingInvitation'
 import { Register } from './auth/Register'
 import { ResetPassword } from './auth/ResetPassword'
 import { SignIn } from './auth/SignIn'
@@ -19,6 +21,7 @@ import { Payments } from './pages/Payments'
 import { Hosting } from './pages/Hosting'
 import { HostingSite } from './pages/HostingSite'
 import { Keys } from './pages/Keys'
+import { Members } from './pages/Members'
 import { OrganizationSettings } from './pages/OrganizationSettings'
 import { Project } from './pages/Project'
 import { Projects } from './pages/Projects'
@@ -82,6 +85,12 @@ function Screens() {
   }, [load])
 
   const setUser = (user: User) => setSession({ user })
+
+  /** Signs out without leaving the page, as an invitation for another address asks. */
+  async function leaveSession() {
+    await api('/auth/logout', 'POST')
+    setSession({ user: null })
+  }
 
   async function signOut(everywhere?: boolean) {
     await api(everywhere ? '/auth/logout-all' : '/auth/logout', 'POST')
@@ -148,6 +157,7 @@ function Screens() {
             <Route path="balance" element={<Balance />} />
             <Route path="payments" element={<Payments />} />
           </Route>
+          <Route path="members" element={<Members />} />
           <Route path="settings" element={<OrganizationSettings />} />
         </Route>
         <Route path="/store/add/:slug" element={<StoreAdd />} />
@@ -167,6 +177,13 @@ function Screens() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route
+          path="/join"
+          element={withSession(
+            (user) => <Join user={user} onSignedIn={setUser} onSignOut={leaveSession} />,
+            spinner,
+          )}
+        />
       </Route>
     </Routes>
   )
@@ -174,6 +191,8 @@ function Screens() {
 
 function FirstHome() {
   const { current, openNewOrganization } = usePanel()
+  const invitation = pendingInvitation()
+  if (invitation) return <Navigate to={`/join#${invitation}`} replace />
   if (current) return <Navigate to={`/o/${current.pid}`} replace />
 
   return (

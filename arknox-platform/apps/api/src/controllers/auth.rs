@@ -115,7 +115,7 @@ fn check_length(password: &str) -> Result<()> {
 
 /// Long enough, and like staff passwords not easy to guess from common passwords, the
 /// person's name or address.
-async fn check_strength(password: &str, name: &str, email: &str) -> Result<()> {
+pub(super) async fn check_strength(password: &str, name: &str, email: &str) -> Result<()> {
     check_length(password)?;
     if is_guessable(password, name, email).await? {
         return Err(coded_error(
@@ -127,7 +127,7 @@ async fn check_strength(password: &str, name: &str, email: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_name(name: &str) -> Result<String> {
+pub(super) fn check_name(name: &str) -> Result<String> {
     clean_name(name).map_or_else(
         || bad_request("name must be 2 to 100 characters without < or >"),
         Ok,

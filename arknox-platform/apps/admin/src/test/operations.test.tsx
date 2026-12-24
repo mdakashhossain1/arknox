@@ -251,7 +251,7 @@ test('counts in the new screens follow each language\'s plural forms', () => {
 })
 
 test('every kind of job the API runs has its own name', async () => {
-  const kinds = ['billing.autopay', 'billing.reminders', 'billing.services', 'birthdays', 'jobs.cleanup', 'mail.account_code', 'mail.account_reset', 'mail.account_verify', 'mail.bank_transfer', 'mail.birthday', 'mail.payment_reminder', 'mail.project_notice', 'mail.quotation', 'mail.quotation_accepted', 'mail.quotation_code', 'mail.staff_code_locked', 'mail.staff_link', 'mail.store_order', 'sms.phone_code']
+  const kinds = ['billing.autopay', 'billing.reminders', 'billing.services', 'birthdays', 'jobs.cleanup', 'mail.account_code', 'mail.account_reset', 'mail.account_verify', 'mail.bank_transfer', 'mail.birthday', 'mail.organization_invitation', 'mail.payment_reminder', 'mail.project_notice', 'mail.quotation', 'mail.quotation_accepted', 'mail.quotation_code', 'mail.staff_code_locked', 'mail.staff_link', 'mail.store_order', 'sms.phone_code']
   const items = kinds.map((kind, index) => ({ ...failed, pid: `${failed.pid.slice(0, -2)}${10 + index}`, kind }))
   serve('owner', { 'GET /jobs/summary': { body: summary }, 'GET /jobs': { body: { items, total: items.length, page: 1, pageSize: 25 } } })
   open('/operations')

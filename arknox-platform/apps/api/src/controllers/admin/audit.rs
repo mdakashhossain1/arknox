@@ -88,13 +88,19 @@ pub(super) fn sees_money(current: &CurrentStaff) -> bool {
         .is_some_and(|role| allows(role, Permission::Billing))
 }
 
-/// The addresses of the clients that staff sent an account mail to: such a row names the
-/// client by public id, so the address is shown only while the account exists.
+/// The public id a [`audit_logs::PERSON_ACTIONS`] target starts with.
+fn person_in(target: &str) -> &str {
+    target.split(';').next().unwrap_or_default()
+}
+
+/// The addresses of the clients some rows are about, such as one staff sent an account mail
+/// to: the row names the client by public id, so the address is shown only while the account
+/// exists.
 async fn mailed(ctx: &AppContext, rows: &[audit_logs::Model]) -> Result<HashMap<String, String>> {
     let pids: Vec<Uuid> = rows
         .iter()
-        .filter(|row| audit_logs::ACCOUNT_MAIL_ACTIONS.contains(&row.action.as_str()))
-        .filter_map(|row| row.target.as_deref()?.parse().ok())
+        .filter(|row| audit_logs::PERSON_ACTIONS.contains(&row.action.as_str()))
+        .filter_map(|row| person_in(row.target.as_deref()?).parse().ok())
         .collect();
     if pids.is_empty() {
         return Ok(HashMap::new());
@@ -173,7 +179,10 @@ pub(super) async fn events(
                     }),
                 target: row
                     .target
-                    .map(|target| mailed.get(&target).cloned().unwrap_or(target)),
+                    .map(|target| match mailed.get(person_in(&target)) {
+                        Some(email) => target.replacen(person_in(&target), email, 1),
+                        None => target,
+                    }),
                 ip: row.ip,
                 reason: row.reason,
             })

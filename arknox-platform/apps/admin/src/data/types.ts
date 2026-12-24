@@ -23,6 +23,13 @@ export type Staff = {
 
 export const auditActions = [
   'store_order_placed',
+  'member_invited',
+  'invitation_cancelled',
+  'member_joined',
+  'member_role_changed',
+  'member_owner_made',
+  'member_removed',
+  'member_left',
   'store_catalog_changed',
   'store_product_created',
   'store_product_updated',
@@ -286,6 +293,7 @@ export const errorCodes = [
   'already_decided',
   'not_failed',
   'payment_refunded',
+  'partly_refunded',
   'invalid_refund',
   'incomplete',
   'unsupported_characters',

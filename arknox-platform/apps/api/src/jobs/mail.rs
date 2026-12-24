@@ -14,7 +14,10 @@ use serde_json::{json, Value};
 use super::{Kind, NewJob};
 use crate::{
     mailers::{auth::AuthMailer, staff::StaffMailer},
-    models::{staff, users},
+    models::{
+        account_codes::{self, Purpose},
+        staff, users,
+    },
 };
 
 const USER: &str = "user";
@@ -50,6 +53,12 @@ impl NewJob {
     #[must_use]
     pub fn account_code(code: Uuid) -> Self {
         Self::naming(Kind::MailAccountCode, "code", code)
+    }
+
+    /// Makes and mails the link of a live `organization_invitations` row.
+    #[must_use]
+    pub fn organization_invitation(invitation: Uuid) -> Self {
+        Self::naming(Kind::MailOrganizationInvitation, "invitation", invitation)
     }
 
     /// Tells a staff member that the code step is locked, and until when.
@@ -162,7 +171,21 @@ pub(super) async fn quotation_accepted(ctx: &AppContext, args: &Value) -> Result
 }
 
 pub(super) async fn account_code(ctx: &AppContext, args: &Value) -> Result<()> {
-    crate::account_deletion::deliver_code(ctx, named(args, "code")?).await
+    let pid = named(args, "code")?;
+    let code = account_codes::Entity::find()
+        .filter(account_codes::Column::Pid.eq(pid))
+        .one(&ctx.db)
+        .await?;
+    match code {
+        Some(code) if code.purpose == Purpose::MakeOwner.as_str() => {
+            crate::members::deliver_owner_code(ctx, pid).await
+        }
+        _ => crate::account_deletion::deliver_code(ctx, pid).await,
+    }
+}
+
+pub(super) async fn organization_invitation(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::members::deliver_invitation(ctx, named(args, "invitation")?).await
 }
 
 pub(super) async fn birthday(ctx: &AppContext, args: &Value) -> Result<()> {

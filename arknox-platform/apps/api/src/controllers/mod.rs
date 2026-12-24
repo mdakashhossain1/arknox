@@ -5,6 +5,7 @@ pub mod billing;
 pub mod content;
 pub mod google;
 pub mod internal;
+pub mod members;
 pub mod organizations;
 pub mod platform;
 pub mod quotation_link;

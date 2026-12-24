@@ -1,4 +1,6 @@
-//! Payments Razorpay took that no balance shows. Staff with Billing add each to the balance
+//! Payments Razorpay took that no balance shows.
+//!
+//! Staff with Billing add each to the balance
 //! or mark it refunded, with an authenticator code
 //! (`docs/specs/payments-razorpay.md`, "Payments that were not credited").
 

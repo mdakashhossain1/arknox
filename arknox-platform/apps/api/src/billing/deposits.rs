@@ -351,7 +351,24 @@ pub async fn flag_reversal(
             .lock_exclusive()
             .one(txn)
             .await?;
-        let Some(order) = credited else {
+        let found = match credited {
+            Some(order) => Some(order),
+            // No order names a payment that was not credited; its own row does.
+            None => {
+                match gateway_uncredited::Model::find_by_payment(txn, gateway, &reversal.payment)
+                    .await?
+                {
+                    Some(row) => {
+                        gateway_orders::Entity::find_by_id(row.gateway_order_id)
+                            .lock_exclusive()
+                            .one(txn)
+                            .await?
+                    }
+                    None => None,
+                }
+            }
+        };
+        let Some(order) = found else {
             return Ok(false);
         };
         order

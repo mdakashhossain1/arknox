@@ -37,7 +37,7 @@ async fn organization(
     pid: &str,
     user: &users::Model,
 ) -> Result<organizations::Model> {
-    Ok(manageable(ctx, path_pid(pid)?, user).await?.0)
+    Ok(manageable(&ctx.db, path_pid(pid)?, user).await?.0)
 }
 
 #[debug_handler]

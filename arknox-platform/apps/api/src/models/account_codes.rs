@@ -30,6 +30,8 @@ pub enum Purpose {
     DeleteAccount,
     /// Proves the profile phone number; the row keeps the number as `target`.
     VerifyPhone,
+    /// Makes another person an owner of an organization; the row keeps both as `target`.
+    MakeOwner,
 }
 
 impl Purpose {
@@ -38,6 +40,7 @@ impl Purpose {
         match self {
             Self::DeleteAccount => "delete_account",
             Self::VerifyPhone => "verify_phone",
+            Self::MakeOwner => "make_owner",
         }
     }
 }

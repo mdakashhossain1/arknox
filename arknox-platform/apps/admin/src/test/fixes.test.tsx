@@ -221,3 +221,11 @@ test('a monthly service bill names its month in the staff language, other titles
     overwriteGetLocale(before)
   }
 })
+
+test('a member change is written out with roles in words', () => {
+  expect(targetParts('meera@example.org; role member>admin')).toEqual([
+    { text: 'meera@example.org', formatted: false },
+    { text: m.audit_target_role_change({ from: m.role_member(), to: m.role_admin() }), formatted: true },
+  ])
+  expect(targetParts('role member')).toEqual([{ text: m.audit_target_role({ role: m.role_member() }), formatted: true }])
+})

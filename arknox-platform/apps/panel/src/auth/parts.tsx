@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { usePageTitle } from '../usePageTitle'
 
@@ -86,5 +87,29 @@ export function SubmitButton({ busy, busyLabel, children }: { busy: boolean; bus
       {busy && <Spinner aria-hidden="true" />}
       {busy ? busyLabel : children}
     </Button>
+  )
+}
+
+/** What someone agrees to by opening an account. */
+export function Agreement() {
+  const links = {
+    '[terms]': { href: siteLink('terms'), label: m.legal_terms() },
+    '[privacy]': { href: siteLink('privacy'), label: m.legal_privacy() },
+  }
+  const parts = m.auth_agree({ terms: '[terms]', privacy: '[privacy]' }).split(/(\[terms\]|\[privacy\])/)
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      {parts.map((part) => {
+        const link = links[part as keyof typeof links]
+        return link ? (
+          <a key={part} href={link.href} target="_blank" rel="noopener" className="underline underline-offset-4">
+            {link.label}
+          </a>
+        ) : (
+          part
+        )
+      })}
+    </p>
   )
 }

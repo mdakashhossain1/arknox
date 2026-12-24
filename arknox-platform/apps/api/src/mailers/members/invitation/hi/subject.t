@@ -1,0 +1,1 @@
+{{inviter}} ने आपको Arknox पर {{organization}} में बुलाया है

@@ -13,6 +13,7 @@ import {
   Settings01Icon,
   Sun03Icon,
   UserCircleIcon,
+  UserGroupIcon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
@@ -72,6 +73,7 @@ function Results({ onDone }: { onDone: () => void }) {
     pages.push({ value: 'payments', label: m.menu_payments(), icon: Invoice01Icon, run: go(`${home}/payments`) })
   }
   if (current) {
+    pages.push({ value: 'members', label: m.members(), icon: UserGroupIcon, run: go(`${home}/members`) })
     pages.push({ value: 'settings', label: m.organization_settings(), icon: Settings01Icon, run: go(`${home}/settings`) })
   }
   pages.push({ value: 'account', label: m.account(), icon: UserCircleIcon, run: go('/account') })

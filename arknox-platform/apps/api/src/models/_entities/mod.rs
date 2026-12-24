@@ -36,6 +36,7 @@ pub mod mail_connections;
 pub mod mail_purposes;
 pub mod mail_senders;
 pub mod memberships;
+pub mod organization_invitations;
 pub mod organizations;
 pub mod payment_allocations;
 pub mod payment_reminders;

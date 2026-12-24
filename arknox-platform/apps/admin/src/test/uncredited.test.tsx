@@ -159,3 +159,15 @@ test('Home counts them for those who may see billing', async () => {
   expect(line.getAttribute('href')).toBe('/billing?tab=approvals')
   expect(within(line).getByText('2')).toBeDefined()
 })
+
+test('a payment refunded in part cannot be marked as refunded', async () => {
+  serve('finance', billing(() => [partRefunded]))
+  const user = open('/billing?tab=approvals')
+  await user.click(within(await section()).getByRole('button', { name: m.uncredited_refunded_action() }))
+  const dialog = await screen.findByRole('dialog', { name: m.uncredited_refund_title() })
+  expect(within(dialog).getByText(m.uncredited_refund_unfinished({ refunded: formatMoney(100_000, 'INR'), amount: formatMoney(400_000, 'INR') }))).toBeDefined()
+  expect((within(dialog).getByLabelText(m.uncredited_refund_id()) as HTMLInputElement).value).toBe('')
+  await user.type(within(dialog).getByLabelText(m.uncredited_refund_id()), 'rfnd_C3')
+  await enterCode(user, dialog)
+  expect((within(dialog).getByRole('button', { name: m.uncredited_refund_submit() }) as HTMLButtonElement).disabled).toBe(true)
+})

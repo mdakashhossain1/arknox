@@ -1,4 +1,4 @@
-use crate::{account_deletion, models::_entities::users};
+use crate::{account_deletion, members, models::_entities::users};
 use loco_rs::prelude::*;
 use sea_orm::{QuerySelect, TransactionTrait};
 
@@ -58,6 +58,7 @@ impl Task for UserDelete {
             .one(&txn)
             .await?
             .ok_or_else(|| Error::string("the user is gone"))?;
+        members::lock_organizations_of(&txn, locked.id).await?;
         let blockers = account_deletion::blockers(&txn, &locked).await?;
         if !blockers.is_empty() {
             for blocker in &blockers {

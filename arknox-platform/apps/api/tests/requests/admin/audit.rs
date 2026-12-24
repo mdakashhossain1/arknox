@@ -160,6 +160,24 @@ async fn an_owner_reads_staff_and_customer_events_under_contract_names() {
                 .await
                 .refused(400, "invalid_request");
         }
+
+        // A change to a member names the person by address, with the role as a note.
+        audit_logs::Model::record_change(
+            &ctx.db,
+            organization.id,
+            customer.id,
+            "organization.owner_made",
+            format!("{}; role member>owner", customer.pid),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let made = list(&mut browser, &server, "action=member_owner_made").await;
+        assert_eq!(
+            made[0]["target"],
+            json!(format!("{CUSTOMER}; role member>owner"))
+        );
     })
     .await;
 }

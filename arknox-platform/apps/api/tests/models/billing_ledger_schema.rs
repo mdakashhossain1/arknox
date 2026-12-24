@@ -172,7 +172,7 @@ async fn ledger_entries_cannot_be_changed_or_removed() {
         "UPDATE balance_entries SET amount = 5",
         "UPDATE balance_entries SET subject = 'x'",
         "DELETE FROM balance_entries",
-        "TRUNCATE balance_entries",
+        "TRUNCATE balance_entries CASCADE",
         "TRUNCATE billing_profiles CASCADE",
     ] {
         rejects(&db, statement, "append only").await;

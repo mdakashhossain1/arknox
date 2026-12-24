@@ -50,6 +50,7 @@ const kindLabel: Record<string, () => string> = {
   'sms.phone_code': m.job_kind_sms_phone_code,
   'billing.services': m.job_kind_billing_services,
   'mail.store_order': m.job_kind_mail_store_order,
+  'mail.organization_invitation': m.job_kind_mail_organization_invitation,
 }
 /** A kind this screen does not know yet is named plainly, never by its code. */
 const jobKindLabel = (kind: string) => (kindLabel[kind] ?? m.job_kind_other)()

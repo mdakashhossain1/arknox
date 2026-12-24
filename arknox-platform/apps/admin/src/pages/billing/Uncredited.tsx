@@ -239,8 +239,10 @@ function Add({ payment, onClose, onDone }: DialogProps) {
 }
 
 function Refunded({ payment, onClose, onDone }: DialogProps) {
+  // Marking it ends the whole payment, so a refund of a part is no reason to.
+  const unfinished = payment.refunded > 0 && left(payment) > 0
   // Razorpay may have told us the refund already.
-  const [refund, setRefund] = useState(payment.refund ?? '')
+  const [refund, setRefund] = useState(unfinished ? '' : (payment.refund ?? ''))
   const [code, setCode] = useState('')
 
   return (
@@ -249,10 +251,21 @@ function Refunded({ payment, onClose, onDone }: DialogProps) {
       description={m.uncredited_refund_hint({ payment: payment.payment })}
       submitLabel={m.uncredited_refund_submit()}
       done={m.uncredited_refund_done()}
-      blocked={code.length < 6 || !refund.trim()}
+      blocked={unfinished || code.length < 6 || !refund.trim()}
       onClose={onClose}
       onSubmit={() => decide(api.markPaymentRefunded(payment.pid, refund.trim(), code), onDone)}
     >
+      {unfinished && (
+        <Alert variant="warning">
+          <Icon icon={Alert02Icon} />
+          <AlertDescription>
+            {m.uncredited_refund_unfinished({
+              refunded: formatMoney(payment.refunded, payment.currency),
+              amount: formatMoney(payment.amount, payment.currency),
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
       <TextField name="refund" label={m.uncredited_refund_id()} required dir="ltr" autoComplete="off" spellCheck={false} placeholder="rfnd_" maxLength={64} value={refund} onValueChange={setRefund} />
       <CodeInput label={m.your_code()} value={code} onChange={setCode} />
     </FormDialog>

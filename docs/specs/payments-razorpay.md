@@ -127,9 +127,6 @@ with `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`; the host with real clients never 
 - What a refund or chargeback does to the balance: open question, see "Open: refunds, disputes and
   the balance" below. Until it is answered nothing changes the balance (20 Dec 2026).
 - Daily reconciliation against Razorpay settlements.
-- A staff screen for payments that were not credited: proposed below, waiting for the user's yes.
-  Settings › Payments now warns with the 30-day count and links to the audit log, filter "Gateway
-  payment not credited".
 - International payments and a second gateway.
 - A receipt voucher for advances if the CA asks for one.
 
@@ -414,6 +411,11 @@ Authenticator code   [ ______ ]
   full refund "Add to balance" is gone (409 `payment_refunded`); after a part refund only the rest
   is added, and the dialog says so. The refund id is filled in when Razorpay reported it.
 - **A refund id** must read `rfnd_…` (`invalid_refund`) and ends one payment only (`reference_used`).
+  It ends the whole payment, so while Razorpay reports only a part as refunded it is refused
+  (`partly_refunded`): the rest is refunded there first, or added to the balance.
+- **Before migrating a database with real payments**, check its `gateway_payment_uncredited` audit
+  rows: until now staff credited such a payment by hand, which its new row cannot know, so adding it
+  here would credit it twice. As far as this repository shows, no live database exists yet.
 - **A refund or dispute after it was added** is one of a credited payment: an audit row, and no
   balance changes (the open question below).
 - **The note** and who decided are for staff; the client sees a Razorpay deposit.

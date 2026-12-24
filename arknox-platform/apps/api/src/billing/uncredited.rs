@@ -226,9 +226,12 @@ pub async fn credit(
 
 /// Records that staff refunded a waiting payment at the gateway. No balance changes.
 ///
+/// It ends the whole payment, so it waits while the gateway reports only a part as refunded.
+///
 /// # Errors
 ///
 /// `invalid_refund` for text that is not a refund id, `not_found`, `already_decided`,
+/// `partly_refunded` when the gateway reported a smaller refund than the payment,
 /// `reference_used` when the refund ended another payment, or on a database error.
 pub async fn refunded(
     txn: &DatabaseTransaction,
@@ -248,6 +251,11 @@ pub async fn refunded(
         .await?;
     if used.is_some() {
         return Err(conflict("reference_used"));
+    }
+    let back = taken_back(txn, &row.gateway, vec![row.payment.clone()]).await?;
+    let reported = back.get(&row.payment).map_or(0, |back| back.refunded);
+    if reported > 0 && reported < row.amount {
+        return Err(conflict("partly_refunded"));
     }
     let mut event = actor.event("gateway_payment_refunded", Some(row.organization_id));
     event.amount = Some(row.amount);

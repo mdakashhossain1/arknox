@@ -40,6 +40,13 @@ const CUSTOMER_ACTIONS: &[(&str, &str)] = &[
     ("auth.phone_verified", "phone_verified"),
     ("organization.deleted", "organization_deleted"),
     ("store.order_placed", "store_order_placed"),
+    ("organization.member_invited", "member_invited"),
+    ("organization.invitation_cancelled", "invitation_cancelled"),
+    ("organization.member_joined", "member_joined"),
+    ("organization.role_changed", "member_role_changed"),
+    ("organization.owner_made", "member_owner_made"),
+    ("organization.member_removed", "member_removed"),
+    ("organization.member_left", "member_left"),
 ];
 
 /// Staff events are stored under the staff app's own names.
@@ -172,8 +179,15 @@ const BILLING_ACTIONS: &[&str] = &[
     "store_file_downloaded",
 ];
 
-/// Mail that staff sent to a client's account. The target is the person's public id.
-pub const ACCOUNT_MAIL_ACTIONS: [&str; 2] = ["verification_resent", "password_reset_sent"];
+/// Actions whose target starts with a client's public id: mail staff sent to their account,
+/// and changes to who belongs to an organization.
+pub const PERSON_ACTIONS: [&str; 5] = [
+    "verification_resent",
+    "password_reset_sent",
+    "organization.role_changed",
+    "organization.owner_made",
+    "organization.member_removed",
+];
 
 /// Leaves the money rows out: every [`BILLING_ACTIONS`] row, and any other with an amount.
 #[must_use]

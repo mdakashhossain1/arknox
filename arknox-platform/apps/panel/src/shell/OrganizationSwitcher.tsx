@@ -7,6 +7,7 @@ import {
   RepeatIcon,
   Settings01Icon,
   ShoppingBag02Icon,
+  UserGroupIcon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -74,6 +75,12 @@ export function OrganizationSwitcher() {
               {label()}
             </MenuItem>
           ))}
+        {current && (
+          <MenuItem onClick={() => navigate(`/o/${current.pid}/members`)}>
+            <HugeiconsIcon icon={UserGroupIcon} aria-hidden="true" />
+            {m.members()}
+          </MenuItem>
+        )}
         {current && (
           <MenuItem onClick={() => navigate(`/o/${current.pid}/settings`)}>
             <HugeiconsIcon icon={Settings01Icon} aria-hidden="true" />

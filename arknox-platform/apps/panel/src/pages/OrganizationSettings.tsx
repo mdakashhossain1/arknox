@@ -1,4 +1,4 @@
-import { Invoice01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import { Invoice01Icon, UserGroupIcon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -33,6 +33,15 @@ export function OrganizationSettings() {
             <p className="text-sm text-muted-foreground">{m.organization_read_only()}</p>
           </>
         )}
+      </Section>
+      <Section
+        title={m.members()}
+        description={canManage(current) ? m.members_card_text() : m.members_card_read_only()}
+      >
+        <Button variant="outline" className="self-start" render={<Link to={`/o/${current.pid}/members`} />}>
+          <HugeiconsIcon icon={UserGroupIcon} aria-hidden="true" />
+          {m.members_open()}
+        </Button>
       </Section>
       {canManage(current) && (
         <Section title={m.billing()} description={m.billing_text()}>

@@ -81,7 +81,10 @@ async fn finance_adds_a_second_payment_to_the_balance_once() {
         let mut owner = owner(&server, &ctx).await;
         let mut finance = staff(&server, &ctx, "finance@example.org", Role::Finance).await;
         let mut support = staff(&server, &ctx, "support@example.org", Role::Support).await;
-        assert!(listed(&server, &mut finance).await.is_empty());
+        assert_eq!(
+            listed(&server, &mut finance).await,
+            Vec::<Value>::new()
+        );
         let (mut client, organization) = paid_twice(&server).await;
 
         let items = listed(&server, &mut finance).await;
@@ -262,11 +265,12 @@ async fn only_what_was_not_refunded_can_be_added() {
         let part = refund("rfnd_Part2", "pay_Less1", "order_Fake1", 5_000);
         deliver(&server, &part).await;
         deliver(&server, &part).await;
-        deliver(
-            &server,
-            &refund("rfnd_Full1", "pay_Less2", "order_Fake1", 30_000),
-        )
-        .await;
+        // This event leaves the payment out; its own row names the order.
+        let mut bare: Value =
+            serde_json::from_str(&refund("rfnd_Full1", "pay_Less2", "order_Fake1", 30_000))
+                .unwrap();
+        bare["payload"].as_object_mut().unwrap().remove("payment");
+        deliver(&server, &bare.to_string()).await;
         deliver(
             &server,
             &json!({ "event": "payment.dispute.created", "payload": {
@@ -295,6 +299,15 @@ async fn only_what_was_not_refunded_can_be_added() {
             (&json!(true), &json!(false))
         );
         assert!(items[0]["refundedAt"].is_string());
+        // A part of it came back: that does not end the whole payment.
+        owner
+            .post(
+                &server,
+                &act(&items[0], "refunded"),
+                json!({ "refund": "rfnd_Part2", "code": fresh_code(&ctx).await }),
+            )
+            .await
+            .refused(409, "partly_refunded");
 
         ok(owner
             .post(

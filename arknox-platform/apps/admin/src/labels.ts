@@ -156,6 +156,13 @@ export const connectionLabel: Record<SiteConnection, () => string> = {
 
 export const actionLabel: Record<AuditAction, () => string> = {
   store_order_placed: m.action_store_order_placed,
+  member_invited: m.action_member_invited,
+  invitation_cancelled: m.action_invitation_cancelled,
+  member_joined: m.action_member_joined,
+  member_role_changed: m.action_member_role_changed,
+  member_owner_made: m.action_member_owner_made,
+  member_removed: m.action_member_removed,
+  member_left: m.action_member_left,
   store_catalog_changed: m.action_store_catalog_changed,
   store_product_created: m.action_store_product_created,
   store_product_updated: m.action_store_product_updated,
@@ -361,6 +368,7 @@ export const errorText: Record<ErrorCode, () => string> = {
   already_reversed: m.error_already_reversed,
   already_decided: m.error_already_decided,
   not_failed: m.error_not_failed,
+  partly_refunded: m.error_partly_refunded,
   payment_refunded: m.error_payment_refunded,
   invalid_refund: m.error_invalid_refund,
   no_recipient: m.error_no_recipient,

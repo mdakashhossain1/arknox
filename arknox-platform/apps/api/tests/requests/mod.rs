@@ -7,6 +7,7 @@ mod content;
 mod google_sign_in;
 mod internal;
 pub mod mailbox;
+mod members;
 mod organizations;
 mod phone_verification;
 mod platform;

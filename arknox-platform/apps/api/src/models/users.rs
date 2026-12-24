@@ -424,34 +424,40 @@ impl Model {
         audit_logs::Model::count_since(db, self.id, SIGN_IN_FAILED, since).await
     }
 
-    /// Asynchronously creates a user with a password and saves it to the
-    /// database.
+    /// The slow hash of a new password, on a thread of its own.
     ///
     /// # Errors
     ///
-    /// When could not save the user into the DB
-    pub async fn create_with_password<C: ConnectionTrait + TransactionTrait>(
+    /// When the password cannot be hashed.
+    pub async fn new_password_hash(password: &str) -> ModelResult<String> {
+        new_hash(password).await
+    }
+
+    /// A new account without an organization of its own, for someone who joins another's.
+    /// Call it in a transaction, with the [`Self::new_password_hash`] made before it.
+    ///
+    /// # Errors
+    ///
+    /// `EntityAlreadyExists` when the address has an account, or on a database error.
+    pub async fn create_without_organization<C: ConnectionTrait>(
         db: &C,
         params: &RegisterParams,
+        password_hash: String,
     ) -> ModelResult<Self> {
-        // Hashed before the lookup, so a taken email costs as much time as a free one.
-        let password_hash = new_hash(&params.password).await?;
-        let txn = db.begin().await?;
-
         if users::Entity::find()
             .filter(
                 model::query::condition()
                     .eq(users::Column::Email, &params.email)
                     .build(),
             )
-            .one(&txn)
+            .one(db)
             .await?
             .is_some()
         {
             return Err(ModelError::EntityAlreadyExists {});
         }
 
-        let user = users::ActiveModel {
+        users::ActiveModel {
             email: ActiveValue::set(params.email.clone()),
             password: ActiveValue::set(password_hash),
             name: ActiveValue::set(params.name.clone()),
@@ -466,13 +472,29 @@ impl Model {
             ),
             ..Default::default()
         }
-        .insert(&txn)
+        .insert(db)
         .await
         .map_err(|err| match err.sql_err() {
             Some(SqlErr::UniqueConstraintViolation(_)) => ModelError::EntityAlreadyExists {},
             _ => err.into(),
-        })?;
+        })
+    }
 
+    /// Asynchronously creates a user with a password and saves it to the
+    /// database.
+    ///
+    /// # Errors
+    ///
+    /// When could not save the user into the DB
+    pub async fn create_with_password<C: ConnectionTrait + TransactionTrait>(
+        db: &C,
+        params: &RegisterParams,
+    ) -> ModelResult<Self> {
+        // Hashed before the lookup, so a taken email costs as much time as a free one, and
+        // before the transaction, so no database connection waits for it.
+        let password_hash = Self::new_password_hash(&params.password).await?;
+        let txn = db.begin().await?;
+        let user = Self::create_without_organization(&txn, params, password_hash).await?;
         organizations::Model::create_with_owner(&txn, &user.name, user.id).await?;
 
         txn.commit().await?;

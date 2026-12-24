@@ -23,13 +23,7 @@ pub async fn uncredited<C: ConnectionTrait>(db: &C) -> Result<Vec<UncreditedPaym
         return Ok(Vec::new());
     }
     let orders: HashMap<i64, gateway_orders::Model> = gateway_orders::Entity::find()
-        .filter(
-            gateway_orders::Column::Id.eq_any(
-                rows.iter()
-                    .map(|row| row.gateway_order_id)
-                    .collect::<Vec<_>>(),
-            ),
-        )
+        .filter(gateway_orders::Column::Id.eq_any(rows.iter().map(|row| row.gateway_order_id)))
         .all(db)
         .await?
         .into_iter()
@@ -37,11 +31,7 @@ pub async fn uncredited<C: ConnectionTrait>(db: &C) -> Result<Vec<UncreditedPaym
         .collect();
     let entries: HashMap<i64, i64> = balance_entries::Entity::find()
         .filter(
-            balance_entries::Column::Id.eq_any(
-                rows.iter()
-                    .filter_map(|row| row.balance_entry_id)
-                    .collect::<Vec<_>>(),
-            ),
+            balance_entries::Column::Id.eq_any(rows.iter().filter_map(|row| row.balance_entry_id)),
         )
         .all(db)
         .await?

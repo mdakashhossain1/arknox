@@ -1,9 +1,8 @@
 # Members of an organization (panel)
 
-Status: proposed on 2026-12-24; waits for the user's yes. Nothing here is built. The tables have
-roles (`owner`, `admin`, `member`), but the panel has no way to add a second person, change a role
-or hand an organization over, and deleting an account asks people to contact us for it
-(`account-extras.md`).
+Status: approved by the user on 24 Dec 2026 with the recommendations below (M1 to M3), and built the
+same day. Before it, the tables had roles (`owner`, `admin`, `member`), but the panel had no way to
+add a second person, change a role or hand an organization over.
 
 ## What each role may do
 
@@ -18,9 +17,8 @@ or hand an organization over, and deleting an account asks people to contact us 
 
 ## Where
 
-Recommended: a page of its own, `/o/<pid>/members`, listed in the organization menu and in Find,
-with a "Members" card linking to it in Organization settings. (Plain version: one more section
-inside Organization settings, which gets long once there are invitations.)
+A page of its own, `/o/<pid>/members`, listed in the organization menu and in Find,
+with a "Members" card linking to it in Organization settings.
 
 ```
 (A) Arknox    Asha Studio v                 [ Find  Ctrl K ]        (AS)
@@ -125,9 +123,31 @@ accepted or cancelled at). `GET /organizations/{org}/members`; `PATCH` and `DELE
 `POST .../invitations/{pid}/resend`; `POST /invitations/view` and `/invitations/accept` with the
 token in the body. New mail `organization_invitation` in English, Hindi and Arabic.
 
-## Questions for the user
+Built as `src/members.rs` with `controllers/members.rs`, and in the panel `pages/Members.tsx`,
+`pages/MemberDialogs.tsx` and `auth/Join.tsx`. Beyond the outline above:
 
-| # | Question | Recommendation |
+- `POST .../members/{user}/owner/code` mails the code, `POST .../members/{user}/owner` `{code}` uses
+  it. The code (`account_codes`, purpose `make_owner`) names the person and the organization, so it
+  serves nobody else.
+- `POST /invitations/register` `{token, name, password}` opens a checked account without an
+  organization of its own, joins and signs in; `account_exists` when the address has one.
+- Mail limits, over all organizations: 50 invitations a day by one person, 5 a day to one address,
+  and a minute between two to the same address (`invitation_limit`).
+- An invitation that ended stays in the list for 30 days, marked "Ended", and can be sent again.
+- Removing a person, or giving them a smaller role, ends the invitations they sent that they may no
+  longer send.
+- While an organization is suspended its invitations are not mailed and their links do not work.
+- Names in the mail are written so that no mail app makes a link of them, and the inviter's checked
+  address stands beside the name: the mail goes to people who did not ask for it.
+- Accepting marks an unchecked address as checked: the link came to that mailbox.
+- Audit rows `organization.member_invited` (also for "Send again"), `invitation_cancelled`,
+  `member_joined`, `role_changed`, `owner_made`, `member_removed`, `member_left`.
+- An owner can make another owner an admin or member, or remove them, without a code. Asking for the
+  code there too would protect owners from a stolen session of one of them; not decided.
+
+## Decisions (user, 24 Dec 2026)
+
+| # | Question | Decision |
 | :-- | :--- | :--- |
 | M1 | Where? | A page of its own |
 | M2 | May admins invite? | Members only; admins and owners are the owner's choice |

@@ -34,6 +34,7 @@ pub use super::mail_connections::Entity as MailConnections;
 pub use super::mail_purposes::Entity as MailPurposes;
 pub use super::mail_senders::Entity as MailSenders;
 pub use super::memberships::Entity as Memberships;
+pub use super::organization_invitations::Entity as OrganizationInvitations;
 pub use super::organizations::Entity as Organizations;
 pub use super::payment_allocations::Entity as PaymentAllocations;
 pub use super::payment_reminders::Entity as PaymentReminders;

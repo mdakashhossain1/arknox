@@ -43,6 +43,7 @@ mod m20261224_000103_closed_order_bills;
 mod m20261224_000104_project_totals_zone;
 mod m20261224_000201_quotation_request_key;
 mod m20261224_000202_gateway_uncredited;
+mod m20261224_000203_organization_invitations;
 
 pub struct Migrator;
 
@@ -92,6 +93,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000104_project_totals_zone::Migration),
             Box::new(m20261224_000201_quotation_request_key::Migration),
             Box::new(m20261224_000202_gateway_uncredited::Migration),
+            Box::new(m20261224_000203_organization_invitations::Migration),
             // inject-above (do not remove this comment)
         ]
     }
