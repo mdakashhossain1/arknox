@@ -13,6 +13,7 @@ use uuid::Uuid;
 
 use super::{actor, invalid_request, path_pid, read_form, Body, IdempotencyKey};
 use crate::{
+    activity,
     dtos::sales::{CreatedResponse, QuotationQuery, QuotationSave, QuotationSend},
     files::{self, Kind, UPLOAD_LIMIT},
     jobs,
@@ -71,11 +72,13 @@ async fn defaults(_current: CurrentStaff, State(ctx): State<AppContext>) -> Resu
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    format::json(quotations::show(&ctx, path_pid(&pid)?).await?)
+    let quotation = quotations::show(&ctx, path_pid(&pid)?).await?;
+    activity::client_viewed(&ctx, &current, path_pid(&quotation.client.pid)?).await?;
+    format::json(quotation)
 }
 
 #[debug_handler]
@@ -345,22 +348,28 @@ async fn accept(
 
 #[debug_handler(state = AppContext)]
 async fn proof(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    let file = quotations::proof_file(&ctx.db, path_pid(&pid)?).await?;
+    let pid = path_pid(&pid)?;
+    let file = quotations::proof_file(&ctx.db, pid).await?;
+    let client = quotations::client_pid(&ctx.db, pid).await?;
+    activity::file_taken(&ctx, (&current).into(), client, file.pid).await?;
     files::download(&ctx, &file).await
 }
 
 #[debug_handler(state = AppContext)]
 async fn version_pdf(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path((pid, n)): Path<(String, String)>,
 ) -> Result<Response> {
     let n: i32 = n.parse().map_err(|_| not_found())?;
-    let file = quotations::version_file(&ctx.db, path_pid(&pid)?, n).await?;
+    let pid = path_pid(&pid)?;
+    let file = quotations::version_file(&ctx.db, pid, n).await?;
+    let client = quotations::client_pid(&ctx.db, pid).await?;
+    activity::file_taken(&ctx, (&current).into(), client, file.pid).await?;
     files::download(&ctx, &file).await
 }
 

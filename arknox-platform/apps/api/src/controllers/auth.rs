@@ -20,6 +20,7 @@ use super::coded_error;
 use crate::{
     account::{self, ProfileChange},
     account_deletion,
+    activity::{self, sign_ins, Event, Origin, Person},
     birthdays::{self, Birthday},
     clients,
     controllers::admin::read_form,
@@ -34,7 +35,7 @@ use crate::{
     },
     pdf::labels::Language,
     phone, phone_verification, platform,
-    views::auth::CurrentResponse,
+    views::auth::{CurrentResponse, SignInResponse},
 };
 
 const PASSWORD_LENGTH: RangeInclusive<usize> = 10..=128;
@@ -221,7 +222,7 @@ async fn send_account_mail(ctx: &AppContext, user_id: i64, mail: AccountMail) ->
 async fn verify(
     signed_in: Option<CurrentUser<users::Model>>,
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     Json(params): Json<VerifyParams>,
 ) -> Result<Response> {
     let Some(user) = users::Model::find_by_verification_token(&ctx.db, &params.token).await? else {
@@ -244,9 +245,11 @@ async fn verify(
             ));
         };
         if !user
-            .check_sign_in(&ctx.db, &password, ip.as_deref())
+            .check_sign_in(&ctx.db, &password, origin.ip.as_deref())
             .await?
         {
+            let person = Person::customer(&user, &origin.place);
+            activity::refused(&ctx, Event::SignInFailedRepeated, person).await;
             return Err(coded_error(
                 StatusCode::BAD_REQUEST,
                 "wrong_password",
@@ -338,14 +341,14 @@ async fn reset(
 #[debug_handler]
 async fn login(
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     headers: HeaderMap,
     session: Session,
     Json(params): Json<LoginParams>,
 ) -> Result<Response> {
-    platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
+    let ip = origin.ip.as_deref();
+    platform::verify_bot(&ctx, &headers, ip).await?;
     unhurried(&ctx, async {
-        let ip = ip.as_deref();
         let user = match users::Model::find_by_email(&ctx.db, &normalize_email(&params.email)).await
         {
             Ok(user) => user,
@@ -356,11 +359,15 @@ async fn login(
             Err(err) => return Err(err.into()),
         };
         if !user.check_sign_in(&ctx.db, &params.password, ip).await? {
+            let person = Person::customer(&user, &origin.place);
+            activity::refused(&ctx, Event::SignInFailedRepeated, person).await;
             return unauthorized("invalid credentials");
         }
         audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip).await?;
+        let device = sign_ins::customer(&ctx, &user, &origin).await;
         let session = session.renew().set_user_id(user.session_id());
-        Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
+        let answer = (session, format::json(CurrentResponse::new(&user))?).into_response();
+        Ok(device.remember(answer))
     })
     .await
 }
@@ -404,6 +411,21 @@ async fn update_current(
 
 fn no_avatar() -> Error {
     coded_error(StatusCode::NOT_FOUND, "not_found", "not_found")
+}
+
+/// The person's own latest sign-ins. Nobody else can read them here.
+#[debug_handler]
+async fn recent_sign_ins(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    format::json(
+        sign_ins::recent(&ctx.db, &user)
+            .await?
+            .into_iter()
+            .map(SignInResponse::from)
+            .collect::<Vec<_>>(),
+    )
 }
 
 /// The signed-in person's profile photo, shown in the page. Nobody else can read it.
@@ -553,10 +575,10 @@ async fn phone_code(
 async fn verify_phone(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     Json(params): Json<CodeParams>,
 ) -> Result<Response> {
-    let user = phone_verification::verify(&ctx, user, &params.code, ip.as_deref()).await?;
+    let user = phone_verification::verify(&ctx, user, &params.code, &origin).await?;
     format::json(CurrentResponse::new(&user))
 }
 
@@ -588,11 +610,11 @@ async fn deletion_code(
 async fn delete_account(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     session: Session,
     Json(params): Json<DeleteAccountParams>,
 ) -> Result<Response> {
-    account_deletion::delete(&ctx, user, &params.password, &params.code, ip.as_deref()).await?;
+    account_deletion::delete(&ctx, user, &params.password, &params.code, &origin).await?;
     Ok((session.clear(), format::json(())?).into_response())
 }
 
@@ -655,6 +677,7 @@ pub fn routes() -> Routes {
         .prefix("/api/v1/auth")
         .add("/current", get(current))
         .add("/current/avatar", get(avatar))
+        .add("/sign-ins", get(recent_sign_ins))
         .add("/account/deletion", get(deletion))
         .add("/language", put(update_language))
         .add("/logout", post(logout))

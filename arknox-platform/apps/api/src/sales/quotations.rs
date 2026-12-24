@@ -972,6 +972,16 @@ async fn acceptance_response<C: ConnectionTrait>(
     }))
 }
 
+/// The public id of the client a quotation is for.
+///
+/// # Errors
+///
+/// `not_found`, or on a database error.
+pub async fn client_pid<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<Uuid>> {
+    let quotation = find(db, pid).await?;
+    crate::activity::organization_pid(db, quotation.organization_id).await
+}
+
 /// The proof file staff attached to an acceptance.
 ///
 /// # Errors

@@ -10,6 +10,7 @@ use tokio::time::{sleep_until, Instant};
 
 use super::{refused, staff_name, weak_password, Body};
 use crate::{
+    activity::{self, sign_ins, Event, Origin, Person},
     dtos::staff::{
         AuthenticatorResponse, BackupCodesResponse, InviteResponse, SessionResponse, VerifyResponse,
     },
@@ -85,19 +86,19 @@ fn invalid_credentials() -> Error {
 #[debug_handler]
 async fn sign_in(
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     session: Session,
     Body(params): Body<Credentials>,
 ) -> Result<Response> {
     let earliest = Instant::now() + SIGN_IN_FLOOR;
-    let answer = check_credentials(&ctx, ip, session, params).await;
+    let answer = check_credentials(&ctx, origin, session, params).await;
     sleep_until(earliest).await;
     answer
 }
 
 async fn check_credentials(
     ctx: &AppContext,
-    ip: Option<String>,
+    Origin { ip, place, .. }: Origin,
     session: Session,
     params: Credentials,
 ) -> Result<Response> {
@@ -136,6 +137,10 @@ async fn check_credentials(
                 };
                 audit_logs::Model::record_staff(&ctx.db, event).await?;
             }
+        }
+        if let Some(person) = &found {
+            let person = Person::staff(person, &place);
+            activity::refused(ctx, Event::SignInFailedRepeated, person).await;
         }
         return Err(invalid_credentials());
     };
@@ -198,6 +203,7 @@ async fn finish_sign_in<C: ConnectionTrait>(
 async fn verify(
     current: CurrentStaff,
     State(ctx): State<AppContext>,
+    origin: Origin,
     session: Session,
     Body(params): Body<CodeParams>,
 ) -> Result<Response> {
@@ -215,7 +221,7 @@ async fn verify(
     };
     if !accepted {
         txn.rollback().await?;
-        return Err(refuse_code(&ctx, person, current.ip.clone(), attempt).await);
+        return Err(refuse_code(&ctx, person, current.ip.clone(), &current.place, attempt).await);
     }
     person.clear_code_attempts(&txn).await?;
     let backup_codes_left = if backup {
@@ -236,7 +242,8 @@ async fn verify(
         session: response,
         backup_codes_left,
     };
-    Ok((session, format::json(body)?).into_response())
+    let device = sign_ins::staff(&ctx, &current.staff, &origin).await;
+    Ok(device.remember((session, format::json(body)?).into_response()))
 }
 
 #[debug_handler(state = AppContext)]
@@ -271,7 +278,7 @@ async fn confirm_authenticator(
     };
     if !accepted {
         txn.rollback().await?;
-        return Err(refuse_code(&ctx, person, current.ip.clone(), attempt).await);
+        return Err(refuse_code(&ctx, person, current.ip.clone(), &current.place, attempt).await);
     }
     person.clear_code_attempts(&txn).await?;
     let backup_codes = staff_backup_codes::Model::replace_all(&txn, &keys, person.id).await?;
@@ -299,6 +306,7 @@ async fn confirm_authenticator(
 async fn finish_setup(
     current: CurrentStaff,
     State(ctx): State<AppContext>,
+    origin: Origin,
     session: Session,
 ) -> Result<Response> {
     let txn = ctx.db.begin().await?;
@@ -308,7 +316,8 @@ async fn finish_setup(
     }
     let (session, response) = finish_sign_in(&txn, session, &current).await?;
     txn.commit().await?;
-    Ok((session, format::json(response)?).into_response())
+    let device = sign_ins::staff(&ctx, &current.staff, &origin).await;
+    Ok(device.remember((session, format::json(response)?).into_response()))
 }
 
 fn invite_expired() -> Error {

@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::coded_error;
 use crate::{
+    activity::{self, Event, Person, Place},
     identity::clean_name,
     initializers::rate_limit::ClientAddress,
     models::{
@@ -44,8 +45,19 @@ pub(crate) async fn manageable(
     pid: Uuid,
     user: &users::Model,
 ) -> Result<(organizations::Model, Role)> {
-    let (organization, role) = organizations::Model::find_for_member(&ctx.db, pid, user.id).await?;
-    if role.can_manage() {
+    let found = organizations::Model::find_for_member(&ctx.db, pid, user.id).await;
+    let allowed = match &found {
+        Ok((_, role)) => role.can_manage(),
+        Err(ModelError::EntityNotFound) => false,
+        Err(_) => true,
+    };
+    if !allowed {
+        // Where they came from is not at hand here; who it was matters more.
+        let person = Person::customer(user, &Place::default());
+        activity::refused(ctx, Event::AccessDeniedRepeated, person).await;
+    }
+    let (organization, role) = found?;
+    if allowed {
         Ok((organization, role))
     } else {
         Err(coded_error(

@@ -1,6 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{birthdays::Birthday, models::_entities::users};
+use crate::{
+    activity::Device,
+    birthdays::Birthday,
+    dtos::staff::timestamp,
+    models::_entities::{client_sign_ins, users},
+};
 
 /// The signed-in person as the panel reads it. Each flag is its own fact the panel shows.
 #[allow(clippy::struct_excessive_bools)]
@@ -40,6 +45,25 @@ impl CurrentResponse {
             has_avatar: user.avatar_file_id.is_some(),
             birthday: Birthday::of(user),
             birthday_mail: user.birthday_mail,
+        }
+    }
+}
+
+/// One of the person's own sign-ins, with no address of any kind.
+#[derive(Debug, Serialize)]
+pub struct SignInResponse {
+    pub at: String,
+    /// ISO 3166 alpha-2, which the panel names in its language; `null` when not known.
+    pub country: Option<String>,
+    pub device: Option<Device>,
+}
+
+impl From<client_sign_ins::Model> for SignInResponse {
+    fn from(row: client_sign_ins::Model) -> Self {
+        Self {
+            at: timestamp(row.created_at),
+            country: row.country,
+            device: row.device.as_deref().and_then(Device::parse),
         }
     }
 }

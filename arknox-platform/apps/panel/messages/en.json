@@ -794,5 +794,6 @@
   "phone_code_sent": "We texted a code to {phone}. It works for 10 minutes.",
   "phone_code_label": "Code from the text message",
   "phone_code_wrong": "This code is wrong or has expired, or the number changed. Send another code.",
-  "phone_verify_confirm": "Verify"
+  "phone_verify_confirm": "Verify",
+  "error_activity_unavailable": "This cannot be recorded in the security log right now, so nothing was exported. Try again in a few minutes."
 }

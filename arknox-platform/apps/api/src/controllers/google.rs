@@ -14,8 +14,8 @@ use serde_json::json;
 use super::coded_error;
 use crate::{
     account_deletion::masked,
+    activity::{sign_ins, Origin},
     google_sign_in::{self, Flow, Intent, LinkRefusal, Outcome, PendingLink, FLOW_KEY, LINK_KEY},
-    initializers::rate_limit::ClientAddress,
     pdf::labels::Language,
     settings::Settings,
     views::auth::CurrentResponse,
@@ -76,7 +76,7 @@ async fn start(
 #[debug_handler]
 async fn callback(
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     session: Session,
     Query(query): Query<CallbackQuery>,
 ) -> Result<Response> {
@@ -104,10 +104,11 @@ async fn callback(
     else {
         return Ok((session, back(intent, "failed")).into_response());
     };
-    let answer = match google_sign_in::finish(&ctx, &flow, code, ip.as_deref()).await? {
+    let answer = match google_sign_in::finish(&ctx, &flow, code, origin.ip.as_deref()).await? {
         Outcome::SignedIn(user) => {
+            let device = sign_ins::customer(&ctx, &user, &origin).await;
             let session = session.renew().set_user_id(user.session_id());
-            (session, Redirect::to("/")).into_response()
+            device.remember((session, Redirect::to("/")).into_response())
         }
         Outcome::NeedsLink(pending) => {
             let session = session.insert(LINK_KEY, &pending)?;
@@ -143,18 +144,20 @@ async fn pending(session: Session) -> Result<Response> {
 #[debug_handler]
 async fn link(
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     session: Session,
     Json(params): Json<LinkParams>,
 ) -> Result<Response> {
     let pending = waiting(&session)?;
-    match google_sign_in::link(&ctx, &pending, &params.password, ip.as_deref()).await? {
+    match google_sign_in::link(&ctx, &pending, &params.password, &origin).await? {
         Ok(user) => {
+            let device = sign_ins::customer(&ctx, &user, &origin).await;
             let session = session
                 .remove(LINK_KEY)
                 .renew()
                 .set_user_id(user.session_id());
-            Ok((session, format::json(CurrentResponse::new(&user))?).into_response())
+            let answer = (session, format::json(CurrentResponse::new(&user))?).into_response();
+            Ok(device.remember(answer))
         }
         Err(LinkRefusal::WrongPassword) => Err(coded_error(
             StatusCode::BAD_REQUEST,

@@ -41,6 +41,7 @@ mod m20261224_000101_forget_store_buyer;
 mod m20261224_000102_store_order_pay;
 mod m20261224_000103_closed_order_bills;
 mod m20261224_000104_project_totals_zone;
+mod m20261224_000301_activity_log;
 
 pub struct Migrator;
 
@@ -88,6 +89,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000102_store_order_pay::Migration),
             Box::new(m20261224_000103_closed_order_bills::Migration),
             Box::new(m20261224_000104_project_totals_zone::Migration),
+            Box::new(m20261224_000301_activity_log::Migration),
             // inject-above (do not remove this comment)
         ]
     }

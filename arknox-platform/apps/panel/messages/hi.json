@@ -794,5 +794,6 @@
   "phone_code_sent": "हमने {phone} पर code भेजा है। यह 10 मिनट तक चलेगा।",
   "phone_code_label": "SMS में आया code",
   "phone_code_wrong": "यह code गलत है, पुराना हो गया है, या number बदल गया है। दूसरा code भेजें।",
-  "phone_verify_confirm": "पुष्टि करें"
+  "phone_verify_confirm": "पुष्टि करें",
+  "error_activity_unavailable": "इसे अभी सुरक्षा लॉग में दर्ज नहीं किया जा सकता, इसलिए कुछ भी निर्यात नहीं हुआ। कुछ मिनट बाद फिर कोशिश करें।"
 }

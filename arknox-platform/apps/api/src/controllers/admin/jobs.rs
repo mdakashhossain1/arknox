@@ -12,8 +12,9 @@ use serde::Deserialize;
 
 use super::invalid_request;
 use crate::{
+    activity,
     dtos::staff::{
-        timestamp, JobCounts, JobPageResponse, JobResponse, JobsSummaryResponse,
+        timestamp, ActivityHealth, JobCounts, JobPageResponse, JobResponse, JobsSummaryResponse,
         ScheduleRunResponse,
     },
     jobs::{Kind, Schedule},
@@ -89,7 +90,13 @@ async fn summary(_current: CurrentStaff, State(ctx): State<AppContext>) -> Resul
     let no_daily_run = schedule_runs::last_daily_ok(&ctx.db)
         .await?
         .is_none_or(|at| at.to_utc() < since);
+    let failures = activity::write_failures(&ctx.db).await?;
     format::json(JobsSummaryResponse {
+        activity: ActivityHealth {
+            write_failures: failures.count,
+            last_failure_at: failures.last_at.map(timestamp),
+            failed_months: activity::archives::failed_months(&ctx.db).await?,
+        },
         counts,
         runs,
         no_daily_run_26h: no_daily_run,

@@ -84,11 +84,12 @@ struct LastSignIn {
 
 #[debug_handler]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let organization = account_of(&ctx.db, &pid, false).await?;
+    crate::activity::client_viewed(&ctx, &current, organization.pid).await?;
     let client = clients::show(&ctx.db, organization.pid).await?;
     let people = members(&ctx.db, organization.id).await?;
     let user_ids: Vec<i64> = people.iter().map(|(_, user)| user.id).collect();
@@ -192,6 +193,7 @@ async fn activity(
 ) -> Result<Response> {
     let Query(params) = query.map_err(|_| invalid_request())?;
     let organization = account_of(&ctx.db, &pid, false).await?;
+    crate::activity::client_viewed(&ctx, &current, organization.pid).await?;
     let mut find = audit_logs::Entity::find();
     find = match params.scope.as_deref() {
         None | Some("organization") => {

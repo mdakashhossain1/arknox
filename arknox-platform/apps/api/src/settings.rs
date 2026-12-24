@@ -20,6 +20,10 @@ pub struct Settings {
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+    /// Header in which the trusted proxy names the visitor's country, e.g. `cf-ipcountry`.
+    /// Empty or missing: no country is known, and nobody is warned about a new one.
+    #[serde(default)]
+    client_country_header: Option<String>,
     /// Where the daily exchange rates come from. Empty or missing: none are fetched, so
     /// once the stored rates are 36 hours old, bills in US dollars are paid only from a
     /// US dollar balance.
@@ -426,10 +430,15 @@ impl Settings {
         set(self.admin_proxy_secret.as_ref().map(|secret| &secret.0))
     }
 
+    #[must_use]
+    pub fn client_country_header(&self) -> Option<&str> {
+        set(self.client_country_header.as_ref())
+    }
+
     /// # Errors
     ///
     /// When Cloud Tasks delivery is chosen with missing settings, or `CLIENT_IP_HEADER`
-    /// names a header that holds a list of addresses.
+    /// names a header that holds a list of addresses, or a country header is named without it.
     /// In production, when a staff setting is missing or weak, or when it is not said
     /// how clients are told apart: behind a proxy every client would otherwise share
     /// the proxy's rate-limit bucket. Everywhere, when a staff key is malformed.
@@ -458,6 +467,17 @@ impl Settings {
             return Err(Error::Message(
                 "CLIENT_IP_HEADER must name a header that holds one address, such as \
                  cf-connecting-ip or x-real-ip; X-Forwarded-For and Forwarded hold a list"
+                    .to_owned(),
+            ));
+        }
+        let proxied = self
+            .auth_rate_limit
+            .as_ref()
+            .is_some_and(|limit| limit.client_ip_header().is_some());
+        if self.client_country_header().is_some() && !proxied {
+            return Err(Error::Message(
+                "CLIENT_COUNTRY_HEADER needs CLIENT_IP_HEADER: without a trusted proxy a \
+                 visitor could name their own country"
                     .to_owned(),
             ));
         }

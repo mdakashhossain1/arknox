@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use super::{actor, invalid_request, path_pid, Body};
 use crate::{
+    activity,
     clients::{self, ListQuery, Match, Profile},
     controllers::coded_error,
     dtos::sales::{ClientInput, ClientQuery, CreatedResponse, EmailQuery},
@@ -85,14 +86,16 @@ async fn list(
 
 #[debug_handler(state = AppContext)]
 async fn find(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     query: StdResult<Query<EmailQuery>, QueryRejection>,
 ) -> Result<Response> {
     let Query(params) = query.map_err(|_| invalid_request())?;
     match clients::match_email(&ctx.db, &params.email).await? {
         Match::Client(organization) => {
-            format::json(clients::show(&ctx.db, organization.pid).await?)
+            let client = clients::show(&ctx.db, organization.pid).await?;
+            activity::client_viewed(&ctx, &current, organization.pid).await?;
+            format::json(client)
         }
         Match::Unverified => Err(coded_error(
             StatusCode::CONFLICT,
@@ -105,23 +108,27 @@ async fn find(
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    format::json(clients::show(&ctx.db, path_pid(&pid)?).await?)
+    let pid = path_pid(&pid)?;
+    let client = clients::show(&ctx.db, pid).await?;
+    activity::client_viewed(&ctx, &current, pid).await?;
+    format::json(client)
 }
 
 /// The client's projects for the client page; the projects list pages and filters by status.
 #[debug_handler(state = AppContext)]
 async fn projects(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let client = organizations::Model::find_by_pid(&ctx.db, path_pid(&pid)?)
         .await?
         .ok_or_else(not_found)?;
+    activity::client_viewed(&ctx, &current, client.pid).await?;
     format::json(billing_views::client_projects(&ctx.db, client.id).await?)
 }
 

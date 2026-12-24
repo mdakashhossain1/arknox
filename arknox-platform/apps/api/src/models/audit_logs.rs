@@ -119,6 +119,13 @@ const STAFF_ACTIONS: &[&str] = &[
     "store_product_status_changed",
     "store_order_status_changed",
     "store_file_downloaded",
+    "activity_archive_created",
+    "activity_archive_failed",
+    "activity_archive_downloaded",
+    "activity_delete_started",
+    "activity_delete_completed",
+    "activity_delete_failed",
+    "activity_retention_changed",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and

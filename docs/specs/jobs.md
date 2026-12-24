@@ -53,7 +53,7 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
 - Cloud Tasks: one task per delivery, named `<job pid>-<send number>`, calling
   `POST /internal/jobs/<pid>` with a Google OIDC token. `204` ends it, `503` asks for a retry.
 - Timed runs: `POST /internal/schedules/{daily|monthly|sweep}`. Daily starts auto-pay and
-  the clean-up; monthly starts nothing until invoices are built; the sweep resends queued
+  the clean-up; monthly starts the due archives of the activity log as a stand-by; the sweep resends queued
   jobs not sent for an hour and running jobs silent for 15 minutes.
 - Tokens are checked against Google's published keys: RS256 signature, issuer Google,
   our service account with a verified email, the time window, and the endpoint's own
@@ -84,6 +84,11 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   (`billing.reminders:<date>`), which mails reminders while they are on, and each reminder mail
   is a `mail.payment_reminder` job naming the reminder and the person. Bank transfer decisions
   are mailed by `mail.bank_transfer` jobs. See `projects-billing.md`.
+- Activity log (24 Dec 2026): the daily run also starts `activity.due` (`activity.due:<date>`),
+  which starts an `activity.archive` job for each month past its days; the monthly run starts it
+  too, as a stand-by. `activity.delete` deletes a month an Owner chose, and `mail.new_country`
+  tells a client about a sign-in from a new country. After the last failed try of an archive or a
+  deletion the audit log says so. See `activity-log.md`.
 - Development: `cargo run -- task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 

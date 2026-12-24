@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::{actor, invalid_request, path_pid, read_form, Body};
 use crate::{
+    activity,
     dtos::{
         billing::CreatedResponse,
         store::{CategoryInput, OrderStatusInput, ProductInput, ProductStatusInput},
@@ -227,7 +228,7 @@ async fn list_orders(_current: CurrentStaff, State(ctx): State<AppContext>) -> R
 
 #[debug_handler(state = AppContext)]
 async fn show_order(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
@@ -236,7 +237,11 @@ async fn show_order(
         staff: true,
         ..OrderFilter::default()
     };
-    format::json(views::order(&ctx.db, filter).await?)
+    let order = views::order(&ctx.db, filter).await?;
+    if let Some(client) = &order.client {
+        activity::client_viewed(&ctx, &current, path_pid(&client.pid)?).await?;
+    }
+    format::json(order)
 }
 
 #[debug_handler]
@@ -267,6 +272,8 @@ async fn download(
     let current = current.lock(&txn).await?;
     let order: Order = orders::locked(&txn, pid).await?;
     let stored = downloads::staff(&txn, actor(&current), &order, item, file).await?;
+    let client = activity::organization_pid(&txn, order.organization_id).await?;
+    activity::file_taken(&ctx, (&current).into(), client, stored.pid).await?;
     txn.commit().await?;
     files::download(&ctx, &stored).await
 }

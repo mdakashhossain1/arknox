@@ -34,11 +34,11 @@ struct AuditParams {
     cursor: Option<String>,
 }
 
-fn filled(value: Option<&String>) -> Option<&str> {
+pub(super) fn filled(value: Option<&String>) -> Option<&str> {
     value.map(String::as_str).filter(|value| !value.is_empty())
 }
 
-fn moment(value: &str) -> Result<DateTime<Utc>> {
+pub(super) fn moment(value: &str) -> Result<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value)
         .map(|at| at.to_utc())
         .map_err(|_| invalid_request())
@@ -52,11 +52,11 @@ fn actor_filter(value: &str) -> Result<ActorFilter> {
     })
 }
 
-fn cursor(row: &audit_logs::Model) -> String {
-    URL_SAFE_NO_PAD.encode(format!("{}.{}", row.created_at.timestamp_micros(), row.pid))
+pub(super) fn cursor(at: DateTimeWithTimeZone, pid: Uuid) -> String {
+    URL_SAFE_NO_PAD.encode(format!("{}.{pid}", at.timestamp_micros()))
 }
 
-fn read_cursor(value: &str) -> Result<(DateTime<Utc>, Uuid)> {
+pub(super) fn read_cursor(value: &str) -> Result<(DateTime<Utc>, Uuid)> {
     let parsed = URL_SAFE_NO_PAD
         .decode(value)
         .ok()
@@ -211,7 +211,10 @@ async fn list(
             .transpose()?,
     };
     let (rows, more) = audit_logs::Model::search(&ctx.db, search).await?;
-    let next = rows.last().filter(|_| more).map(cursor);
+    let next = rows
+        .last()
+        .filter(|_| more)
+        .map(|row| cursor(row.created_at, row.pid));
     format::json(AuditPageResponse {
         items: events(&ctx, rows).await?,
         next,

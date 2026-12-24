@@ -181,6 +181,7 @@ routes and `ready` with no permission for account routes. Audit scope (`all` or 
 comes from the same file.
 
 Signed out, expired, wrong step or missing permission all answer 404 `not_found`.
+`view_activity` and `manage_logs` (24 Dec 2026, `activity-log.md`) belong to Owners only.
 `owner_only` (403) is only for a rule inside an allowed route, such as Finance approving
 more than was claimed.
 

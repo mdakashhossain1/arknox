@@ -29,11 +29,12 @@ async fn list(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<R
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let client = client(&ctx, &pid).await?;
+    crate::activity::client_viewed(&ctx, &current, client.pid).await?;
     format::json(views::client_balance(&ctx.db, client.id).await?)
 }
 

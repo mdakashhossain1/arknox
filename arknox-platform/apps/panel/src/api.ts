@@ -54,6 +54,7 @@ const byCode: Record<string, () => string> = {
   too_many_organizations: m.error_too_many_organizations,
   too_many_keys: m.error_too_many_keys,
   pdf_busy: m.error_pdf_busy,
+  activity_unavailable: m.error_activity_unavailable,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {
