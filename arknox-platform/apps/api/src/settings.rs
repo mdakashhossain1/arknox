@@ -4,7 +4,7 @@ use std::fmt;
 use loco_rs::{config::Config, environment::Environment, Error, Result};
 use serde::Deserialize;
 
-use crate::{initializers::rate_limit::RateLimit, secrets::Keyring};
+use crate::{identity::HashingSettings, initializers::rate_limit::RateLimit, secrets::Keyring};
 
 const PROXY_SECRET_LENGTH: usize = 32;
 
@@ -20,6 +20,9 @@ pub struct Settings {
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+    /// How many passwords are hashed at once; see `docs/specs/deploy-hardening.md`.
+    #[serde(default)]
+    pub password_hashing: HashingSettings,
     /// Where the daily exchange rates come from. Empty or missing: none are fetched, so
     /// once the stored rates are 36 hours old, bills in US dollars are paid only from a
     /// US dollar balance.

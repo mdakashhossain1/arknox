@@ -24,7 +24,7 @@ use crate::{
     clients,
     controllers::admin::read_form,
     files::{self, Kind, AVATAR_UPLOAD_LIMIT},
-    identity::{check_password, clean_name, is_guessable, normalize_email},
+    identity::{check_password, clean_name, is_guessable, normalize_email, refusal},
     initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
     models::{
@@ -171,7 +171,7 @@ async fn register(
             Ok(user) => send_account_mail(&ctx, user.id, AccountMail::Verification).await?,
             // Same answer as success, so the form cannot be used to find accounts.
             Err(ModelError::EntityAlreadyExists) => {}
-            Err(err) => return Err(err.into()),
+            Err(err) => return Err(refusal(err)),
         }
         format::json(())
     })
@@ -245,7 +245,8 @@ async fn verify(
         };
         if !user
             .check_sign_in(&ctx.db, &password, ip.as_deref())
-            .await?
+            .await
+            .map_err(refusal)?
         {
             return Err(coded_error(
                 StatusCode::BAD_REQUEST,
@@ -327,7 +328,8 @@ async fn reset(
         &params.password,
         ip.as_deref(),
     )
-    .await?
+    .await
+    .map_err(refusal)?
     .ok_or_else(invalid)?;
     session_store::sign_out_everywhere(&ctx, &before.session_id()).await?;
     // A reset proves the address too, so it claims a client staff added with it.
@@ -355,7 +357,11 @@ async fn login(
             }
             Err(err) => return Err(err.into()),
         };
-        if !user.check_sign_in(&ctx.db, &params.password, ip).await? {
+        if !user
+            .check_sign_in(&ctx.db, &params.password, ip)
+            .await
+            .map_err(refusal)?
+        {
             return unauthorized("invalid credentials");
         }
         audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip).await?;
@@ -489,7 +495,8 @@ async fn change_password(
     };
     match user
         .check_current_password(&ctx.db, &params.current_password, ip.as_deref())
-        .await?
+        .await
+        .map_err(refusal)?
     {
         PasswordCheck::Correct => {}
         PasswordCheck::Wrong => return Err(wrong()),
@@ -511,7 +518,8 @@ async fn change_password(
         .ok_or_else(wrong)?
         .into_active_model()
         .reset_password(&txn, &params.password)
-        .await?;
+        .await
+        .map_err(refusal)?;
     audit_logs::Model::record(
         &txn,
         None,

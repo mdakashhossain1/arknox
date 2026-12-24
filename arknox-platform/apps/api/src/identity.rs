@@ -1,13 +1,115 @@
 //! Rules that customer and staff sign-in share.
 
-use std::sync::OnceLock;
+use std::{
+    sync::{Arc, Mutex, OnceLock},
+    time::Duration,
+};
 
+use axum::http::StatusCode;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use loco_rs::{hash, Error, Result};
+use loco_rs::{hash, model::ModelError, Error, Result};
 use rand::random;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use tokio::task::spawn_blocking;
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    task::spawn_blocking,
+    time::timeout,
+};
 use zxcvbn::{zxcvbn, Score};
+
+use crate::controllers::coded_error;
+
+/// The longest password that is hashed or checked; longer ones are refused before any work.
+pub const PASSWORD_MAX_CHARS: usize = 128;
+
+/// The `password_hashing` block of the settings.
+#[derive(Debug, Clone, Deserialize)]
+pub struct HashingSettings {
+    /// Passwords hashed or checked at once. Each takes tens of megabytes while it runs.
+    #[serde(default = "default_slots")]
+    pub concurrency: usize,
+    /// How long a request waits for a free slot before it is answered `server_busy`.
+    #[serde(default = "default_wait_ms")]
+    pub wait_ms: u64,
+}
+
+const fn default_slots() -> usize {
+    4
+}
+
+const fn default_wait_ms() -> u64 {
+    2000
+}
+
+impl Default for HashingSettings {
+    fn default() -> Self {
+        Self {
+            concurrency: default_slots(),
+            wait_ms: default_wait_ms(),
+        }
+    }
+}
+
+struct Gate {
+    slots: Arc<Semaphore>,
+    wait: Duration,
+}
+
+static GATE: Mutex<Option<Arc<Gate>>> = Mutex::new(None);
+
+/// Sets how many passwords are hashed at once. Called when the app starts.
+pub fn configure_hashing(settings: &HashingSettings) {
+    let gate = Arc::new(Gate {
+        slots: Arc::new(Semaphore::new(settings.concurrency.max(1))),
+        wait: Duration::from_millis(settings.wait_ms),
+    });
+    if let Ok(mut current) = GATE.lock() {
+        *current = Some(gate);
+    }
+}
+
+fn gate() -> Arc<Gate> {
+    let mut current = GATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Arc::clone(current.get_or_insert_with(|| {
+        Arc::new(Gate {
+            slots: Arc::new(Semaphore::new(default_slots())),
+            wait: Duration::from_millis(default_wait_ms()),
+        })
+    }))
+}
+
+fn busy() -> Error {
+    coded_error(StatusCode::TOO_MANY_REQUESTS, "server_busy", "server_busy")
+}
+
+/// One of the hashing slots, waited for at most the configured time.
+///
+/// # Errors
+///
+/// `server_busy` (429) when none is free in time.
+pub async fn hashing_slot() -> Result<OwnedSemaphorePermit> {
+    let gate = gate();
+    match timeout(gate.wait, Arc::clone(&gate.slots).acquire_owned()).await {
+        Ok(Ok(permit)) => Ok(permit),
+        _ => Err(busy()),
+    }
+}
+
+/// The error a model call answers with, for the controller: the `server_busy` of
+/// [`hashing_slot`] keeps its status instead of turning into a 500.
+#[must_use]
+pub fn refusal(err: ModelError) -> Error {
+    match err {
+        ModelError::Any(inner) => match inner.downcast::<Error>() {
+            Ok(error) => *error,
+            Err(inner) => ModelError::Any(inner).into(),
+        },
+        other => other.into(),
+    }
+}
 
 #[must_use]
 pub fn normalize_email(email: &str) -> String {
@@ -39,18 +141,39 @@ pub fn new_token() -> String {
 ///
 /// When the password cannot be hashed or the blocking task cannot run.
 pub async fn hash_new_password(password: String) -> Result<String> {
-    spawn_blocking(move || hash::hash_password(&password))
-        .await
-        .map_err(Error::msg)?
+    if password.chars().count() > PASSWORD_MAX_CHARS {
+        return Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "password_too_long",
+            "password_too_long",
+        ));
+    }
+    let slot = hashing_slot().await?;
+    spawn_blocking(move || {
+        let _slot = slot;
+        hash::hash_password(&password)
+    })
+    .await
+    .map_err(Error::msg)?
 }
 
+/// A password longer than [`PASSWORD_MAX_CHARS`] cannot be right, so it is refused without
+/// being hashed.
+///
 /// # Errors
 ///
-/// When the blocking task cannot run.
+/// `server_busy` when no hashing slot is free in time, or when the blocking task cannot run.
 pub async fn check_password(password: String, stored: Option<String>) -> Result<bool> {
-    spawn_blocking(move || verify_password_or_waste(&password, stored.as_deref()))
-        .await
-        .map_err(Error::msg)
+    if password.chars().count() > PASSWORD_MAX_CHARS {
+        return Ok(false);
+    }
+    let slot = hashing_slot().await?;
+    spawn_blocking(move || {
+        let _slot = slot;
+        verify_password_or_waste(&password, stored.as_deref())
+    })
+    .await
+    .map_err(Error::msg)
 }
 
 /// Whether a password is easy to guess, also from the person's name and address.

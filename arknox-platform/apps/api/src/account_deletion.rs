@@ -13,6 +13,7 @@ use serde::Serialize;
 
 use crate::{
     controllers::coded_error,
+    identity::refusal,
     jobs::{self, NewJob},
     mailers::account::AccountMailer,
     models::{
@@ -230,7 +231,11 @@ pub async fn delete(
     if !blockers(&ctx.db, &user).await?.is_empty() {
         return Err(blocked());
     }
-    match user.check_current_password(&ctx.db, password, ip).await? {
+    match user
+        .check_current_password(&ctx.db, password, ip)
+        .await
+        .map_err(refusal)?
+    {
         PasswordCheck::Correct => {}
         PasswordCheck::Wrong => return Err(wrong_password()),
         PasswordCheck::TooManyAttempts => return Err(too_many()),

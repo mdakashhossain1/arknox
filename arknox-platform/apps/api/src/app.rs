@@ -16,7 +16,7 @@ use std::{path::Path, sync::Arc};
 
 #[allow(unused_imports)]
 use crate::{
-    controllers,
+    controllers, identity,
     initializers::rate_limit,
     models::_entities::{exchange_rates, staff, users},
     platform::during_maintenance,
@@ -51,7 +51,9 @@ impl Hooks for App {
     }
 
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
-        Settings::load(&ctx.config)?.check(&ctx.environment)?;
+        let settings = Settings::load(&ctx.config)?;
+        settings.check(&ctx.environment)?;
+        identity::configure_hashing(&settings.password_hashing);
         // Tests keep uploaded files in memory; other environments take `storage:` from
         // their configuration.
         if ctx.environment == Environment::Test {
