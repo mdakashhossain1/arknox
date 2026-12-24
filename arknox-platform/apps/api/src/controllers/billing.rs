@@ -217,6 +217,7 @@ async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Re
     if let Some(order) = deposits::repeated(&ctx.db, new).await? {
         return format::json(order_response(&order, &settings.key_id));
     }
+    deposits::check_room(&ctx.db, new.organization_id).await?;
     let order_pid = Uuid::new_v4();
     let opened =
         razorpay::create_order(settings, new.amount, new.currency, &order_pid.to_string()).await?;

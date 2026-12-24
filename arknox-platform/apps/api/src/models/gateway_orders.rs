@@ -1,5 +1,6 @@
+use chrono::{DateTime, Utc};
 use loco_rs::prelude::*;
-use sea_orm::QuerySelect;
+use sea_orm::{PaginatorTrait, QuerySelect};
 use uuid::Uuid;
 
 pub use super::_entities::gateway_orders::{ActiveModel, Column, Entity, Model};
@@ -34,6 +35,24 @@ impl Model {
             .filter(Column::Pid.eq(pid))
             .filter(Column::OrganizationId.eq(organization_id))
             .one(db)
+            .await?)
+    }
+
+    /// How many orders of the organization were opened since a moment and are not paid.
+    ///
+    /// # Errors
+    ///
+    /// On a database error.
+    pub async fn open_since<C: ConnectionTrait>(
+        db: &C,
+        organization_id: i64,
+        since: DateTime<Utc>,
+    ) -> ModelResult<u64> {
+        Ok(Entity::find()
+            .filter(Column::OrganizationId.eq(organization_id))
+            .filter(Column::PaidAt.is_null())
+            .filter(Column::CreatedAt.gte(since))
+            .count(db)
             .await?)
     }
 
