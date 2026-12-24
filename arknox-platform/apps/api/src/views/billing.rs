@@ -112,7 +112,7 @@ pub async fn clients<C: ConnectionTrait>(db: &C) -> Result<Vec<ClientResponse>> 
 }
 
 /// The latest balance of each currency, from entries newest first.
-fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse> {
+pub(crate) fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse> {
     let mut latest: BTreeMap<&str, (i64, i64)> = BTreeMap::new();
     for entry in history {
         let slot = latest
@@ -282,12 +282,9 @@ pub async fn wallet<C: ConnectionTrait>(
     Ok(WalletResponse {
         balances: balances(&history),
         auto_pay: auto_pay(db, organization_id).await?,
-        gateways: razorpay
-            .map(|_| vec![deposits::RAZORPAY.to_owned()])
-            .unwrap_or_default(),
+        gateways: razorpay.map_or_else(Vec::new, |_| vec![deposits::RAZORPAY.to_owned()]),
         gateway_currencies: razorpay
-            .map(|settings| settings.currencies().collect())
-            .unwrap_or_default(),
+            .map_or_else(Vec::new, |settings| settings.currencies().collect()),
         international: false,
         deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
@@ -707,8 +704,7 @@ pub async fn project<C: ConnectionTrait>(
             .filter(users::Column::Pid.eq(project.by_pid))
             .one(db)
             .await?
-            .map(|user| user.name)
-            .unwrap_or_default()
+            .map_or_else(String::new, |user| user.name)
     } else {
         project.by_name
     };
@@ -1257,8 +1253,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                 .filter(|settings| {
                     project.status != "completed" && settings.takes(&project.currency)
                 })
-                .map(|_| vec![deposits::RAZORPAY.to_owned()])
-                .unwrap_or_default(),
+                .map_or_else(Vec::new, |_| vec![deposits::RAZORPAY.to_owned()]),
             international: false,
             transfers: transfers.remove(&project.id).unwrap_or_default(),
             changes: records

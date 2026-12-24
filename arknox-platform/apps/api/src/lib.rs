@@ -1,6 +1,7 @@
 pub mod account;
 pub mod account_deletion;
 pub mod app;
+pub mod attention;
 pub mod billing;
 pub mod birthdays;
 pub mod clients;
@@ -32,5 +33,6 @@ pub mod sms;
 pub mod staff_access;
 pub mod store;
 pub mod tasks;
+pub mod tour;
 pub mod views;
 pub mod workers;
