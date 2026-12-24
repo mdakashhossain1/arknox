@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { AttentionStrip } from '../attention/AttentionStrip'
 import { m } from '../paraglide/messages'
 import { usePanel } from '../shell/panel'
 import { usePageTitle } from '../usePageTitle'
 import { ProductMap } from './ProductMap'
+import { TourRunner } from '../tour/TourRunner'
 import { StartHere } from './StartHere'
 
 function greeting(hour: number) {
@@ -22,7 +24,9 @@ export function Home() {
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight break-words sm:text-[2.125rem]">
           {greeting(hour)({ name: firstName })}
         </h1>
+        <AttentionStrip />
         <StartHere />
+        <TourRunner />
       </div>
       <ProductMap />
     </div>

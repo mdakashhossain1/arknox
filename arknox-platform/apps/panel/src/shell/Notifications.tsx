@@ -59,6 +59,7 @@ export function Notifications() {
     <Menu onOpenChange={(open) => open && reload()}>
       <MenuTrigger
         aria-label={unread.length ? m.notifications_unread({ count: formatNumber(unread.length) }) : m.notifications()}
+        data-tour="notifications"
         render={<Button variant="ghost" size="icon-lg" />}
       >
         <HugeiconsIcon icon={Notification03Icon} className="size-5!" aria-hidden="true" />

@@ -4,6 +4,7 @@ import type { Site } from '../hosting/types'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
 import { managedPid, usePanel } from '../shell/panel'
+import { moneyMovedEvent } from '../attention/source'
 import { forecast } from './forecast'
 import { balanceSource } from './source'
 
@@ -38,6 +39,7 @@ export function useForecast({ hosting = false }: { hosting?: boolean } = {}) {
   const moneyMoved = useCallback(() => {
     reload()
     setTimeout(reload, SETTLE_MS)
+    window.dispatchEvent(new Event(moneyMovedEvent))
   }, [reload])
   return { wallet, sites, projects, bills, reload, moneyMoved }
 }

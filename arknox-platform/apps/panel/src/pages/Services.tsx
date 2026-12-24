@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSource } from '../projects/useSource'
 import { monthlyGross, servicesSource, type Service, type ServiceBill } from '../services/source'
+import { AskActions } from '../shell/EmptyActions'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 
@@ -35,6 +36,7 @@ export function Services() {
         <div className={surface}>
           <Message icon={RepeatIcon} title={m.services_none()}>
             <p className="px-6 text-muted-foreground">{m.services_none_text()}</p>
+            <AskActions label={m.services_none_action()} store />
           </Message>
         </div>
       )}

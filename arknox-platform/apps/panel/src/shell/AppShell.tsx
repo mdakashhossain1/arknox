@@ -6,6 +6,9 @@ import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loadAvatar } from '../account/avatar'
+import { AttentionLine } from '../attention/AttentionLine'
+import { AttentionProvider } from '../attention/AttentionProvider'
+import { TourProvider } from '../tour/TourProvider'
 import { api, ApiError, errorText, type ApiKey, type Organization, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
@@ -166,31 +169,36 @@ export function AppShell({ user, setUser, signOut }: Props) {
       </a>
       {panel ? (
         <PanelContext value={panel}>
-          <TopBar />
-          <main id="content" tabIndex={-1} className="flex flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-6 sm:pt-12 lg:px-10">
-            {current?.suspended && (
-              <Alert variant="warning" role="status" className="mx-auto mb-6 w-full max-w-400 bg-window">
-                <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
-                <AlertDescription className="text-foreground">{m.suspended_notice()}</AlertDescription>
-              </Alert>
-            )}
-            {notice?.at === pathname && (
-              <Alert className="mx-auto mb-6 w-full max-w-400 bg-window">
-                <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
-                <AlertDescription className="text-foreground">{notice.text}</AlertDescription>
-                <AlertAction>
-                  <Button variant="ghost" size="icon-sm" aria-label={m.close()} onClick={() => setNotice(undefined)}>
-                    <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
-                  </Button>
-                </AlertAction>
-              </Alert>
-            )}
-            <div key={pathname} className="flex animate-enter flex-col motion-reduce:animate-none">
-              <Outlet />
-            </div>
-          </main>
-          <Find open={finding} onOpenChange={setFinding} />
-          <NewOrganization open={creating} onOpenChange={setCreating} />
+          <AttentionProvider>
+            <TourProvider>
+              <TopBar />
+              <AttentionLine />
+              <main id="content" tabIndex={-1} className="flex flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-6 sm:pt-12 lg:px-10">
+                {current?.suspended && (
+                  <Alert variant="warning" role="status" className="mx-auto mb-6 w-full max-w-400 bg-window">
+                    <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
+                    <AlertDescription className="text-foreground">{m.suspended_notice()}</AlertDescription>
+                  </Alert>
+                )}
+                {notice?.at === pathname && (
+                  <Alert className="mx-auto mb-6 w-full max-w-400 bg-window">
+                    <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+                    <AlertDescription className="text-foreground">{notice.text}</AlertDescription>
+                    <AlertAction>
+                      <Button variant="ghost" size="icon-sm" aria-label={m.close()} onClick={() => setNotice(undefined)}>
+                        <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
+                      </Button>
+                    </AlertAction>
+                  </Alert>
+                )}
+                <div key={pathname} className="flex animate-enter flex-col motion-reduce:animate-none">
+                  <Outlet />
+                </div>
+              </main>
+              <Find open={finding} onOpenChange={setFinding} />
+              <NewOrganization open={creating} onOpenChange={setCreating} />
+            </TourProvider>
+          </AttentionProvider>
         </PanelContext>
       ) : failure ? (
         <main id="content" className="flex flex-1 flex-col justify-center px-4">

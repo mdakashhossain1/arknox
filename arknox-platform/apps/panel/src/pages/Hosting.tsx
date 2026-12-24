@@ -13,6 +13,7 @@ import type { Site } from '../hosting/types'
 import { m } from '../paraglide/messages'
 import { SampleNotice } from '../projects/SampleMarker'
 import { useSource } from '../projects/useSource'
+import { AskActions } from '../shell/EmptyActions'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { BalanceWill } from './BalanceWill'
@@ -38,6 +39,7 @@ export function Hosting() {
         <div className={surface}>
           <Message icon={CloudServerIcon} title={m.hosting_none()}>
             <p className="px-6 text-muted-foreground">{m.hosting_none_text()}</p>
+            <AskActions label={m.hosting_none_action()} />
           </Message>
         </div>
       )}

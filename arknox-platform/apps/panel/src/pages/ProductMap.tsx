@@ -172,7 +172,7 @@ function BalancePlace({ product }: { product: Product }) {
 
 function OpenPlace({ to, product, state }: { to: string; product: Product; state: string }) {
   return (
-    <Link to={to} className={openPlace}>
+    <Link to={to} data-tour={product.id} className={openPlace}>
       <Contents product={product} state={state} live />
       <HugeiconsIcon
         icon={ArrowRight02Icon}

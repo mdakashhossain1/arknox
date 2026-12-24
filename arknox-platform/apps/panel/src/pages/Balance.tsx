@@ -91,7 +91,7 @@ export function Balance() {
         </p>
       )}
       {bank.data?.on === true && <BankCard {...bank} />}
-      <History wallet={data} />
+      <History wallet={data} onAdd={canAdd ? () => setAdding(true) : undefined} />
       {canAdd && (
       <AddMoney
         open={adding}
@@ -202,7 +202,7 @@ function describe({ kind, subject: typed = '', period }: Entry) {
   return subject
 }
 
-function History({ wallet }: { wallet: Wallet }) {
+function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
   // The server sends the entries newest first, each with the balance after it.
   const rows = wallet.entries
   const head = 'border-b py-2 text-sm font-semibold whitespace-nowrap text-muted-foreground'
@@ -232,6 +232,12 @@ function History({ wallet }: { wallet: Wallet }) {
       {!rows.length && (
         <Message icon={Wallet01Icon} title={m.balance_empty()}>
           <p className="text-muted-foreground">{m.balance_empty_text()}</p>
+          {onAdd && (
+            <Button onClick={onAdd}>
+              <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+              {m.balance_empty_action()}
+            </Button>
+          )}
         </Message>
       )}
       {!!rows.length && (
