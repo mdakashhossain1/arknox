@@ -412,3 +412,35 @@ test('instructions are sanitised, links are safe and copy gives plain text', asy
   await user.click(screen.getByRole('button', { name: m.bank_copy({ field: m.bank_instructions() }) }))
   expect(copy).toHaveBeenCalledWith('Pay today.\nHelp\nBad')
 })
+
+test('an amount of the balance typed with a decimal comma keeps its value', async () => {
+  const { user } = open(`/o/o1/projects/${shop}`, 'owner', payable())
+  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const amount = dialog.getByLabelText(m.pay_balance_amount({ currency: 'INR' })) as HTMLInputElement
+  await user.clear(amount)
+  expect(amount.getAttribute('aria-invalid')).toBe('true')
+  await user.type(amount, '12,50')
+  expect(amount.value).toBe('12,50')
+  expect(dialog.getByRole('list', { name: m.pay_split_title() }).textContent).toContain(formatMoney(1_250, 'INR'))
+  await user.clear(amount)
+  await user.type(amount, '1,250')
+  expect(dialog.getByRole('list', { name: m.pay_split_title() }).textContent).toContain(formatMoney(125_000, 'INR'))
+})
+
+test('the transfer file is chosen with a translated button and can be removed', async () => {
+  vi.spyOn(projectsSource, 'bankAccount').mockResolvedValue({ on: true, transfers: true, accountNumber: '000000000000' })
+  const { user } = open(`/o/o1/projects/${brand}`, 'owner', payable())
+  await user.click(await screen.findByRole('button', { name: m.pay_balance() }))
+  await user.click(await screen.findByRole('radio', { name: m.method_bank_transfer() }))
+  const dialog = within(screen.getByRole('dialog'))
+  const input = dialog.getByLabelText(m.pay_transfer_file()) as HTMLInputElement
+  const opened = vi.spyOn(input, 'click').mockImplementation(() => {})
+  await user.click(dialog.getByRole('button', { name: m.pay_transfer_file_choose() }))
+  expect(opened).toHaveBeenCalledOnce()
+  opened.mockRestore()
+  await user.upload(input, new File(['%PDF-1.4'], 'proof.pdf', { type: 'application/pdf' }))
+  expect(await dialog.findByText('proof.pdf')).toBeTruthy()
+  await user.click(dialog.getByRole('button', { name: m.pay_transfer_file_remove() }))
+  expect(dialog.queryByText('proof.pdf')).toBeNull()
+})

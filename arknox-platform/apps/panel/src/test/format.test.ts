@@ -1,8 +1,10 @@
 import { afterEach, expect, test } from 'vitest'
 import { toE164 } from '../account/phone'
+import { fileName } from '../api'
 import { amountText, amountValue, asciiDigits } from '../digits'
-import { billTitle, formatMoney, formatRate, isolate } from '../format'
-import { getLocale, overwriteGetLocale } from '../paraglide/runtime'
+import { billTitle, formatAmount, formatMoney, formatRate, isolate } from '../format'
+import { m } from '../paraglide/messages'
+import { getLocale, locales, overwriteGetLocale } from '../paraglide/runtime'
 
 const before = getLocale
 
@@ -48,6 +50,30 @@ test.each([
   ['1.000,50', NaN],
 ])('an amount typed as %s is read as %s', (typed, value) => {
   expect(amountValue(amountText(typed))).toBe(value)
+})
+
+test('an amount field reads back what it shows, in every language', () => {
+  for (const locale of locales) {
+    overwriteGetLocale(() => locale)
+    expect(amountValue(amountText(formatAmount(123_456_750, 'INR')))).toBe(1_234_567.5)
+    expect(amountValue(amountText(formatAmount(125_000, 'JPY')))).toBe(125_000)
+  }
+})
+
+test('a file name is read from either form of the header', () => {
+  expect(fileName("attachment; filename*=UTF-8''RCT-00021.pdf")).toBe('RCT-00021.pdf')
+  expect(fileName("attachment; filename=\"r.pdf\"; filename*=UTF-8''r%C3%A9%20sum%C3%A9.pdf")).toBe('ré sumé.pdf')
+  expect(fileName('attachment; filename="Q-12.pdf"')).toBe('Q-12.pdf')
+  expect(fileName("attachment; filename=\"Q-12.pdf\"; filename*=UTF-8''%E0%A4%A")).toBe('Q-12.pdf')
+  expect(fileName(null)).toBeUndefined()
+})
+
+test('counts take the plural form of the language', () => {
+  expect(m.store_products_count({ count: 1 }, { locale: 'en' })).toBe('1 product')
+  expect(m.store_products_count({ count: 2 }, { locale: 'en' })).toBe('2 products')
+  expect(m.store_downloads_left({ count: 1 }, { locale: 'en' })).toBe('1 download left')
+  expect(m.store_downloads_days({ count: 1 }, { locale: 'en' })).toBe('within 1 day')
+  expect(m.store_products_count({ count: 2 }, { locale: 'ar' })).toBe('منتجان')
 })
 
 test('a monthly service bill names its month in the reader language', () => {

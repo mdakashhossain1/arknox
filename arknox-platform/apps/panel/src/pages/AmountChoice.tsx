@@ -2,13 +2,12 @@ import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Slider } from '@/components/ui/slider'
 import { amountText, amountValue } from '../digits'
-import { currencyDigits, formatMoney } from '../format'
+import { currencyDigits, formatAmount, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
-import { getLocale, getTextDirection } from '../paraglide/runtime'
+import { getTextDirection } from '../paraglide/runtime'
 
 export const option = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2'
 
@@ -91,11 +90,11 @@ export function BalanceAmount({ amount, max, nextDue, currency, onChange }: Bala
   const id = useId()
   const unit = 10 ** currencyDigits(currency)
   const min = Math.min(unit, max)
-  const [typed, setTyped] = useState<number | null>(amount === undefined ? null : amount / unit)
+  const [typed, setTyped] = useState(amount === undefined ? '' : formatAmount(amount, currency))
   const page = Math.max(unit, Math.round(max / 10 / unit) * unit)
 
   function choose(minor: number) {
-    setTyped(minor / unit)
+    setTyped(formatAmount(minor, currency))
     onChange(minor)
   }
 
@@ -123,28 +122,26 @@ export function BalanceAmount({ amount, max, nextDue, currency, onChange }: Bala
             ),
         )}
       </div>
-      <NumberField
-        id={id}
-        value={typed}
-        locale={getLocale()}
-        format={{ maximumFractionDigits: currencyDigits(currency) }}
-        onValueChange={(value) => {
-          setTyped(value)
-          const minor = value === null ? undefined : Math.round(value * unit)
-          onChange(minor !== undefined && minor >= min && minor <= max ? minor : undefined)
-        }}
-      >
+      <div className="flex flex-col gap-1.5">
         <label htmlFor={id} className="text-sm font-semibold">
           {m.pay_balance_amount({ currency })}
         </label>
-        <NumberFieldGroup dir="ltr">
-          <NumberFieldInput
-            aria-describedby={`${id}-hint`}
-            aria-invalid={amount === undefined}
-            aria-roledescription={m.pay_number_field()}
-          />
-        </NumberFieldGroup>
-      </NumberField>
+        <Input
+          id={id}
+          inputMode="decimal"
+          dir="ltr"
+          autoComplete="off"
+          value={typed}
+          onChange={(event) => {
+            const text = amountText(event.target.value)
+            setTyped(text)
+            const minor = Math.round(amountValue(text) * unit)
+            onChange(minor >= min && minor <= max ? minor : undefined)
+          }}
+          aria-describedby={`${id}-hint`}
+          aria-invalid={amount === undefined}
+        />
+      </div>
       <DirectionProvider direction={getTextDirection()}>
         <Slider
           value={amount ?? min}

@@ -93,12 +93,22 @@ export async function apiForm<T>(path: string, form: FormData, extra?: Record<st
   return (await response.json().catch(() => null)) as T
 }
 
+/** The file name of a `Content-Disposition` header: its encoded form (RFC 5987) before the plain one. */
+export function fileName(header: string | null) {
+  const encoded = /filename\*=UTF-8''([^;\s]+)/i.exec(header ?? '')?.[1]
+  try {
+    if (encoded) return decodeURIComponent(encoded)
+  } catch {
+    // Badly encoded: the plain name, if there is one.
+  }
+  return /filename="([^"]+)"/i.exec(header ?? '')?.[1]
+}
+
 /** A file, such as a receipt, with the name the server gives it. */
 export async function apiFile(path: string): Promise<{ blob: Blob; name?: string }> {
   const response = await fetch(`/api/v1${path}`)
   if (!response.ok) throw await refusal(path, 'GET', response)
-  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1]
-  return { blob: await response.blob(), name }
+  return { blob: await response.blob(), name: fileName(response.headers.get('Content-Disposition')) }
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown, extra?: Record<string, string>): Promise<T> {

@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon, InformationCircleIcon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon, Delete02Icon, FileUploadIcon, InformationCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -168,6 +168,7 @@ export function PayForm(props: Props) {
   const method = methods.includes(chosen) ? chosen : methods[0]
   const [reference, setReference] = useState('')
   const [file, setFile] = useState<File>()
+  const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string>()
   const [online, setOnline] = useState<Online>('form')
@@ -371,18 +372,45 @@ export function PayForm(props: Props) {
                 </p>
               </div>
               {transferNote && (
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor={`${id}-file`} className="text-sm font-semibold">
+                <div className="relative flex flex-col gap-1.5">
+                  <label id={`${id}-file-label`} htmlFor={`${id}-file`} className="text-sm font-semibold">
                     {m.pay_transfer_file()}
                   </label>
-                  <Input
+                  <input
+                    ref={fileInput}
                     id={`${id}-file`}
                     type="file"
                     accept="image/png,image/jpeg,application/pdf"
-                    onChange={(event) => setFile(event.target.files?.[0])}
-                    aria-describedby={`${id}-file-hint`}
-                    aria-invalid={tooLarge || undefined}
+                    className="sr-only"
+                    tabIndex={-1}
+                    // The browser words this control in its own language; the button below opens it.
+                    aria-hidden="true"
+                    onChange={(event) => {
+                      const next = event.target.files?.[0]
+                      if (next) setFile(next)
+                      // So that the same file can be chosen again after it was removed.
+                      event.target.value = ''
+                    }}
                   />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="outline"
+                      aria-describedby={`${id}-file-label ${id}-file-hint`}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <HugeiconsIcon icon={FileUploadIcon} aria-hidden="true" />
+                      {m.pay_transfer_file_choose()}
+                    </Button>
+                    {file && (
+                      <Button variant="ghost" onClick={() => setFile(undefined)}>
+                        <HugeiconsIcon icon={Delete02Icon} aria-hidden="true" />
+                        {m.pay_transfer_file_remove()}
+                      </Button>
+                    )}
+                  </div>
+                  <p role="status" className="text-sm wrap-anywhere empty:hidden">
+                    {file && <bdi>{file.name}</bdi>}
+                  </p>
                   <p
                     id={`${id}-file-hint`}
                     className={`text-sm ${tooLarge ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
