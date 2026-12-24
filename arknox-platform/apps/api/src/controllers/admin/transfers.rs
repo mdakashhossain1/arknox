@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::{actor, path_pid, Body};
 use crate::{
+    activity,
     billing::{notices, transfers},
     controllers::coded_error,
     dtos::billing::{ApproveTransferInput, ClientTransfersInput, RejectTransferInput},
@@ -87,7 +88,7 @@ async fn reject(
 /// The screenshot or PDF the client sent, as a download.
 #[debug_handler(state = AppContext)]
 async fn file(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
@@ -96,6 +97,8 @@ async fn file(
         .one(&ctx.db)
         .await?
         .ok_or_else(not_found)?;
+    let client = activity::organization_pid(&ctx.db, transfer.organization_id).await?;
+    activity::file_taken(&ctx, (&current).into(), client, file.pid).await?;
     files::download(&ctx, &file).await
 }
 

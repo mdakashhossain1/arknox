@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::{actor, invalid_request, path_pid, read_form, Body};
 use crate::{
+    activity::{self, Entry, Event},
     dtos::sales::{CreatedResponse, LeadChange, LeadInput, LeadQuery},
     files::{self, Kind, UPLOAD_LIMIT},
     models::leads as lead_rows,
@@ -51,11 +52,16 @@ async fn list(
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    format::json(leads::show(&ctx.db, path_pid(&pid)?).await?)
+    let pid = path_pid(&pid)?;
+    let lead = leads::show(&ctx.db, pid).await?;
+    // A lead is not a client yet, but the person behind it is as private.
+    let entry = Entry::new(Event::ClientDataViewed, (&current).into()).about(pid);
+    activity::record(&ctx, entry).await?;
+    format::json(lead)
 }
 
 #[debug_handler]
@@ -148,12 +154,13 @@ async fn add_file(
 
 #[debug_handler(state = AppContext)]
 async fn download(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path((pid, file)): Path<(String, String)>,
 ) -> Result<Response> {
     let lead = find(&ctx, &pid).await?;
     let file = leads::file(&ctx.db, &lead, path_pid(&file)?).await?;
+    activity::file_taken(&ctx, (&current).into(), None, file.pid).await?;
     files::download(&ctx, &file).await
 }
 

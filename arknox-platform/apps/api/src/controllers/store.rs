@@ -13,9 +13,10 @@ use serde_json::json;
 
 use super::{
     admin::{invalid_request, path_pid, Body, IdempotencyKey},
-    organizations::manageable,
+    organizations::manageable_logged,
 };
 use crate::{
+    activity::{self, Origin, Person},
     billing::notices,
     dtos::{
         billing::CreatedResponse,
@@ -101,7 +102,7 @@ async fn organization(
     pid: &str,
     user: &users::Model,
 ) -> Result<organizations::Model> {
-    Ok(manageable(&ctx.db, path_pid(pid)?, user).await?.0)
+    Ok(manageable_logged(ctx, path_pid(pid)?, user).await?.0)
 }
 
 #[debug_handler]
@@ -215,7 +216,7 @@ async fn link(
 async fn redeem(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
-    ClientAddress(ip): ClientAddress,
+    origin: Origin,
     Path(token): Path<String>,
 ) -> Result<Response> {
     // Read with no transaction open, so slow storage holds no connection. Counted only once
@@ -223,8 +224,11 @@ async fn redeem(
     let file = downloads::linked(&ctx.db, &user, &token).await?;
     let response = files::download(&ctx, &file).await?;
     let txn = ctx.db.begin().await?;
-    downloads::redeem(&txn, &user, &token, ip.as_deref()).await?;
+    let organization_id = downloads::redeem(&txn, &user, &token, origin.ip.as_deref()).await?;
+    let client = activity::organization_pid(&txn, organization_id).await?;
     txn.commit().await?;
+    let person = Person::customer(&user, &origin.place);
+    activity::file_taken(&ctx, person, client, file.pid).await?;
     Ok(response)
 }
 

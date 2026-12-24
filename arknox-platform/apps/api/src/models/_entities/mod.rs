@@ -3,6 +3,10 @@
 pub mod prelude;
 
 pub mod account_codes;
+pub mod activity_archives;
+pub mod activity_download_links;
+pub mod activity_events;
+pub mod activity_settings;
 pub mod api_keys;
 pub mod audit_logs;
 pub mod balance_entries;
@@ -13,6 +17,7 @@ pub mod billing_profiles;
 pub mod billing_settings;
 pub mod certificates;
 pub mod client_profiles;
+pub mod client_sign_ins;
 pub mod company_profile;
 pub mod content_banners;
 pub mod content_categories;
@@ -31,6 +36,7 @@ pub mod gateway_uncredited;
 pub mod google_identities;
 pub mod instalments;
 pub mod jobs;
+pub mod known_sign_ins;
 pub mod lead_files;
 pub mod leads;
 pub mod mail_connections;

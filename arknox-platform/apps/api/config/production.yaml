@@ -158,6 +158,10 @@ settings:
       service_account: "<%= get_env(name="CLOUD_TASKS_SERVICE_ACCOUNT", default="") %>"
       audience: "<%= get_env(name="CLOUD_TASKS_AUDIENCE", default="") %>"
       api_url: "<%= get_env(name="API_URL", default="") %>"
+  # The header in which the proxy named by CLIENT_IP_HEADER gives the visitor's country as two
+  # letters (cf-ipcountry on Cloudflare). Empty: nobody is warned about a sign-in from a new
+  # country. See docs/specs/activity-log.md.
+  client_country_header: "<%= get_env(name="CLIENT_COUNTRY_HEADER", default="") %>"
   # Daily exchange rates (ExchangeRate-API open access, free, no key). Empty: none.
   exchange_rate_url: "<%= get_env(name="EXCHANGE_RATE_URL", default="https://open.er-api.com/v6/latest/USD") %>"
   # The website's deploy hook (a secret URL), called after published content changes so the

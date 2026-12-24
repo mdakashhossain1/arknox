@@ -5,9 +5,10 @@ use serde_json::json;
 
 use super::{
     admin::{invalid_request, path_pid, read_form, Body, IdempotencyKey},
-    organizations::manageable,
+    organizations::manageable_logged,
 };
 use crate::{
+    activity::{self, Entry, Event, Origin, Person},
     billing::{
         self,
         deposits::{self, ForProject, NewOrder, RAZORPAY},
@@ -37,7 +38,7 @@ async fn organization(
     pid: &str,
     user: &users::Model,
 ) -> Result<organizations::Model> {
-    Ok(manageable(&ctx.db, path_pid(pid)?, user).await?.0)
+    Ok(manageable_logged(ctx, path_pid(pid)?, user).await?.0)
 }
 
 #[debug_handler]
@@ -70,10 +71,17 @@ async fn balance(
 async fn bank_account(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    origin: Origin,
     Path(pid): Path<String>,
 ) -> Result<Response> {
-    organization(&ctx, &pid, &user).await?;
-    format::json(crate::company::bank_for_client(&ctx.db).await?)
+    let organization = organization(&ctx, &pid, &user).await?;
+    let bank = crate::company::bank_for_client(&ctx.db).await?;
+    if bank.details.is_some() {
+        let person = Person::customer(&user, &origin.place);
+        let entry = Entry::new(Event::BankDetailsViewed, person);
+        activity::record(&ctx, entry.of(Some(organization.pid))).await?;
+    }
+    format::json(bank)
 }
 
 #[debug_handler]
@@ -458,12 +466,38 @@ async fn payments(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
-    query: Result<
-        axum::extract::Query<PaymentReportQuery>,
-        axum::extract::rejection::QueryRejection,
-    >,
+    query: ReportParams,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
+    format::json(payment_report(&ctx, &organization, query).await?)
+}
+
+/// The same report to be saved as a file: written in the activity log first, and refused when
+/// that fails.
+#[debug_handler]
+async fn export_payments(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    origin: Origin,
+    Path(pid): Path<String>,
+    query: ReportParams,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let report = payment_report(&ctx, &organization, query).await?;
+    let person = Person::customer(&user, &origin.place);
+    let entry = Entry::new(Event::DataExported, person).of(Some(organization.pid));
+    activity::record(&ctx, entry).await?;
+    format::json(report)
+}
+
+type ReportParams =
+    Result<axum::extract::Query<PaymentReportQuery>, axum::extract::rejection::QueryRejection>;
+
+async fn payment_report(
+    ctx: &AppContext,
+    organization: &organizations::Model,
+    query: ReportParams,
+) -> Result<Vec<PaymentReportRow>> {
     let axum::extract::Query(query) = query.map_err(|_| invalid_request())?;
     let project = match query.project.as_deref().filter(|text| !text.is_empty()) {
         Some(pid) => Some(
@@ -481,25 +515,24 @@ async fn payments(
         project,
     };
     let rows = receipts::report(&ctx.db, organization.id, report).await?;
-    format::json(
-        rows.into_iter()
-            .map(|row| PaymentReportRow {
-                kind: row.kind.to_owned(),
-                pid: row.pid.to_string(),
-                date: row.date.to_string(),
-                project_pid: row.project.as_ref().map(|(pid, _)| pid.to_string()),
-                project: row.project.map(|(_, name)| name),
-                store_order: row.store_order,
-                receipt: row.receipt,
-                method: row.method,
-                reference: row.reference,
-                amount: row.amount,
-                tax: row.tax,
-                currency: row.currency,
-                reversed: row.reversed,
-            })
-            .collect::<Vec<_>>(),
-    )
+    Ok(rows
+        .into_iter()
+        .map(|row| PaymentReportRow {
+            kind: row.kind.to_owned(),
+            pid: row.pid.to_string(),
+            date: row.date.to_string(),
+            project_pid: row.project.as_ref().map(|(pid, _)| pid.to_string()),
+            project: row.project.map(|(_, name)| name),
+            store_order: row.store_order,
+            receipt: row.receipt,
+            method: row.method,
+            reference: row.reference,
+            amount: row.amount,
+            tax: row.tax,
+            currency: row.currency,
+            reversed: row.reversed,
+        })
+        .collect())
 }
 
 /// The receipt of one of the organization's payments as a PDF, in the person's language.
@@ -507,6 +540,7 @@ async fn payments(
 async fn receipt(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    origin: Origin,
     Path((pid, project, payment)): Path<(String, String, String)>,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
@@ -516,6 +550,9 @@ async fn receipt(
         .ok_or_else(not_found)?;
     let (payment, row) = receipts::find(&ctx.db, &project, path_pid(&payment)?).await?;
     let (name, bytes) = receipts::pdf(&ctx, &project, &payment, &row, user.mail_language()).await?;
+    let person = Person::customer(&user, &origin.place);
+    let entry = Entry::new(Event::ReceiptDownloaded, person).of(Some(organization.pid));
+    activity::record(&ctx, entry.about(payment.pid)).await?;
     crate::files::pdf_download(&name, bytes)
 }
 
@@ -528,6 +565,7 @@ pub fn routes() -> Routes {
         .add("/{pid}/notifications", get(notifications))
         .add("/{pid}/services", get(services))
         .add("/{pid}/payments", get(payments))
+        .add("/{pid}/payments/export", get(export_payments))
         .add("/{pid}/balance/gateway-orders/{order}", get(order_status))
 }
 

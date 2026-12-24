@@ -17,6 +17,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::{
+    activity::{self, Event, Origin, Person as Actor},
     clients,
     identity::{check_password, clean_name, normalize_email},
     jobs::google::{self, form, Body, Jwk, Rejected},
@@ -451,8 +452,9 @@ pub async fn link(
     ctx: &AppContext,
     pending: &PendingLink,
     password: &str,
-    ip: Option<&str>,
+    origin: &Origin,
 ) -> Result<Result<users::Model, LinkRefusal>> {
+    let ip = origin.ip.as_deref();
     let Ok(user) = users::Model::find_by_email(&ctx.db, &pending.email).await else {
         // Same work as a real check, so the answer does not tell whether the account went.
         check_password(password.to_owned(), None).await?;
@@ -460,8 +462,15 @@ pub async fn link(
     };
     match user.check_current_password(&ctx.db, password, ip).await? {
         PasswordCheck::Correct => {}
-        PasswordCheck::Wrong => return Ok(Err(LinkRefusal::WrongPassword)),
-        PasswordCheck::TooManyAttempts => return Ok(Err(LinkRefusal::TooManyAttempts)),
+        wrong => {
+            let who = Actor::customer(&user, &origin.place);
+            activity::refused(ctx, Event::SignInFailedRepeated, who).await;
+            return Ok(Err(if wrong == PasswordCheck::Wrong {
+                LinkRefusal::WrongPassword
+            } else {
+                LinkRefusal::TooManyAttempts
+            }));
+        }
     }
     let txn = ctx.db.begin().await?;
     let taken = google_identities::Entity::find()

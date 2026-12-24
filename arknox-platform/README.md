@@ -171,6 +171,10 @@ Each service keeps to itself so it can later be deployed on its own:
 address, such as `cf-connecting-ip`, not `X-Forwarded-For`) or `CLIENT_IP_DIRECT=true` (no
 proxy).
 
+`CLIENT_COUNTRY_HEADER` is optional and needs `CLIENT_IP_HEADER`: the header in which the same
+proxy names the visitor's country, `cf-ipcountry` on Cloudflare. Without it nobody is warned about
+a sign-in from a new country (`docs/specs/activity-log.md`).
+
 For staff sign-in also `ADMIN_URL` (https), `STAFF_SECRET_KEY`, `STAFF_SECRET_KEY_ID` and
 `ADMIN_PROXY_SECRET` (32+ random characters). The API refuses to start without them.
 
@@ -179,7 +183,7 @@ the built program with the same words):
 
 | Command | When | What it does |
 | :--- | :--- | :--- |
-| `cargo run -- task jobs schedule:daily` | once a day | starts the day's jobs: bills of monthly services, exchange rates and auto-pay, payment reminders, birthday wishes and the clean-up. A second run on the same day starts nothing twice. A worker (`start --server-and-worker`) does the jobs |
+| `cargo run -- task jobs schedule:daily` | once a day | starts the day's jobs: bills of monthly services, exchange rates and auto-pay, payment reminders, birthday wishes, the due archives of the activity log and the clean-up. A second run on the same day starts nothing twice. A worker (`start --server-and-worker`) does the jobs |
 | `cargo run -- task content_due` | every few minutes | asks the website to rebuild for blog posts whose time has come |
 
 `cargo run -- task billing_autopay` does only the exchange rates and auto-pay, by hand. See

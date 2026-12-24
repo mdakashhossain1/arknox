@@ -82,7 +82,7 @@ pub fn without_detail(sent: Result<()>) -> Result<()> {
 }
 
 /// The public id a mail job names under `key`.
-fn named(args: &Value, key: &str) -> Result<Uuid> {
+pub(super) fn named(args: &Value, key: &str) -> Result<Uuid> {
     args.get(key)
         .and_then(Value::as_str)
         .and_then(|pid| Uuid::parse_str(pid).ok())
@@ -198,4 +198,8 @@ pub(super) async fn phone_code(ctx: &AppContext, args: &Value) -> Result<()> {
 
 pub(super) async fn store_order(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::store::mail::deliver(ctx, named(args, "order")?, named(args, "user")?).await
+}
+
+pub(super) async fn new_country(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::activity::sign_ins::deliver(ctx, named(args, "signIn")?).await
 }

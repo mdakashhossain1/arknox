@@ -61,6 +61,7 @@ const byCode: Record<string, () => string> = {
   already_owner: m.error_already_owner,
   account_exists: m.error_account_exists,
   pdf_busy: m.error_pdf_busy,
+  activity_unavailable: m.error_activity_unavailable,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {

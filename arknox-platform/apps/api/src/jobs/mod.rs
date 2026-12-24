@@ -15,6 +15,7 @@ use loco_rs::prelude::*;
 use serde_json::Value;
 
 use crate::{
+    activity::archives,
     models::{
         billing_settings,
         jobs::{self, Claim},
@@ -50,13 +51,16 @@ const CLEANUP_LIMIT: u64 = 10_000;
 ///
 /// A failure's own text can quote an address, a mail body or a storage path, so it goes to
 /// the log only; any error not named here is stored as [`JOB_FAILED`].
-pub const ERROR_CODES: [&str; 7] = [
+pub const ERROR_CODES: [&str; 10] = [
     "abandoned",
     "unknown_kind",
     "superseded",
     "mail_send_failed",
     "mail_payload_invalid",
     "job_args_invalid",
+    "month_busy",
+    "storage_failed",
+    "archive_check_failed",
     JOB_FAILED,
 ];
 /// The stored code of a failure with no code of its own.
@@ -119,10 +123,18 @@ pub enum Kind {
     MailStoreOrder,
     /// An invitation to join a client organization, named by its row.
     MailOrganizationInvitation,
+    /// Starts the archives of the activity log that are due.
+    ActivityDue,
+    /// Archives one month of the activity log and clears its rows.
+    ActivityArchive,
+    /// Deletes one month of the activity log.
+    ActivityDelete,
+    /// Tells a client about a sign-in from a new country, named by its row.
+    MailNewCountry,
 }
 
 impl Kind {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 24] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -143,6 +155,10 @@ impl Kind {
         Self::BillingServices,
         Self::MailStoreOrder,
         Self::MailOrganizationInvitation,
+        Self::ActivityDue,
+        Self::ActivityArchive,
+        Self::ActivityDelete,
+        Self::MailNewCountry,
     ];
 
     #[must_use]
@@ -168,6 +184,10 @@ impl Kind {
             Self::BillingServices => "billing.services",
             Self::MailStoreOrder => "mail.store_order",
             Self::MailOrganizationInvitation => "mail.organization_invitation",
+            Self::ActivityDue => "activity.due",
+            Self::ActivityArchive => "activity.archive",
+            Self::ActivityDelete => "activity.delete",
+            Self::MailNewCountry => "mail.new_country",
         }
     }
 
@@ -199,8 +219,42 @@ impl Kind {
             Self::BillingServices => crate::billing::services::run(ctx).await,
             Self::MailStoreOrder => mail::store_order(ctx, args).await,
             Self::MailOrganizationInvitation => mail::organization_invitation(ctx, args).await,
+            // Boxed: these are large, and every caller of a job would carry their size.
+            Self::ActivityDue => Box::pin(archives::start_due(ctx)).await,
+            Self::ActivityArchive => {
+                Box::pin(archives::archive(ctx, month(args), asked_by(args))).await
+            }
+            Self::ActivityDelete => {
+                Box::pin(archives::delete(ctx, mail::named(args, "archive")?)).await
+            }
+            Self::MailNewCountry => mail::new_country(ctx, args).await,
         }
     }
+
+    /// What a kind does once its job has failed for good, however it ended.
+    async fn gave_up(self, ctx: &AppContext, args: &Value) {
+        let done = match self {
+            Self::ActivityArchive => archives::archive_gave_up(ctx, month(args)).await,
+            Self::ActivityDelete => match mail::named(args, "archive") {
+                Ok(archive) => archives::delete_gave_up(ctx, archive).await,
+                Err(err) => Err(err),
+            },
+            _ => Ok(()),
+        };
+        if let Err(err) = done {
+            tracing::error!(error = %err, kind = self.name(), "could not record a failed job");
+        }
+    }
+}
+
+fn month(args: &Value) -> &str {
+    args.get("month")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+fn asked_by(args: &Value) -> Option<Uuid> {
+    args.get("by")?.as_str()?.parse().ok()
 }
 
 /// A job to write. `args` holds public ids only, never tokens, amounts or
@@ -385,6 +439,9 @@ pub async fn run(ctx: &AppContext, pid: Uuid) -> Result<Outcome> {
     // an attempt; past the limit the job fails rather than run without end.
     if job.attempts > MAX_ATTEMPTS {
         tracing::error!(job = %pid, kind = %job.kind, "job abandoned after repeated crashes");
+        if let Some(kind) = Kind::parse(&job.kind) {
+            Box::pin(kind.gave_up(ctx, &job.args)).await;
+        }
         job.mark_failed(&ctx.db, "abandoned").await?;
         return Ok(Outcome::Failed);
     }
@@ -409,6 +466,7 @@ pub async fn run(ctx: &AppContext, pid: Uuid) -> Result<Outcome> {
                 "job failed"
             );
             if job.attempts >= MAX_ATTEMPTS {
+                Box::pin(kind.gave_up(ctx, &job.args)).await;
                 job.mark_failed(&ctx.db, code).await?;
                 Ok(Outcome::Failed)
             } else {
@@ -473,6 +531,7 @@ pub async fn cleanup(ctx: &AppContext) -> Result<u64> {
         .await?;
     let invitations = organization_invitations::Model::prune(&ctx.db).await?;
     tracing::info!(invitations, "old invitations deleted");
+    crate::activity::cleanup(&ctx.db).await?;
     let runs = schedule_runs::prune(&ctx.db).await?;
     tracing::info!(runs, "old timed runs deleted");
     Ok(deleted)
@@ -523,10 +582,16 @@ impl Schedule {
                     NewJob::new(Kind::BillingReminders)
                         .unique(format!("billing.reminders:{today}")),
                     NewJob::new(Kind::Birthdays).unique(format!("birthdays:{today}")),
+                    NewJob::new(Kind::ActivityDue).unique(format!("activity.due:{today}")),
                 ]
             }
-            // Invoices on the 1st join here when they are built.
-            Self::Monthly | Self::Sweep => Vec::new(),
+            // Behind the daily run, should it have missed a month. Invoices on the 1st join
+            // here when they are built.
+            Self::Monthly => {
+                let month = chrono::Utc::now().format("%Y-%m");
+                vec![NewJob::new(Kind::ActivityDue).unique(format!("activity.due.monthly:{month}"))]
+            }
+            Self::Sweep => Vec::new(),
         })
     }
 }

@@ -12,6 +12,7 @@ use sea_orm::{DatabaseTransaction, FromQueryResult, QuerySelect, Statement, Tran
 use serde::Serialize;
 
 use crate::{
+    activity::{self, Origin},
     controllers::coded_error,
     jobs::{self, NewJob},
     mailers::account::AccountMailer,
@@ -226,8 +227,9 @@ pub async fn delete(
     user: users::Model,
     password: &str,
     code: &str,
-    ip: Option<&str>,
+    origin: &Origin,
 ) -> Result<()> {
+    let ip = origin.ip.as_deref();
     if !blockers(&ctx.db, &user).await?.is_empty() {
         return Err(blocked());
     }
@@ -238,7 +240,8 @@ pub async fn delete(
     }
     let keys = staff_access::keys(ctx)?;
     let checked =
-        account_codes::Model::check(&ctx.db, &keys, user.id, Purpose::DeleteAccount, code).await?;
+        account_codes::Model::check(&ctx.db, &keys, user.id, Purpose::DeleteAccount, code).await;
+    let checked = activity::counting_wrong_code(ctx, &user, &origin.place, checked).await?;
 
     let txn = ctx.db.begin().await?;
     let user = users::Entity::find_by_id(user.id)
@@ -311,6 +314,7 @@ pub async fn erase_locked(
     users::Entity::delete_by_id(user.id).exec(txn).await?;
     // After the row went, which waits for a download still being counted for them.
     forget_in_store(txn, user.pid).await?;
+    crate::activity::sign_ins::forget(txn, user.pid).await?;
     if let Some(photo) = &photo {
         file_rows::Entity::delete_by_id(photo.id).exec(txn).await?;
     }

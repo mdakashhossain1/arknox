@@ -8,6 +8,7 @@ use serde_json::json;
 
 use super::{actor, path_pid, read_form, Body, Form};
 use crate::{
+    activity::{self, Entry, Event},
     company::{self, CertificateFields, Released, SignatureChange},
     dtos::sales::{
         BankTransferInput, CompanyDetailsInput, CreatedResponse, OnDocumentsInput, TermsInput,
@@ -225,17 +226,23 @@ async fn remove_certificate(
 
 #[debug_handler(state = AppContext)]
 async fn certificate_file(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let file = company::certificate_file(&ctx.db, path_pid(&pid)?).await?;
+    activity::file_taken(&ctx, (&current).into(), None, file.pid).await?;
     files::download(&ctx, &file).await
 }
 
 #[debug_handler(state = AppContext)]
-async fn bank(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
-    format::json(company::bank_transfer(&ctx.db).await?)
+async fn bank(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+    let bank = company::bank_transfer(&ctx.db).await?;
+    if !bank.account_number.is_empty() {
+        let entry = Entry::new(Event::BankDetailsViewed, (&current).into());
+        activity::record(&ctx, entry).await?;
+    }
+    format::json(bank)
 }
 
 #[debug_handler]

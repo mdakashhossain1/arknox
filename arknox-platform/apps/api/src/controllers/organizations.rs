@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::coded_error;
 use crate::{
+    activity::{self, Event, Person, Place},
     identity::clean_name,
     initializers::rate_limit::ClientAddress,
     models::{
@@ -56,6 +57,21 @@ pub(crate) async fn manageable<C: ConnectionTrait>(
     }
 }
 
+pub(crate) async fn manageable_logged(
+    ctx: &AppContext,
+    pid: Uuid,
+    user: &users::Model,
+) -> Result<(organizations::Model, Role)> {
+    let found = manageable(&ctx.db, pid, user).await;
+    let refused = matches!(&found, Err(Error::CustomError(StatusCode::FORBIDDEN, _)))
+        || matches!(&found, Err(Error::Model(ModelError::EntityNotFound)));
+    if refused {
+        let person = Person::customer(user, &Place::default());
+        activity::refused(ctx, Event::AccessDeniedRepeated, person).await;
+    }
+    found
+}
+
 #[debug_handler]
 async fn list(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -97,7 +113,7 @@ async fn update(
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let (organization, role) = manageable(&ctx.db, pid, &user).await?;
+    let (organization, role) = manageable_logged(&ctx, pid, &user).await?;
     let organization = organization.rename(&ctx.db, &params.checked()?).await?;
     audit_logs::Model::record(
         &ctx.db,
@@ -116,7 +132,7 @@ async fn list_keys(
     State(ctx): State<AppContext>,
     Path(pid): Path<Uuid>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
+    let (organization, _) = manageable_logged(&ctx, pid, &user).await?;
     let keys = api_keys::Model::list_active(&ctx.db, organization.id).await?;
     format::json(keys.iter().map(ApiKeyResponse::new).collect::<Vec<_>>())
 }
@@ -129,7 +145,7 @@ async fn create_key(
     Path(pid): Path<Uuid>,
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
+    let (organization, _) = manageable_logged(&ctx, pid, &user).await?;
     if organization.is_suspended() {
         return Err(coded_error(
             StatusCode::FORBIDDEN,
@@ -181,7 +197,7 @@ async fn revoke_key(
     ClientAddress(ip): ClientAddress,
     Path((pid, key_pid)): Path<(Uuid, Uuid)>,
 ) -> Result<Response> {
-    let (organization, _) = manageable(&ctx.db, pid, &user).await?;
+    let (organization, _) = manageable_logged(&ctx, pid, &user).await?;
     api_keys::Model::revoke(&ctx.db, organization.id, key_pid).await?;
     audit_logs::Model::record(
         &ctx.db,

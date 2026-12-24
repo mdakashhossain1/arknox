@@ -24,8 +24,8 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::{
+    activity::{self, Event, Origin, Person, Place},
     controllers::coded_error,
-    initializers::rate_limit::recorded_address,
     jobs::{self, NewJob},
     models::{
         audit_logs::{self, StaffEvent},
@@ -80,10 +80,14 @@ pub enum Permission {
     AdjustBalance,
     /// The public website's content: blog, FAQ, testimonials, portfolio and banners.
     ManageContent,
+    /// Reading the activity log, its archives and its settings.
+    ViewActivity,
+    /// Changing how long the activity log is kept, and downloading or deleting it.
+    ManageLogs,
 }
 
 impl Permission {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::ViewCustomers,
         Self::SupportActions,
         Self::Suspend,
@@ -93,6 +97,8 @@ impl Permission {
         Self::Billing,
         Self::AdjustBalance,
         Self::ManageContent,
+        Self::ViewActivity,
+        Self::ManageLogs,
     ];
 
     #[must_use]
@@ -107,6 +113,8 @@ impl Permission {
             Self::Billing => "billing",
             Self::AdjustBalance => "adjust_balance",
             Self::ManageContent => "manage_content",
+            Self::ViewActivity => "view_activity",
+            Self::ManageLogs => "manage_logs",
         }
     }
 }
@@ -175,6 +183,7 @@ pub struct CurrentStaff {
     pub staff: staff::Model,
     pub session: staff_sessions::Model,
     pub ip: Option<String>,
+    pub place: Place,
     gate: Gate,
 }
 
@@ -198,6 +207,7 @@ impl CurrentStaff {
             staff: person,
             session,
             ip: self.ip.clone(),
+            place: self.place.clone(),
             gate: self.gate,
         })
     }
@@ -263,8 +273,11 @@ pub async fn refuse_code(
     ctx: &AppContext,
     person: &staff::Model,
     ip: Option<String>,
+    place: &Place,
     attempt: i32,
 ) -> Error {
+    let who = Person::staff(person, place);
+    activity::refused(ctx, Event::CodeFailedRepeated, who).await;
     let locked = (attempt == ATTEMPT_LIMIT).then_some("account_locked");
     if locked.is_some() {
         mail_code_lock(ctx, person).await;
@@ -293,7 +306,7 @@ pub async fn step_up(ctx: &AppContext, current: &CurrentStaff, code: &str) -> Re
     let person = &current.staff;
     let attempt = claim_code(ctx, person).await?;
     if !spend_code(ctx, &ctx.db, person, code).await? {
-        return Err(refuse_code(ctx, person, current.ip.clone(), attempt).await);
+        return Err(refuse_code(ctx, person, current.ip.clone(), &current.place, attempt).await);
     }
     Ok(())
 }
@@ -391,9 +404,30 @@ async fn discard(mut body: Body) {
 
 async fn admitted(ctx: &AppContext, parts: &Parts, gate: Gate) -> Result<bool> {
     let session = Session::from_parts(parts, ctx).await?;
-    Ok(resolve(ctx, &session)
-        .await?
-        .is_some_and(|(person, row)| gate.admits(&person, &row)))
+    let Some((person, row)) = resolve(ctx, &session).await? else {
+        return Ok(false);
+    };
+    if gate.admits(&person, &row) {
+        return Ok(true);
+    }
+    turned_away(ctx, parts, &person, &row).await?;
+    Ok(false)
+}
+
+/// Counts what a signed-in person asked for without the permission. Half-finished sign-ins
+/// are not counted: they have no permissions yet.
+async fn turned_away(
+    ctx: &AppContext,
+    parts: &Parts,
+    person: &staff::Model,
+    row: &staff_sessions::Model,
+) -> Result<()> {
+    if row.step() == Some(Step::Ready) {
+        let origin = Origin::read(ctx, parts)?;
+        let person = Person::staff(person, &origin.place);
+        activity::refused(ctx, Event::AccessDeniedRepeated, person).await;
+    }
+    Ok(())
 }
 
 async fn check(
@@ -418,13 +452,16 @@ async fn check(
         return Err(not_found());
     };
     if !gate.admits(&person, &row) {
+        turned_away(&ctx, &parts, &person, &row).await?;
         return Err(not_found());
     }
     if row.step() == Some(Step::Ready) {
         row = row.touch(&ctx.db).await?;
     }
+    let Origin { ip, place, .. } = Origin::read(&ctx, &parts)?;
     let current = CurrentStaff {
-        ip: recorded_address(&ctx, &parts)?,
+        ip,
+        place,
         staff: person,
         session: row,
         gate,

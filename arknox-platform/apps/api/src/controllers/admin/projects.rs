@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::{actor, invalid_request, path_pid, reason, Body, IdempotencyKey};
 use crate::{
+    activity::{self, Entry, Event},
     billing::{
         notices,
         payments::{self, Charged, PaymentEntry},
@@ -81,13 +82,14 @@ async fn list(
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
     let project = projects::Model::find_by_pid(&ctx.db, path_pid(&pid)?)
         .await?
         .ok_or_else(not_found)?;
+    activity::client_viewed_through(&ctx, &current, project.organization_id).await?;
     format::json(views::project(&ctx.db, project).await?)
 }
 
@@ -339,7 +341,14 @@ async fn record_payment(
             if !payments::replayed(&txn, &project, &entry).await? {
                 if !spend_code(&ctx, &txn, &current.staff, code).await? {
                     txn.rollback().await?;
-                    return Err(refuse_code(&ctx, &current.staff, current.ip, attempt).await);
+                    return Err(refuse_code(
+                        &ctx,
+                        &current.staff,
+                        current.ip,
+                        &current.place,
+                        attempt,
+                    )
+                    .await);
                 }
                 entry.verified = true;
             }
@@ -377,7 +386,7 @@ async fn reverse_payment(
 /// A payment's receipt as a PDF, in `lang` (`en`, `hi` or `ar`; English when left out).
 #[debug_handler(state = AppContext)]
 async fn receipt(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path((pid, payment)): Path<(String, String)>,
     query: StdResult<Query<ReceiptQuery>, QueryRejection>,
@@ -392,6 +401,9 @@ async fn receipt(
         .ok_or_else(not_found)?;
     let (payment, row) = receipts::find(&ctx.db, &project, path_pid(&payment)?).await?;
     let (name, bytes) = receipts::pdf(&ctx, &project, &payment, &row, language).await?;
+    let client = activity::organization_pid(&ctx.db, project.organization_id).await?;
+    let entry = Entry::new(Event::ReceiptDownloaded, (&current).into()).of(client);
+    activity::record(&ctx, entry.about(payment.pid)).await?;
     crate::files::pdf_download(&name, bytes)
 }
 

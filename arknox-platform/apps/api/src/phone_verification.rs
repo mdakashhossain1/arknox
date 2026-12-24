@@ -7,6 +7,7 @@ use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, QuerySelect, TransactionTrait};
 
 use crate::{
+    activity::{self, Origin},
     controllers::coded_error,
     jobs::{self, Kind, NewJob},
     models::{
@@ -128,14 +129,15 @@ pub async fn verify(
     ctx: &AppContext,
     user: users::Model,
     code: &str,
-    ip: Option<&str>,
+    origin: &Origin,
 ) -> Result<users::Model> {
     if !available(ctx)? {
         return Err(hidden());
     }
     let keys = staff_access::keys(ctx)?;
     let checked =
-        account_codes::Model::check(&ctx.db, &keys, user.id, Purpose::VerifyPhone, code).await?;
+        account_codes::Model::check(&ctx.db, &keys, user.id, Purpose::VerifyPhone, code).await;
+    let checked = activity::counting_wrong_code(ctx, &user, &origin.place, checked).await?;
     let txn = ctx.db.begin().await?;
     let user = users::Entity::find_by_id(user.id)
         .lock_exclusive()
@@ -149,6 +151,7 @@ pub async fn verify(
     let mut row = user.into_active_model();
     row.phone_verified_at = Set(Some(Utc::now().into()));
     let user = row.update(&txn).await?;
+    let ip = origin.ip.as_deref();
     audit_logs::Model::record(&txn, None, Some(user.id), "auth.phone_verified", ip).await?;
     txn.commit().await?;
     Ok(user)

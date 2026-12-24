@@ -342,6 +342,22 @@ pub struct JobsSummaryResponse {
     pub no_daily_run_26h: bool,
     /// Every job kind, for the filter.
     pub kinds: Vec<String>,
+    pub activity: ActivityHealth,
+}
+
+/// What the Operations screen warns about in the activity log.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityHealth {
+    /// Rows that could not be written today or yesterday (UTC).
+    #[ts(type = "number")]
+    pub write_failures: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub last_failure_at: Option<String>,
+    /// Months whose archive or deletion failed and waits for another try.
+    #[ts(type = "number")]
+    pub failed_months: u64,
 }
 
 /// One job. Its arguments and unique key never leave the server.

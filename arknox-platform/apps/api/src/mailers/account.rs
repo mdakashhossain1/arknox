@@ -2,11 +2,16 @@
 //! the account is gone. Written in the account's language.
 #![allow(non_upper_case_globals)]
 
+use chrono::{DateTime, Utc};
 use loco_rs::prelude::*;
 use serde_json::{json, Value};
 
 use crate::{
-    email::Purpose, models::account_codes::CODE_MINUTES, pdf::labels::Language, settings::Settings,
+    activity::Device,
+    email::Purpose,
+    models::{account_codes::CODE_MINUTES, users},
+    pdf::{labels::Language, places},
+    settings::Settings,
 };
 
 static delete_code_en: Dir<'_> = include_dir!("src/mailers/account/delete_code/en");
@@ -18,6 +23,9 @@ static deleted_ar: Dir<'_> = include_dir!("src/mailers/account/deleted/ar");
 static birthday_en: Dir<'_> = include_dir!("src/mailers/account/birthday/en");
 static birthday_hi: Dir<'_> = include_dir!("src/mailers/account/birthday/hi");
 static birthday_ar: Dir<'_> = include_dir!("src/mailers/account/birthday/ar");
+static new_country_en: Dir<'_> = include_dir!("src/mailers/account/new_country/en");
+static new_country_hi: Dir<'_> = include_dir!("src/mailers/account/new_country/hi");
+static new_country_ar: Dir<'_> = include_dir!("src/mailers/account/new_country/ar");
 
 const fn delete_code(language: Language) -> &'static Dir<'static> {
     match language {
@@ -40,6 +48,14 @@ const fn birthday(language: Language) -> &'static Dir<'static> {
         Language::En => &birthday_en,
         Language::Hi => &birthday_hi,
         Language::Ar => &birthday_ar,
+    }
+}
+
+const fn new_country(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &new_country_en,
+        Language::Hi => &new_country_hi,
+        Language::Ar => &new_country_ar,
     }
 }
 
@@ -94,6 +110,30 @@ impl AccountMailer {
         crate::email::send(ctx, Purpose::General, birthday(language), email, locals)
             .await
             .map(drop)
+    }
+
+    /// Warns that somebody signed in from a country new to this account, and says what to do.
+    ///
+    /// # Errors
+    ///
+    /// When the mail cannot be sent.
+    pub async fn send_new_country(
+        ctx: &AppContext,
+        user: &users::Model,
+        country: &str,
+        device: Option<Device>,
+        at: DateTime<Utc>,
+    ) -> Result<()> {
+        let language = user.mail_language();
+        let locals = json!({
+            "name": user.name,
+            "country": places::country(language, country),
+            "device": device.map_or_else(String::new, Device::label),
+            "date": language.mail_date(at.date_naive()),
+            "time": at.format("%H:%M").to_string(),
+            "panelUrl": Settings::load(&ctx.config)?.panel_url,
+        });
+        Self::send(ctx, new_country(language), &user.email, locals).await
     }
 
     async fn send(ctx: &AppContext, template: &Dir<'_>, email: &str, locals: Value) -> Result<()> {

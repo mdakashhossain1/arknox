@@ -57,7 +57,7 @@ async fn list(
 
 #[debug_handler(state = AppContext)]
 async fn show(
-    _current: CurrentStaff,
+    current: CurrentStaff,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
 ) -> Result<Response> {
@@ -70,6 +70,7 @@ async fn show(
         .await?
         .pop()
         .ok_or_else(not_found)?;
+    crate::activity::client_viewed(&ctx, &current, path_pid(&service.client.pid)?).await?;
     format::json(service)
 }
 

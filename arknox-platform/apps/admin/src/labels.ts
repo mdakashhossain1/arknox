@@ -221,6 +221,13 @@ export const actionLabel: Record<AuditAction, () => string> = {
   content_published: m.action_content_published,
   content_unpublished: m.action_content_unpublished,
   content_deleted: m.action_content_deleted,
+  activity_archive_created: m.action_activity_archive_created,
+  activity_archive_failed: m.action_activity_archive_failed,
+  activity_archive_downloaded: m.action_activity_archive_downloaded,
+  activity_delete_started: m.action_activity_delete_started,
+  activity_delete_completed: m.action_activity_delete_completed,
+  activity_delete_failed: m.action_activity_delete_failed,
+  activity_retention_changed: m.action_activity_retention_changed,
   sign_in: m.action_sign_in,
   sign_in_failed: m.action_sign_in_failed,
   password_reset: m.action_password_reset,
@@ -261,6 +268,8 @@ export const permissionLabel: Record<PermissionId, () => string> = {
   billing: m.permission_billing,
   adjust_balance: m.permission_adjust_balance,
   manage_content: m.permission_manage_content,
+  view_activity: m.permission_view_activity,
+  manage_logs: m.permission_manage_logs,
 }
 
 // Server tasks arrive as staff with no name.
@@ -294,6 +303,13 @@ export const missingLabel: Record<string, () => string> = {
 }
 
 export const errorText: Record<ErrorCode, () => string> = {
+  activity_unavailable: m.error_activity_unavailable,
+  month_busy: m.error_month_busy,
+  too_recent: m.error_too_recent,
+  nothing_to_delete: m.error_nothing_to_delete,
+  nothing_to_archive: m.error_nothing_to_archive,
+  archive_not_ready: m.error_archive_not_ready,
+  archive_unreadable: m.error_archive_unreadable,
   invalid_slug: m.error_invalid_slug,
   slug_taken: m.error_slug_taken,
   invalid_summary: m.error_invalid_summary,

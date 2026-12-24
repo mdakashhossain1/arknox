@@ -116,6 +116,13 @@ export const auditActions = [
   'content_published',
   'content_unpublished',
   'content_deleted',
+  'activity_archive_created',
+  'activity_archive_failed',
+  'activity_archive_downloaded',
+  'activity_delete_started',
+  'activity_delete_completed',
+  'activity_delete_failed',
+  'activity_retention_changed',
 ] as const
 export type AuditAction = (typeof auditActions)[number]
 
@@ -305,6 +312,13 @@ export const errorCodes = [
   'version_changed',
   'store_order_bill',
   'service_project',
+  'activity_unavailable',
+  'month_busy',
+  'too_recent',
+  'nothing_to_delete',
+  'nothing_to_archive',
+  'archive_not_ready',
+  'archive_unreadable',
 ] as const
 export type ErrorCode = (typeof errorCodes)[number]
 

@@ -2,6 +2,7 @@
 
 pub mod account;
 pub mod accounts;
+pub mod activity;
 pub mod audit;
 pub mod auth;
 pub mod balances;
@@ -207,6 +208,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             content_items::routes(ctx),
             services::routes(ctx),
             store::routes(ctx),
+            activity::routes(ctx),
         ])
         .map(|routes| behind_proxy(ctx, routes))
         .collect()

@@ -66,6 +66,9 @@ ammonia = "4.2.6"
 # Fetches the daily exchange rates; rustls with ring, as sqlx already uses.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
+# Monthly activity archives; only deflate, in Rust.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
 [features]
 # Private files in Cloudflare R2, as `config/production.yaml` keeps them. Only the image is
 # built with it: it brings a second TLS library that development and tests do not need.

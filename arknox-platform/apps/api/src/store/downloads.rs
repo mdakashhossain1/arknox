@@ -216,13 +216,13 @@ fn is_live(link: &store_download_links::Model) -> bool {
     link.used_at.is_none() && link.expires_at > Utc::now()
 }
 
-/// The file of a link, when its person may download it now.
+/// The file of a link and the organization of its order, when its person may download it now.
 async fn allowed<C: ConnectionTrait>(
     db: &C,
     user: &users::Model,
     link: &store_download_links::Model,
     item: &store_order_items::Model,
-) -> Result<store_product_files::Model> {
+) -> Result<(store_product_files::Model, i64)> {
     let order = store_orders::Entity::find_by_id(item.order_id)
         .one(db)
         .await?
@@ -238,7 +238,7 @@ async fn allowed<C: ConnectionTrait>(
         .ok_or_else(not_found)?;
     open_for_download(db, &order, item).await?;
     left(db, item, file.id).await?;
-    Ok(file)
+    Ok((file, order.organization_id))
 }
 
 /// The stored file a link is for, checked but not counted: the caller reads its bytes with no
@@ -257,7 +257,7 @@ pub async fn linked<C: ConnectionTrait>(
         .one(db)
         .await?
         .ok_or_else(not_found)?;
-    let file = allowed(db, user, &link, &item).await?;
+    let (file, _) = allowed(db, user, &link, &item).await?;
     file_rows::Entity::find_by_id(file.file_id)
         .one(db)
         .await?
@@ -265,7 +265,7 @@ pub async fn linked<C: ConnectionTrait>(
 }
 
 /// Uses a link: checks it once more under the item's lock and counts the download. A link
-/// works once.
+/// works once. Answers the organization whose order it was.
 ///
 /// # Errors
 ///
@@ -277,11 +277,11 @@ pub async fn redeem(
     user: &users::Model,
     token: &str,
     ip: Option<&str>,
-) -> Result<()> {
+) -> Result<i64> {
     // The item first, as when a link is made; then the link as it is under the lock.
     let item = locked_item(txn, live_link(txn, user, token).await?.item_id).await?;
     let link = live_link(txn, user, token).await?;
-    let file = allowed(txn, user, &link, &item).await?;
+    let (file, organization_id) = allowed(txn, user, &link, &item).await?;
     let mut spent = link.into_active_model();
     spent.used_at = Set(Some(Utc::now().into()));
     spent.update(txn).await?;
@@ -295,7 +295,7 @@ pub async fn redeem(
     }
     .insert(txn)
     .await?;
-    Ok(())
+    Ok(organization_id)
 }
 
 /// A staff download of a file of a paid order within its download time, logged.

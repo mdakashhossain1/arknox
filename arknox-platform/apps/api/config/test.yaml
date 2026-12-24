@@ -123,6 +123,7 @@ settings:
   # Off in tests; the Razorpay tests turn it on with fake keys and a local stand-in.
   razorpay:
     enabled: false
+  client_country_header: x-test-client-country
   auth_rate_limit:
     per_seconds: 60
     burst: 10

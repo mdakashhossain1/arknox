@@ -51,6 +51,10 @@ const kindLabel: Record<string, () => string> = {
   'billing.services': m.job_kind_billing_services,
   'mail.store_order': m.job_kind_mail_store_order,
   'mail.organization_invitation': m.job_kind_mail_organization_invitation,
+  'activity.due': m.job_kind_activity_due,
+  'activity.archive': m.job_kind_activity_archive,
+  'activity.delete': m.job_kind_activity_delete,
+  'mail.new_country': m.job_kind_mail_new_country,
 }
 /** A kind this screen does not know yet is named plainly, never by its code. */
 const jobKindLabel = (kind: string) => (kindLabel[kind] ?? m.job_kind_other)()
@@ -78,6 +82,9 @@ const jobErrorText: Record<string, () => string> = {
   mail_payload_invalid: m.job_error_mail_payload_invalid,
   job_args_invalid: m.job_error_job_args_invalid,
   job_failed: m.job_error_job_failed,
+  month_busy: m.job_error_month_busy,
+  storage_failed: m.job_error_storage_failed,
+  archive_check_failed: m.job_error_archive_check_failed,
 }
 /** The API answers `invalid_request` past this page. */
 const MAX_PAGE = 10_000

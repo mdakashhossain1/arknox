@@ -1,4 +1,5 @@
 mod account_deletion;
+mod activity;
 pub mod admin;
 mod auth;
 pub mod billing;
@@ -14,5 +15,5 @@ mod platform;
 mod prepare_data;
 mod profile;
 pub mod public_ids;
-mod sales;
+pub mod sales;
 mod store;
