@@ -609,13 +609,20 @@ pub fn guarded_routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth")
         .add("/register", post(register))
-        .add("/login", post(login))
         .add("/verify", post(verify))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/password", post(change_password))
         .add("/resend-verification-mail", post(resend_verification))
         .add("/verification", post(send_verification))
+}
+
+/// Sign-in, with a counter of its own so the mail routes cannot use up a person's sign-ins
+/// from the same address.
+pub fn login_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth")
+        .add("/login", post(login))
 }
 
 /// Changes to the person's own profile; rate limited, answering `too_many_attempts`.

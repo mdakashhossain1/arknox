@@ -36,7 +36,6 @@ pub async fn post_from(server: &TestServer, ip: &str, path: &str, body: Value) -
         .post(path)
         .add_header("x-test-client-ip", ip)
         .json(&body)
-        .expect_failure()
         .await;
     let status = response.status_code().as_u16();
     (
@@ -87,6 +86,32 @@ async fn a_busy_hashing_gate_answers_429_server_busy() {
         .post("/api/v1/auth/login")
         .add_header("x-test-client-ip", next_ip().as_str())
         .json(&login_body("busy@example.org", PASSWORD))
+        .await
+        .assert_status_ok();
+}
+
+#[tokio::test]
+#[serial]
+async fn sign_in_has_its_own_limit_apart_from_the_mail_routes() {
+    let (server, _ctx) = boot_with(json!({})).await;
+    register(&server, "own@example.org").await;
+    let ip = next_ip();
+    let mut statuses = Vec::new();
+    for _ in 0..14 {
+        let (status, _) = post_from(
+            &server,
+            &ip,
+            "/api/v1/auth/forgot",
+            json!({ "email": "nobody@example.org" }),
+        )
+        .await;
+        statuses.push(status);
+    }
+    assert!(statuses.contains(&429), "{statuses:?}");
+    server
+        .post("/api/v1/auth/login")
+        .add_header("x-test-client-ip", ip.as_str())
+        .json(&login_body("own@example.org", PASSWORD))
         .await
         .assert_status_ok();
 }
