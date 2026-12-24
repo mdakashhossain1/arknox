@@ -551,8 +551,10 @@ async fn save_birthday(
 async fn phone_code(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    headers: HeaderMap,
 ) -> Result<Response> {
-    let phone = phone_verification::request_code(&ctx, &user).await?;
+    let phone = phone_verification::request_code(&ctx, &user, &headers, ip.as_deref()).await?;
     format::json(serde_json::json!({ "phone": phone }))
 }
 

@@ -1,19 +1,34 @@
 //! Abuse and cost limits: hashing, mail, sign-in and public reads. See
 //! `docs/specs/deploy-hardening.md`.
 
-use arknox_api::{app::App, identity};
+use std::{
+    future::IntoFuture,
+    sync::{Arc, Mutex},
+};
+
+use arknox_api::{
+    app::App,
+    identity,
+    models::{
+        _entities::{audit_logs, platform_settings},
+        platform_settings::BOT_CHECK_SECRET_CONTEXT,
+    },
+    staff_access,
+};
+use axum::{extract::State, routing::post, Json, Router};
 use loco_rs::{
     app::{AppContext, Hooks},
     boot::StartMode,
     environment::Environment,
     hash, TestServer,
 };
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{json, Value};
 use serial_test::serial;
 
 use super::{
     admin::support::{environment, next_ip},
-    prepare_data::{register, PASSWORD},
+    prepare_data::{register, sign_in, verify_email, PASSWORD},
 };
 
 /// Boots the app with `patch` merged into the `settings` block of the test configuration.
@@ -112,6 +127,191 @@ async fn sign_in_has_its_own_limit_apart_from_the_mail_routes() {
         .post("/api/v1/auth/login")
         .add_header("x-test-client-ip", ip.as_str())
         .json(&login_body("own@example.org", PASSWORD))
+        .await
+        .assert_status_ok();
+}
+
+async fn phone_user(server: &mut TestServer, ctx: &AppContext, email: &str, number: &str) {
+    sign_in(server, ctx, email).await;
+    verify_email(ctx, email).await;
+    server
+        .patch("/api/v1/auth/current")
+        .json(&json!({ "name": "Test User", "phone": number, "phone_country": "IN" }))
+        .await
+        .assert_status_ok();
+}
+
+async fn ask_code(server: &TestServer) -> (u16, Value) {
+    post_from(
+        server,
+        &next_ip(),
+        "/api/v1/auth/current/phone/code",
+        json!({}),
+    )
+    .await
+}
+
+fn sms(extra: Value) -> Value {
+    let mut sms = json!({ "driver": "log" });
+    for (key, value) in extra.as_object().unwrap() {
+        sms[key] = value.clone();
+    }
+    json!({ "sms": sms })
+}
+
+#[tokio::test]
+#[serial]
+async fn a_phone_code_needs_a_verified_email() {
+    let (mut server, ctx) = boot_with(sms(json!({}))).await;
+    sign_in(&mut server, &ctx, "unverified@example.org").await;
+    server
+        .patch("/api/v1/auth/current")
+        .json(&json!({ "name": "Test User", "phone": "+919876543210", "phone_country": "IN" }))
+        .await
+        .assert_status_ok();
+    let (status, body) = ask_code(&server).await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (403, Some("email_not_verified"))
+    );
+    verify_email(&ctx, "unverified@example.org").await;
+    assert_eq!(ask_code(&server).await.0, 200);
+}
+
+#[tokio::test]
+#[serial]
+async fn only_allowed_countries_get_a_phone_code() {
+    let (mut server, ctx) = boot_with(sms(json!({}))).await;
+    phone_user(&mut server, &ctx, "abroad@example.org", "+919876543210").await;
+    server
+        .patch("/api/v1/auth/current")
+        .json(&json!({ "name": "Test User", "phone": "+14155550100", "phone_country": "US" }))
+        .await
+        .assert_status_ok();
+    let (status, body) = ask_code(&server).await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("phone_country"))
+    );
+
+    let (mut server, ctx) = boot_with(sms(json!({ "countries": ["IN", "US"] }))).await;
+    phone_user(&mut server, &ctx, "abroad@example.org", "+919876543210").await;
+    server
+        .patch("/api/v1/auth/current")
+        .json(&json!({ "name": "Test User", "phone": "+14155550100", "phone_country": "US" }))
+        .await
+        .assert_status_ok();
+    assert_eq!(ask_code(&server).await.0, 200);
+}
+
+#[tokio::test]
+#[serial]
+async fn one_number_gets_a_limited_number_of_codes_whichever_accounts_ask() {
+    let (mut server, ctx) = boot_with(sms(json!({ "per_number_daily": 2 }))).await;
+    for (at, email) in ["a@example.org", "b@example.org", "c@example.org"]
+        .into_iter()
+        .enumerate()
+    {
+        phone_user(&mut server, &ctx, email, "+919876543210").await;
+        let (status, body) = ask_code(&server).await;
+        if at < 2 {
+            assert_eq!(status, 200, "{body}");
+        } else {
+            assert_eq!(
+                (status, body["error"].as_str()),
+                (429, Some("too_many_attempts"))
+            );
+        }
+    }
+}
+
+#[tokio::test]
+#[serial]
+async fn the_daily_sms_budget_stops_codes_and_tells_staff_once() {
+    let (mut server, ctx) = boot_with(sms(json!({ "daily_cap": 1 }))).await;
+    phone_user(&mut server, &ctx, "a@example.org", "+919876543210").await;
+    assert_eq!(ask_code(&server).await.0, 200);
+    for (email, number) in [
+        ("b@example.org", "+919876543211"),
+        ("c@example.org", "+919876543212"),
+    ] {
+        phone_user(&mut server, &ctx, email, number).await;
+        let (status, body) = ask_code(&server).await;
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (429, Some("sms_daily_limit"))
+        );
+    }
+    let entries = audit_logs::Entity::find()
+        .filter(audit_logs::Column::Action.eq("sms_daily_limit"))
+        .all(&ctx.db)
+        .await
+        .unwrap();
+    assert_eq!(entries.len(), 1);
+}
+
+#[derive(Clone, Default)]
+struct Verified(Arc<Mutex<Vec<Value>>>);
+
+async fn siteverify(State(seen): State<Verified>, Json(body): Json<Value>) -> Json<Value> {
+    let good = body["response"] == "good-token";
+    seen.0.lock().unwrap().push(body);
+    Json(json!({ "success": good }))
+}
+
+async fn require_bot_check(ctx: &AppContext) {
+    let sealed = staff_access::keys(ctx)
+        .unwrap()
+        .encrypt(b"fake-secret-key", BOT_CHECK_SECRET_CONTEXT);
+    let mut row: platform_settings::ActiveModel = platform_settings::Entity::find_by_id(1_i16)
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap()
+        .into();
+    row.bot_check_required = Set(true);
+    row.bot_check_site_key = Set("0x4AAA".to_owned());
+    row.bot_check_secret = Set(Some(sealed));
+    row.update(&ctx.db).await.unwrap();
+}
+
+#[tokio::test]
+#[serial]
+async fn a_required_bot_check_guards_the_phone_code_and_the_resend_form() {
+    let seen = Verified::default();
+    let app = Router::new()
+        .route("/siteverify", post(siteverify))
+        .with_state(seen);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/siteverify", listener.local_addr().unwrap());
+    tokio::spawn(axum::serve(listener, app).into_future());
+
+    let mut patch = sms(json!({}));
+    patch["turnstile_verify_url"] = Value::from(url);
+    let (mut server, ctx) = boot_with(patch).await;
+    phone_user(&mut server, &ctx, "bot@example.org", "+919876543210").await;
+    require_bot_check(&ctx).await;
+
+    let (status, body) = ask_code(&server).await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("bot_check_failed"))
+    );
+    let (status, body) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/resend-verification-mail",
+        json!({ "email": "bot@example.org" }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("bot_check_failed"))
+    );
+    server
+        .post("/api/v1/auth/current/phone/code")
+        .add_header("x-test-client-ip", next_ip().as_str())
+        .add_header("cf-turnstile-response", "good-token")
         .await
         .assert_status_ok();
 }

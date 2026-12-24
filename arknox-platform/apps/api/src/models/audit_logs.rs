@@ -119,6 +119,7 @@ const STAFF_ACTIONS: &[&str] = &[
     "store_product_status_changed",
     "store_order_status_changed",
     "store_file_downloaded",
+    "sms_daily_limit",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and

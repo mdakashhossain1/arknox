@@ -1,8 +1,8 @@
 //! Checking the profile phone number with a code sent by SMS. See
 //! `docs/specs/account-extras.md`. Hidden while no SMS driver is configured.
 
-use axum::http::StatusCode;
-use chrono::Utc;
+use axum::http::{HeaderMap, StatusCode};
+use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, QuerySelect, TransactionTrait};
 
@@ -11,12 +11,17 @@ use crate::{
     jobs::{self, Kind, NewJob},
     models::{
         account_codes::{self, Purpose, CODE_MINUTES},
-        audit_logs, users,
+        audit_logs::{self, StaffEvent},
+        users,
     },
+    platform,
     settings::Settings,
     sms::{self, Message},
     staff_access,
 };
+
+/// The audit action staff see when the daily SMS budget runs out.
+const SMS_LIMIT_ACTION: &str = "sms_daily_limit";
 
 fn refused(status: StatusCode, code: &str) -> Error {
     coded_error(status, code, code)
@@ -50,30 +55,73 @@ impl NewJob {
 ///
 /// # Errors
 ///
-/// `not_found` while SMS is off, `phone_missing` without a number, `phone_verified` when it is
-/// checked already, `too_many_attempts` past the hourly limit, or on a database error.
-pub async fn request_code(ctx: &AppContext, user: &users::Model) -> Result<String> {
+/// `not_found` while SMS is off, `bot_check_failed` while the bot check is required,
+/// `email_not_verified` until the account's email is checked, `phone_missing` without a
+/// number, `phone_verified` when it is checked already, `phone_country` for a country that is
+/// not allowed, `too_many_attempts` past the hourly limit or the limit for one number,
+/// `sms_daily_limit` past the platform's daily budget, or on a database error.
+pub async fn request_code(
+    ctx: &AppContext,
+    user: &users::Model,
+    headers: &HeaderMap,
+    ip: Option<&str>,
+) -> Result<String> {
     if !available(ctx)? {
         return Err(hidden());
     }
+    platform::verify_bot(ctx, headers, ip).await?;
+    let sms = Settings::load(&ctx.config)?.sms;
     let txn = ctx.db.begin().await?;
     let user = users::Entity::find_by_id(user.id)
         .lock_exclusive()
         .one(&txn)
         .await?
         .ok_or(Error::NotFound)?;
+    if user.email_verified_at.is_none() {
+        return Err(refused(StatusCode::FORBIDDEN, "email_not_verified"));
+    }
     let Some(phone) = user.phone.clone() else {
         return Err(refused(StatusCode::BAD_REQUEST, "phone_missing"));
     };
     if user.phone_verified_at.is_some() {
         return Err(refused(StatusCode::CONFLICT, "phone_verified"));
     }
-    let code = account_codes::Model::request_for(&txn, user.id, Purpose::VerifyPhone, Some(&phone))
-        .await?;
+    if !sms.allows(&phone) {
+        return Err(refused(StatusCode::BAD_REQUEST, "phone_country"));
+    }
+    let day = Utc::now() - Duration::hours(24);
+    let purpose = Purpose::VerifyPhone;
+    let to_number = account_codes::Model::requested_since(&txn, purpose, Some(&phone), day).await?;
+    if to_number >= sms.per_number_daily {
+        return Err(refused(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"));
+    }
+    let everywhere = account_codes::Model::requested_since(&txn, purpose, None, day).await?;
+    if everywhere >= sms.daily_cap {
+        drop(txn);
+        note_daily_limit(ctx, sms.daily_cap).await?;
+        return Err(refused(StatusCode::TOO_MANY_REQUESTS, "sms_daily_limit"));
+    }
+    let code = account_codes::Model::request_for(&txn, user.id, purpose, Some(&phone)).await?;
     let job = jobs::enqueue(&txn, NewJob::phone_code(code.pid)).await?;
     txn.commit().await?;
     jobs::dispatch_soon(ctx, job).await;
     Ok(sms::masked(&phone))
+}
+
+/// Tells staff, once a day, that the SMS budget is spent: an audit entry named for the date.
+async fn note_daily_limit(ctx: &AppContext, cap: u64) -> Result<()> {
+    let today = Utc::now().date_naive().to_string();
+    if audit_logs::Model::exists(&ctx.db, SMS_LIMIT_ACTION, &today).await? {
+        return Ok(());
+    }
+    let event = StaffEvent {
+        action: SMS_LIMIT_ACTION,
+        target: Some(today),
+        reason: Some(format!("{cap}")),
+        ..Default::default()
+    };
+    audit_logs::Model::record_staff(&ctx.db, event).await?;
+    Ok(())
 }
 
 /// The job behind [`NewJob::phone_code`]. Sends nothing when the code was ended or sent
