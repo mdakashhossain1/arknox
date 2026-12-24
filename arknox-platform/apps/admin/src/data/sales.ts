@@ -296,7 +296,8 @@ export interface SalesApi {
 
   quotations(query: QuotationQuery): Promise<QuotationPage>
   quotation(pid: string): Promise<Quotation>
-  saveQuotation(input: QuotationSave): Promise<Quotation>
+  /** `key` is the Idempotency-Key of a new quotation: the same key for the same document makes one draft. */
+  saveQuotation(input: QuotationSave, key?: string): Promise<Quotation>
   duplicateQuotation(pid: string): Promise<string>
   newVersion(pid: string): Promise<void>
   issueQuotation(pid: string): Promise<Quotation>

@@ -78,17 +78,25 @@ async fn show(
     format::json(quotations::show(&ctx, path_pid(&pid)?).await?)
 }
 
+/// A repeated `Idempotency-Key` answers the draft it made.
 #[debug_handler]
 async fn create(
     current: CurrentStaff,
     State(ctx): State<AppContext>,
+    IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<QuotationSave>,
 ) -> Result<Response> {
     let checked = content::check(&input.document)?;
     let txn = ctx.db.begin().await?;
     let current = current.lock(&txn).await?;
-    let pid =
-        quotations::create(&txn, actor(&current), input.lead_pid.as_deref(), &checked).await?;
+    let pid = quotations::create(
+        &txn,
+        actor(&current),
+        input.lead_pid.as_deref(),
+        &checked,
+        key,
+    )
+    .await?;
     txn.commit().await?;
     format::json(quotations::show(&ctx, pid).await?)
 }

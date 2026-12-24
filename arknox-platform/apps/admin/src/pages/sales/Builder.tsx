@@ -162,6 +162,8 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
   const [dialog, setDialog] = useState<'client' | 'preview' | 'send'>()
   const [terms, setTerms] = useState({ key: 0, value: document.terms })
   const bypass = useRef(false)
+  // The Idempotency-Key of a new quotation: a double click or a retry sends the same one, a changed document another.
+  const request = useRef({ body: '', key: '' })
 
   const set = (changes: Partial<QuoteDocument>) => setDocument((current) => ({ ...current, ...changes }))
   const client = clients.find((item) => item.pid === document.clientPid)
@@ -183,14 +185,19 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
   ].filter(Boolean) as string[]
 
   async function save() {
-    const result = await api.saveQuotation({
-      pid: quote?.pid,
-      revision: quote?.revision,
-      leadPid: lead?.pid,
-      document,
-    })
+    const body = JSON.stringify(document)
+    if (request.current.body !== body) request.current = { body, key: crypto.randomUUID() }
+    const result = await api.saveQuotation(
+      {
+        pid: quote?.pid,
+        revision: quote?.revision,
+        leadPid: lead?.pid,
+        document,
+      },
+      request.current.key,
+    )
     setQuote(result)
-    setSaved(JSON.stringify(document))
+    setSaved(body)
     return result
   }
 
@@ -229,6 +236,9 @@ function Editor({ data, reload, reloading }: { data: Loaded; reload: () => void;
       if (intent === 'save') {
         toastManager.add({ type: 'success', title: m.quote_draft_saved() })
         if (!data.quote) moveToSaved(result.pid)
+      } else if (!quote && result.revision !== 1) {
+        // A lost answer: the draft was made before and changed since, so it is opened, not sent as it stands here.
+        moveToSaved(result.pid)
       } else {
         setDialog(intent as 'preview' | 'send')
       }

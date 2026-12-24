@@ -124,18 +124,59 @@ async fn link_lead(
     }
 }
 
-/// A new quotation with its first draft. Drafts are not audited.
+/// The quotation this key made before, when it was asked for the same thing. Once its first
+/// draft is saved again what was asked is gone, and only the client and the lead are compared.
+async fn replayed(
+    txn: &DatabaseTransaction,
+    lead_pid: Option<&str>,
+    checked: &Checked,
+    key: Uuid,
+) -> Result<Option<Uuid>> {
+    let Some(quotation) = quotations::Entity::find()
+        .filter(quotations::Column::RequestKey.eq(key))
+        .one(txn)
+        .await?
+    else {
+        return Ok(None);
+    };
+    let client = organization(txn, checked.client_pid).await?;
+    let lead = link_lead(txn, lead_pid, client.id).await?;
+    let first = versions(txn, &quotation).await?.into_iter().next();
+    let same = quotation.organization_id == client.id
+        && quotation.lead_id == lead
+        && first.is_none_or(|first| {
+            first.revision != 1
+                || (first.title == checked.title
+                    && first.currency == checked.currency
+                    && first.valid_until == checked.valid_until
+                    && first.language == checked.language
+                    && stored(checked).is_ok_and(|content| content == first.content))
+        });
+    if same {
+        Ok(Some(quotation.pid))
+    } else {
+        Err(conflict("idempotency_mismatch"))
+    }
+}
+
+/// A new quotation with its first draft; a repeated key answers the one it made. Drafts are
+/// not audited.
 ///
 /// # Errors
 ///
-/// The document's checks, or `invalid_request` for an unknown client or lead.
+/// The document's checks, `invalid_request` for an unknown client or lead, or
+/// `idempotency_mismatch` when the key made another quotation.
 pub async fn create(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
     lead_pid: Option<&str>,
     checked: &Checked,
+    key: Uuid,
 ) -> Result<Uuid> {
     let by = person(actor)?;
+    if let Some(pid) = replayed(txn, lead_pid, checked, key).await? {
+        return Ok(pid);
+    }
     let client = organization(txn, checked.client_pid).await?;
     let (rate, kind) = tax_for(txn, client.pid).await?;
     let totals = content::totals(&checked.content, rate, kind)?;
@@ -145,6 +186,7 @@ pub async fn create(
         organization_id: Set(client.id),
         lead_id: Set(linked),
         view_count: Set(0),
+        request_key: Set(Some(key)),
         ..Default::default()
     }
     .insert(txn)

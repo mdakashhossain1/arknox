@@ -2,12 +2,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../data'
 import { salesApi } from '../data/salesApi'
 
-type Call = { url: string; method: string; body?: unknown }
+type Call = { url: string; method: string; key: string | null; body?: unknown }
 
 function serve(status: number, body: unknown) {
   const calls: Call[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    calls.push({ url, method: init?.method ?? 'GET', body: init?.body && JSON.parse(init.body as string) })
+    calls.push({ url, method: init?.method ?? 'GET', key: new Headers(init?.headers).get('Idempotency-Key'), body: init?.body && JSON.parse(init.body as string) })
     return new Response(JSON.stringify(body), { status })
   })
   return calls
@@ -59,8 +59,10 @@ test('a new quotation is created once and its draft is saved with the revision',
   const calls = serve(200, { pid: 'q1' })
   await salesApi.saveQuotation({ leadPid: 'l1', document })
   expect(calls[0]).toMatchObject({ url: '/api/v1/admin/quotations', method: 'POST', body: { leadPid: 'l1', document } })
+  expect(calls[0]!.key).toMatch(/^[0-9a-f-]{36}$/)
   await salesApi.saveQuotation({ pid: 'q1', revision: 3, document })
   expect(calls[1]).toMatchObject({ url: '/api/v1/admin/quotations/q1/draft', method: 'PUT', body: { revision: 3, document } })
+  expect(calls[1]!.key).toBeNull()
 })
 
 test('PDF errors keep their reference and the API names map to the screens’ codes', async () => {

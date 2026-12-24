@@ -147,10 +147,10 @@ export const salesApi: SalesPart = {
       })}`,
     ),
   quotation: (pid) => request('GET', quotation(pid)),
-  saveQuotation: ({ pid, revision, leadPid, document }) =>
+  saveQuotation: ({ pid, revision, leadPid, document }, key = crypto.randomUUID()) =>
     pid
       ? request<Quotation>('PUT', quotation(pid, '/draft'), { revision, document })
-      : request<Quotation>('POST', '/quotations', { leadPid, document }),
+      : request<Quotation>('POST', '/quotations', { leadPid, document }, key),
   duplicateQuotation: async (pid) => (await request<{ pid: string }>('POST', quotation(pid, '/duplicate'), {})).pid,
   newVersion: (pid) => done(request('POST', quotation(pid, '/versions'), {})),
   issueQuotation: (pid) => request('POST', quotation(pid, '/issue'), {}),
