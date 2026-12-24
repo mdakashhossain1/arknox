@@ -489,6 +489,10 @@ pub struct NotificationResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub store_order: Option<String>,
+    /// That order's public id, for its page: a closed order's project is not shown any more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub store_order_pid: Option<String>,
     pub currency: String,
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]

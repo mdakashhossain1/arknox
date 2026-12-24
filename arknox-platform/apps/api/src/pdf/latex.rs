@@ -285,6 +285,35 @@ impl Document {
         self
     }
 
+    #[must_use]
+    pub const fn is_rtl(&self) -> bool {
+        self.rtl
+    }
+
+    /// Whether `value`, with no Arabic in it, is set left to right as a whole inside the
+    /// right-to-left block now open. Piece by piece its words would come out in reverse order.
+    #[must_use]
+    pub fn turns(&self, value: &str) -> bool {
+        self.rtl && !value.chars().any(|c| class(c) == Some(Class::Arabic))
+    }
+
+    /// Starts a left-to-right block inside a right-to-left one.
+    pub fn begin_ltr(&mut self) -> &mut Self {
+        // Alignment and list margins again, as the cell or page around it set them for the
+        // other direction.
+        self.out
+            .push_str("\\begin{LTR}\\raggedright\\setlist{nosep,leftmargin=*,rightmargin=0pt}\\ArknoxLatinFont{}");
+        self.rtl = false;
+        self
+    }
+
+    /// Ends it and goes on right to left.
+    pub fn end_ltr(&mut self) -> &mut Self {
+        self.out.push_str("\\end{LTR}\n");
+        self.rtl = true;
+        self
+    }
+
     /// A value. Escaped, split by script. Newlines become line breaks; blank lines at the
     /// start and end are left out and several in a row count as one, since a break with no
     /// line before it stops LaTeX.

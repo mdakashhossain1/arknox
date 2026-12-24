@@ -102,7 +102,9 @@ export function Notifications() {
             className="items-start gap-2.5 py-2.5"
             onClick={() => {
               if (!item.read) void markRead([item.pid])
-              void navigate(`/o/${current.pid}/projects/${item.projectPid}`)
+              void navigate(
+                `/o/${current.pid}/${item.storeOrderPid ? `store/orders/${item.storeOrderPid}` : `projects/${item.projectPid}`}`,
+              )
             }}
           >
             <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? '' : 'bg-primary'}`} />

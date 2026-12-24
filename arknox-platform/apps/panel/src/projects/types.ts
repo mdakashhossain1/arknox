@@ -59,6 +59,7 @@ export type ProjectNotification = {
   projectPid: string
   projectName: string
   storeOrder?: string
+  storeOrderPid?: string
   currency: string
 } & (
   | { kind: 'projectCreated'; amount: number }

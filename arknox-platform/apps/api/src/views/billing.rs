@@ -1296,7 +1296,13 @@ pub async fn notifications<C: ConnectionTrait>(
             .into_iter()
             .map(|project| (project.id, project))
             .collect();
-    let orders = store_order_numbers(db, projects.keys().copied().collect()).await?;
+    let orders: HashMap<i64, store_orders::Model> = store_orders::Entity::find()
+        .filter(store_orders::Column::ProjectId.eq_any(projects.keys().copied()))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|order| (order.project_id, order))
+        .collect();
     let notices = notices(db, projects.keys().copied().collect()).await?;
     let transfer_ids: Vec<i64> = notices.iter().filter_map(|n| n.transfer_id).collect();
     let transfers: HashMap<i64, bank_transfers::Model> = bank_transfers::Entity::find()
@@ -1321,13 +1327,15 @@ pub async fn notifications<C: ConnectionTrait>(
                 "service_bill" => "serviceBill",
                 _ => return None,
             };
+            let order = orders.get(&project.id);
             Some(NotificationResponse {
                 pid: notice.pid.to_string(),
                 at: timestamp(notice.created_at),
                 read: notice.read_at.is_some(),
                 project_pid: project.pid.to_string(),
                 project_name: project.name.clone(),
-                store_order: orders.get(&project.id).cloned(),
+                store_order: order.map(|order| order.number.clone()),
+                store_order_pid: order.map(|order| order.pid.to_string()),
                 currency: project.currency.clone(),
                 kind: kind.to_owned(),
                 from: notice.from_amount,

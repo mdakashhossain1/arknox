@@ -250,15 +250,64 @@ impl Writer<'_> {
     }
 }
 
-/// Writes the rich text into the document.
+/// The top-level blocks of cleaned rich text, one after the other.
+fn blocks(html: &str) -> Vec<&str> {
+    let mut blocks = Vec::new();
+    let (mut start, mut depth, mut at) = (0, 0_usize, 0);
+    while let Some(open) = html[at..].find('<').map(|found| at + found) {
+        let Some(close) = html[open..].find('>').map(|found| open + found + 1) else {
+            break;
+        };
+        at = close;
+        let raw = &html[open + 1..close - 1];
+        let name = raw.trim_start_matches('/');
+        let name = &name[..name
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .unwrap_or(name.len())];
+        if !Tag::named(name).is_some_and(block) {
+            continue;
+        }
+        if !raw.starts_with('/') {
+            depth += 1;
+        } else if depth > 0 {
+            depth -= 1;
+            if depth == 0 {
+                blocks.push(&html[start..close]);
+                start = close;
+            }
+        }
+    }
+    blocks.push(&html[start..]);
+    blocks.retain(|block| !block.is_empty());
+    blocks
+}
+
+/// Writes the rich text into the document. In a right-to-left document a block without
+/// Arabic, such as terms in English, is set left to right as a whole.
 pub fn write(doc: &mut Document, html: &str) {
     let cleaned = rich_text::clean(html);
+    if !doc.is_rtl() {
+        write_cleaned(doc, &cleaned);
+        return;
+    }
+    for block in blocks(&cleaned) {
+        if doc.turns(block) && !block.trim().is_empty() {
+            doc.begin_ltr();
+            write_cleaned(doc, block);
+            doc.end_ltr();
+        } else {
+            write_cleaned(doc, block);
+        }
+    }
+}
+
+fn write_cleaned(doc: &mut Document, cleaned: &str) {
     let mut writer = Writer {
         doc,
         open: Vec::new(),
         lists: 0,
     };
-    let mut rest = cleaned.as_str();
+    let mut rest = cleaned;
     while !rest.is_empty() {
         let next = rest.find('<').unwrap_or(rest.len());
         if next > 0 {
@@ -395,5 +444,28 @@ mod tests {
         assert_eq!(out.matches("\\begin{itemize}").count(), 3);
         assert_eq!(out.matches("\\end{itemize}").count(), 3);
         assert!(out.contains("\\par 4"));
+    }
+
+    #[test]
+    fn text_without_arabic_keeps_its_order_in_an_arabic_document() {
+        let latex = |html: &str| {
+            let mut doc = Document::new();
+            doc.begin_rtl();
+            write(&mut doc, html);
+            doc.end_rtl();
+            doc.finish().unwrap()
+        };
+        let mixed =
+            latex("<p>Pay within <strong>7 days</strong> of it.</p><p>ادفع <em>now</em></p>");
+        assert_eq!(mixed.matches("\\begin{LTR}").count(), 1, "{mixed}");
+        let (english, arabic) = mixed.split_once("\\end{LTR}").unwrap();
+        assert!(
+            english.ends_with("\\par Pay within {\\bfseries{}7 days} of it.\\par\n"),
+            "{english}"
+        );
+        assert!(arabic.contains("ادفع"));
+        let list = "<ul><li>a</li><li><p>b</p></li></ul>";
+        assert_eq!(blocks(&format!("{list}<p>x</p>y")), [list, "<p>x</p>", "y"]);
+        assert!(!latex("<p>ادفع خلال <strong>7 days</strong></p>").contains("LTR}"));
     }
 }

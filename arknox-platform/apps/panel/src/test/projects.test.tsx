@@ -235,6 +235,28 @@ test('a reversed payment is explained in the bell', async () => {
   expect(await screen.findByText(text)).toBeTruthy()
 })
 
+test('a notice about a store order opens the order, as its project goes once it is closed', async () => {
+  const reversed = {
+    pid: '9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c11',
+    at: '2026-12-21T09:00:00Z',
+    read: true,
+    projectPid: shop,
+    projectName: 'Store order SO-00001',
+    storeOrder: 'SO-00001',
+    storeOrderPid: 'b1',
+    currency: 'INR',
+    kind: 'paymentReversed' as const,
+    amount: 1_180_000,
+  }
+  serve('owner', { notifications: [reversed] })
+  window.history.pushState(null, '', '/o/o1')
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: m.notifications() }))
+  await user.click(await screen.findByText(/SO-00001/))
+  expect(window.location.pathname).toBe('/o/o1/store/orders/b1')
+})
+
 test('a new project is announced in the bell', async () => {
   const created = {
     pid: '9a2c4e6f-1b3d-4f5a-8c7e-0d2f4a6b8c10',

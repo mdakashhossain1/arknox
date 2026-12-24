@@ -1344,6 +1344,7 @@ async fn whatever_names_an_order_s_project_gives_the_order_number() {
         assert_eq!(projects[0]["storeOrder"], number);
         let notices = ok(client.get(&server, &mine("notifications")).await);
         assert_eq!(notices[0]["storeOrder"], number);
+        assert_eq!(notices[0]["storeOrderPid"], order["pid"]);
         let report = ok(client.get(&server, &mine("payments")).await);
         assert_eq!(line(&report, "kind", "payment")["storeOrder"], number);
         let wallet = ok(client.get(&server, &mine("balance")).await);
