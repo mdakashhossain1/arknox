@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Quotation, QuotationSummary, QuoteDocument, SalesClient, SalesDefaults } from '../data'
 import { salesApi } from '../data/salesApi'
-import { formatMoney } from '../format'
+import { formatDueDate, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { open, prepare, serve } from './server'
 
@@ -266,4 +266,103 @@ test('a won lead shows its status without offering to change it', async () => {
   const status = await screen.findByRole('combobox', { name: m.column_status() })
   expect(status.hasAttribute('data-disabled')).toBe(true)
   expect(status.getAttribute('title')).toBe(m.lead_won_locked())
+})
+
+const plainLead = { pid, title: 'Shop website', source: 'website', tenderNumber: '', contactName: 'Meera Das', email: 'm@example.com', phone: '', country: 'IN', value: 0, status: 'new', requirements: '', files: [], quotations: [], updatedAt: '2026-12-20T06:00:00Z' }
+
+test.each([['empty', { currency: '' }], ['missing', {}]])('a lead without a value, its currency %s, can be edited and quoted', async (_, currency) => {
+  serve('finance', {
+    [`GET /leads/${pid}`]: { body: { ...plainLead, ...currency } },
+    'GET /quotations/defaults': { body: defaults },
+    'GET /clients/list': clientPage([client(1)]),
+  })
+  const user = open(`/sales/leads/${pid}`)
+  await user.click(await screen.findByRole('button', { name: m.edit() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByLabelText<HTMLInputElement>(m.lead_value()).value).toBe('₹0.00')
+  cleanup()
+  open(`/sales/quotations/new?lead=${pid}`)
+  expect((await screen.findByLabelText<HTMLInputElement>(m.quote_discount())).value).toBe('₹0.00')
+})
+
+test('money without a currency is a plain number', () => {
+  expect([formatMoney(0, ''), formatMoney(125_050, undefined)]).toEqual(['0.00', '1,250.50'])
+})
+
+test('a new version nobody has opened yet shows so, and its issue is in the activity', async () => {
+  const activity = [
+    { pid: 'a2', at: '2026-12-21T06:00:00Z', kind: 'issued' as const, version: 2 },
+    { pid: 'a1', at: '2026-12-20T06:00:00Z', kind: 'numbered' as const, version: 1 },
+  ]
+  serve('finance', {
+    [`GET ${path}`]: { body: quotation({ versions: [version(1), version(2)], opened: { count: 3 }, activity }) },
+    'GET /quotations/defaults': { body: defaults },
+  })
+  const user = open(page)
+  expect(await screen.findByText(m.quote_not_opened())).toBeTruthy()
+  await user.click(screen.getByRole('tab', { name: m.tab_activity() }))
+  expect(screen.getByText(m.quote_activity_issued({ version: '2' }))).toBeTruthy()
+  expect(screen.getByText(m.quote_activity_numbered())).toBeTruthy()
+})
+
+test("the client's own acceptance is not shown as recorded by staff", async () => {
+  const acceptance = { at: '2026-12-21', version: 1, by: 'Amrita Sen', designation: 'Partner' }
+  const signer = { name: m.quote_signer_with_designation({ name: 'Amrita Sen', designation: 'Partner' }), date: formatDueDate('2026-12-21') }
+  for (const [how, text] of [['link', m.quote_accepted_by_client(signer)], ['email', m.quote_accepted_by(signer)]] as const) {
+    serve('finance', { [`GET ${path}`]: { body: quotation({ status: 'accepted', acceptance: { ...acceptance, how } }) }, 'GET /quotations/defaults': { body: defaults } })
+    open(page)
+    expect(await screen.findByText(text)).toBeTruthy()
+    cleanup()
+  }
+})
+
+test('every wrong field is marked on the first try, also when the discount is too large', async () => {
+  const draft: QuoteDocument = { ...document, discount: 2_000_000, lines: [{ ...document.lines[0]!, quantity: 1.005 }] }
+  const sent = serve('finance', {
+    [`GET ${path}`]: { body: quotation({ status: 'draft', number: undefined, versions: [], draft }) },
+    'GET /quotations/defaults': { body: defaults },
+    'GET /clients/list': clientPage([client(1)]),
+  })
+  const user = open(`${page}/edit`)
+  await user.type(await screen.findByLabelText(m.quote_column_title()), ' 2')
+  expect(screen.getByText(m.quote_discount_too_large())).toBeTruthy()
+  expect(screen.queryByText(m.number_two_decimals())).toBeNull()
+  await user.click(screen.getByRole('button', { name: m.quote_save_draft() }))
+  expect(await screen.findByText(m.number_two_decimals())).toBeTruthy()
+  expect(screen.getByText(m.quote_check_marked())).toBeTruthy()
+  expect(sent('PUT', `${path}/draft`)).toHaveLength(0)
+})
+
+test('sending from a new quotation goes to its page, not through the editor', async () => {
+  let issued = false
+  const draft = { ...document, lines: document.lines }
+  const sent = serve('finance', {
+    [`GET /leads/${pid}`]: { body: { ...plainLead, client: { pid: client(1).pid, name: 'Client 1' } } },
+    [`GET ${path}`]: () => ({ body: quotation(issued ? {} : { status: 'draft', number: undefined, versions: [], draft }) }),
+    'GET /quotations/defaults': { body: { ...defaults, sender: { fromName: 'Arknox', fromAddress: 'sales@example.com' } } },
+    'GET /clients/list': clientPage([client(1)]),
+    'POST /quotations': { body: quotation({ status: 'draft', number: undefined, versions: [], draft }) },
+    [`POST ${path}/send`]: () => {
+      issued = true
+      return {}
+    },
+  })
+  const user = open(`/sales/quotations/new?lead=${pid}`)
+  await user.type(await screen.findByLabelText(m.quote_item()), 'Design')
+  const rate = screen.getByLabelText(m.quote_rate())
+  await user.clear(rate)
+  await user.type(rate, '10000')
+  const visited: string[] = []
+  const replaceState = window.history.replaceState.bind(window.history)
+  vi.spyOn(window.history, 'replaceState').mockImplementation((state, unused, url) => {
+    if (url) visited.push(new URL(url, window.location.href).pathname)
+    replaceState(state, unused, url)
+  })
+  await user.click(screen.getAllByRole('button', { name: m.quote_send() })[0]!)
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.click(await dialog.findByRole('button', { name: m.quote_send() }))
+  await waitFor(() => expect(sent('POST', `${path}/send`)).toHaveLength(1))
+  expect(await screen.findByRole('tab', { name: m.quote_versions() })).toBeTruthy()
+  expect(visited).toContain(page)
+  expect(visited).not.toContain(`${page}/edit`)
 })

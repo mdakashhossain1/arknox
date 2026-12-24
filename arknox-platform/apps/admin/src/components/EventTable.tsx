@@ -23,11 +23,15 @@ type Props = {
   linkOrganization?: boolean
 }
 
+/** Whether there is anything to show under Target. */
+const hasTarget = (event: AuditEvent, showOrganization?: boolean) =>
+  !!(event.target || event.amount || event.claimed || (showOrganization && event.organization))
+
 const none = <span className="text-muted-foreground">-</span>
 
 function Target({ event, showOrganization, linkOrganization }: { event: AuditEvent; showOrganization?: boolean; linkOrganization: boolean }) {
   const organization = showOrganization && event.organization
-  if (!organization && !event.target) return none
+  if (!hasTarget(event, showOrganization)) return none
   return (
     <span className="flex min-w-0 flex-col">
       {organization &&
@@ -167,7 +171,7 @@ export function EventTable({ events, failure, empty, showOrganization, footer, l
                   {actorName(event.actor) || none}
                   <ActorKind actor={event.actor} />
                 </span>
-                {(event.target || (showOrganization && event.organization)) && <Target event={event} showOrganization={showOrganization} linkOrganization={linkOrganization} />}
+                {hasTarget(event, showOrganization) && <Target event={event} showOrganization={showOrganization} linkOrganization={linkOrganization} />}
                 <span className="flex flex-wrap gap-x-3 text-muted-foreground text-xs">
                   <time dateTime={event.at}>{formatDateTime(event.at)}</time>
                   {event.ip && <bdi dir="ltr">{event.ip}</bdi>}

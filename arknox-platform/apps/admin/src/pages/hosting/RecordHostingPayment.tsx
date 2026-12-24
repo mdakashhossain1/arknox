@@ -55,7 +55,7 @@ export function RecordHostingPayment({ site, invoice, onClose, onDone }: Props) 
     >
       <Column>
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateField label={m.column_date()} value={date} onValueChange={setDate} max={today()} />
+          <DateField label={m.column_date()} required value={date} onValueChange={setDate} max={today()} />
           <SelectField
             name="method"
             label={m.payment_method()}

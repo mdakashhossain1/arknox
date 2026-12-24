@@ -155,7 +155,7 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <DateField label={m.column_date()} value={date} onValueChange={setDate} max={project.billingDay} />
+          <DateField label={m.column_date()} required value={date} onValueChange={setDate} max={project.billingDay} />
           <SelectField
             name="method"
             label={m.payment_method()}
@@ -315,7 +315,7 @@ function Receipt({ project, payment, onClose }: Props & { payment: Payment }) {
               ...(payment.reference ? ([[m.payment_reference(), payment.reference]] as [string, string][]) : []),
               ...(payment.reverses ? ([[m.column_receipt(), m.payment_reversal_of({ number: paymentNumber(project, payment.reverses) })]] as [string, string][]) : []),
               ...(payment.reversedBy ? ([[m.column_receipt(), m.payment_reversed_by({ number: paymentNumber(project, payment.reversedBy) })]] as [string, string][]) : []),
-              ...(payment.reason ? ([[m.reason_label(), payment.reason]] as [string, string][]) : []),
+              ...(payment.reason ? ([[m.reason(), payment.reason]] as [string, string][]) : []),
               [m.amount_before_tax(), money(payment.amount)],
               [m.tax_at({ rate: formatRate(payment.taxRate) }), money(payment.tax)],
               ...(payment.extra ? ([[m.balance_title(), formatMoney(payment.extra.amount, payment.extra.currency)]] as [string, string][]) : []),

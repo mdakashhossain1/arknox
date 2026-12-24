@@ -95,7 +95,7 @@ export function SendDialog({ quote, defaults, onClose, onSent }: Props) {
           <Checkbox checked={input.attachPdf} onCheckedChange={(attachPdf) => set({ attachPdf })} />
           {m.quote_attach_pdf()}
         </Label>
-        <DateField label={m.quote_link_valid_until()} value={input.validUntil} onValueChange={(validUntil) => set({ validUntil: validUntil ?? '' })} />
+        <DateField label={m.quote_link_valid_until()} required value={input.validUntil} onValueChange={(validUntil) => set({ validUntil: validUntil ?? '' })} />
         {past && (
           <p role="alert" className="text-destructive-foreground text-xs">
             {m.quote_date_past()}

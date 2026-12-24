@@ -26,12 +26,16 @@ import { InstalmentBadge } from '../../components/status'
 import { api, type Payment, type Project } from '../../data'
 import { ledger, paymentNumber, type InstalmentLine } from '../../data/projectMath'
 import { billTitle, formatDueDate, formatMoney } from '../../format'
+import { gateways } from '../../gateways'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
 import { errorCode } from '../../useLoad'
 import { PaymentDialog, type PaymentTask } from './PaymentDialogs'
+
+/** Paid through a gateway, not written down by staff under its name: its money came through the balance. */
+const online = (payment: Payment) => !payment.by && gateways.some((gateway) => gateway.id === payment.method)
 
 export function Payments({ project, reload }: { project: Project; reload: () => void }) {
   const { role } = useStaff()
@@ -140,7 +144,11 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
     const key = crypto.randomUUID()
     setReversal({
       title: m.payment_reverse_title({ number: payment.receipt ?? payment.number }),
-      description: m.payment_reverse_description(),
+      description: online(payment)
+        ? m.payment_reverse_description_online()
+        : payment.method === 'bank_transfer'
+          ? m.payment_reverse_description_transfer()
+          : m.payment_reverse_description(),
       submitLabel: m.payment_reverse_submit(),
       destructive: true,
       code: true,

@@ -13,7 +13,7 @@ import { Icon } from '../../components/Icon'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { ProjectStatusBadge } from '../../components/status'
 import { api, type Project, type ProjectStatus } from '../../data'
-import { ledger } from '../../data/projectMath'
+import { closedStoreBill, ledger } from '../../data/projectMath'
 import { formatMoney, formatNumber, formatRate, projectName } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
@@ -140,10 +140,13 @@ function Folder({ project, reload, crumbs }: { project: Project; reload: () => v
               </>
             )}
             {project.status !== 'ongoing' && (
-              <Button variant="outline" onClick={() => setNext('ongoing')}>
-                <Icon icon={project.status === 'on_hold' ? PlayIcon : RefreshIcon} />
-                {project.status === 'on_hold' ? m.project_resume() : m.project_reopen()}
-              </Button>
+              // A disabled button takes no pointer, so the reason is on what is around it.
+              <span title={closedStoreBill(project) ? m.error_store_order_bill() : undefined}>
+                <Button variant="outline" disabled={closedStoreBill(project)} onClick={() => setNext('ongoing')}>
+                  <Icon icon={project.status === 'on_hold' ? PlayIcon : RefreshIcon} />
+                  {project.status === 'on_hold' ? m.project_resume() : m.project_reopen()}
+                </Button>
+              </span>
             )}
           </div>
         </div>

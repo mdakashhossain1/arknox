@@ -204,9 +204,11 @@ test('a post without its text is stopped before it is sent', async () => {
     [`GET ${path}`]: { body: { ...stored, texts: { en: { ...stored.texts.en, body: '' } } } },
   })
   const user = open(path)
-  // The editor is lazy: wait for its own note that the text is needed.
-  await screen.findAllByText(m.field_required())
+  // The editor is lazy: wait for it. Nothing is marked before the post is sent.
+  await screen.findAllByRole('textbox', { name: m.content_post_body() })
   await user.type(screen.getAllByLabelText(m.content_post_title())[0]!, '!')
+  expect(screen.queryByText(m.field_required())).toBeNull()
   await user.click(screen.getByRole('button', { name: m.content_save_draft() }))
+  expect(await screen.findByText(m.field_required())).toBeTruthy()
   expect(calls.some((call) => call.method === 'PUT')).toBe(false)
 })

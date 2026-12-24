@@ -166,9 +166,8 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
     },
     {
       label: m.quote_opened(),
-      value: quote.opened.count
-        ? m.quote_opened_times({ count: quote.opened.count, date: formatDateTime(quote.opened.at!) })
-        : m.quote_not_opened(),
+      // The times are of the current version, so a new one that nobody opened yet has none.
+      value: quote.opened.at ? m.quote_opened_times({ count: quote.opened.count, date: formatDateTime(quote.opened.at) }) : m.quote_not_opened(),
     },
   ]
 
@@ -307,7 +306,7 @@ function Detail({ quote, defaults, crumbs, reload }: DetailProps) {
       {quote.acceptance && (
         <Alert variant="success">
           <Icon icon={CheckmarkCircle02Icon} />
-          <AlertTitle>{m.quote_accepted_by({
+          <AlertTitle>{(quote.acceptance.how === 'link' ? m.quote_accepted_by_client : m.quote_accepted_by)({
             name: quote.acceptance.designation
               ? m.quote_signer_with_designation({ name: quote.acceptance.by, designation: quote.acceptance.designation })
               : quote.acceptance.by,
@@ -532,6 +531,7 @@ function ActivityList({ quote, reload }: { quote: Quotation; reload: () => void 
   const text = (item: QuotationActivity) =>
     ({
       numbered: () => m.quote_activity_numbered(),
+      issued: () => m.quote_activity_issued({ version: formatNumber(item.version ?? 1) }),
       sent: () => m.quote_activity_sent({ email: item.to ?? '' }),
       opened: () => m.quote_activity_opened(),
       link_revoked: () => m.quote_activity_link_revoked(),
@@ -620,7 +620,7 @@ function ViewLinkCard({ quote, reload }: { quote: Quotation; reload: () => void 
                     setAction({
                       title: m.quote_revoke_title(),
                       description: m.quote_revoke_description(),
-                      submitLabel: m.revoke(),
+                      submitLabel: m.quote_revoke_submit(),
                       destructive: true,
                       reason: false,
                       done: m.quote_activity_link_revoked(),
@@ -628,7 +628,7 @@ function ViewLinkCard({ quote, reload }: { quote: Quotation; reload: () => void 
                     })
                   }
                 >
-                  {m.revoke()}
+                  {m.quote_revoke_submit()}
                 </Button>
               </span>
             </div>

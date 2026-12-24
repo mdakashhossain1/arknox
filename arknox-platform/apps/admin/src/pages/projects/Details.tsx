@@ -4,7 +4,7 @@ import { FormCard } from '../../components/FormCard'
 import { RichTextEditor } from '../../components/RichTextEditor'
 import { TextField } from '../../components/TextField'
 import { api, type Project } from '../../data'
-import { formatDate, formatRate } from '../../format'
+import { formatDate, formatRate, projectCreator } from '../../format'
 import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
 
@@ -23,7 +23,7 @@ export function Details({ project, reload }: { project: Project; reload: () => v
     { label: m.currency(), value: project.currency },
     { label: m.tax(), value: formatRate(project.taxRate) },
     { label: m.column_created(), value: formatDate(project.createdAt) },
-    { label: m.column_by(), value: project.createdBy },
+    { label: m.column_by(), value: projectCreator(project) },
     ...(project.quotation
       ? [
           {

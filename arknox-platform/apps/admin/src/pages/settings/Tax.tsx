@@ -1,9 +1,8 @@
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
+import { DecimalInput } from '../../components/DecimalInput'
 import { FormCard } from '../../components/FormCard'
 import { api, type Settings } from '../../data'
 import { m } from '../../paraglide/messages'
-import { getLocale } from '../../paraglide/runtime'
 import { useDraft } from '../../useDraft'
 
 export function Tax({ settings, reload }: { settings: Settings; reload: () => void }) {
@@ -21,19 +20,14 @@ export function Tax({ settings, reload }: { settings: Settings; reload: () => vo
     >
       <Field name="rate" className="max-w-40">
         <FieldLabel>{m.tax_rate()}</FieldLabel>
-        <NumberField
+        <DecimalInput
           required
           min={0}
           max={100}
-          locale={getLocale()}
           format={{ maximumFractionDigits: 2 }}
           value={draft.percent}
           onValueChange={(percent) => set({ percent })}
-        >
-          <NumberFieldGroup>
-            <NumberFieldInput className="text-start tabular-nums" />
-          </NumberFieldGroup>
-        </NumberField>
+        />
         <FieldError match="valueMissing">{m.field_required()}</FieldError>
         <FieldDescription>{m.tax_rate_hint()}</FieldDescription>
       </Field>

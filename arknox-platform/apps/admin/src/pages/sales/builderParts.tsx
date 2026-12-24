@@ -5,8 +5,8 @@ import { Card, CardAction, CardHeader, CardPanel, CardTitle } from '@/components
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
-import { NumberField, NumberFieldGroup, NumberFieldInput } from '@/components/ui/number-field'
 import { DateField } from '../../components/DateField'
+import { DecimalInput } from '../../components/DecimalInput'
 import { Icon } from '../../components/Icon'
 import { MoneyField } from '../../components/MoneyField'
 import { RichTextEditor } from '../../components/RichTextEditor'
@@ -26,7 +26,6 @@ import {
 import { formatMoney, formatNumber, formatRate } from '../../format'
 import { dueKindLabel, unitLabel } from '../../labels'
 import { m } from '../../paraglide/messages'
-import { getLocale } from '../../paraglide/runtime'
 import { Money } from './shared'
 
 const newPid = () => crypto.randomUUID()
@@ -153,11 +152,7 @@ export function Items({ lines, currency, problems, details, onChange }: ItemsPro
               <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[6rem_9rem_minmax(0,1fr)_auto]">
                 <Field name={`qty-${line.pid}`} invalid={!!quantity}>
                   <FieldLabel>{line.unit === 'month' ? m.quote_months() : m.quote_quantity()}</FieldLabel>
-                  <NumberField required min={0} step="any" locale={getLocale()} value={line.quantity} onValueChange={(next) => set({ quantity: next ?? 0 })}>
-                    <NumberFieldGroup>
-                      <NumberFieldInput className="text-start tabular-nums" />
-                    </NumberFieldGroup>
-                  </NumberField>
+                  <DecimalInput required min={0} value={line.quantity} onValueChange={(next) => set({ quantity: next ?? 0 })} />
                   {quantity && <FieldError match>{numberText(quantity, formatNumber(maxQuantity))}</FieldError>}
                 </Field>
                 <SelectField
@@ -224,17 +219,7 @@ export function Schedule({
                 <Field name={`percent-${stage.pid}`} invalid={stage.basis === 'percent' && !!wrong}>
                   <FieldLabel>{m.quote_percent()}</FieldLabel>
                   {/* No `max`: the field would change a larger number by itself instead of marking it. */}
-                  <NumberField
-                    min={0}
-                    step="any"
-                    locale={getLocale()}
-                    value={percent}
-                    onValueChange={(value) => set({ basis: 'percent', percent: value ?? 0 })}
-                  >
-                    <NumberFieldGroup>
-                      <NumberFieldInput className="text-start tabular-nums" />
-                    </NumberFieldGroup>
-                  </NumberField>
+                  <DecimalInput min={0} value={percent} onValueChange={(value) => set({ basis: 'percent', percent: value ?? 0 })} />
                   {stage.basis === 'percent' && wrong && <FieldError match>{wrong}</FieldError>}
                 </Field>
                 <MoneyField
@@ -253,7 +238,7 @@ export function Schedule({
                     onValueChange={(due) => set({ due })}
                     items={dueKinds.map((value) => ({ value, label: dueKindLabel[value]() }))}
                   />
-                  {stage.due === 'date' && <DateField label={m.column_due()} value={stage.date} onValueChange={(date) => set({ date })} error={problem?.date && m.field_required()} />}
+                  {stage.due === 'date' && <DateField label={m.column_due()} required value={stage.date} onValueChange={(date) => set({ date })} error={problem?.date && m.field_required()} />}
                 </div>
               </div>
             </li>

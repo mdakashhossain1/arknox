@@ -56,7 +56,7 @@ export function AcceptDialog({ quote, defaults, onClose, onAccepted, onChanged }
     >
       <div className="max-md:order-2">
         <Column>
-          <DateField label={m.quote_accepted_on()} value={input.date} max={defaults.today} onValueChange={(date) => set({ date: date ?? '' })} />
+          <DateField label={m.quote_accepted_on()} required value={input.date} max={defaults.today} onValueChange={(date) => set({ date: date ?? '' })} />
           <SelectField
             name="how"
             label={m.quote_how()}

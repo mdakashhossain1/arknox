@@ -1,5 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { expect, test } from 'vitest'
+import { DateField } from '../components/DateField'
 import type { Payment, Project } from '../data'
 import type { ClientBalance } from '../data/balance'
 import { formatDueDate, formatMoney, formatPeriod } from '../format'
@@ -186,4 +188,66 @@ test('billing history is found by receipt number, and approvals hold no sample h
   await user.click(screen.getByRole('tab', { name: m.billing_approvals() }))
   expect(await screen.findByText(m.transfers_empty())).toBeTruthy()
   expect(screen.queryByText(m.sample_data())).toBeNull()
+})
+
+test('reversing says where the money stays: an online payment, a bank transfer, or one staff recorded', async () => {
+  const cases: [Partial<Payment>, string][] = [
+    [{ method: 'razorpay', by: '' }, m.payment_reverse_description_online()],
+    [{ method: 'bank_transfer' }, m.payment_reverse_description_transfer()],
+    // Written down by staff: nothing went through the balance.
+    [{ method: 'razorpay' }, m.payment_reverse_description()],
+  ]
+  for (const [changes, text] of cases) {
+    serve('owner', { [`GET ${path}`]: { body: project({ payments: [payment(changes)] }) } })
+    const user = open(path)
+    await user.click((await screen.findAllByRole('button', { name: actions('RCT-00002') }))[0]!)
+    await user.click(await screen.findByRole('menuitem', { name: m.payment_reverse() }))
+    expect(await screen.findByText(text)).toBeTruthy()
+    cleanup()
+  }
+})
+
+test('the bill of a closed store order cannot be reopened, one still open can', async () => {
+  const closed = project({ storeOrder: 'SO-00001', status: 'completed', payments: [], applications: [], pending: 0 })
+  serve('owner', { [`GET ${path}`]: { body: closed } })
+  open(path)
+  const reopen = await screen.findByRole<HTMLButtonElement>('button', { name: m.project_reopen() })
+  expect(reopen.disabled).toBe(true)
+  expect(reopen.parentElement!.title).toBe(m.error_store_order_bill())
+  cleanup()
+  serve('owner', { [`GET ${path}`]: { body: { ...closed, pending: 3_000_000 } } })
+  open(path)
+  expect((await screen.findByRole<HTMLButtonElement>('button', { name: m.project_reopen() })).disabled).toBe(false)
+})
+
+test('a change nobody on staff made is by the system, and a store order of a deleted client says so', async () => {
+  const changes = [{ pid: 'x1', at: '2026-12-05T00:00:00Z', by: '', delta: 1_000_000, reason: 'Monthly bill 2027-01', billPeriod: '2027-01' }]
+  serve('finance', { [`GET ${path}`]: { body: project({ changes }) } })
+  open(`${path}?tab=changes`)
+  expect((await screen.findAllByText(m.by_system())).length).toBeGreaterThan(0)
+  cleanup()
+  serve('finance', { [`GET ${path}`]: { body: project({ createdBy: '', storeOrder: 'SO-00001' }) } })
+  open(`${path}?tab=changes`)
+  expect((await screen.findAllByText(m.deleted_account())).length).toBeGreaterThan(0)
+})
+
+test('choosing the selected day again keeps a required date and empties an optional one', async () => {
+  serve('finance', { [`GET ${path}`]: { body: project({ billingDay: '2026-03-05' }) } })
+  const user = open(path)
+  await user.click(await screen.findByRole('button', { name: m.payment_record() }))
+  const date = () => screen.getByRole('button', { name: formatDueDate('2026-03-05') })
+  await user.click(date())
+  await user.click(within(await screen.findByRole('grid')).getByRole('button', { name: /March 5/ }))
+  await waitFor(() => expect(screen.queryByRole('grid')).toBeNull())
+  expect(date()).toBeTruthy()
+  cleanup()
+
+  function Optional() {
+    const [value, setValue] = useState<string | undefined>('2026-03-05')
+    return <DateField label="Due" value={value} onValueChange={setValue} />
+  }
+  render(<Optional />)
+  await user.click(date())
+  await user.click(within(await screen.findByRole('grid')).getByRole('button', { name: /March 5/ }))
+  expect(await screen.findByRole('button', { name: m.pick_date() })).toBeTruthy()
 })

@@ -24,8 +24,10 @@ export type LeadInput = {
   clientPid?: string
 }
 
-export type Lead = Omit<LeadInput, 'pid' | 'clientPid'> & {
+export type Lead = Omit<LeadInput, 'pid' | 'clientPid' | 'currency'> & {
   pid: string
+  /** Empty or missing without a value. */
+  currency?: string
   status: LeadStatus
   lostReason?: string
   client?: { pid: string; name: string }
@@ -138,7 +140,8 @@ export type QuotationView = (typeof quotationViews)[number]
 export type QuotationActivity = {
   pid: string
   at: string
-  kind: 'numbered' | 'sent' | 'opened' | 'link_revoked' | 'link_created' | 'withdrawn' | 'accepted'
+  /** `numbered`: the first version was issued; `issued`: a later one. */
+  kind: 'numbered' | 'issued' | 'sent' | 'opened' | 'link_revoked' | 'link_created' | 'withdrawn' | 'accepted'
   version?: number
   to?: string
   /** `sent` means the mail server took it, not that it arrived. */

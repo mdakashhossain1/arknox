@@ -123,7 +123,10 @@ function Folder({ order, reload, crumbs }: { order: Order; reload: () => void; c
               <OrderStateBadge state={order.state} />
             </div>
             <p className="text-muted-foreground text-sm">
-              {order.client?.name} · {m.store_placed_by({ name: order.placedBy ?? '', date: formatDate(order.placedAt) })}
+              {order.client?.name} ·{' '}
+              {order.placedBy
+                ? m.store_placed_by({ name: order.placedBy, date: formatDate(order.placedAt) })
+                : m.store_placed_by_deleted({ date: formatDate(order.placedAt) })}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -206,7 +209,7 @@ function Folder({ order, reload, crumbs }: { order: Order; reload: () => void; c
                 <li key={row.pid} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <bdi className="font-medium">{row.file}</bdi>
                   <span className="text-muted-foreground">
-                    {row.by === 'staff' ? m.store_by_staff({ name: row.name }) : m.store_by_client({ name: row.name })} · {formatDateTime(row.at)}
+                    <bdi>{row.by === 'staff' ? m.store_by_staff({ name: row.name }) : m.store_by_client({ name: row.name || m.deleted_account() })}</bdi> · {formatDateTime(row.at)}
                   </span>
                 </li>
               ))}
