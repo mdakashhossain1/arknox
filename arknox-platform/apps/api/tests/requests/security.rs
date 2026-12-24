@@ -695,3 +695,18 @@ async fn a_json_body_past_the_limit_is_413() {
         (413, Some("payload_too_large"))
     );
 }
+
+#[tokio::test]
+#[serial]
+async fn a_quotation_link_error_is_never_cached_or_referred() {
+    let (server, _ctx) = boot_with(json!({})).await;
+    let response = server
+        .post("/api/v1/sales/quotation-link/view")
+        .add_header("x-test-client-ip", next_ip())
+        .json(&json!({ "token": "not-a-real-token" }))
+        .await;
+    assert!(response.status_code().is_client_error());
+    let headers = response.headers();
+    assert_eq!(headers["cache-control"], "private, no-store");
+    assert_eq!(headers["referrer-policy"], "no-referrer");
+}
