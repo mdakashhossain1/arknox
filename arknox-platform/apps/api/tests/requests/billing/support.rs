@@ -264,7 +264,7 @@ pub async fn set_auto_pay(server: &TestServer, client: &mut Browser, pid: &str, 
 pub async fn open_transfers(server: &TestServer, ctx: &AppContext, owner: &mut Browser) {
     let bank = json!({
         "on": false,
-        "holder": "Arknox Technology",
+        "holder": "Sample Company",
         "bankName": "State Bank of India",
         "accountNumber": "392100004821",
         "ifsc": "SBIN0001234",
