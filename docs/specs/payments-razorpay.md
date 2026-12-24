@@ -124,11 +124,12 @@ with `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`; the host with real clients never 
 
 ## Not built, each a later decision
 
-- Refunds and chargebacks from Razorpay: they would be reversed by new ledger entries
-  (`balance.md`); for now staff use a balance refund or adjustment.
+- What a refund or chargeback does to the balance: open question, see "Open: refunds, disputes and
+  the balance" below. Until it is answered nothing changes the balance (20 Dec 2026).
 - Daily reconciliation against Razorpay settlements.
-- A staff screen for payments that were not credited. Settings › Payments now warns with the
-  30-day count and links to the audit log, filter "Gateway payment not credited".
+- A staff screen for payments that were not credited: proposed below, waiting for the user's yes.
+  Settings › Payments now warns with the 30-day count and links to the audit log, filter "Gateway
+  payment not credited".
 - International payments and a second gateway.
 - A receipt voucher for advances if the CA asks for one.
 
@@ -345,3 +346,108 @@ Off: "Razorpay is off — Clients can't pay online until it is turned on…" wit
 - Removed: the priority order, the Cashfree card, secret fields and the sample gateway data.
   `gateways.ts` keeps the ids and logos (Cashfree stays a method staff can record).
 - The sample-data badge no longer shows on this tab.
+
+## Proposed: payments that were not credited (24 Dec 2026, waits for the user's yes)
+
+Nothing here is built. Razorpay took money and the balance does not show it, for one of two
+reasons: the order was already paid by another payment, or the amount or currency differs from the
+order. Today only an audit row says so. Staff need to see each one and end it in one of two ways.
+
+Suggested place: Billing, Approvals tab, between the held exchange rates and the bank transfers,
+because it is a decision about money that arrived. (Plain version: a "Not credited" tab of its own,
+one more place to check.) The tab's count includes these. The warning in Settings › Payments and a
+new line in Home › Needs attention link here instead of to the audit log.
+
+```
+Billing
+[ Due ]  [ Approvals (2) ]  [ Balances ]  [ History ]  [ Settings ]
+-----------------------------------------------------------------------------
+Online payments not credited
+Razorpay took this money, but it is not in the client's balance.
+
++---------------------------------------------------------------------------+
+| INR 5,000.00     Asha Studio >                                 Waiting     |
+| Why        The order was already paid by another payment (pay_A1)          |
+| Asked for  INR 5,000.00                                                    |
+| Payment    pay_B2  [Copy]                      Arrived 24 Dec 2026, 10:05   |
+|                                                                           |
+|                       ( Refunded in Razorpay... )   ( Add to balance... )  |
++---------------------------------------------------------------------------+
+| INR 4,000.00     Meher Works >                                 Waiting     |
+| Why        The amount differs from the order                               |
+| Asked for  INR 5,000.00                                                    |
+| (i) Razorpay reports a refund of INR 4,000.00 on 25 Dec.                   |
+|                                               ( Refunded in Razorpay... )  |
++---------------------------------------------------------------------------+
+
+Recently decided                                              [ Show all ]
+  INR 900.00   Asha Studio   Added to balance   20 Dec   Riya
+```
+
+```
+Add to balance                                          (dialog)
+-------------------------------------------------------------
+INR 5,000.00 from Razorpay payment pay_B2
+Asha Studio's balance   INR 1,200.00  >  INR 6,200.00
+Auto-pay then pays what is due, as after any deposit.
+
+Note (optional)      [ _______________________________ ]
+Authenticator code   [ ______ ]
+                               ( Cancel )  ( Add to balance )
+```
+
+```
+Refunded in Razorpay                                    (dialog)
+-------------------------------------------------------------
+Arknox does not send the refund. Refund pay_B2 in Razorpay
+first, then enter its refund id. The balance does not change.
+
+Refund id            [ rfnd_________________ ]
+Authenticator code   [ ______ ]
+                               ( Cancel )  ( Mark refunded )
+```
+
+- **Adding** writes the same ledger `deposit` as the webhook, with the amount Razorpay took and the
+  same unique `source_key`, so a payment can be credited once by either way. The amount cannot be
+  edited. Both decisions are audited and cannot be changed afterwards.
+- **A refund Razorpay reports** for such a payment shows on its card. After a full refund "Add to
+  balance" is gone; after a part refund the card says how much, and staff decide.
+- **Loading** a skeleton card; **error** the usual message with Retry; **nothing waiting and nothing
+  decided** the section is hidden; decided by someone else meanwhile: 409 `already_decided`, a
+  message, and the list loads again. **Phone:** cards and buttons take the full width.
+- A payment for an order Arknox never opened names no client, so it stays in the server's log only.
+- Parts: Card, Badge, Button, FormDialog, Input, OTP field, Alert, all in the admin already.
+- Data: table `gateway_uncredited` (`pid`, order, gateway payment, amount, currency, why, status
+  `waiting`, `credited` or `refunded`, who, when, note, refund id), written with the audit row; a
+  migration fills it from the audit rows there are. API: list, `POST .../{pid}/credit`,
+  `POST .../{pid}/refunded`.
+
+| # | Question | Recommendation |
+| :-- | :--- | :--- |
+| R1 | Where? | Billing, Approvals tab |
+| R2 | Who decides? | Owner and Finance with an authenticator code, as for bank transfers, since the money has arrived and the amount is fixed. Support sees nothing |
+
+## Open: refunds, disputes and the balance (24 Dec 2026)
+
+A question for the user; no code until it is answered. **What applies now** is their decision of
+20 Dec 2026: a refund or dispute of a credited payment writes an audit row and changes no balance.
+`balance.md` has an older rule, that such money is taken back by new entries which reopen the bills
+it paid. The two agree on how money is taken back, not on when or by whom.
+
+| | What happens | Good | Risk |
+| :-- | :--- | :--- | :--- |
+| A | As now: audit row only; staff change the balance by hand | Nothing wrong happens by itself; nothing to build | Easy to miss, as it is only in the audit log. Until then the client can spend money that went back. By hand no paid bill is reopened |
+| B | The refund or dispute shows on the Approvals tab with "Take back from balance", which staff press with a code | A person decides, nothing is missed, and the arithmetic of `balance.md` is done for them | Between the refund and the press auto-pay may spend the money |
+| C | As B, and the amount is held at once: auto-pay and paying from the balance leave it alone until staff decide | Closes B's gap | A wrong or withdrawn dispute stops a client's payments for a while; a new idea ("held money") in the balance and its screens |
+| D | The webhook takes it back by itself | No work for staff | `payment.dispute.created` is not a loss: the money may come back. Bills are reopened and become overdue with nobody looking. Events arrive late, in parts and out of order |
+
+When the money was already spent, B, C and D follow `balance.md`: the newest bills it paid are owed
+again and held from auto-pay, the balance never goes below zero, and money staff already refunded
+from the balance is not taken twice (`insufficient_balance`; staff settle it with the client). An
+order opened for a project takes the project's payment back first, as "Reverse payment" does today.
+
+Recommendation: **B**. It keeps the decision of 20 Dec (nothing by itself) and makes it hard to
+miss. A dispute would offer "Take back" only once it is lost.
+
+Questions: which of A to D; and with B to D, whether a client is told by mail when bills are owed
+again (recommendation: yes, the notice a reversal sends today).
