@@ -194,13 +194,18 @@ pub async fn link(
     Ok((token, expires))
 }
 
-/// The link of a token, while it is unused and in time.
-async fn live_link<C: ConnectionTrait>(db: &C, token: &str) -> Result<store_download_links::Model> {
+/// The link of a token, while it is unused and in time, for the person who asked for it.
+async fn live_link<C: ConnectionTrait>(
+    db: &C,
+    user: &users::Model,
+    token: &str,
+) -> Result<store_download_links::Model> {
     if token.len() != 64 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(not_found());
     }
     store_download_links::Entity::find()
         .filter(store_download_links::Column::TokenHash.eq(hash(token)))
+        .filter(store_download_links::Column::UserId.eq(user.id))
         .one(db)
         .await?
         .filter(is_live)
@@ -211,21 +216,18 @@ fn is_live(link: &store_download_links::Model) -> bool {
     link.used_at.is_none() && link.expires_at > Utc::now()
 }
 
-/// Whether the person of a link may download its file now: who it is and what they get.
+/// The file of a link, when its person may download it now.
 async fn allowed<C: ConnectionTrait>(
     db: &C,
+    user: &users::Model,
     link: &store_download_links::Model,
     item: &store_order_items::Model,
-) -> Result<(users::Model, store_product_files::Model)> {
+) -> Result<store_product_files::Model> {
     let order = store_orders::Entity::find_by_id(item.order_id)
         .one(db)
         .await?
         .ok_or_else(not_found)?;
-    let user = users::Entity::find_by_id(link.user_id)
-        .one(db)
-        .await?
-        .ok_or_else(not_found)?;
-    if !crate::billing::notices::still_manages(db, &user, order.organization_id).await? {
+    if !crate::billing::notices::still_manages(db, user, order.organization_id).await? {
         return Err(not_found());
     }
     suspended(db, order.organization_id).await?;
@@ -236,7 +238,7 @@ async fn allowed<C: ConnectionTrait>(
         .ok_or_else(not_found)?;
     open_for_download(db, &order, item).await?;
     left(db, item, file.id).await?;
-    Ok((user, file))
+    Ok(file)
 }
 
 /// The stored file a link is for, checked but not counted: the caller reads its bytes with no
@@ -245,13 +247,17 @@ async fn allowed<C: ConnectionTrait>(
 /// # Errors
 ///
 /// As [`redeem`].
-pub async fn linked<C: ConnectionTrait>(db: &C, token: &str) -> Result<file_rows::Model> {
-    let link = live_link(db, token).await?;
+pub async fn linked<C: ConnectionTrait>(
+    db: &C,
+    user: &users::Model,
+    token: &str,
+) -> Result<file_rows::Model> {
+    let link = live_link(db, user, token).await?;
     let item = store_order_items::Entity::find_by_id(link.item_id)
         .one(db)
         .await?
         .ok_or_else(not_found)?;
-    let (_, file) = allowed(db, &link, &item).await?;
+    let file = allowed(db, user, &link, &item).await?;
     file_rows::Entity::find_by_id(file.file_id)
         .one(db)
         .await?
@@ -263,14 +269,19 @@ pub async fn linked<C: ConnectionTrait>(db: &C, token: &str) -> Result<file_rows
 ///
 /// # Errors
 ///
-/// `not_found` for an unknown, used or expired link, or when the person no longer manages the
-/// organization; `organization_suspended`, `not_paid`, `order_closed`, `download_expired` or
-/// `download_limit`.
-pub async fn redeem(txn: &DatabaseTransaction, token: &str, ip: Option<&str>) -> Result<()> {
+/// `not_found` for an unknown, used or expired link, one another person asked for, or when the
+/// person no longer manages the organization; `organization_suspended`, `not_paid`,
+/// `order_closed`, `download_expired` or `download_limit`.
+pub async fn redeem(
+    txn: &DatabaseTransaction,
+    user: &users::Model,
+    token: &str,
+    ip: Option<&str>,
+) -> Result<()> {
     // The item first, as when a link is made; then the link as it is under the lock.
-    let item = locked_item(txn, live_link(txn, token).await?.item_id).await?;
-    let link = live_link(txn, token).await?;
-    let (user, file) = allowed(txn, &link, &item).await?;
+    let item = locked_item(txn, live_link(txn, user, token).await?.item_id).await?;
+    let link = live_link(txn, user, token).await?;
+    let file = allowed(txn, user, &link, &item).await?;
     let mut spent = link.into_active_model();
     spent.used_at = Set(Some(Utc::now().into()));
     spent.update(txn).await?;

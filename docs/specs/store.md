@@ -26,8 +26,9 @@ order and are logged"; "Only ... active products are in the sitemap"), `controll
 - Several products per order (the old store took one), all in one currency.
 - Product files are private (`files` kind `product_file`); nothing serves them but a download
   link. Pictures (`product_image`) are public only while the product is on sale.
-- A download link works once, for 5 minutes, for the person who asked for it, while they
-  still manage the organization. Using it is what counts.
+- A download link works once, for 5 minutes, for the person who asked for it, signed in, while
+  they still manage the organization. Using it is what counts. For another person it is `not_found`
+  and stays unused; without a session it is 401.
 - Refunded is a status only: no money moves (return money through billing: a payment
   reversal or a balance refund). It stops downloads. Cancelled is for an unpaid order: its
   instalment is removed, its project completed, and the client's panel leaves that project
@@ -144,7 +145,7 @@ Store                                                         [ My orders ]
 ## API
 
 Public: `GET /api/v1/store/products?lang=en|hi|ar`, `GET /api/v1/store/products/{slug}`,
-`GET /api/v1/store/images/{pid}`, `GET /api/v1/store/downloads/{token}` (rate limited).
+`GET /api/v1/store/images/{pid}`.
 Each product carries `taxRateBp`, so a cart can show the total the server will charge. A picture
 is answered only while its product is on sale, and may then be cached for a year like the
 website's other pictures (its bytes never change under its address).
@@ -153,11 +154,12 @@ Client (Owner/Admin): `GET /api/v1/organizations/{pid}/store/orders`, `GET .../o
 `POST .../orders` (Idempotency-Key; `{products, pay: balance|later, expectedTotal?, currency?}`),
 `POST .../orders/{order}/pay`,
 `POST .../orders/{order}/items/{item}/files/{file}/link` (the last three rate limited).
-The two `GET`s take `?lang=en|hi|ar` (23 Dec 2026): an order line keeps its product's title in
-every language it had when the order was placed (`store_order_items.title_hi`, `title_ar`;
-lines placed before got the product's translations of that day) and shows it in that language,
-else in English. The order mail uses the client's mail language the same way; staff screens
-show the English title as recorded.
+`GET /api/v1/store/downloads/{token}` uses a link, with the session of the person who asked for it
+(rate limited). The two order `GET`s take `?lang=en|hi|ar` (23 Dec 2026): an order line keeps its
+product's title in every language it had when the order was placed (`store_order_items.title_hi`,
+`title_ar`; lines placed before got the product's translations of that day) and shows it in that
+language, else in English. The order mail uses the client's mail language the same way; staff
+screens show the English title as recorded.
 
 `expectedTotal` (with tax, in minor units) and `currency` are what the client was shown; when sent
 and different from what would be charged, nothing is placed (`price_changed`). A repeated

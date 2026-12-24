@@ -2,7 +2,7 @@
 //!
 //! Anyone reads the catalog of products on sale and their pictures. An owner or admin of an
 //! organization places orders, pays them from the balance and asks for download links; a
-//! link is then used without a session, once, within minutes.
+//! link is then used by the same person, signed in, once, within minutes.
 
 use std::result::Result as StdResult;
 
@@ -210,19 +210,20 @@ async fn link(
     })
 }
 
-/// Uses a download link: the file, once.
+/// Uses a download link: the file, once, for the person who asked for the link.
 #[debug_handler]
 async fn redeem(
+    CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     ClientAddress(ip): ClientAddress,
     Path(token): Path<String>,
 ) -> Result<Response> {
     // Read with no transaction open, so slow storage holds no connection. Counted only once
     // the bytes are here; otherwise the link stays good.
-    let file = downloads::linked(&ctx.db, &token).await?;
+    let file = downloads::linked(&ctx.db, &user, &token).await?;
     let response = files::download(&ctx, &file).await?;
     let txn = ctx.db.begin().await?;
-    downloads::redeem(&txn, &token, ip.as_deref()).await?;
+    downloads::redeem(&txn, &user, &token, ip.as_deref()).await?;
     txn.commit().await?;
     Ok(response)
 }

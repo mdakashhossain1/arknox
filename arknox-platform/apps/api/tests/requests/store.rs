@@ -277,8 +277,7 @@ async fn an_order_paid_from_the_balance_is_mailed_and_its_files_download_a_limit
         for _ in 0..2 {
             let link = ok(client.post(&server, &link_path, json!({})).await);
             let url = link["url"].as_str().unwrap().to_owned();
-            let anyone = Browser::default();
-            let (status, headers, bytes) = anyone.download(&server, &url).await;
+            let (status, headers, bytes) = client.download(&server, &url).await;
             assert_eq!(status, 200);
             assert_eq!(bytes, ZIP);
             assert!(headers["content-disposition"]
@@ -286,7 +285,7 @@ async fn an_order_paid_from_the_balance_is_mailed_and_its_files_download_a_limit
                 .unwrap()
                 .contains("theme.zip"));
             // A link works once.
-            assert_eq!(anyone.download(&server, &url).await.0, 404);
+            assert_eq!(client.download(&server, &url).await.0, 404);
         }
         client
             .post(&server, &link_path, json!({}))
@@ -591,6 +590,7 @@ async fn product_files_are_private_and_checked() {
             .db
             .query_one_raw(sea_orm::Statement::from_string(
                 ctx.db.get_database_backend(),
+        let (client, _) = customer(&server, CLIENT).await;
                 "SELECT pid::text FROM files WHERE kind = 'product_file'",
             ))
             .await
@@ -606,7 +606,7 @@ async fn product_files_are_private_and_checked() {
             404
         );
         assert_eq!(
-            anyone
+            client
                 .download(
                     &server,
                     &format!("/api/v1/store/downloads/{}", "0".repeat(64))
@@ -1541,8 +1541,8 @@ async fn no_more_links_work_than_downloads_are_left_and_the_newest_always_does()
         let (one, two) = (Browser::default(), Browser::default());
         let (first, second) = Box::pin(async {
             tokio::join!(
-                one.download(&server, &links[1]),
-                two.download(&server, &links[1])
+                client.download(&server, &links[1]),
+                client.download(&server, &links[1])
             )
         })
         .await;
@@ -1568,6 +1568,10 @@ async fn no_more_links_work_than_downloads_are_left_and_the_newest_always_does()
 }
 
 #[tokio::test]
+        // A link is only for the person who asked for it; nobody else can use it up.
+        let (stranger, _) = customer(&server, "stranger@example.org").await;
+        assert_eq!(stranger.download(&server, &links[1]).await.0, 404);
+        assert_eq!(Browser::default().download(&server, &links[1]).await.0, 401);
 #[serial]
 async fn a_cancelled_or_refunded_order_is_not_mailed() {
     environment();
