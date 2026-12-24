@@ -174,6 +174,7 @@ pub async fn set_auto_pay(
             user_id,
             "billing.auto_pay_changed",
             format!("{name}:{state}"),
+            None,
             ip,
         )
         .await?;

@@ -244,7 +244,8 @@ Turning it on or off asks for the authenticator code (Owner only).
   then refund or adjust the balance.
 - **Rejection** needs a reason of 3 to 500 characters, which the client sees (mail, bell, balance
   page). Rejecting again changes nothing. The project can be reported again afterwards.
-- Audit: `transfer_reported` (client, organization activity), `transfer_approved` (amount
+- Audit: `transfer_reported` (client, organization activity; amount claimed, the same target as
+  its approval), `transfer_approved` (amount
   received, amount claimed, balance before and after, target `<project or balance>; reference
   <ref>`), `transfer_rejected` (reason, claimed).
 - Notices and mail: an approval that paid a project writes the usual `payment_received` notice and

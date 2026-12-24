@@ -286,9 +286,10 @@ pub async fn report(
         Some(SqlErr::UniqueConstraintViolation(_)) => conflict("transfer_pending"),
         _ => err.into(),
     })?;
+    // Named as in the rows of its approval or rejection.
     let target = match report.project {
-        Some((project, _)) => format!("{}; {}", project.pid, row.pid),
-        None => format!("balance; {}", row.pid),
+        Some((project, _)) => format!("{}; reference {}", project.name, row.reference),
+        None => format!("balance; reference {}", row.reference),
     };
     audit_logs::Model::record_change(
         txn,
@@ -296,6 +297,7 @@ pub async fn report(
         report.by_user_id,
         "billing.transfer_reported",
         target,
+        Some((row.claimed(), &row.currency)),
         ip,
     )
     .await?;

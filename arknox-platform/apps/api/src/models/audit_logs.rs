@@ -331,7 +331,8 @@ impl Model {
         Ok(())
     }
 
-    /// A customer's action that changed something named by `target`.
+    /// A customer's action that changed something named by `target`, with its money (minor
+    /// units and currency) if it has any.
     ///
     /// # Errors
     ///
@@ -342,6 +343,7 @@ impl Model {
         user_id: i64,
         action: &str,
         target: String,
+        money: Option<(i64, &str)>,
         ip: Option<&str>,
     ) -> ModelResult<()> {
         ActiveModel {
@@ -349,6 +351,8 @@ impl Model {
             user_id: Set(Some(user_id)),
             action: Set(action.to_owned()),
             target: Set(Some(target)),
+            amount: Set(money.map(|(amount, _)| amount)),
+            currency: Set(money.map(|(_, currency)| currency.to_owned())),
             ip: Set(ip.map(str::to_owned)),
             ..Default::default()
         }

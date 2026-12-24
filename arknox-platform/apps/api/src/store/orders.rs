@@ -406,7 +406,8 @@ pub async fn place(txn: &DatabaseTransaction, new: NewOrder<'_>, key: Uuid) -> R
         organization.id,
         new.user.id,
         "store.order_placed",
-        format!("{number}; {currency} {subtotal}"),
+        number,
+        Some((gross(subtotal, tax_rate_bp), &currency)),
         new.ip,
     )
     .await?;
