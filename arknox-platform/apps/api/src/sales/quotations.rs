@@ -558,7 +558,10 @@ pub async fn issue(
     let mut row = quotation.into_active_model();
     row.number = Set(Some(number));
     row.current_version = Set(Some(n));
+    // Nobody has opened this version yet.
     row.viewed_at = Set(None);
+    row.last_viewed_at = Set(None);
+    row.view_count = Set(0);
     if has_link {
         // An existing link now shows this version, so its last day starts again from this
         // version's valid-until date; staff may change it in the send popup.
@@ -833,28 +836,7 @@ pub async fn show(ctx: &AppContext, pid: Uuid) -> Result<QuotationResponse> {
         .or_else(|| all.last())
         .map(totals_response)
         .ok_or_else(not_found)?;
-    let activity = quotation_activity::Entity::find()
-        .filter(quotation_activity::Column::QuotationId.eq(quotation.id))
-        .order_by_desc(quotation_activity::Column::CreatedAt)
-        .order_by_desc(quotation_activity::Column::Id)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| QuotationActivityResponse {
-            pid: row.pid.to_string(),
-            at: row.created_at.to_utc().to_rfc3339(),
-            kind: match row.kind.as_str() {
-                "issued" => "numbered".to_owned(),
-                "email" => "sent".to_owned(),
-                "link" => "link_created".to_owned(),
-                other => other.to_owned(),
-            },
-            version: row.version,
-            to: row.email,
-            delivery: row.mail_state,
-            by: Some(row.by_name).filter(|name| !name.is_empty()),
-        })
-        .collect();
+    let activity = history(db, &quotation, &issued).await?;
     let acceptance = acceptance_response(db, &quotation).await?;
     let link = link_response(ctx, &quotation)?;
     let project = project_response(db, &quotation).await?;
@@ -868,15 +850,57 @@ pub async fn show(ctx: &AppContext, pid: Uuid) -> Result<QuotationResponse> {
         versions: issued,
         draft: draft.map(|(_, document)| document),
         totals,
-        opened: OpenedResponse {
-            count: i64::from(quotation.view_count),
-            at: quotation.viewed_at.map(|at| at.to_utc().to_rfc3339()),
-        },
+        // Of the current version: a count always comes with the time of the last view.
+        opened: quotation
+            .viewed_at
+            .and(quotation.last_viewed_at)
+            .map_or_else(OpenedResponse::default, |at| OpenedResponse {
+                count: i64::from(quotation.view_count),
+                at: Some(at.to_utc().to_rfc3339()),
+            }),
         activity,
         link,
         acceptance,
         project,
     })
+}
+
+/// What happened to a quotation, newest first.
+async fn history<C: ConnectionTrait>(
+    db: &C,
+    quotation: &quotations::Model,
+    versions: &[QuoteVersionResponse],
+) -> Result<Vec<QuotationActivityResponse>> {
+    let mut rows = quotation_activity::Entity::find()
+        .filter(quotation_activity::Column::QuotationId.eq(quotation.id))
+        .order_by_desc(quotation_activity::Column::CreatedAt)
+        .order_by_desc(quotation_activity::Column::Id)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|row| QuotationActivityResponse {
+            pid: row.pid.to_string(),
+            at: row.created_at.to_utc().to_rfc3339(),
+            kind: match row.kind.as_str() {
+                "email" => "sent".to_owned(),
+                "link" => "link_created".to_owned(),
+                other => other.to_owned(),
+            },
+            version: row.version,
+            to: row.email,
+            delivery: row.mail_state,
+            by: Some(row.by_name).filter(|name| !name.is_empty()),
+        })
+        .collect::<Vec<_>>();
+    // Each version was issued once, in order. The first issue also gave the number.
+    let issues = rows.iter_mut().rev().filter(|row| row.kind == "issued");
+    for (index, (row, version)) in issues.zip(versions).enumerate() {
+        row.version = Some(version.version);
+        if index == 0 {
+            "numbered".clone_into(&mut row.kind);
+        }
+    }
+    Ok(rows)
 }
 
 fn link_response(

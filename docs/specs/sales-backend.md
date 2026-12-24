@@ -167,7 +167,7 @@ else `expired` (today after `valid_until` or `link_expires_on`); else `viewed` o
    past. Missing things answer `incomplete` with their keys.
 2. If it has no number, `UPDATE quotation_counter SET last = last + 1 RETURNING`.
 3. Take the snapshot, compile, store the PDF, mark the version issued, set `current_version`,
-   clear `viewed_at`, set the lead to `quoted`.
+   clear the views (`viewed_at`, `last_viewed_at`, `view_count`), set the lead to `quoted`.
 
 The counter lock is held while compiling. That serialises issuing for a few seconds, and in
 return a failed compile rolls the number back, so numbers are gapless. Shown as `Q-0012`, from
@@ -575,9 +575,10 @@ differs from the text above, this is what the API does:
   client transfer reports are turned on or off only by `PUT /admin/bank-transfers/switch`,
   which has its own audit entry.
 - `PATCH /leads/{pid}` takes exactly one of `details`, `status` (with `lostReason`) or
-  `requirements`. Staff choose `new`, `talking` or `lost`; a won lead answers `locked`.
-  Requirements are not audited, like drafts. Saving the details of a lead that has quotations
-  keeps their client when `clientPid` is left out, and answers `locked` for another client.
+  `requirements`. Staff choose `new`, `talking` or `lost`; a won lead answers `locked`. A lead
+  without a value answers no `currency`. Requirements are not audited, like drafts. Saving the
+  details of a lead that has quotations keeps their client when `clientPid` is left out, and
+  answers `locked` for another client.
 - An image above 4,000 pixels a side answers `file_too_large`. A download keeps its name but
   always ends with the extension of the type found in its content.
 - A route with a larger body (uploads 11 MB, lead saves 256 KB, terms 512 KB) checks the
@@ -780,6 +781,11 @@ keeps mail in memory (`email::test_outbox`); no test or task sent real mail.
 - A database or storage error while writing the mail makes the job run again; a refused mail, no
   sender, or a quotation withdrawn or accepted meanwhile marks the row `failed`.
 - `GET /quotations/defaults` now names the sales sender (`sender`), absent when none is on.
+- `opened` in the quotation response is about the current version: `count`, and `at`, the last
+  view, whenever the count is not 0. The first issue is the activity `numbered`, every later one
+  `issued`; both carry `version`. An acceptance is the client's own when `acceptance.how` is
+  `link`; otherwise `acceptance.by` and the `accepted` row's `by` name the staff member who
+  recorded it.
 - The quotation response carries `link` (`url`, `expiresAt`) and activity rows `sent` (with
   `to`, `version` and `delivery`: `queued`, `sent` or `failed`), `link_created` and
   `link_revoked`. The admin shows Sending, Sent or Failed; the wireframe's Delivered is not

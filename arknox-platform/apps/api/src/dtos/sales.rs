@@ -324,7 +324,10 @@ pub struct LeadResponse {
     pub country: String,
     #[ts(type = "number")]
     pub value: i64,
-    pub currency: String,
+    /// Only with a value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub currency: Option<String>,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -347,7 +350,10 @@ pub struct LeadSummaryResponse {
     pub status: String,
     #[ts(type = "number")]
     pub value: i64,
-    pub currency: String,
+    /// Only with a value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub currency: Option<String>,
     pub updated_at: String,
     pub contact: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -500,7 +506,7 @@ pub struct QuoteVersionResponse {
 pub struct QuotationActivityResponse {
     pub pid: String,
     pub at: String,
-    /// `numbered` (issued), `sent`, `opened`, `link_created`, `link_revoked`, `withdrawn`,
+    /// `numbered` (the first issue, which gives the number), `issued` (a later version), `sent`, `opened`, `link_created`, `link_revoked`, `withdrawn`,
     /// `accepted`.
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -519,6 +525,8 @@ pub struct QuotationActivityResponse {
     pub by: Option<String>,
 }
 
+/// How often the current version was opened by its link, and when last. `at` is there
+/// whenever `count` is not 0.
 #[derive(Debug, Clone, Default, Serialize, TS)]
 pub struct OpenedResponse {
     #[ts(type = "number")]

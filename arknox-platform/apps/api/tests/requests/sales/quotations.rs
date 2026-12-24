@@ -1423,6 +1423,10 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
         let list = ok(owner.get(&server, &admin("quotations?view=closed")).await);
         assert_eq!(list["items"][0]["validUntil"], json!(expired_on), "{list}");
 
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert_eq!(shown["opened"]["count"], json!(1));
+        assert!(shown["opened"]["at"].is_string());
+
         // Version 2 is issued: the same link shows it until its own valid-until date.
         ok(owner
             .post(&server, &path(&pid, "/versions"), json!({}))
@@ -1438,12 +1442,28 @@ async fn a_new_version_restarts_the_link_and_a_suspended_client_cannot_accept() 
             .await,
             1
         );
+        // Nobody opened version 2 yet, and only version 1's issue gave the number.
+        let shown = ok(owner.get(&server, &path(&pid, "")).await);
+        assert_eq!(shown["opened"], json!({ "count": 0 }));
+        let issues: Vec<_> = shown["activity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["kind"] == "issued" || row["kind"] == "numbered")
+            .map(|row| (row["kind"].clone(), row["version"].clone()))
+            .collect();
+        assert_eq!(
+            issues,
+            [(json!("issued"), json!(2)), (json!("numbered"), json!(1))]
+        );
         let page = ok(Browser::default()
             .post(&server, &format!("{LINK}/view"), json!({ "token": token }))
             .await);
         assert_eq!(page["state"], json!("open"));
         let shown = ok(owner.get(&server, &path(&pid, "")).await);
         assert_ne!(shown["status"], json!("expired"));
+        assert_eq!(shown["opened"]["count"], json!(1));
+        assert!(shown["opened"]["at"].is_string());
 
         // A suspended client's link still opens, but accepts nothing.
         let ticket = ok(ask_code(&server, &token).await)["ticket"]

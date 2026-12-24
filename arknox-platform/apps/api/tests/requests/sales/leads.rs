@@ -51,11 +51,20 @@ async fn staff_track_leads_through_their_statuses() {
         let mut referral = lead("Shop website");
         referral["source"] = json!("referral");
         referral["value"] = json!(0);
-        ok(owner.post(&server, &admin("leads"), referral).await);
+        let unpriced = ok(owner.post(&server, &admin("leads"), referral).await);
+        // Without a value there is no currency either.
+        let unpriced = unpriced["pid"].as_str().unwrap();
+        let shown = ok(owner.get(&server, &admin(&format!("leads/{unpriced}"))).await);
+        assert_eq!(shown["value"], json!(0));
+        assert_eq!(shown.get("currency"), None);
+        let listed = ok(owner.get(&server, &admin("leads?q=shop")).await);
+        assert_eq!(listed["items"][0]["pid"], json!(unpriced));
+        assert_eq!(listed["items"][0].get("currency"), None);
 
         let shown = ok(owner.get(&server, &path).await);
         assert_eq!(shown["status"], json!("new"));
         assert_eq!(shown["country"], json!("IN"));
+        assert_eq!(shown["currency"], json!("INR"));
         assert_eq!(shown["tenderNumber"], json!("GEM/2026/B/1"));
         assert_eq!(shown["quotations"], json!([]));
 
