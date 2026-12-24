@@ -10,7 +10,7 @@
 mod file;
 mod links;
 
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, future::Future, path::Path};
 
 use axum::http::StatusCode;
 use chrono::{DateTime, Days, Months, NaiveDate, Utc};
@@ -136,15 +136,20 @@ fn job_failed(code: &str) -> Error {
     Error::Message(code.to_owned())
 }
 
-/// The month's lock, held in a transaction of its own while the job works beside it. A job that
-/// dies gives it back with its connection.
-async fn hold(ctx: &AppContext, month: Month) -> Result<DatabaseTransaction> {
+/// Does a job's work while a transaction of its own holds the month's lock. A job that dies gives
+/// it back with its connection.
+async fn holding<F>(ctx: &AppContext, month: Month, work: F) -> Result<()>
+where
+    F: Future<Output = Result<()>> + Send,
+{
     let lock = ctx.db.begin().await?;
-    if month.lock(&lock).await? {
-        Ok(lock)
-    } else {
-        Err(job_failed("month_busy"))
+    if !month.lock(&lock).await? {
+        return Err(job_failed("month_busy"));
     }
+    let done = work.await;
+    // Not left to the drop, which frees the lock only some time later.
+    lock.rollback().await?;
+    done
 }
 
 fn storage_failed(err: &impl std::fmt::Display) -> Error {
@@ -372,7 +377,10 @@ async fn new_archive<C: ConnectionTrait>(db: &C, month: Month) -> Result<Model> 
 /// runs again and no unarchived row is gone.
 pub async fn archive(ctx: &AppContext, month: &str, by: Option<Uuid>) -> Result<()> {
     let month = Month::parse(month).ok_or_else(|| job_failed("job_args_invalid"))?;
-    let lock = hold(ctx, month).await?;
+    holding(ctx, month, Box::pin(archive_held(ctx, month, by))).await
+}
+
+async fn archive_held(ctx: &AppContext, month: Month, by: Option<Uuid>) -> Result<()> {
     let keep_days = settings::load(&ctx.db, false).await?.keep_days;
     let due = month.due_on(keep_days) <= Utc::now().date_naive();
     let archive = match of_month(&ctx.db, month).await? {
@@ -401,7 +409,6 @@ pub async fn archive(ctx: &AppContext, month: &str, by: Option<Uuid>) -> Result<
     archive.rows_removed_at = Set(Some(Utc::now().into()));
     archive.updated_at = Set(Utc::now().into());
     archive.update(&ctx.db).await?;
-    lock.commit().await?;
     Ok(())
 }
 
@@ -613,7 +620,10 @@ pub async fn delete(ctx: &AppContext, archive: Uuid) -> Result<()> {
         return Ok(());
     };
     let month = Month(found.month);
-    let lock = hold(ctx, month).await?;
+    holding(ctx, month, Box::pin(delete_held(ctx, month, archive))).await
+}
+
+async fn delete_held(ctx: &AppContext, month: Month, archive: Uuid) -> Result<()> {
     let Some(archive) = by_pid(&ctx.db, archive).await? else {
         return Ok(());
     };
@@ -640,7 +650,6 @@ pub async fn delete(ctx: &AppContext, archive: Uuid) -> Result<()> {
     };
     audit(&txn, actor, "activity_delete_completed", month).await?;
     txn.commit().await?;
-    lock.commit().await?;
     Ok(())
 }
 

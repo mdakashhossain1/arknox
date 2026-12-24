@@ -9,7 +9,7 @@ use arknox_api::{
     models::jobs::Model as Job,
 };
 use loco_rs::{app::AppContext, testing::prelude::*};
-use sea_orm::TransactionTrait;
+use sea_orm::{ConnectionTrait, Statement, TransactionTrait};
 use serde_json::{json, Value};
 use serial_test::serial;
 use sha2::{Digest, Sha256};
@@ -417,9 +417,7 @@ async fn one_month_is_never_archived_and_deleted_at_once() {
             0x0AC7,
             name.replace('-', "")
         );
-        sea_orm::ConnectionTrait::execute_unprepared(&other, &taken)
-            .await
-            .unwrap();
+        other.execute_unprepared(&taken).await.unwrap();
         let err = archive(&ctx, &name).await.unwrap_err();
         assert_eq!(err.to_string(), "month_busy");
         let code = crate::requests::billing::support::fresh_code(&ctx).await;
@@ -487,6 +485,41 @@ async fn files_are_deleted_by_themselves_only_when_an_owner_set_a_limit() {
             .await,
             2
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_finished_job_gives_its_month_back_at_once() {
+    environment();
+    request::<App, _, _>(|_server, ctx| async move {
+        clear(&ctx).await;
+        let name = old_month(&ctx, 0, 2).await;
+        sql(
+            &ctx,
+            &format!("INSERT INTO activity_archives (month) VALUES ('{name}-01')"),
+        )
+        .await;
+        // A connection in hand looks before a lock left to a later clean-up could go.
+        let watching = ctx.db.begin().await.unwrap();
+        for _ in 0..40 {
+            archive(&ctx, &name).await.unwrap();
+            let held = Statement::from_string(
+                watching.get_database_backend(),
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' \
+                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+            );
+            let held: i64 = watching
+                .query_one_raw(held)
+                .await
+                .unwrap()
+                .unwrap()
+                .try_get_by_index(0)
+                .unwrap();
+            assert_eq!(held, 0);
+        }
+        assert_eq!(status(&ctx).await, "copy_only");
     })
     .await;
 }
