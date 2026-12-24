@@ -4,7 +4,21 @@
   "menu_services": "मासिक सेवाएँ",
   "menu_store": "स्टोर",
   "store_description": "तैयार डिजिटल प्रोडक्ट: टेम्पलेट, किट और गाइड, जिन्हें भुगतान के बाद डाउनलोड करें।",
-  "store_products_count": "{count} प्रोडक्ट",
+  "store_products_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} प्रोडक्ट",
+        "countPlural=other": "{count: number} प्रोडक्ट"
+      }
+    }
+  ],
   "store_my_orders": "मेरे ऑर्डर",
   "store_none": "स्टोर में अभी कुछ नहीं",
   "store_none_text": "नए प्रोडक्ट बिक्री पर आते ही यहाँ दिखेंगे।",
@@ -19,7 +33,36 @@
   "store_place_order": "ऑर्डर दें",
   "store_tax_sample_note": "दिखाया गया टैक्स पुष्टि होने तक नमूना दर है।",
   "store_order_placed": "ऑर्डर दे दिया गया",
-  "store_downloads_terms": "{days} दिनों में हर फ़ाइल के {limit} डाउनलोड",
+  "store_downloads_per_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "हर फ़ाइल के {count: number} डाउनलोड",
+        "countPlural=other": "हर फ़ाइल के {count: number} डाउनलोड"
+      }
+    }
+  ],
+  "store_downloads_days": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} दिन के अंदर",
+        "countPlural=other": "{count: number} दिनों के अंदर"
+      }
+    }
+  ],
   "store_owned": "खरीदा हुआ",
   "store_in_open_order": "बिना भुगतान वाले ऑर्डर में",
   "store_in_cart": "कार्ट में",
@@ -59,7 +102,21 @@
   "store_downloads_until": "{date} तक खुले",
   "store_downloads_ended": "डाउनलोड {date} को ख़त्म हो गए",
   "store_downloads_after_payment": "ऑर्डर चुकाने के बाद फ़ाइलें डाउनलोड की जा सकती हैं।",
-  "store_downloads_left": "{count} डाउनलोड बाकी",
+  "store_downloads_left": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} डाउनलोड बाकी",
+        "countPlural=other": "{count: number} डाउनलोड बाकी"
+      }
+    }
+  ],
   "store_download": "डाउनलोड",
   "store_receipts": "रसीदें",
   "store_receipt_of": "{date} की रसीद",
@@ -409,7 +466,6 @@
   "pay_balance": "बकाया भुगतान करें",
   "pay_balance_amount": "देने वाली रकम, टैक्स से पहले ({currency})",
   "pay_slider_label": "देने वाली रकम",
-  "pay_number_field": "संख्या फ़ील्ड",
   "pay_next_due": "अगली किस्त",
   "pay_all_pending": "पूरा बकाया",
   "pay_range_hint": "{min} से {max} तक।",
@@ -476,7 +532,22 @@
   "hosting_cache_commands": "कैश: कमांड",
   "hosting_cache_storage": "कैश: स्टोरेज",
   "hosting_daily": "हर दिन के अनुरोध, पिछले 30 दिन",
-  "hosting_day_requests": "{date}: {count} अनुरोध",
+  "hosting_day_requests": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{date}: {count: number} अनुरोध",
+        "countPlural=other": "{date}: {count: number} अनुरोध"
+      }
+    }
+  ],
   "hosting_status_overdue": "तारीख निकल चुकी",
   "hosting_stopped": "साइट बंद है",
   "hosting_stopped_text": "होस्टिंग का भुगतान न होने से यह साइट बंद हो गई है। इसे फिर चालू करने के लिए पिछले सभी बकाया महीनों का भुगतान करें।",
@@ -589,6 +660,8 @@
   "quote_send_again": "दोबारा भेजें",
   "quote_send_again_in": "{seconds} सेकंड बाद दोबारा भेजें",
   "quote_too_many": "बहुत बार कोशिश हो गई। थोड़ी देर रुककर यह पेज दोबारा खोलें।",
+  "quote_refused": "यह कोटेशन अभी स्वीकार नहीं किया जा सकता। कुछ भी स्वीकार नहीं हुआ है।",
+  "quote_refused_contact": "कृपया हमसे संपर्क करें",
   "quote_agree": "मुझे यह कोटेशन और इसकी शर्तें स्वीकार हैं",
   "quote_agree_required": "स्वीकार करने के लिए बॉक्स पर टिक करें।",
   "quote_accept": "स्वीकार करें",
@@ -635,6 +708,8 @@
   "pay_transfer_file_hint": "PNG या JPEG तस्वीर या PDF, 10 MB तक।",
   "pay_transfer_file_large": "फ़ाइल 10 MB से बड़ी है। छोटी फ़ाइल चुनें।",
   "pay_transfer_file_type": "PNG या JPEG तस्वीर या PDF चुनें।",
+  "pay_transfer_file_choose": "फ़ाइल चुनें",
+  "pay_transfer_file_remove": "फ़ाइल हटाएँ",
   "pay_transfer_pending": "इसके लिए एक ट्रांसफ़र पहले से मंज़ूरी का इंतज़ार कर रहा है। उसकी जाँच के बाद आप दूसरा भेज सकते हैं।",
   "pay_transfer_off": "अभी बैंक ट्रांसफ़र की जानकारी नहीं भेजी जा सकती। कृपया बाद में फिर कोशिश करें।",
   "pay_transfer_amount": "यह रकम बाकी रकम से ज़्यादा है। पेज दोबारा लोड करके फिर कोशिश करें।",
@@ -666,8 +741,8 @@
   "payments_receipts_text": "हर भुगतान की PDF रसीद। यह टैक्स इनवॉइस नहीं है।",
   "delete_account": "Account delete करें",
   "delete_account_text": "अपना account और sign-in हमेशा के लिए हटाएँ।",
-  "delete_account_removes": "आपका नाम, email, phone, photo और हर session हटा दिया जाएगा।",
-  "delete_account_keeps": "भुगतान और security के record रहेंगे, पर आपके नाम के बिना।",
+  "delete_account_removes": "आपके account का नाम, email, phone, photo और हर session हटा दिया जाएगा।",
+  "delete_account_keeps": "भुगतान, order और security के record रहेंगे। उनमें organization का नाम रहेगा, चाहे वह आपका अपना नाम हो, और उसकी billing की जानकारी भी।",
   "delete_account_organizations": "जिस organization में सिर्फ़ आप हैं, वह भी delete होगी, जब तक उसमें bill या भुगतान न हों; तब हमारी टीम उसे रखेगी।",
   "delete_account_open": "मेरा account delete करें",
   "delete_account_title": "अपना account delete करें?",

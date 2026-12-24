@@ -37,7 +37,8 @@ type Props = {
   onSent: (sent: SentCode) => void
   /** The signer's name, once the server has accepted. */
   onAccepted: (name: string) => void
-  onStale: () => void
+  /** The server refused the quotation itself; the page reads it again and says why. */
+  onRefused: () => void
   finalFocus: () => RefObject<HTMLElement | null>['current'] | true
 }
 
@@ -67,11 +68,11 @@ function AcceptForm({
   sent,
   onSent,
   onAccepted,
-  onStale,
+  onRefused,
   busy,
   setBusy,
   close,
-}: Pick<Props, 'token' | 'quote' | 'sent' | 'onSent' | 'onAccepted' | 'onStale'> & {
+}: Pick<Props, 'token' | 'quote' | 'sent' | 'onSent' | 'onAccepted' | 'onRefused'> & {
   busy: boolean
   setBusy: (busy: boolean) => void
   close: () => void
@@ -102,12 +103,13 @@ function AcceptForm({
       else if (reason === 'too_many_attempts') setBlocked(true)
       else if (reason === 'invalid_request' || !reason) setFailure(errorText(cause))
       else {
-        // Expired, accepted, withdrawn or a newer version: the page reloads and shows which.
+        // Expired, accepted, withdrawn, a newer version or not open to this client now: the
+        // page reloads and shows which.
         close()
-        onStale()
+        onRefused()
       }
     },
-    [close, onStale],
+    [close, onRefused],
   )
 
   const send = useCallback(() => {

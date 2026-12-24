@@ -117,7 +117,7 @@ function Password() {
           error={state.wrong}
           onEdit={() => state.wrong && setState({})}
         />
-        <PasswordField label={m.reset_new_password()} busy={!!state.busy} isNew />
+        <PasswordField label={m.reset_new_password()} busy={!!state.busy} isNew known={[user.name, user.email]} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={state.busy}>

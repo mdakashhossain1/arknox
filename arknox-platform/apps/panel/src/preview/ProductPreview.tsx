@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatNumber, initial } from '../format'
+import { formatMoney, formatNumber, initial } from '../format'
 import { m } from '../paraglide/messages'
 import { productGroups, type Product, type ProductId } from '../products'
 import { useMediaQuery } from '../useMediaQuery'
@@ -18,6 +18,15 @@ const features = [
   { id: 'sms', toast: m.toast_otp, Scene: SmsScene, soon: true },
   { id: 'automation', toast: m.toast_flow, Scene: AutomationScene, soon: true },
 ] as const
+
+/** What the products already in use show on their sample tile; the others are coming soon. */
+const live: Partial<Record<ProductId, () => string>> = {
+  keys: () => m.keys_active({ count: formatNumber(5) }),
+  projects: () => m.projects_ongoing({ count: formatNumber(2) }),
+  services: () => m.services_active({ count: formatNumber(3) }),
+  store: () => m.store_products_count({ count: 12 }),
+  balance: () => formatMoney(25_000, 'USD'),
+}
 
 type Target = 'home' | ProductId
 
@@ -93,7 +102,8 @@ export default function ProductPreview() {
 
   const tile = (product: Product) => {
     const index = indexOf(product.id)
-    const soon = product.id !== 'keys'
+    const state = live[product.id]
+    const soon = !state
     const className = `flex w-full min-w-0 items-center gap-2 rounded-lg border p-2 text-start ${
       soon ? 'border-dashed border-foreground/22' : 'bg-window shadow-[0_8px_20px_-12px_rgb(0_0_0/0.3)]'
     }`
@@ -107,7 +117,7 @@ export default function ProductPreview() {
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-semibold">{product.label()}</span>
           <span className="truncate text-[0.625rem] text-muted-foreground">
-            {soon ? m.preview_soon() : m.keys_active({ count: formatNumber(5) })}
+            {state ? state() : m.preview_soon()}
           </span>
         </span>
       </>

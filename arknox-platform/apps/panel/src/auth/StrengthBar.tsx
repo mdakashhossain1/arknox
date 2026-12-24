@@ -1,11 +1,15 @@
-const steps = [1, 6, 10, 14, 18]
+import { steps, type Strength } from './strength'
 
-export function StrengthBar({ length }: { length: number }) {
-  const filled = steps.filter((step) => length >= step).length
-  const tone = length >= 10 ? 'bg-success' : 'bg-warning'
+export function StrengthBar({ filled, weak }: Strength) {
+  const tone = weak ? 'bg-warning' : 'bg-success'
 
   return (
-    <div className="col-span-2 flex w-full gap-1.5" data-strength={filled} aria-hidden="true">
+    <div
+      className="col-span-2 flex w-full gap-1.5"
+      data-strength={filled}
+      data-weak={weak || undefined}
+      aria-hidden="true"
+    >
       {steps.map((step, index) => (
         <span key={step} className={`h-1 flex-1 rounded-full transition-colors ${index < filled ? tone : 'bg-border'}`} />
       ))}

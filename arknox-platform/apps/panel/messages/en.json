@@ -4,7 +4,21 @@
   "menu_services": "Monthly services",
   "menu_store": "Store",
   "store_description": "Ready-made digital products: templates, kits and guides you download after paying.",
-  "store_products_count": "{count} products",
+  "store_products_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} product",
+        "countPlural=other": "{count: number} products"
+      }
+    }
+  ],
   "store_my_orders": "My orders",
   "store_none": "Nothing in the store yet",
   "store_none_text": "New products appear here when they go on sale.",
@@ -19,7 +33,36 @@
   "store_place_order": "Place order",
   "store_tax_sample_note": "Tax shown is a sample rate until it is confirmed.",
   "store_order_placed": "Order placed",
-  "store_downloads_terms": "{limit} downloads per file within {days} days",
+  "store_downloads_per_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} download per file",
+        "countPlural=other": "{count: number} downloads per file"
+      }
+    }
+  ],
+  "store_downloads_days": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "within {count: number} day",
+        "countPlural=other": "within {count: number} days"
+      }
+    }
+  ],
   "store_owned": "Owned",
   "store_in_open_order": "In an unpaid order",
   "store_in_cart": "In cart",
@@ -59,7 +102,21 @@
   "store_downloads_until": "Open until {date}",
   "store_downloads_ended": "Downloads ended on {date}",
   "store_downloads_after_payment": "Files can be downloaded once the order is paid.",
-  "store_downloads_left": "{count} downloads left",
+  "store_downloads_left": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} download left",
+        "countPlural=other": "{count: number} downloads left"
+      }
+    }
+  ],
   "store_download": "Download",
   "store_receipts": "Receipts",
   "store_receipt_of": "Receipt of {date}",
@@ -409,7 +466,6 @@
   "pay_balance": "Pay remaining",
   "pay_balance_amount": "Amount to pay, before tax ({currency})",
   "pay_slider_label": "Amount to pay",
-  "pay_number_field": "Number field",
   "pay_next_due": "Next due",
   "pay_all_pending": "All pending",
   "pay_range_hint": "From {min} to {max}.",
@@ -476,7 +532,22 @@
   "hosting_cache_commands": "Cache: commands",
   "hosting_cache_storage": "Cache: storage",
   "hosting_daily": "Requests per day, last 30 days",
-  "hosting_day_requests": "{date}: {count} requests",
+  "hosting_day_requests": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{date}: {count: number} request",
+        "countPlural=other": "{date}: {count: number} requests"
+      }
+    }
+  ],
   "hosting_status_overdue": "Overdue",
   "hosting_stopped": "Site stopped",
   "hosting_stopped_text": "This site stopped because hosting was not paid. Pay all unpaid past months to restore it.",
@@ -589,6 +660,8 @@
   "quote_send_again": "Send again",
   "quote_send_again_in": "Send again in {seconds} s",
   "quote_too_many": "Too many tries. Wait a while, then open this page again.",
+  "quote_refused": "This quotation can't be accepted right now. Nothing was accepted.",
+  "quote_refused_contact": "Please contact us",
   "quote_agree": "I accept this quotation and its terms",
   "quote_agree_required": "Tick the box to accept.",
   "quote_accept": "Accept",
@@ -635,6 +708,8 @@
   "pay_transfer_file_hint": "A PNG or JPEG image or a PDF, up to 10 MB.",
   "pay_transfer_file_large": "The file is larger than 10 MB. Choose a smaller one.",
   "pay_transfer_file_type": "Choose a PNG or JPEG image or a PDF.",
+  "pay_transfer_file_choose": "Choose file",
+  "pay_transfer_file_remove": "Remove file",
   "pay_transfer_pending": "A transfer for this is already waiting for approval. You can report another once we have checked it.",
   "pay_transfer_off": "Bank transfers can't be reported right now. Please try again later.",
   "pay_transfer_amount": "This amount is more than is left to pay. Reload the page and try again.",
@@ -666,8 +741,8 @@
   "payments_receipts_text": "A PDF receipt for each payment. It is not a tax invoice.",
   "delete_account": "Delete account",
   "delete_account_text": "Remove your account and sign-in for good.",
-  "delete_account_removes": "Your name, email, phone, photo and every session are removed.",
-  "delete_account_keeps": "Payment and security records stay, without your name.",
+  "delete_account_removes": "Your account's name, email, phone, photo and every session are removed.",
+  "delete_account_keeps": "Payment, order and security records stay. They keep the organization's name, even if it is your own name, and its billing details.",
   "delete_account_organizations": "An organization only you belong to is deleted too, unless it has bills or payments; then our team keeps it.",
   "delete_account_open": "Delete my account",
   "delete_account_title": "Delete your account?",

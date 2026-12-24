@@ -103,3 +103,39 @@ test('a code and the password delete the account', async () => {
     expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/auth/account/deletion/confirm')).toHaveLength(2),
   )
 })
+
+test.each(['{Escape}', 'X', 'Close'])('closing with %s after the deletion leaves for sign in', async (way) => {
+  let finish = () => {}
+  const confirmed = new Promise<void>((resolve) => (finish = resolve))
+  const fetch = serve({
+    'GET /auth/account/deletion': () => [200, { blockers: [], email: 'a***@example.com' }],
+    'POST /auth/account/deletion/code': () => [200, { email: 'a***@example.com' }],
+    'POST /auth/account/deletion/confirm': () => [200, null],
+  })
+  const answer = fetch.getMockImplementation()!
+  fetch.mockImplementation(async (url, init) => {
+    if (url.endsWith('/confirm')) await confirmed
+    return answer(url, init)
+  })
+  const { user, dialog } = await openDialog()
+  await user.click(await within(dialog).findByRole('button', { name: m.delete_send_code() }))
+  await user.type(await within(dialog).findByLabelText(m.password_current()), 'correct-horse-battery')
+  await user.click(within(dialog).getAllByRole('textbox')[0]!)
+  await user.keyboard('123456')
+  await user.click(within(dialog).getByRole('button', { name: m.delete_confirm() }))
+
+  // While the server deletes, the dialog stays, so its end is always seen.
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  finish()
+  expect(await screen.findByText(m.delete_done_title())).toBeTruthy()
+
+  const replace = vi.fn()
+  vi.stubGlobal('location', { ...window.location, replace })
+  if (way === '{Escape}') await user.keyboard(way)
+  else {
+    const buttons = screen.getAllByRole('button', { name: m.close() })
+    await user.click(buttons[way === 'X' ? buttons.length - 1 : 0]!)
+  }
+  expect(replace).toHaveBeenCalledWith('/login')
+})

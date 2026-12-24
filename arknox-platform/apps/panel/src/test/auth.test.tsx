@@ -118,3 +118,23 @@ test('the strength bar follows the length without blocking anything', async () =
   await user.type(password, 'hijkl')
   expect(strength()).toBe('3')
 })
+
+test('one word with digits, or the own name, never fills the strength bar as strong', async () => {
+  serve({})
+  const user = open('/register')
+  const password = await screen.findByLabelText(m.field_password())
+  const bar = () => document.querySelector<HTMLElement>('[data-strength]')!
+  await user.type(password, 'password123')
+  expect(bar().dataset).toMatchObject({ strength: '3', weak: 'true' })
+  expect(bar().querySelector('.bg-success')).toBeNull()
+
+  await user.clear(password)
+  await user.type(password, 'k7Qp!x2vRm')
+  expect(bar().dataset.weak).toBeUndefined()
+  expect(bar().querySelectorAll('.bg-success')).toHaveLength(3)
+
+  await user.type(screen.getByLabelText(m.field_name()), 'Meera Rao')
+  await user.clear(password)
+  await user.type(password, '7-Meera-loves-tea-9!')
+  expect(bar().dataset).toMatchObject({ strength: '3', weak: 'true' })
+})

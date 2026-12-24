@@ -50,6 +50,15 @@ export const formatMoney = (minor: number, currency: string, signDisplay: 'auto'
     ),
   )
 
+/**
+ * An amount as an amount field shows it: the locale's digit groups, in the ASCII digits and
+ * marks that `amountValue` reads back.
+ */
+export const formatAmount = (minor: number, currency: string) =>
+  new Intl.NumberFormat(getLocale(), { numberingSystem: 'latn', maximumFractionDigits: currencyDigits(currency) }).format(
+    minor / 10 ** currencyDigits(currency),
+  )
+
 export const formatDay = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: value.length === 10 ? 'UTC' : undefined }).format(
     new Date(value),

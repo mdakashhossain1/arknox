@@ -1,5 +1,5 @@
 नमस्ते {{name}},
 
-आपका Arknox account और sign-in delete कर दिए गए हैं। भुगतान और security के record रखे जाते हैं, पर उनमें आपका नाम, email या phone नहीं होगा।
+आपका Arknox account और sign-in delete कर दिए गए हैं। आपके account का नाम, email, phone और photo हटा दिए गए हैं। भुगतान, order और security के record रखे जाते हैं। उनमें organization का नाम रहता है, चाहे वह आपका अपना नाम हो, और उसकी billing की जानकारी भी।
 
 अगर यह आपने नहीं किया, तो तुरंत इस mail का जवाब दें।

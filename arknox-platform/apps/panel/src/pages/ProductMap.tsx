@@ -138,7 +138,7 @@ function StorePlace({ product }: { product: Product }) {
   if (!current) return <Planned product={product} />
 
   let state = failed ? m.load_failed() : m.loading()
-  if (data) state = m.store_products_count({ count: formatNumber(data.length) })
+  if (data) state = m.store_products_count({ count: data.length })
 
   return <OpenPlace to={`/o/${current.pid}/store`} product={product} state={state} />
 }

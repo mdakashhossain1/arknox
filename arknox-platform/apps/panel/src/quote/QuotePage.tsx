@@ -52,6 +52,7 @@ function Quote({ token }: { token: string }) {
   const [updated, setUpdated] = useState(false)
   const [justAccepted, setJustAccepted] = useState(false)
   const [accepting, setAccepting] = useState(false)
+  const [refused, setRefused] = useState(false)
   const [sent, setSent] = useState<SentCode>()
   const shown = useRef<number>(undefined)
   const loadedAt = useRef(0)
@@ -68,6 +69,7 @@ function Quote({ token }: { token: string }) {
             setUpdated(true)
             setSent(undefined)
             setAccepting(false)
+            setRefused(false)
           }
           shown.current = next.version
           setQuote(next)
@@ -102,6 +104,23 @@ function Quote({ token }: { token: string }) {
   const stale = useCallback(() => {
     load(true)
   }, [load])
+
+  // Expired, accepted, withdrawn or changed shows by itself once reloaded; a quotation that is
+  // still open as it was needs words, or the form would seem to close for nothing.
+  const acceptRefused = useCallback(() => {
+    const version = shown.current
+    load(true).then(() => setRefused(shown.current === version))
+  }, [load])
+
+  const refusal = refused && quote?.state === 'open'
+  useEffect(() => {
+    if (refusal) notice.current?.focus()
+  }, [refusal])
+
+  function openAccept() {
+    setRefused(false)
+    setAccepting(true)
+  }
 
   const accepted = useCallback(
     (name: string) => {
@@ -173,6 +192,25 @@ function Quote({ token }: { token: string }) {
                 <AlertDescription>{m.quote_updated()}</AlertDescription>
               </Alert>
             )}
+            {refusal && (
+              <Alert
+                variant="warning"
+                className="outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                ref={notice}
+                tabIndex={-1}
+              >
+                <AlertTitle>{m.quote_refused()}</AlertTitle>
+                <AlertDescription>
+                  {quote.company.email ? (
+                    <a className="underline" href={mail(quote)}>
+                      {m.quote_refused_contact()}
+                    </a>
+                  ) : (
+                    m.quote_refused_contact()
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
             {quote.state === 'expired' && (
               <Alert variant="warning">
                 <AlertTitle>{m.quote_expired({ date: formatDay(quote.linkExpiresOn) })}</AlertTitle>
@@ -206,7 +244,7 @@ function Quote({ token }: { token: string }) {
 
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <Details quote={quote} />
-              <Summary token={token} quote={quote} onAccept={() => setAccepting(true)} onStale={stale} />
+              <Summary token={token} quote={quote} onAccept={openAccept} onStale={stale} />
             </div>
           </main>
 
@@ -227,7 +265,7 @@ function Quote({ token }: { token: string }) {
                 <p className="text-muted-foreground text-xs">{m.quote_total()}</p>
                 <p className="truncate font-extrabold text-lg tabular-nums">{formatMoney(quote.totals.total, quote.currency)}</p>
               </div>
-              <Button size="lg" onClick={() => setAccepting(true)}>
+              <Button size="lg" onClick={openAccept}>
                 {m.quote_accept_quotation()}
               </Button>
             </div>
@@ -240,7 +278,7 @@ function Quote({ token }: { token: string }) {
             onOpenChange={setAccepting}
             sent={sent}
             onSent={setSent}
-            onStale={stale}
+            onRefused={acceptRefused}
             onAccepted={accepted}
             finalFocus={() => notice.current ?? true}
           />

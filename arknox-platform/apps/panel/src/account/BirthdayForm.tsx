@@ -2,7 +2,6 @@ import { BirthdayCakeIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useId, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
@@ -43,9 +42,13 @@ export function BirthdayForm() {
   const dayLabel = useId()
   const yearLabel = useId()
   const wishLabel = useId()
+  const label = useId()
+  const hint = useId()
 
   const yearNumber = /^\d{4}$/.test(year) ? Number(year) : undefined
-  const days = Array.from({ length: month ? daysIn(Number(month), yearNumber) : 31 }, (_, index) => ({
+  // By the month alone, so February always offers 29: the select empties itself when its value
+  // leaves the list, and a year must not take away the day that was chosen. Save checks the year.
+  const days = Array.from({ length: month ? daysIn(Number(month)) : 31 }, (_, index) => ({
     value: String(index + 1),
     label: formatNumber(index + 1),
   }))
@@ -53,6 +56,8 @@ export function BirthdayForm() {
   const changed =
     (stored ? `${stored.month}-${stored.day}-${stored.year ?? ''}` : '--') !== `${month}-${day}-${year}` ||
     (user.birthday_mail ?? true) !== wish
+
+  const invalid = dateError ? true : undefined
 
   function edited() {
     setSaved(false)
@@ -93,25 +98,33 @@ export function BirthdayForm() {
   return (
     <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <FormError error={error} />
-      <Field invalid={dateError ? true : undefined} className="w-full">
-        <FieldLabel>
+      {/* A plain group, not a Field: with three controls a Field speaks for one of them only, and
+          the form would refuse a two-digit year without a word. */}
+      <div role="group" aria-labelledby={label} aria-describedby={hint} className="@container flex w-full flex-col gap-2">
+        <p id={label} className="inline-flex items-center gap-2 text-base/4.5 font-medium sm:text-sm/4">
           <HugeiconsIcon icon={BirthdayCakeIcon} className="size-4" aria-hidden="true" />
           {m.birthday_label()}
-        </FieldLabel>
-        <div className="grid w-full grid-cols-[2fr_1fr_1fr] gap-2">
+        </p>
+        <div className="grid w-full grid-cols-2 gap-2 @xs:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(5rem,1fr)]">
           <Select
             items={months}
             value={month || null}
             disabled={busy}
             onValueChange={(value) => {
-              setMonth((value as string | null) ?? '')
+              const next = (value as string | null) ?? ''
+              setMonth(next)
+              if (next && Number(day) > daysIn(Number(next))) setDay('')
               edited()
             }}
           >
             <span id={monthLabel} hidden>
               {m.birthday_month()}
             </span>
-            <SelectTrigger aria-labelledby={monthLabel} className="bg-window sm:text-base">
+            <SelectTrigger
+              aria-labelledby={monthLabel}
+              aria-invalid={invalid}
+              className="min-h-12 min-w-0 bg-window sm:min-h-12 sm:text-base @max-xs:col-span-2"
+            >
               <SelectValue placeholder={m.birthday_month()} />
             </SelectTrigger>
             <SelectPopup alignItemWithTrigger={false} className="max-h-80">
@@ -123,6 +136,8 @@ export function BirthdayForm() {
             </SelectPopup>
           </Select>
           <Select
+            // A new list for each month: a shrinking one would go back to the day it first had.
+            key={month}
             items={days}
             value={day || null}
             disabled={busy}
@@ -134,7 +149,7 @@ export function BirthdayForm() {
             <span id={dayLabel} hidden>
               {m.birthday_day()}
             </span>
-            <SelectTrigger aria-labelledby={dayLabel} className="bg-window sm:text-base">
+            <SelectTrigger aria-labelledby={dayLabel} aria-invalid={invalid} className="min-h-12 min-w-0 bg-window sm:min-h-12 sm:text-base">
               <SelectValue placeholder={m.birthday_day()} />
             </SelectTrigger>
             <SelectPopup alignItemWithTrigger={false} className="max-h-80">
@@ -156,6 +171,7 @@ export function BirthdayForm() {
             autoComplete="bday-year"
             placeholder={m.birthday_year()}
             aria-labelledby={yearLabel}
+            aria-invalid={invalid}
             value={year}
             readOnly={busy}
             onChange={(event) => {
@@ -164,13 +180,19 @@ export function BirthdayForm() {
             }}
           />
         </div>
-        <FieldDescription>{m.birthday_hint()}</FieldDescription>
-        {dateError && <FieldError match>{dateError}</FieldError>}
-      </Field>
+        <p id={hint} className="text-xs text-muted-foreground">
+          {m.birthday_hint()}
+        </p>
+        {dateError && (
+          <p role="alert" className="text-xs text-destructive-foreground">
+            {dateError}
+          </p>
+        )}
+      </div>
       <label className="flex items-center gap-3 text-sm">
         <Switch checked={wish} disabled={busy} aria-labelledby={wishLabel} onCheckedChange={(checked) => {
           setWish(checked)
-          setSaved(false)
+          edited()
         }} />
         <span id={wishLabel}>{m.birthday_wish()}</span>
       </label>

@@ -4,7 +4,25 @@
   "menu_services": "الخدمات الشهرية",
   "menu_store": "المتجر",
   "store_description": "منتجات رقمية جاهزة: قوالب وحزم وأدلة تنزّلها بعد الدفع.",
-  "store_products_count": "المنتجات: {count}",
+  "store_products_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا منتجات",
+        "countPlural=one": "منتج واحد",
+        "countPlural=two": "منتجان",
+        "countPlural=few": "{count: number} منتجات",
+        "countPlural=many": "{count: number} منتجًا",
+        "countPlural=other": "{count: number} منتج"
+      }
+    }
+  ],
   "store_my_orders": "طلباتي",
   "store_none": "لا شيء في المتجر بعد",
   "store_none_text": "تظهر المنتجات الجديدة هنا عند عرضها للبيع.",
@@ -19,7 +37,44 @@
   "store_place_order": "تقديم الطلب",
   "store_tax_sample_note": "الضريبة المعروضة نسبة تجريبية حتى تأكيدها.",
   "store_order_placed": "تم تقديم الطلب",
-  "store_downloads_terms": "{limit} تنزيلات لكل ملف خلال {days} يومًا",
+  "store_downloads_per_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا تنزيلات للملفات",
+        "countPlural=one": "تنزيل واحد لكل ملف",
+        "countPlural=two": "تنزيلان لكل ملف",
+        "countPlural=few": "{count: number} تنزيلات لكل ملف",
+        "countPlural=many": "{count: number} تنزيلًا لكل ملف",
+        "countPlural=other": "{count: number} تنزيل لكل ملف"
+      }
+    }
+  ],
+  "store_downloads_days": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "خلال اليوم نفسه",
+        "countPlural=one": "خلال يوم واحد",
+        "countPlural=two": "خلال يومين",
+        "countPlural=few": "خلال {count: number} أيام",
+        "countPlural=many": "خلال {count: number} يومًا",
+        "countPlural=other": "خلال {count: number} يوم"
+      }
+    }
+  ],
   "store_owned": "مملوك",
   "store_in_open_order": "في طلب غير مدفوع",
   "store_in_cart": "في السلة",
@@ -59,7 +114,25 @@
   "store_downloads_until": "متاحة حتى {date}",
   "store_downloads_ended": "انتهت التنزيلات في {date}",
   "store_downloads_after_payment": "يمكن تنزيل الملفات بعد دفع الطلب.",
-  "store_downloads_left": "التنزيلات المتبقية: {count}",
+  "store_downloads_left": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا تنزيلات متبقية",
+        "countPlural=one": "بقي تنزيل واحد",
+        "countPlural=two": "بقي تنزيلان",
+        "countPlural=few": "بقيت {count: number} تنزيلات",
+        "countPlural=many": "بقي {count: number} تنزيلًا",
+        "countPlural=other": "بقي {count: number} تنزيل"
+      }
+    }
+  ],
   "store_download": "تنزيل",
   "store_receipts": "الإيصالات",
   "store_receipt_of": "إيصال {date}",
@@ -409,7 +482,6 @@
   "pay_balance": "ادفع المتبقي",
   "pay_balance_amount": "المبلغ المراد دفعه قبل الضريبة ({currency})",
   "pay_slider_label": "المبلغ المراد دفعه",
-  "pay_number_field": "حقل رقمي",
   "pay_next_due": "الدفعة التالية",
   "pay_all_pending": "كل المتبقي",
   "pay_range_hint": "من {min} إلى {max}.",
@@ -476,7 +548,26 @@
   "hosting_cache_commands": "الذاكرة المؤقتة: الأوامر",
   "hosting_cache_storage": "الذاكرة المؤقتة: التخزين",
   "hosting_daily": "الطلبات يوميًا خلال آخر 30 يومًا",
-  "hosting_day_requests": "{date}: {count} طلب",
+  "hosting_day_requests": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "{date}: لا طلبات",
+        "countPlural=one": "{date}: طلب واحد",
+        "countPlural=two": "{date}: طلبان",
+        "countPlural=few": "{date}: {count: number} طلبات",
+        "countPlural=many": "{date}: {count: number} طلبًا",
+        "countPlural=other": "{date}: {count: number} طلب"
+      }
+    }
+  ],
   "hosting_status_overdue": "متأخرة",
   "hosting_stopped": "الموقع متوقف",
   "hosting_stopped_text": "توقف هذا الموقع لعدم دفع رسوم الاستضافة. ادفع كل الأشهر السابقة غير المدفوعة لاستعادته.",
@@ -589,6 +680,8 @@
   "quote_send_again": "إعادة الإرسال",
   "quote_send_again_in": "إعادة الإرسال بعد {seconds} ث",
   "quote_too_many": "محاولات كثيرة. انتظر قليلا ثم افتح الصفحة مجددا.",
+  "quote_refused": "لا يمكن قبول عرض السعر هذا الآن. لم يُقبل شيء.",
+  "quote_refused_contact": "يرجى التواصل معنا",
   "quote_agree": "أوافق على عرض السعر هذا وشروطه",
   "quote_agree_required": "ضع علامة في المربع للقبول.",
   "quote_accept": "قبول",
@@ -635,6 +728,8 @@
   "pay_transfer_file_hint": "صورة PNG أو JPEG أو ملف PDF، حتى 10 ميغابايت.",
   "pay_transfer_file_large": "الملف أكبر من 10 ميغابايت. اختر ملفًا أصغر.",
   "pay_transfer_file_type": "اختر صورة PNG أو JPEG أو ملف PDF.",
+  "pay_transfer_file_choose": "اختيار ملف",
+  "pay_transfer_file_remove": "إزالة الملف",
   "pay_transfer_pending": "هناك تحويل لهذا ينتظر الموافقة بالفعل. يمكنك الإبلاغ عن آخر بعد أن نتحقق منه.",
   "pay_transfer_off": "لا يمكن الإبلاغ عن التحويلات المصرفية الآن. يُرجى المحاولة لاحقًا.",
   "pay_transfer_amount": "هذا المبلغ أكبر من المتبقي للدفع. أعد تحميل الصفحة وحاول مرة أخرى.",
@@ -666,8 +761,8 @@
   "payments_receipts_text": "إيصال PDF لكل دفعة، وليس فاتورة ضريبية.",
   "delete_account": "حذف الحساب",
   "delete_account_text": "أزل حسابك وتسجيل دخولك نهائيًا.",
-  "delete_account_removes": "يُزال اسمك وبريدك الإلكتروني وهاتفك وصورتك وكل جلساتك.",
-  "delete_account_keeps": "تبقى سجلات الدفع والأمان، دون اسمك.",
+  "delete_account_removes": "يُزال من حسابك اسمك وبريدك الإلكتروني وهاتفك وصورتك وكل جلساتك.",
+  "delete_account_keeps": "تبقى سجلات الدفع والطلبات والأمان. ويبقى فيها اسم المؤسسة، حتى لو كان اسمك أنت، وبيانات الفوترة الخاصة بها.",
   "delete_account_organizations": "تُحذف أيضًا المؤسسة التي أنت عضوها الوحيد، إلا إذا كانت لها فواتير أو مدفوعات؛ عندها يحتفظ بها فريقنا.",
   "delete_account_open": "احذف حسابي",
   "delete_account_title": "هل تريد حذف حسابك؟",

@@ -451,7 +451,7 @@ function Daily({ daily }: { daily: Monitor['daily'] }) {
   const most = Math.max(1, ...daily.map((day) => day.request_count))
   const id = useId()
   const label = (day: Monitor['daily'][number]) =>
-    m.hosting_day_requests({ date: formatDay(day.date), count: formatNumber(day.request_count) })
+    m.hosting_day_requests({ date: formatDay(day.date), count: day.request_count })
 
   return (
     <Section title={<span id={id}>{m.hosting_daily()}</span>}>

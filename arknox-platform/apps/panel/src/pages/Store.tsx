@@ -215,7 +215,7 @@ function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduc
           {product.summary && <p className="text-sm text-muted-foreground">{product.summary}</p>}
         </div>
         <p className="mt-auto text-sm text-muted-foreground">
-          {m.store_downloads_terms({ limit: String(product.downloadLimit), days: String(product.downloadDays) })}
+          {m.store_downloads_per_file({ count: product.downloadLimit })} · {m.store_downloads_days({ count: product.downloadDays })}
         </p>
         <div className="flex items-center justify-between gap-3">
           <bdi className="text-lg font-bold tabular-nums">{formatMoney(product.gross, product.currency)}</bdi>
