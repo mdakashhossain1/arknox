@@ -115,7 +115,10 @@ impl Hooks for App {
                 ctx,
                 controllers::store::download_routes(),
             ))
-            .add_route(during_maintenance(ctx, controllers::api_key_auth::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_api_keys(ctx, controllers::api_key_auth::routes()),
+            ))
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())
             .add_route(controllers::webhooks::routes())

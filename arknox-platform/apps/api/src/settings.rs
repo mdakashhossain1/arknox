@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::{
     identity::HashingSettings,
-    initializers::rate_limit::{RateLimit, ReadLimit},
+    initializers::rate_limit::{KeyLimit, RateLimit, ReadLimit},
     mail_caps::MailCaps,
     secrets::Keyring,
 };
@@ -28,6 +28,9 @@ pub struct Settings {
     /// How fast one signed-in session may read; see `docs/specs/deploy-hardening.md`.
     #[serde(default)]
     pub read_rate_limit: ReadLimit,
+    /// How fast one API key may call.
+    #[serde(default)]
+    pub api_key_rate_limit: KeyLimit,
     /// How many passwords are hashed at once; see `docs/specs/deploy-hardening.md`.
     #[serde(default)]
     pub password_hashing: HashingSettings,

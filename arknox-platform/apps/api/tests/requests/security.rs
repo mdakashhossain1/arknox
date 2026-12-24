@@ -10,7 +10,7 @@ use arknox_api::{
     app::App,
     identity,
     models::{
-        _entities::{audit_logs, platform_settings},
+        _entities::{api_keys, audit_logs, organizations, platform_settings},
         platform_settings::BOT_CHECK_SECRET_CONTEXT,
     },
     staff_access,
@@ -22,7 +22,9 @@ use loco_rs::{
     environment::Environment,
     hash, TestServer,
 };
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, ColumnTrait, EntityTrait, QueryFilter};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
+};
 use serde_json::{json, Value};
 use serial_test::serial;
 
@@ -417,4 +419,128 @@ async fn the_public_status_and_the_catalog_answer_conditional_requests() {
             .await;
         assert_eq!(again.status_code().as_u16(), 304, "{path}");
     }
+}
+
+async fn organization_of(server: &TestServer) -> String {
+    let organizations: Value = server.get("/api/v1/organizations").await.json();
+    organizations[0]["pid"].as_str().unwrap().to_owned()
+}
+
+async fn issue_key(server: &TestServer, organization: &str) -> (u16, Value) {
+    post_from(
+        server,
+        &next_ip(),
+        &format!("/api/v1/organizations/{organization}/api-keys"),
+        json!({ "name": "server" }),
+    )
+    .await
+}
+
+#[tokio::test]
+#[serial]
+async fn one_api_key_can_only_call_so_fast() {
+    let (mut server, ctx) = boot_with(json!({
+        "api_key_rate_limit": { "replenish_ms": 60000, "burst": 3 }
+    }))
+    .await;
+    sign_in(&mut server, &ctx, "keys@example.org").await;
+    verify_email(&ctx, "keys@example.org").await;
+    let organization = organization_of(&server).await;
+    let (_, first) = issue_key(&server, &organization).await;
+    let (_, second) = issue_key(&server, &organization).await;
+    server.clear_cookies();
+    let mut statuses = Vec::new();
+    for _ in 0..5 {
+        let response = server
+            .get("/api/v1/whoami")
+            .add_header(
+                "authorization",
+                format!("Bearer {}", first["key"].as_str().unwrap()),
+            )
+            .await;
+        statuses.push(response.status_code().as_u16());
+    }
+    assert_eq!(statuses, [200, 200, 200, 429, 429]);
+    server
+        .get("/api/v1/whoami")
+        .add_header(
+            "authorization",
+            format!("Bearer {}", second["key"].as_str().unwrap()),
+        )
+        .await
+        .assert_status_ok();
+}
+
+#[tokio::test]
+#[serial]
+async fn a_key_notes_its_last_use_at_most_every_few_minutes() {
+    let (mut server, ctx) = boot_with(json!({})).await;
+    sign_in(&mut server, &ctx, "keys@example.org").await;
+    verify_email(&ctx, "keys@example.org").await;
+    let organization = organization_of(&server).await;
+    let (_, issued) = issue_key(&server, &organization).await;
+    let key = issued["key"].as_str().unwrap();
+    let used = || async {
+        api_keys::Entity::find()
+            .one(&ctx.db)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_used_at
+    };
+    assert!(used().await.is_none());
+    api_keys::Model::authenticate(&ctx.db, key).await.unwrap();
+    let first = used().await.unwrap();
+    api_keys::Model::authenticate(&ctx.db, key).await.unwrap();
+    assert_eq!(used().await.unwrap(), first);
+
+    ctx.db
+        .execute_unprepared("UPDATE api_keys SET last_used_at = now() - interval '10 minutes'")
+        .await
+        .unwrap();
+    api_keys::Model::authenticate(&ctx.db, key).await.unwrap();
+    assert!(used().await.unwrap() > first - chrono::Duration::minutes(1));
+    assert!(used().await.unwrap() > chrono::Utc::now() - chrono::Duration::minutes(1));
+}
+
+#[tokio::test]
+#[serial]
+async fn keys_made_in_a_day_are_capped_and_old_revoked_ones_are_deleted() {
+    let (mut server, ctx) = boot_with(json!({})).await;
+    sign_in(&mut server, &ctx, "keys@example.org").await;
+    verify_email(&ctx, "keys@example.org").await;
+    let organization = organization_of(&server).await;
+    let org = organizations::Entity::find()
+        .one(&ctx.db)
+        .await
+        .unwrap()
+        .unwrap();
+    for _ in 0..100 {
+        api_keys::Model::issue(&ctx.db, org.id, "loop")
+            .await
+            .unwrap();
+        ctx.db
+            .execute_unprepared("UPDATE api_keys SET revoked_at = now()")
+            .await
+            .unwrap();
+    }
+    let (status, body) = issue_key(&server, &organization).await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (409, Some("too_many_keys"))
+    );
+
+    ctx.db
+        .execute_unprepared(
+            "UPDATE api_keys SET created_at = now() - interval '200 days', \
+             revoked_at = now() - interval '100 days'",
+        )
+        .await
+        .unwrap();
+    let (status, _) = issue_key(&server, &organization).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        api_keys::Entity::find().all(&ctx.db).await.unwrap().len(),
+        1
+    );
 }

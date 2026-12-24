@@ -132,3 +132,6 @@ settings:
     session_burst: 100000
     ip_replenish_ms: 1
     ip_burst: 100000
+  api_key_rate_limit:
+    replenish_ms: 1
+    burst: 100000

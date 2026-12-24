@@ -12,7 +12,7 @@ use axum::{
     body::Body,
     extract::{ConnectInfo, FromRequestParts},
     http::{
-        header::{COOKIE, RETRY_AFTER},
+        header::{AUTHORIZATION, COOKIE, RETRY_AFTER},
         request::Parts,
         Extensions, HeaderMap, HeaderValue, Request, StatusCode,
     },
@@ -28,7 +28,7 @@ use tower_governor::{
     GovernorError, GovernorLayer,
 };
 
-use crate::{controllers::coded_error, settings::Settings};
+use crate::{controllers::coded_error, identity::token_hash, settings::Settings};
 
 /// How often the counters of clients that went quiet are dropped.
 const FORGET_EVERY: Duration = Duration::from_mins(5);
@@ -270,6 +270,99 @@ impl Default for ReadLimit {
             ip_burst: default_ip_burst(),
         }
     }
+}
+
+/// The limit on one API key; the `api_key_rate_limit` block of the settings.
+#[derive(Debug, Clone, Deserialize)]
+pub struct KeyLimit {
+    /// One more call is allowed every this many milliseconds for one key.
+    #[serde(default = "default_key_replenish_ms")]
+    pub replenish_ms: u64,
+    #[serde(default = "default_key_burst")]
+    pub burst: u32,
+}
+
+const fn default_key_replenish_ms() -> u64 {
+    50
+}
+
+const fn default_key_burst() -> u32 {
+    60
+}
+
+impl Default for KeyLimit {
+    fn default() -> Self {
+        Self {
+            replenish_ms: default_key_replenish_ms(),
+            burst: default_key_burst(),
+        }
+    }
+}
+
+/// Counts a call by the API key it carries, and one without a key by address.
+#[derive(Debug, Clone)]
+struct KeyOrIp {
+    header: Option<String>,
+}
+
+impl KeyExtractor for KeyOrIp {
+    type Key = String;
+
+    fn extract<T>(&self, request: &Request<T>) -> StdResult<String, GovernorError> {
+        let token = request
+            .headers()
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|token| !token.is_empty());
+        Ok(token.map_or_else(
+            || {
+                let address = client_address(
+                    self.header.as_deref(),
+                    request.headers(),
+                    request.extensions(),
+                )
+                .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+                format!("ip:{}", bucket(address))
+            },
+            |token| format!("key:{}", token_hash(token)),
+        ))
+    }
+}
+
+/// Limits the routes an API key calls, per key and (looser) per address, answering
+/// `too_many_attempts`. Applies when `settings.auth_rate_limit` is set.
+///
+/// # Panics
+///
+/// As [`apply`].
+#[must_use]
+pub fn apply_api_keys(ctx: &AppContext, routes: Routes) -> Routes {
+    let settings = Settings::load(&ctx.config).expect("settings are malformed");
+    let Some(limit) = settings.auth_rate_limit else {
+        return routes;
+    };
+    let header = limit.client_ip_header().map(str::to_owned);
+    let per_key = GovernorConfigBuilder::default()
+        .per_millisecond(settings.api_key_rate_limit.replenish_ms)
+        .burst_size(settings.api_key_rate_limit.burst)
+        .key_extractor(KeyOrIp {
+            header: header.clone(),
+        })
+        .finish()
+        .expect("api_key_rate_limit needs a positive replenish_ms and burst");
+    let per_address = GovernorConfigBuilder::default()
+        .per_millisecond(settings.read_rate_limit.ip_replenish_ms)
+        .burst_size(settings.read_rate_limit.ip_burst)
+        .key_extractor(ClientIp { header })
+        .finish()
+        .expect("read_rate_limit needs a positive ip_replenish_ms and ip_burst");
+    layered(
+        layered(routes, per_key, Some(refusal)),
+        per_address,
+        Some(refusal),
+    )
 }
 
 /// Counts a signed-in person by the session cookie, and anyone else by address.
