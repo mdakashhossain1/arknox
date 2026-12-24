@@ -1,0 +1,86 @@
+---
+// The seasonal look behind the top of the home page (docs/specs/season-looks.md). On a plain
+// day nothing here shows and no look is downloaded. It takes no room, so the page never jumps.
+import { m } from '../paraglide/messages';
+import Icon from './Icon.astro';
+---
+
+<div data-season class="relative isolate">
+  <div data-season-box class="pointer-events-none absolute inset-x-0 top-0 -bottom-8" aria-hidden="true"></div>
+  <button
+    type="button"
+    data-season-pause
+    hidden
+    data-pause={m.season_pause()}
+    data-play={m.season_play()}
+    class="absolute end-3 top-3 z-20 flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink hover:bg-surface"
+  >
+    <span data-icon="pause" class="flex"><Icon name="pause" class="size-5" /></span>
+    <span data-icon="play" class="flex" hidden><Icon name="play" class="size-5" /></span>
+  </button>
+  <slot />
+</div>
+
+<script>
+  import { lookFor, looks, type Look } from '../season/looks';
+
+  const KEY = 'arknox-season-motion';
+  const saved = () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  };
+  const save = (value: string) => {
+    try {
+      localStorage.setItem(KEY, value);
+    } catch {
+      // Storage is blocked: the choice lasts for this page only.
+    }
+  };
+
+  /** Today's look, or the one asked for in the address (`/?look=winter`), for checking a look early. */
+  const today = (): Look | undefined => {
+    const asked = new URLSearchParams(location.search).get('look');
+    return looks.find((look) => look === asked) ?? lookFor(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  };
+
+  const load = async (look: Look) => (look === 'winter' ? (await import('../season/winter')).winter : (await import('../season/new-year')).newYear);
+
+  async function dress(host: HTMLElement, look: Look) {
+    const box = host.querySelector<HTMLElement>('[data-season-box]')!;
+    const button = host.querySelector<HTMLButtonElement>('[data-season-pause]')!;
+    const [scene, { openStage }] = await Promise.all([load(look), import('../season/stage')]);
+    const stage = openStage(host, box, scene);
+    const pause = button.querySelector<HTMLElement>('[data-icon="pause"]')!;
+    const play = button.querySelector<HTMLElement>('[data-icon="play"]')!;
+
+    const choice = saved();
+    let moving = choice ? choice === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = () => {
+      stage.setMoving(moving);
+      button.setAttribute('aria-label', (moving ? button.dataset.pause : button.dataset.play)!);
+      pause.hidden = !moving;
+      play.hidden = moving;
+    };
+    button.addEventListener('click', () => {
+      moving = !moving;
+      save(moving ? 'on' : 'off');
+      show();
+    });
+    show();
+    button.hidden = false;
+    host.querySelector(`[data-greeting="${look}"]`)?.removeAttribute('hidden');
+  }
+
+  const host = document.querySelector<HTMLElement>('[data-season]');
+  const look = today();
+  if (host && look) {
+    // After the page itself has loaded and is quiet, so it does not slow the first view.
+    const start = () => void dress(host, look);
+    const quiet = () => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2000 }) : setTimeout(start, 200));
+    if (document.readyState === 'complete') quiet();
+    else addEventListener('load', quiet, { once: true });
+  }
+</script>
