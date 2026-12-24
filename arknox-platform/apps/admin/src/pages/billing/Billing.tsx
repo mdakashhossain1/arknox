@@ -22,6 +22,7 @@ import { ReminderSettings } from './ReminderSettings'
 import { billingTabs as tabs } from './tabs'
 import { transferItems } from './transferItems'
 import { Transfers } from './Transfers'
+import { Uncredited } from './Uncredited'
 
 const tabLabel = {
   due: m.billing_due,
@@ -46,6 +47,7 @@ function Page() {
   const billing = useLoad(api.billing, 'billing')
   const deposits = useLoad(api.balanceDeposits, 'balance-deposits')
   const holds = useLoad(api.rateHolds, 'rate-holds')
+  const uncredited = useLoad(api.uncreditedPayments, 'uncredited-payments')
   const { data } = billing
   const error = billing.error ?? deposits.error
   const transfers = data && deposits.data && transferItems(data.transfers, deposits.data)
@@ -53,12 +55,15 @@ function Page() {
     billing.reload()
     deposits.reload()
     holds.reload()
+    uncredited.reload()
   }
   const count = {
     due: data?.due.filter((item) => item.overdue).length,
     approvals:
       transfers &&
-      transfers.filter((item) => item.status === 'pending').length + (holds.data?.filter((hold) => hold.status === 'pending').length ?? 0),
+      transfers.filter((item) => item.status === 'pending').length +
+        (holds.data?.filter((hold) => hold.status === 'pending').length ?? 0) +
+        (uncredited.data?.filter((payment) => payment.status === 'waiting').length ?? 0),
     balances: undefined,
     history: undefined,
     settings: undefined,
@@ -96,6 +101,20 @@ function Page() {
                   <LoadFailure error={holds.error} onRetry={holds.reload} />
                 ) : holds.data ? (
                   <RateHolds holds={holds.data} reload={holds.reload} />
+                ) : (
+                  <Skeleton className="h-40 rounded-2xl" />
+                )}
+                {uncredited.error ? (
+                  <LoadFailure error={uncredited.error} onRetry={uncredited.reload} />
+                ) : uncredited.data ? (
+                  <Uncredited
+                    payments={uncredited.data}
+                    // A credit changes the balance, and auto-pay may have paid what was due.
+                    reload={() => {
+                      uncredited.reload()
+                      billing.reload()
+                    }}
+                  />
                 ) : (
                   <Skeleton className="h-40 rounded-2xl" />
                 )}

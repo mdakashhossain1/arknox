@@ -72,8 +72,7 @@ async fn the_owner_reads_the_razorpay_status_without_any_secret() {
         sql(
             &ctx,
             "INSERT INTO audit_logs (pid, action, created_at, updated_at) VALUES \
-             (gen_random_uuid(), 'gateway_payment_uncredited', now(), now()), \
-             (gen_random_uuid(), 'gateway_payment_uncredited', now() - interval '40 days', now()), \
+             (gen_random_uuid(), 'gateway_project_unpaid', now() - interval '40 days', now()), \
              (gen_random_uuid(), 'gateway_project_unpaid', now() - interval '2 days', now())",
         )
         .await;
@@ -101,11 +100,11 @@ async fn the_owner_reads_the_razorpay_status_without_any_secret() {
         let grew =
             |field: &str| razorpay[field].as_i64().unwrap() - before[field].as_i64().unwrap();
         assert_eq!(
-            grew("uncredited30d"),
+            grew("projectUnpaid30d"),
             1,
             "a row older than 30 days is not counted"
         );
-        assert_eq!(grew("projectUnpaid30d"), 1);
+        assert_eq!(razorpay["uncredited"], 0);
 
         for role in [Role::Finance, Role::Support] {
             let mut other = staff(

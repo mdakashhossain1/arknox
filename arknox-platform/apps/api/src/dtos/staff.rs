@@ -224,6 +224,10 @@ pub struct OverviewAttention {
     pub unverified: i64,
     #[ts(type = "number")]
     pub suspended: i64,
+    /// Online payments no balance shows; only for those who may see billing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub uncredited: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, TS)]

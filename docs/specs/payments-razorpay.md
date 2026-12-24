@@ -52,7 +52,7 @@ route answers 404 and the panel offers no Razorpay.
 - The payment's `order_id` must be one of our orders, and its amount and currency must equal
   the order's. Otherwise nothing is credited, an error is logged and the audit log gets one
   `gateway_payment_uncredited` row (new, actor: the system) naming the payment and the order,
-  so staff can refund it in Razorpay or credit it by hand. A payment for an order we do not
+  and staff decide it on Billing › Approvals ("Payments that were not credited", below). A payment for an order we do not
   know is only logged.
 - One credit per order and per payment: the organization's money lock, the order row lock,
   the unique `source_key` (`razorpay:<payment id>`) on the ledger and unique
@@ -324,38 +324,37 @@ Settings › Payments
 │ Largest payment     ₹5,00,000.00                                │
 │ Last payment credited  2 hours ago                              │
 └───────────────────────────────────────────────────────────────┘
-[! 2 payments in the last 30 days were taken but not credited… Open in the audit log ›]
+[! 2 payments were taken but are not in a balance. Decide in Billing, Approvals ›]
 [i Keys are changed on the API host, not here. …]
 Off: "Razorpay is off — Clients can't pay online until it is turned on…" with the same note.
 ```
 
 - `GET /api/v1/admin/settings/payments`, Owner only (`manage_settings`; others get not found).
   Answer `{razorpay: {on, mode?, liveAllowed, keyIdEnd?, webhookSecretSet, webhookUrl?,
-  webhookPath, events, currencies, maxAmount?, lastCredited?, uncredited30d, projectUnpaid30d}}`.
+  webhookPath, events, currencies, maxAmount?, lastCredited?, uncredited, projectUnpaid30d}}`.
 - No secret and no secret's length leaves the server: the key id is cut to its last four
   characters; the secrets are reported as set or not. `mode` is `live` for an `rzp_live_` key.
 - `webhookUrl` is given only when the API's public address is known (`API_URL`, from the Cloud
   Tasks settings); otherwise the screen shows the path and says to put the API address in front.
 - `events` are the ones the webhook reads: `payment.captured`, `order.paid` and the refund and
   dispute events. Shown as Razorpay's own names, because they are typed into Razorpay.
-- `lastCredited` is the latest `gateway_orders.paid_at`. `uncredited30d` counts
-  `gateway_payment_uncredited` and `projectUnpaid30d` counts `gateway_project_unpaid` audit rows
-  of the last 30 days; each warning links to the audit log filtered to that action from 30 days
-  ago. Separate counts, so each link shows exactly the rows it counts.
+- `lastCredited` is the latest `gateway_orders.paid_at`. `uncredited` counts the payments staff have
+  not decided yet, whatever their age, and its warning links to Billing › Approvals (24 Dec 2026).
+  `projectUnpaid30d` counts `gateway_project_unpaid` audit rows of the last 30 days; its warning
+  links to the audit log filtered to that action from 30 days ago.
 - Live warning: on a test key without `allow_live`, the note says live payments stay blocked.
 - Removed: the priority order, the Cashfree card, secret fields and the sample gateway data.
   `gateways.ts` keeps the ids and logos (Cashfree stays a method staff can record).
 - The sample-data badge no longer shows on this tab.
 
-## Proposed: payments that were not credited (24 Dec 2026, waits for the user's yes)
+## Payments that were not credited (approved and built 24 Dec 2026)
 
-Nothing here is built. Razorpay took money and the balance does not show it, for one of two
-reasons: the order was already paid by another payment, or the amount or currency differs from the
-order. Today only an audit row says so. Staff need to see each one and end it in one of two ways.
+Razorpay took money and the balance does not show it, for one of two reasons: the order was already
+paid by another payment, or the amount or currency differs from the order. Staff see each one and
+end it in one of two ways.
 
-Suggested place: Billing, Approvals tab, between the held exchange rates and the bank transfers,
-because it is a decision about money that arrived. (Plain version: a "Not credited" tab of its own,
-one more place to check.) The tab's count includes these. The warning in Settings › Payments and a
+Place: Billing, Approvals tab, between the held exchange rates and the bank transfers,
+because it is a decision about money that arrived. The tab's count includes these. The warning in Settings › Payments and a
 new line in Home › Needs attention link here instead of to the audit log.
 
 ```
@@ -409,23 +408,30 @@ Authenticator code   [ ______ ]
 
 - **Adding** writes the same ledger `deposit` as the webhook, with the amount Razorpay took and the
   same unique `source_key`, so a payment can be credited once by either way. The amount cannot be
-  edited. Both decisions are audited and cannot be changed afterwards.
-- **A refund Razorpay reports** for such a payment shows on its card. After a full refund "Add to
-  balance" is gone; after a part refund the card says how much, and staff decide.
+  edited. Auto-pay runs after it in its own transaction. Both decisions are audited
+  (`gateway_payment_credited`, `gateway_payment_refunded`) and final; a trigger keeps them so.
+- **A refund Razorpay reports** for such a payment shows on its card, and so does a dispute. After a
+  full refund "Add to balance" is gone (409 `payment_refunded`); after a part refund only the rest
+  is added, and the dialog says so. The refund id is filled in when Razorpay reported it.
+- **A refund id** must read `rfnd_…` (`invalid_refund`) and ends one payment only (`reference_used`).
+- **A refund or dispute after it was added** is one of a credited payment: an audit row, and no
+  balance changes (the open question below).
+- **The note** and who decided are for staff; the client sees a Razorpay deposit.
 - **Loading** a skeleton card; **error** the usual message with Retry; **nothing waiting and nothing
   decided** the section is hidden; decided by someone else meanwhile: 409 `already_decided`, a
   message, and the list loads again. **Phone:** cards and buttons take the full width.
 - A payment for an order Arknox never opened names no client, so it stays in the server's log only.
 - Parts: Card, Badge, Button, FormDialog, Input, OTP field, Alert, all in the admin already.
-- Data: table `gateway_uncredited` (`pid`, order, gateway payment, amount, currency, why, status
-  `waiting`, `credited` or `refunded`, who, when, note, refund id), written with the audit row; a
-  migration fills it from the audit rows there are. API: list, `POST .../{pid}/credit`,
-  `POST .../{pid}/refunded`.
+- Data: table `gateway_uncredited` (`pid`, organization, order, gateway payment, amount, currency,
+  why, status `waiting`, `credited` or `refunded`, ledger entry, refund id, note, who, when), written
+  with the audit row, one row for each payment; the migration fills it from the audit rows there
+  are. Money in a currency Arknox does not know stays in the audit log only. API under
+  `/api/v1/admin/gateway-payments`: `GET /uncredited`, `POST /{pid}/credit` `{note?, code}`,
+  `POST /{pid}/refunded` `{refund, code}`. `GET /overview` answers `attention.uncredited` to those
+  who may see billing.
 
-| # | Question | Recommendation |
-| :-- | :--- | :--- |
-| R1 | Where? | Billing, Approvals tab |
-| R2 | Who decides? | Owner and Finance with an authenticator code, as for bank transfers, since the money has arrived and the amount is fixed. Support sees nothing |
+Decided by the user, 24 Dec 2026: R1, the place is Billing, Approvals tab. R2, Owner and Finance
+decide with an authenticator code, as for bank transfers; Support sees nothing.
 
 ## Open: refunds, disputes and the balance (24 Dec 2026)
 

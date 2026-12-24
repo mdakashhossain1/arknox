@@ -289,6 +289,7 @@ Written in the same transaction, with `organization_id`, IP, `amount`, `currency
 | Tax rate saved | `settings_updated`, target `tax` |
 | Auto-pay switch, by a client | `auto_pay_changed` (new), target such as `projects:on` |
 | Auto-pay deduction | `balance_deducted` (new) |
+| Gateway payment not credited; added to the balance or marked refunded by staff | `gateway_payment_uncredited`, `gateway_payment_credited`, `gateway_payment_refunded` |
 | Exchange rate held, confirmed, rejected (decision 13) | `exchange_rate_held`, `exchange_rate_confirmed`, `exchange_rate_rejected` |
 
 The two new names go into `audit_logs.rs`, the admin `auditActions` and en, hi and ar messages.

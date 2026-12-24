@@ -11,6 +11,7 @@ pub mod receipts;
 pub mod reminders;
 pub mod services;
 pub mod transfers;
+pub mod uncredited;
 
 use std::collections::BTreeSet;
 

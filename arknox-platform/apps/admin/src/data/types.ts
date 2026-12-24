@@ -92,6 +92,8 @@ export const auditActions = [
   'balance_deducted',
   'balance_deposited',
   'gateway_payment_uncredited',
+  'gateway_payment_credited',
+  'gateway_payment_refunded',
   'gateway_payment_reversed',
   'gateway_project_unpaid',
   'payment_reversed',
@@ -178,7 +180,8 @@ export type Overview = {
   totals: { users: number; organizations: number; activeKeys: number }
   lastDay: { signUps: number; keysCreated: number; keysRevoked: number }
   signUps: { date: string; count: number }[]
-  attention: { failedSignIns: number; unverified: number; suspended: number }
+  /** `uncredited` is missing for staff who may not see billing. */
+  attention: { failedSignIns: number; unverified: number; suspended: number; uncredited?: number }
   recent: AuditEvent[]
 }
 
@@ -282,6 +285,8 @@ export const errorCodes = [
   'already_reversed',
   'already_decided',
   'not_failed',
+  'payment_refunded',
+  'invalid_refund',
   'incomplete',
   'unsupported_characters',
   'not_available',
@@ -490,7 +495,8 @@ export type RazorpayStatus = {
   currencies: string[]
   maxAmount?: number
   lastCredited?: string
-  uncredited30d: number
+  /** Payments taken that no balance shows and staff have not decided. */
+  uncredited: number
   projectUnpaid30d: number
 }
 export type PaymentSettings = { razorpay: RazorpayStatus }
@@ -593,7 +599,41 @@ export interface RateHoldApi {
   rejectRateHold(pid: string, reason: string, code: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, OpsApi {
+/** Money Razorpay took that no balance shows (payments-razorpay.md, "Payments that were not credited"). Amounts are
+ * minor units. */
+export type UncreditedPayment = {
+  pid: string
+  client: Client
+  amount: number
+  currency: string
+  why: 'order_paid' | 'amount_differs'
+  asked: number
+  askedCurrency: string
+  payment: string
+  /** The payment that paid the order. */
+  paidBy?: string
+  arrivedAt: string
+  /** What Razorpay reported as refunded of it, with the newest refund's id. */
+  refunded: number
+  refundedAt?: string
+  refund?: string
+  disputed: boolean
+  /** The client's balance now; only while waiting. */
+  balance?: number
+  status: 'waiting' | 'credited' | 'refunded'
+  credited?: number
+  decidedAt?: string
+  decidedBy?: string
+  note?: string
+}
+
+export interface GatewayPaymentApi {
+  uncreditedPayments(): Promise<UncreditedPayment[]>
+  creditPayment(pid: string, note: string | undefined, code: string): Promise<void>
+  markPaymentRefunded(pid: string, refund: string, code: string): Promise<void>
+}
+
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, GatewayPaymentApi, OpsApi {
   saveTaxRate(rate: number): Promise<void>
   settings(): Promise<Settings>
   saveMaintenance(input: Maintenance): Promise<void>

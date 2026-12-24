@@ -27,6 +27,7 @@ pub mod exchange_rate_holds;
 pub mod exchange_rates;
 pub mod files;
 pub mod gateway_orders;
+pub mod gateway_uncredited;
 pub mod google_identities;
 pub mod instalments;
 pub mod jobs;

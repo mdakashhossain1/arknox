@@ -323,6 +323,25 @@
   "attention_failed": "حسابات بمحاولات دخول فاشلة متكررة (24 ساعة)",
   "attention_unverified": "حسابات غير موثّقة منذ أكثر من 3 أيام",
   "attention_suspended": "المؤسسات الموقوفة",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لا توجد مدفوعات لم تُضف إلى الرصيد",
+        "countPlural=one": "دفعة عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=two": "دفعتان عبر الإنترنت لم تُضافا إلى الرصيد",
+        "countPlural=few": "مدفوعات عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=many": "دفعة عبر الإنترنت لم تُضف إلى الرصيد",
+        "countPlural=other": "دفعة عبر الإنترنت لم تُضف إلى الرصيد"
+      }
+    }
+  ],
   "recent_title": "أحدث إجراءات الموظفين",
   "recent_description": "كل ما هنا موجود أيضًا في سجل التدقيق.",
   "filter_all": "الكل",
@@ -970,6 +989,8 @@
   "action_balance_deducted": "دُفع من الرصيد",
   "action_balance_deposited": "أُضيف مبلغ إلى الرصيد",
   "action_gateway_payment_uncredited": "دفعة عبر البوابة لم تُضف إلى الرصيد",
+  "action_gateway_payment_credited": "أضاف دفعة عبر البوابة إلى الرصيد",
+  "action_gateway_payment_refunded": "سجّل دفعة عبر البوابة كمستردّة",
   "action_gateway_payment_reversed": "استرداد أو نزاع على دفعة عبر البوابة",
   "action_gateway_project_unpaid": "دفعة عبر البوابة بقيت في الرصيد ولم يُدفع المشروع",
   "action_exchange_rate_held": "أوقف سعر صرف جديدًا",
@@ -1513,6 +1534,8 @@
   "send_reset_description": "يُرسل إلى {email} رابطًا لاختيار كلمة مرور جديدة. تبقى كلمة المرور الحالية صالحة حتى تُغيَّر.",
   "error_already_decided": "تم البتّ في هذا من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
   "error_not_failed": "لم تعد هذه المهمة فاشلة. ربما أعاد شخص آخر تشغيلها.",
+  "error_payment_refunded": "استردّت Razorpay هذه الدفعة كاملة، فلا يوجد ما يُضاف.",
+  "error_invalid_refund": "هذا ليس معرّف استرداد من Razorpay. يبدأ بـ rfnd_.",
   "rate_holds_title": "أسعار صرف تنتظر قرارك",
   "rate_holds_hint": "الدفع التلقائي بالتحويل من هذه العملات متوقف حتى تقرر.",
   "rate_holds_owner_only": "المالك وحده يمكنه تأكيد السعر أو رفضه.",
@@ -1541,6 +1564,35 @@
   "rate_holds_decided": "قرارات حديثة بشأن أسعار الصرف",
   "rate_hold_change_from": "{change} مقارنة بـ {rate}، السعر قبل نحو يوم",
   "rate_holds_show_all": "عرض الكل",
+  "uncredited_title": "مدفوعات عبر الإنترنت لم تُضف إلى الرصيد",
+  "uncredited_hint": "استلمت Razorpay هذا المبلغ، لكنه ليس في رصيد العميل.",
+  "uncredited_waiting": "في الانتظار",
+  "uncredited_why": "السبب",
+  "uncredited_order_paid": "سبق أن سُدّد الطلب بدفعة أخرى",
+  "uncredited_amount_differs": "المبلغ يختلف عن الطلب",
+  "uncredited_currency_differs": "العملة تختلف عن الطلب",
+  "uncredited_asked": "المبلغ المطلوب",
+  "uncredited_payment": "الدفعة",
+  "uncredited_arrived": "وصلت في",
+  "uncredited_refund_part": "أبلغت Razorpay عن استرداد {amount} في {date}.",
+  "uncredited_disputed": "أبلغت Razorpay عن نزاع على هذه الدفعة. قد يعود المبلغ إلى العميل.",
+  "uncredited_refunded_action": "استُردّت في Razorpay…",
+  "uncredited_add_action": "إضافة إلى الرصيد…",
+  "uncredited_decided": "مدفوعات عبر الإنترنت بُتّ فيها مؤخرًا",
+  "uncredited_credited": "أُضيفت إلى الرصيد",
+  "uncredited_refunded": "مستردّة",
+  "uncredited_add_title": "إضافة إلى الرصيد",
+  "uncredited_add_from": "{amount} من دفعة Razorpay رقم {payment}",
+  "uncredited_add_less": "استُردّ منها {refunded} بالفعل، لذلك يُضاف الباقي فقط.",
+  "uncredited_balance_of": "رصيد {client}",
+  "uncredited_auto_pay": "بعدها يسدّد الدفع التلقائي المستحق، كما بعد أي إيداع.",
+  "uncredited_note": "ملاحظة (اختيارية)",
+  "uncredited_note_hint": "لا يراها إلا الموظفون.",
+  "uncredited_refund_title": "استُردّت في Razorpay",
+  "uncredited_refund_hint": "لا يرسل Arknox المبلغ المسترد. استردّ {payment} في Razorpay أولًا، ثم أدخل معرّف الاسترداد. لا يتغيّر الرصيد.",
+  "uncredited_refund_id": "معرّف الاسترداد",
+  "uncredited_refund_submit": "تسجيل كمستردّة",
+  "uncredited_refund_done": "سُجّلت كمستردّة",
   "rate_credit": "الأسعار من Exchange Rate API",
   "error_incomplete": "ينقص عرض السعر تفاصيل يحتاجها قبل إصداره، مثل عنوان العميل أو بريده الإلكتروني، أو بيانات شركتك.",
   "error_unsupported_characters": "بعض الأحرف لا يمكن طباعتها في ملف PDF. احذف الرموز أو الوجوه التعبيرية وحاول مرة أخرى.",
@@ -1640,12 +1692,12 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=zero": "لا توجد دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=one": "دفعة واحدة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=two": "دفعتان خلال آخر 30 يومًا أُخذتا ولم تُضافا إلى رصيد",
-        "countPlural=few": "{count: number} دفعات خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=many": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد",
-        "countPlural=other": "{count: number} دفعة خلال آخر 30 يومًا أُخذت ولم تُضف إلى رصيد"
+        "countPlural=zero": "لا توجد دفعات أُخذت ولم تُضف إلى رصيد",
+        "countPlural=one": "دفعة واحدة أُخذت ولم تُضف إلى رصيد",
+        "countPlural=two": "دفعتان أُخذتا ولم تُضافا إلى رصيد",
+        "countPlural=few": "{count: number} دفعات أُخذت ولم تُضف إلى رصيد",
+        "countPlural=many": "{count: number} دفعة أُخذت ولم تُضف إلى رصيد",
+        "countPlural=other": "{count: number} دفعة أُخذت ولم تُضف إلى رصيد"
       }
     }
   ],
@@ -1669,6 +1721,7 @@
     }
   ],
   "payments_open_audit": "افتح في سجل التدقيق",
+  "payments_open_approvals": "البتّ فيها في الفوترة، الموافقات",
   "payments_keys_note": "تُغيَّر المفاتيح على خادم API، لا هنا.",
   "payments_keys_note_body": "لا يُرسل أي سر إلى هذه الشاشة أبدًا. بعد أي تغيير، أعد تشغيل API وتحقق من هذه الصفحة مجددًا.",
   "payments_live_blocked": "يقبل هذا الخادم مفاتيح الاختبار فقط. تبقى المدفوعات المباشرة محظورة حتى يُسمح بالمفاتيح المباشرة على خادم API.",

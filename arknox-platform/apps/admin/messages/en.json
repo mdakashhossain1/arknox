@@ -333,6 +333,21 @@
   "attention_failed": "Accounts with repeated failed sign-ins (24 h)",
   "attention_unverified": "Accounts unverified for over 3 days",
   "attention_suspended": "Suspended organizations",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Online payment not credited",
+        "countPlural=other": "Online payments not credited"
+      }
+    }
+  ],
   "recent_title": "Recent staff actions",
   "recent_description": "Everything here is also in the audit log.",
   "filter_all": "All",
@@ -980,6 +995,8 @@
   "action_balance_deducted": "Paid from balance",
   "action_balance_deposited": "Money added to balance",
   "action_gateway_payment_uncredited": "Gateway payment not credited",
+  "action_gateway_payment_credited": "Added a gateway payment to a balance",
+  "action_gateway_payment_refunded": "Marked a gateway payment refunded",
   "action_gateway_payment_reversed": "Gateway payment refunded or disputed",
   "action_gateway_project_unpaid": "Gateway payment kept in balance, project not paid",
   "action_exchange_rate_held": "Held a new exchange rate",
@@ -1515,6 +1532,8 @@
   "send_reset_description": "Sends {email} a link to choose a new password. The current password keeps working until it is changed.",
   "error_already_decided": "This has already been decided. Reload the page to see the outcome.",
   "error_not_failed": "This job is no longer failed. Someone may have retried it already.",
+  "error_payment_refunded": "Razorpay refunded all of this payment, so there is nothing to add.",
+  "error_invalid_refund": "This is not a Razorpay refund id. It starts with rfnd_.",
   "rate_holds_title": "Exchange rates waiting for you",
   "rate_holds_hint": "Converted auto-pay from these currencies is paused until you decide.",
   "rate_holds_owner_only": "Only an Owner can confirm or reject a rate.",
@@ -1543,6 +1562,35 @@
   "rate_holds_decided": "Recently decided exchange rates",
   "rate_hold_change_from": "{change} from {rate}, the rate about a day old",
   "rate_holds_show_all": "Show all",
+  "uncredited_title": "Online payments not credited",
+  "uncredited_hint": "Razorpay took this money, but it is not in the client's balance.",
+  "uncredited_waiting": "Waiting",
+  "uncredited_why": "Why",
+  "uncredited_order_paid": "The order was already paid by another payment",
+  "uncredited_amount_differs": "The amount differs from the order",
+  "uncredited_currency_differs": "The currency differs from the order",
+  "uncredited_asked": "Asked for",
+  "uncredited_payment": "Payment",
+  "uncredited_arrived": "Arrived",
+  "uncredited_refund_part": "Razorpay reported a refund of {amount} on {date}.",
+  "uncredited_disputed": "Razorpay reported a dispute of this payment. The money may go back to the client.",
+  "uncredited_refunded_action": "Refunded in Razorpay…",
+  "uncredited_add_action": "Add to balance…",
+  "uncredited_decided": "Recently decided online payments",
+  "uncredited_credited": "Added to balance",
+  "uncredited_refunded": "Refunded",
+  "uncredited_add_title": "Add to balance",
+  "uncredited_add_from": "{amount} from Razorpay payment {payment}",
+  "uncredited_add_less": "{refunded} of it was already refunded, so only the rest is added.",
+  "uncredited_balance_of": "{client}'s balance",
+  "uncredited_auto_pay": "Auto-pay then pays what is due, as after any deposit.",
+  "uncredited_note": "Note (optional)",
+  "uncredited_note_hint": "Only staff see it.",
+  "uncredited_refund_title": "Refunded in Razorpay",
+  "uncredited_refund_hint": "Arknox does not send the refund. Refund {payment} in Razorpay first, then enter its refund id. The balance does not change.",
+  "uncredited_refund_id": "Refund id",
+  "uncredited_refund_submit": "Mark refunded",
+  "uncredited_refund_done": "Marked as refunded",
   "rate_credit": "Rates By Exchange Rate API",
   "error_incomplete": "The quotation is missing details it needs before it can be issued, such as the client's address or email, or your company details.",
   "error_unsupported_characters": "Some characters cannot be printed in the PDF. Remove symbols or emoji and try again.",
@@ -1638,8 +1686,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "{count: number} payment in the last 30 days was taken but not credited to a balance",
-        "countPlural=other": "{count: number} payments in the last 30 days were taken but not credited to a balance"
+        "countPlural=one": "{count: number} payment was taken but is not in a balance",
+        "countPlural=other": "{count: number} payments were taken but are not in a balance"
       }
     }
   ],
@@ -1659,6 +1707,7 @@
     }
   ],
   "payments_open_audit": "Open in the audit log",
+  "payments_open_approvals": "Decide in Billing, Approvals",
   "payments_keys_note": "Keys are changed on the API host, not here.",
   "payments_keys_note_body": "No secret is ever sent to this screen. After a change, restart the API and check this page again.",
   "payments_live_blocked": "This server takes test keys only. Live payments stay blocked until live keys are allowed on the API host.",

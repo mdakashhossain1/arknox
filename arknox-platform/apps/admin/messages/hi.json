@@ -305,6 +305,21 @@
   "attention_failed": "बार-बार विफल साइन-इन वाले खाते (24 घंटे)",
   "attention_unverified": "3 दिन से ज़्यादा से असत्यापित खाते",
   "attention_suspended": "निलंबित संगठन",
+  "attention_uncredited": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "ऑनलाइन भुगतान बैलेंस में नहीं जुड़ा",
+        "countPlural=other": "ऑनलाइन भुगतान बैलेंस में नहीं जुड़े"
+      }
+    }
+  ],
   "recent_title": "स्टाफ़ की हाल की कार्रवाइयाँ",
   "recent_description": "यहाँ का सब कुछ ऑडिट लॉग में भी है।",
   "filter_all": "सभी",
@@ -952,6 +967,8 @@
   "action_balance_deducted": "बैलेंस से चुकाया",
   "action_balance_deposited": "बैलेंस में पैसे जोड़े गए",
   "action_gateway_payment_uncredited": "गेटवे का भुगतान बैलेंस में नहीं जुड़ा",
+  "action_gateway_payment_credited": "गेटवे का भुगतान बैलेंस में जोड़ा",
+  "action_gateway_payment_refunded": "गेटवे का भुगतान रिफ़ंड हुआ दर्ज किया",
   "action_gateway_payment_reversed": "गेटवे के भुगतान पर refund या विवाद",
   "action_gateway_project_unpaid": "गेटवे का भुगतान बैलेंस में रखा, प्रोजेक्ट का भुगतान नहीं हुआ",
   "action_exchange_rate_held": "नई विनिमय दर रोकी",
@@ -1459,6 +1476,8 @@
   "send_reset_description": "{email} पर नया password चुनने का link भेजा जाएगा। बदलने तक मौजूदा password चलता रहेगा।",
   "error_already_decided": "इस पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
   "error_not_failed": "यह जॉब अब असफल नहीं है। शायद किसी ने इसे पहले ही दोबारा चला दिया है।",
+  "error_payment_refunded": "Razorpay ने इस भुगतान की पूरी रकम रिफ़ंड कर दी है, इसलिए जोड़ने को कुछ नहीं बचा।",
+  "error_invalid_refund": "यह Razorpay की रिफ़ंड आईडी नहीं है। वह rfnd_ से शुरू होती है।",
   "rate_holds_title": "आपके फ़ैसले का इंतज़ार कर रही विनिमय दरें",
   "rate_holds_hint": "आपके फ़ैसले तक इन मुद्राओं से बदलकर होने वाला ऑटो-पे रुका है।",
   "rate_holds_owner_only": "दर की पुष्टि या अस्वीकार सिर्फ़ Owner कर सकता है।",
@@ -1487,6 +1506,35 @@
   "rate_holds_decided": "विनिमय दरों पर हाल के फ़ैसले",
   "rate_hold_change_from": "{change}, लगभग एक दिन पुरानी दर {rate} से",
   "rate_holds_show_all": "सभी दिखाएँ",
+  "uncredited_title": "ऑनलाइन भुगतान जो बैलेंस में नहीं जुड़े",
+  "uncredited_hint": "Razorpay ने यह पैसा लिया, पर यह क्लाइंट के बैलेंस में नहीं है।",
+  "uncredited_waiting": "इंतज़ार में",
+  "uncredited_why": "कारण",
+  "uncredited_order_paid": "ऑर्डर का भुगतान पहले ही दूसरे भुगतान से हो चुका था",
+  "uncredited_amount_differs": "रकम ऑर्डर से अलग है",
+  "uncredited_currency_differs": "मुद्रा ऑर्डर से अलग है",
+  "uncredited_asked": "माँगी गई रकम",
+  "uncredited_payment": "भुगतान",
+  "uncredited_arrived": "कब आया",
+  "uncredited_refund_part": "Razorpay ने {date} को {amount} के रिफ़ंड की सूचना दी।",
+  "uncredited_disputed": "Razorpay ने इस भुगतान पर विवाद की सूचना दी है। पैसा क्लाइंट को वापस जा सकता है।",
+  "uncredited_refunded_action": "Razorpay में रिफ़ंड हुआ…",
+  "uncredited_add_action": "बैलेंस में जोड़ें…",
+  "uncredited_decided": "हाल में तय हुए ऑनलाइन भुगतान",
+  "uncredited_credited": "बैलेंस में जोड़ा गया",
+  "uncredited_refunded": "रिफ़ंड हुआ",
+  "uncredited_add_title": "बैलेंस में जोड़ें",
+  "uncredited_add_from": "Razorpay भुगतान {payment} से {amount}",
+  "uncredited_add_less": "इसमें से {refunded} पहले ही रिफ़ंड हो चुका है, इसलिए सिर्फ़ बाकी रकम जुड़ेगी।",
+  "uncredited_balance_of": "{client} का बैलेंस",
+  "uncredited_auto_pay": "इसके बाद ऑटो-पे बकाया चुकाता है, जैसे किसी भी जमा के बाद।",
+  "uncredited_note": "नोट (वैकल्पिक)",
+  "uncredited_note_hint": "इसे सिर्फ़ स्टाफ़ देखता है।",
+  "uncredited_refund_title": "Razorpay में रिफ़ंड हुआ",
+  "uncredited_refund_hint": "Arknox रिफ़ंड नहीं भेजता। पहले Razorpay में {payment} का रिफ़ंड करें, फिर उसकी रिफ़ंड आईडी डालें। बैलेंस नहीं बदलता।",
+  "uncredited_refund_id": "रिफ़ंड आईडी",
+  "uncredited_refund_submit": "रिफ़ंड हुआ दर्ज करें",
+  "uncredited_refund_done": "रिफ़ंड दर्ज हुआ",
   "rate_credit": "दरें Exchange Rate API द्वारा",
   "error_incomplete": "कोटेशन जारी करने से पहले कुछ जानकारी चाहिए, जैसे क्लाइंट का पता या ईमेल, या आपकी कंपनी की जानकारी।",
   "error_unsupported_characters": "कुछ अक्षर PDF में नहीं छप सकते। चिह्न या इमोजी हटाकर फिर कोशिश करें।",
@@ -1582,8 +1630,8 @@
         "countPlural"
       ],
       "match": {
-        "countPlural=one": "पिछले 30 दिनों में {count: number} भुगतान लिया गया पर बैलेंस में जमा नहीं हुआ",
-        "countPlural=other": "पिछले 30 दिनों में {count: number} भुगतान लिए गए पर बैलेंस में जमा नहीं हुए"
+        "countPlural=one": "{count: number} भुगतान लिया गया पर किसी बैलेंस में नहीं है",
+        "countPlural=other": "{count: number} भुगतान लिए गए पर किसी बैलेंस में नहीं हैं"
       }
     }
   ],
@@ -1603,6 +1651,7 @@
     }
   ],
   "payments_open_audit": "ऑडिट लॉग में खोलें",
+  "payments_open_approvals": "बिलिंग की मंज़ूरियाँ में तय करें",
   "payments_keys_note": "कीज़ API होस्ट पर बदली जाती हैं, यहाँ नहीं।",
   "payments_keys_note_body": "इस स्क्रीन पर कोई सीक्रेट कभी नहीं भेजा जाता। बदलाव के बाद API दोबारा शुरू करें और यह पेज फिर देखें।",
   "payments_live_blocked": "यह सर्वर सिर्फ़ टेस्ट कीज़ लेता है। जब तक API होस्ट पर लाइव कीज़ की अनुमति नहीं दी जाती, लाइव भुगतान बंद रहेंगे।",

@@ -34,9 +34,7 @@ struct History {
 const HISTORY: &str = r"
 SELECT
     (SELECT max(paid_at) FROM gateway_orders WHERE gateway = $1) AS last_credited,
-    (SELECT count(*) FROM audit_logs
-     WHERE action = 'gateway_payment_uncredited'
-       AND created_at > now() - interval '30 days') AS uncredited,
+    (SELECT count(*) FROM gateway_uncredited WHERE status = 'waiting') AS uncredited,
     (SELECT count(*) FROM audit_logs
      WHERE action = 'gateway_project_unpaid'
        AND created_at > now() - interval '30 days') AS project_unpaid";
@@ -90,7 +88,7 @@ async fn show(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<R
         currencies: razorpay.map_or_else(Vec::new, |config| config.currencies().collect()),
         max_amount: razorpay.map(|config| config.max_amount),
         last_credited: history.last_credited.map(timestamp),
-        uncredited_30d: history.uncredited,
+        uncredited: history.uncredited,
         project_unpaid_30d: history.project_unpaid,
     };
     format::json(PaymentSettingsResponse { razorpay: status })
