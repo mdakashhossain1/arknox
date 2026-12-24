@@ -1,6 +1,6 @@
 //! Writes the sample quotation PDF the user approves before quotations are built (build
-//! step 1 in `docs/specs/sales-backend.md`). The company facts are those in
-//! `docs/specs/sales-documents.md`; the client, items and bank are made up.
+//! step 1 in `docs/specs/sales-backend.md`). The company, client,
+//! items and bank are made up.
 //!
 //! ```sh
 //! PDF_FONTS_DIR=/usr/share/fonts/truetype/noto TECTONIC=tectonic \
@@ -9,6 +9,9 @@
 //! The second argument is the document language: `en` (the default), `hi` or `ar`.
 //! `TECTONIC_BUNDLE` picks another bundle, such as a local folder of TeX files;
 //! `TECTONIC_OFFLINE` forbids downloads once the cache is warm.
+//!
+//! `--source <folder> <language>` writes the LaTeX source with its fonts and logo into a folder
+//! instead; the image build warms Tectonic's cache with it.
 
 use std::path::PathBuf;
 
@@ -51,13 +54,13 @@ fn place(language: Language) -> String {
 fn parties(language: Language) -> (Party, Party) {
     (
         Party {
-            name: "ARKnox".to_owned(),
+            name: "Sample Studio".to_owned(),
             lines: vec![
-                "Akash Hossain (proprietor)".to_owned(),
+                "Sample Owner (proprietor)".to_owned(),
                 place(language),
-                "support@arknox.in · +91 87873 88949".to_owned(),
+                "hello@studio.example · +91 90000 00000".to_owned(),
             ],
-            tax_id: Some("GSTIN 16BIHPH4252H1ZE".to_owned()),
+            tax_id: Some("GSTIN 16AAAAA0000A1Z5".to_owned()),
         },
         Party {
             name: "नमूना ट्रेडर्स प्राइवेट लिमिटेड (Sample Traders Pvt Ltd)".to_owned(),
@@ -172,11 +175,11 @@ fn sample(language: Language) -> Quotation {
             "IFSC SAMP0001234".to_owned(),
         ],
         registrations: vec![
-            "GSTIN 16BIHPH4252H1ZE · Udyam UDYAM-TR-02-0007126".to_owned(),
-            "ISO 9001:2015 E20240913795".to_owned(),
+            "GSTIN 16AAAAA0000A1Z5 · Udyam UDYAM-TR-00-0000000".to_owned(),
+            "ISO 9001:2015 ISO-0000001".to_owned(),
         ],
         signature: Some(Signature {
-            name: "Akash Hossain".to_owned(),
+            name: "Sample Owner".to_owned(),
             role: "Proprietor".to_owned(),
             image: None,
         }),
@@ -187,12 +190,20 @@ fn sample(language: Language) -> Quotation {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().init();
-    let out = std::env::args()
-        .nth(1)
+    let mut arguments: Vec<String> = std::env::args().skip(1).collect();
+    let source = arguments
+        .first()
+        .is_some_and(|argument| argument == "--source");
+    if source {
+        arguments.remove(0);
+    }
+    let out = arguments
+        .first()
+        .cloned()
         .unwrap_or_else(|| "quotation-sample.pdf".to_owned());
-    let language = std::env::args()
-        .nth(2)
-        .and_then(|code| Language::from_code(&code))
+    let language = arguments
+        .get(1)
+        .and_then(|code| Language::from_code(code))
         .unwrap_or(Language::En);
     let mut settings = PdfSettings::default();
     if let Some(program) = std::env::var_os("TECTONIC") {
@@ -204,9 +215,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     settings.bundle = std::env::var("TECTONIC_BUNDLE").ok();
     // The first run downloads Tectonic's bundle; set TECTONIC_OFFLINE once it is cached.
     settings.only_cached = std::env::var_os("TECTONIC_OFFLINE").is_some();
-    let started = std::time::Instant::now();
     let logo = Image::new("logo.png", "logo.jpg", DEFAULT_LOGO.to_vec());
-    let pdf = pdf::compile(&settings, sample(language).document(), vec![logo]).await?;
+    let document = sample(language).document();
+    if source {
+        pdf::write_source(&settings.fonts_dir, &PathBuf::from(out), document, &[logo])?;
+        return Ok(());
+    }
+    let started = std::time::Instant::now();
+    let pdf = pdf::compile(&settings, document, vec![logo]).await?;
     std::fs::write(&out, &pdf)?;
     println!(
         "{out}: {} bytes in {} ms",

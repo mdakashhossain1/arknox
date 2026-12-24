@@ -9,6 +9,7 @@
 # The variables this file requires:
 #   DATABASE_URL, JWT_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
 #   depending on which features you generated.
+#   R2_BUCKET, R2_ENDPOINT, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY for private files.
 
 # Application logging configuration
 logger:
@@ -117,6 +118,20 @@ database:
   dangerously_truncate: false
   # Recreating schema when application loaded.  This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_recreate: false
+
+# Private files: uploads, issued quotations and their PDFs. A private Cloudflare R2 bucket (no
+# public address), reached as S3. The container's own disk is lost when it stops, so nothing is
+# kept there. Create an API token limited to this one bucket, with read and write access to its
+# objects; its values stay in the host's secret store. See docs/specs/sales-backend.md.
+storage:
+  kind: Aws
+  bucket: "<%= get_env(name="R2_BUCKET") %>"
+  # R2 has one region, named `auto`.
+  region: auto
+  # https://<account id>.r2.cloudflarestorage.com
+  endpoint: "<%= get_env(name="R2_ENDPOINT") %>"
+  access_key_id: "<%= get_env(name="R2_ACCESS_KEY_ID") %>"
+  secret_access_key: "<%= get_env(name="R2_SECRET_ACCESS_KEY") %>"
 
 # Authentication Configuration
 auth:
