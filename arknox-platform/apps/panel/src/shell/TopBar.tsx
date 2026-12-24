@@ -17,7 +17,7 @@ export function TopBar() {
 
   return (
     <header className="shrink-0 border-b bg-window px-4 sm:px-6 lg:px-10">
-      <div className="mx-auto flex h-14 w-full max-w-400 items-center gap-2 sm:h-20 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-6">
+      <div className="mx-auto flex h-14 w-full max-w-400 items-center gap-2 sm:h-20 md:grid md:grid-cols-[1fr_auto_auto] md:gap-4 lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Link
             to={current ? `/o/${current.pid}` : '/'}
@@ -35,7 +35,7 @@ export function TopBar() {
           type="button"
           onClick={openFind}
           aria-keyshortcuts="Control+K Meta+K"
-          className="hidden h-11 w-[min(32.5rem,40vw)] cursor-pointer items-center justify-between rounded-[10px] border bg-window ps-4 pe-3 text-muted-foreground shadow-xs/5 outline-none transition-[border-color,box-shadow] hover:border-foreground/25 hover:shadow-sm/5 focus-visible:ring-2 focus-visible:ring-ring md:flex"
+          className="hidden h-11 w-48 cursor-pointer items-center justify-between rounded-[10px] border bg-window ps-4 pe-3 text-muted-foreground shadow-xs/5 outline-none transition-[border-color,box-shadow] hover:border-foreground/25 hover:shadow-sm/5 focus-visible:ring-2 focus-visible:ring-ring md:flex lg:w-[min(32.5rem,40vw)]"
         >
           {m.find()}
           <Kbd dir="ltr">{findShortcut()}</Kbd>

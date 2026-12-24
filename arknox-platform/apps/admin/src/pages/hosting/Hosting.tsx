@@ -79,7 +79,7 @@ function Received({ site }: { site: SiteSummary }) {
     <span className="flex flex-wrap items-center gap-2">
       <span className="tabular-nums">{site.syncedAt ? formatMoney(site.received, site.currency) : '—'}</span>
       {site.balance.length > 0 && (
-        <Badge size="sm" variant="info">
+        <Badge size="sm" variant="info" className="h-auto max-w-full whitespace-normal py-0.5 text-start">
           {m.balance_of_client({ amount: formatList(site.balance.map((item) => formatMoney(item.amount, item.currency))) })}
         </Badge>
       )}

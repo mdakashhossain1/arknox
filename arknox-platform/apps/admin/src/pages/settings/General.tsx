@@ -8,6 +8,7 @@ import { MenuItem } from '@/components/ui/menu'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { toastManager } from '@/components/ui/toast'
 import { ActionDialog, type Action } from '../../components/ActionDialog'
 import { FormCard } from '../../components/FormCard'
 import { Icon } from '../../components/Icon'
@@ -16,17 +17,19 @@ import { EmptyState } from '../../components/states'
 import { Section } from '../../components/Section'
 import { TextField } from '../../components/TextField'
 import { api, textLanguages, type Maintenance, type Settings, type SocialLink, type TextLanguage } from '../../data'
+import { errorText } from '../../labels'
 import { languages } from '../../languages'
 import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
 import { useInvalidTab } from '../../useInvalidTab'
+import { errorCode } from '../../useLoad'
 import { LinkDialog } from './LinkDialog'
 import { platformName } from './platforms'
 
 type Props = { settings: Settings; reload: () => void }
 
 export function General({ settings, reload }: Props) {
-  const { draft, saved, dirty, set, commit } = useDraft(settings.maintenance)
+  const { draft, saved, dirty, set, commit, rebase } =useDraft(settings.maintenance)
   const [action, setAction] = useState<Action>()
   const [editing, setEditing] = useState<SocialLink | 'new'>()
   const [language, setLanguage] = useState<TextLanguage>('en')
@@ -45,23 +48,36 @@ export function General({ settings, reload }: Props) {
       const message = text?.message.trim() ?? ''
       if (code === 'en' || title || message) texts[code] = { title, message }
     }
-    await api.saveMaintenance({ on: draft.on, texts })
-    commit({ on: draft.on, texts }, draft)
+    await api.saveMaintenance({ on: saved.on, texts })
+    commit({ on: saved.on, texts }, draft)
     reload()
   }
 
-  async function submit() {
-    if (!draft.on || saved.on) return save()
-    setAction({
-      title: m.maintenance_confirm(),
-      description: m.maintenance_confirm_description(),
-      submitLabel: m.turn_on(),
-      destructive: true,
-      reason: false,
-      done: m.saved(),
-      run: save,
-    })
-    return false
+  async function switchTo(on: boolean) {
+    await api.saveMaintenance({ on, texts: saved.texts })
+    rebase({ ...saved, on })
+    reload()
+  }
+
+  async function toggle(on: boolean) {
+    if (on) {
+      setAction({
+        title: m.maintenance_confirm(),
+        description: m.maintenance_confirm_description(),
+        submitLabel: m.turn_on(),
+        destructive: true,
+        reason: false,
+        done: m.saved(),
+        run: () => switchTo(true),
+      })
+      return
+    }
+    try {
+      await switchTo(false)
+      toastManager.add({ type: 'success', title: m.saved() })
+    } catch (error) {
+      toastManager.add({ type: 'error', title: errorText[errorCode(error)]() })
+    }
   }
 
   const remove = (link: SocialLink) =>
@@ -84,11 +100,11 @@ export function General({ settings, reload }: Props) {
         title={m.maintenance_title()}
         description={m.maintenance_description()}
         dirty={dirty}
-        onSave={submit}
+        onSave={save}
       >
         <Field name="maintenance">
           <FieldLabel>
-            <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
+            <Switch checked={saved.on} onCheckedChange={(on) => void toggle(on)} />
             {m.maintenance_switch()}
           </FieldLabel>
         </Field>

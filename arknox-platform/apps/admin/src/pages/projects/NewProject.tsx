@@ -35,6 +35,11 @@ function split(amount: number, count: number, first?: string) {
   }))
 }
 
+function matchesClient(client: Client | null, query: string) {
+  const needle = query.trim().toLowerCase()
+  return !!client && (client.name.toLowerCase().includes(needle) || client.email.toLowerCase().includes(needle))
+}
+
 export function NewProject({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const { data: clients, error: clientsError, reload: reloadClients } = useLoad(api.clients, 'clients')
@@ -98,14 +103,19 @@ export function NewProject({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col items-start gap-2">
             <Field name="client" className="w-full">
               <FieldLabel>{m.column_client()}</FieldLabel>
-              <Combobox items={clients ?? []} value={client} onValueChange={setClient} itemToStringLabel={(item: Client) => item.name} required>
+              <Combobox items={clients ?? []} value={client} onValueChange={setClient} itemToStringLabel={(item: Client) => item.name} filter={matchesClient} required>
                 <ComboboxInput placeholder={m.client_search()} />
                 <ComboboxPopup>
                   <ComboboxEmpty>{m.no_match()}</ComboboxEmpty>
                   <ComboboxList>
                     {(item: Client) => (
                       <ComboboxItem key={item.pid} value={item}>
-                        {item.name}
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate">{item.name}</span>
+                          <bdi dir="ltr" className="truncate text-muted-foreground text-xs rtl:text-end">
+                            {item.email}
+                          </bdi>
+                        </span>
                       </ComboboxItem>
                     )}
                   </ComboboxList>

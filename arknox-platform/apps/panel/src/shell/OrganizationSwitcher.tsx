@@ -45,7 +45,7 @@ export function OrganizationSwitcher() {
     <Menu>
       <MenuTrigger
         aria-label={m.organization_switch({ name })}
-        className="flex min-h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 font-semibold outline-none transition-colors hover:bg-stage focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-stage"
+        className="flex min-h-9 min-w-20 max-w-64 cursor-pointer items-center gap-1.5 rounded-lg px-2 font-semibold outline-none transition-colors hover:bg-stage focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-stage"
       >
         <bdi className="truncate">{name}</bdi>
         <HugeiconsIcon icon={ArrowDown01Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
