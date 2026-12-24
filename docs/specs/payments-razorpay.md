@@ -124,8 +124,9 @@ with `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`; the host with real clients never 
 
 ## Not built, each a later decision
 
-- What a refund or chargeback does to the balance: open question, see "Open: refunds, disputes and
-  the balance" below. Until it is answered nothing changes the balance (20 Dec 2026).
+- Taking a refund or lost dispute back from the balance: decided on 24 Dec 2026 that staff press a
+  button; its wireframe is under "Refunds, disputes and the balance" below and waits for the user's
+  yes. Until it is built nothing changes the balance (20 Dec 2026).
 - Daily reconciliation against Razorpay settlements.
 - International payments and a second gateway.
 - A receipt voucher for advances if the CA asks for one.
@@ -417,7 +418,7 @@ Authenticator code   [ ______ ]
   rows: until now staff credited such a payment by hand, which its new row cannot know, so adding it
   here would credit it twice. As far as this repository shows, no live database exists yet.
 - **A refund or dispute after it was added** is one of a credited payment: an audit row, and no
-  balance changes (the open question below).
+  balance changes by itself (see "Refunds, disputes and the balance" below).
 - **The note** and who decided are for staff; the client sees a Razorpay deposit.
 - **Loading** a skeleton card; **error** the usual message with Retry; **nothing waiting and nothing
   decided** the section is hidden; decided by someone else meanwhile: 409 `already_decided`, a
@@ -435,10 +436,13 @@ Authenticator code   [ ______ ]
 Decided by the user, 24 Dec 2026: R1, the place is Billing, Approvals tab. R2, Owner and Finance
 decide with an authenticator code, as for bank transfers; Support sees nothing.
 
-## Open: refunds, disputes and the balance (24 Dec 2026)
+## Refunds, disputes and the balance (24 Dec 2026)
 
-A question for the user; no code until it is answered. **What applies now** is their decision of
-20 Dec 2026: a refund or dispute of a credited payment writes an audit row and changes no balance.
+**Decided by the user, 24 Dec 2026: B**, "Staff take it back with a button". Nothing leaves the
+balance by itself. The wireframe below is proposed and waits for the user's yes; no code before it.
+
+**What applies until it is built** is their decision of 20 Dec 2026: a refund or dispute of a
+credited payment writes an audit row and changes no balance.
 `balance.md` has an older rule, that such money is taken back by new entries which reopen the bills
 it paid. The two agree on how money is taken back, not on when or by whom.
 
@@ -454,8 +458,111 @@ again and held from auto-pay, the balance never goes below zero, and money staff
 from the balance is not taken twice (`insufficient_balance`; staff settle it with the client). An
 order opened for a project takes the project's payment back first, as "Reverse payment" does today.
 
-Recommendation: **B**. It keeps the decision of 20 Dec (nothing by itself) and makes it hard to
-miss. A dispute would offer "Take back" only once it is lost.
+### Wireframe (proposed 24 Dec 2026)
 
-Questions: which of A to D; and with B to D, whether a client is told by mail when bills are owed
-again (recommendation: yes, the notice a reversal sends today).
+Billing, Approvals tab, under "Online payments not credited". The tab's count and Home › Needs
+attention include the cards that can be decided.
+
+```
+Money Razorpay took back
+Razorpay returned this money, but it is still in the client's balance.
+
++---------------------------------------------------------------------------+
+| INR 5,000.00     Asha Studio >                                  Refund     |
+| Payment    pay_A1  [Copy]   INR 5,000.00, added 20 Dec 2026                |
+| Refund     rfnd_K7 [Copy]   24 Dec 2026, 10:05                             |
+|              ( Close without taking back... )  ( Take back from balance... )|
++---------------------------------------------------------------------------+
+| INR 3,000.00     Meher Works >                            Dispute, open    |
+| Payment    pay_C3  [Copy]   INR 3,000.00, added 18 Dec 2026                |
+| (i) Nothing to do yet. If Razorpay reports it lost, you can take the money |
+|     back here. If it is won, this card goes.                               |
++---------------------------------------------------------------------------+
+
+Recently decided                                              [ Show all ]
+  INR 900.00   Asha Studio   Taken back   20 Dec   Riya
+```
+
+```
+Take back from balance                                  (dialog)
+-------------------------------------------------------------
+INR 5,000.00, refund rfnd_K7 of payment pay_A1
+
+Asha Studio's balance now                       INR 1,200.00
+These bills are owed again:
+  Website, part 2      paid 22 Dec            + INR 4,500.00
+Taken back                                    - INR 5,000.00
+Balance after                                     INR 700.00
+
+(!) The balance had already paid this bill. Auto-pay will not
+    pay it again until you release it. The client gets a mail.
+
+Note (optional)      [ _______________________________ ]
+Authenticator code   [ ______ ]
+                             ( Cancel )  ( Take back INR 5,000.00 )
+```
+
+When the balance holds enough, the dialog has no list of bills and no warning.
+
+```
+Take back from balance                                  (dialog)
+-------------------------------------------------------------
+INR 5,000.00, refund rfnd_K7 of payment pay_A1
+
+(!) This cannot be taken back: INR 4,000.00 already left the
+    balance by a staff refund on 23 Dec. Settle the rest with
+    the client, then close this without taking back.
+                    ( Cancel )  ( Close without taking back... )
+```
+
+```
+Close without taking back                               (dialog)
+-------------------------------------------------------------
+The balance stays as it is. Use this when the money was
+settled another way.
+
+Reason               [ _______________________________ ]
+Authenticator code   [ ______ ]
+                                       ( Cancel )  ( Close )
+```
+
+### Rules (proposed)
+
+- **Who:** Owners press either button, as for a refund or adjustment of a balance and for "Reverse
+  payment" (`AdjustBalance`). Finance sees the cards and reads that an Owner can decide. Support
+  sees nothing.
+- **Which money:** only a payment that was credited. One card for each refund, and one for each
+  dispute whatever number of events it sends. Money refunded before staff credited a payment was
+  never added, so it makes no card.
+- **How much:** what the refund or dispute took, and never more than the payment brought in less
+  what was already taken back of it, so a refund and a dispute of one payment do not count twice.
+  Staff cannot edit it.
+- **Already spent:** first the project payment made with this very money, if the order was opened for
+  a project; then the newest bills the balance paid after it, one by one, until the balance can give
+  the amount. A bill is taken back whole and what is left of it stays in the balance, as in the
+  example. Those bills are owed again and held from auto-pay. A payment that brought its own money
+  is left alone (`balance.md`).
+- **Never below zero.** When staff had already taken the money out by a refund or adjustment, nothing
+  changes and the answer is `insufficient_balance`; the card is then closed with a reason.
+- **Preview:** the server works out the bills and the balance after; on submit it works them out
+  again under the lock and refuses when they changed (`changed`), so the Owner always sees what
+  happens.
+- **Disputes:** the button comes only once Razorpay reports `payment.dispute.lost`. The webhook also
+  reads `payment.dispute.won`, which ends the card; it joins the events listed in Settings › Payments
+  and must be turned on in Razorpay.
+- **The client** sees a line "Razorpay refund" or "Payment dispute" in the balance, and gets the
+  notice a reversal sends today when bills are owed again. Staff names and notes are never shown.
+- **Final and audited:** a ledger entry with its own `source_key`, so one refund is taken back once,
+  and an audit row with the balance before and after. Closing is audited with its reason.
+- **Until the button is pressed** the client or auto-pay can spend the money: the known risk of B.
+- **Events before this is built** come in as cards from their audit rows. Where staff already changed
+  a balance by hand, the card is closed without taking back.
+- **Loading, error, empty, phone:** as "Online payments not credited".
+
+### Questions for the user
+
+| # | Question | Recommendation |
+| :-- | :--- | :--- |
+| T1 | Who presses it? | Owners only; crediting is Owner or Finance, taking money out has been the Owner's |
+| T2 | A dispute can be taken back when? | Only once it is lost |
+| T3 | Is a client told by mail when bills are owed again? | Yes, the notice a reversal sends today |
