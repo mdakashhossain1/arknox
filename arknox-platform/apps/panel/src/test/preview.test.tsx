@@ -70,3 +70,12 @@ test('site links follow the web app address and locale prefix', () => {
   expect(siteLink('terms', 'hi')).toBe(`${defaultSiteUrl}/hi/terms`)
   expect(siteLink('contact', 'ar')).toBe(`${defaultSiteUrl}/ar/contact`)
 })
+
+test('only products that do not exist yet are marked coming soon', () => {
+  render(<ProductPreview />)
+  const tile = (label: string) => screen.getByText(label, { selector: 'li span' }).closest('li')!.textContent
+  for (const label of [m.menu_projects(), m.menu_services(), m.menu_store(), m.menu_balance(), m.menu_api_keys()]) {
+    expect(tile(label)).not.toContain(m.preview_soon())
+  }
+  expect(tile(m.menu_hosting())).toContain(m.preview_soon())
+})

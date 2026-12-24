@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '../api'
-import { formatDateTime, formatDay, formatMoney, formatNumber } from '../format'
+import { formatDateTime, formatDay, formatMoney } from '../format'
 import { getLocale } from '../paraglide/runtime'
 import { m } from '../paraglide/messages'
 import { useSource } from '../projects/useSource'
@@ -208,7 +208,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
                         <span className="flex min-w-0 flex-col">
                           <bdi className="truncate">{file.name}</bdi>
                           <span className="text-xs text-muted-foreground">
-                            {formatSize(file.size)} · {m.store_downloads_left({ count: formatNumber(Math.max(0, left)) })}
+                            {formatSize(file.size)} · {m.store_downloads_left({ count: Math.max(0, left) })}
                           </span>
                         </span>
                         <Button size="sm" variant="outline" disabled={order.state !== 'paid' || ended || left <= 0} loading={busy === file.pid} onClick={() => void download(item.pid, file.pid)}>

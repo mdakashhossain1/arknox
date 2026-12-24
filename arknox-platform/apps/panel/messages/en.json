@@ -4,7 +4,21 @@
   "menu_services": "Monthly services",
   "menu_store": "Store",
   "store_description": "Ready-made digital products: templates, kits and guides you download after paying.",
-  "store_products_count": "{count} products",
+  "store_products_count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} product",
+        "countPlural=other": "{count: number} products"
+      }
+    }
+  ],
   "store_my_orders": "My orders",
   "store_none": "Nothing in the store yet",
   "store_none_text": "New products appear here when they go on sale.",
@@ -19,7 +33,36 @@
   "store_place_order": "Place order",
   "store_tax_sample_note": "Tax shown is a sample rate until it is confirmed.",
   "store_order_placed": "Order placed",
-  "store_downloads_terms": "{limit} downloads per file within {days} days",
+  "store_downloads_per_file": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} download per file",
+        "countPlural=other": "{count: number} downloads per file"
+      }
+    }
+  ],
+  "store_downloads_days": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "within {count: number} day",
+        "countPlural=other": "within {count: number} days"
+      }
+    }
+  ],
   "store_owned": "Owned",
   "store_in_open_order": "In an unpaid order",
   "store_in_cart": "In cart",
@@ -59,7 +102,21 @@
   "store_downloads_until": "Open until {date}",
   "store_downloads_ended": "Downloads ended on {date}",
   "store_downloads_after_payment": "Files can be downloaded once the order is paid.",
-  "store_downloads_left": "{count} downloads left",
+  "store_downloads_left": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} download left",
+        "countPlural=other": "{count: number} downloads left"
+      }
+    }
+  ],
   "store_download": "Download",
   "store_receipts": "Receipts",
   "store_receipt_of": "Receipt of {date}",
@@ -476,7 +533,22 @@
   "hosting_cache_commands": "Cache: commands",
   "hosting_cache_storage": "Cache: storage",
   "hosting_daily": "Requests per day, last 30 days",
-  "hosting_day_requests": "{date}: {count} requests",
+  "hosting_day_requests": [
+    {
+      "declarations": [
+        "input count",
+        "input date",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{date}: {count: number} request",
+        "countPlural=other": "{date}: {count: number} requests"
+      }
+    }
+  ],
   "hosting_status_overdue": "Overdue",
   "hosting_stopped": "Site stopped",
   "hosting_stopped_text": "This site stopped because hosting was not paid. Pay all unpaid past months to restore it.",
