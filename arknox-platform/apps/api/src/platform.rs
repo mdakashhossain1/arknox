@@ -130,6 +130,7 @@ static MAINTENANCE: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
 
 /// Drops the remembered maintenance switch, after staff change it.
 pub fn forget_maintenance() {
+    forget_status();
     if let Ok(mut cached) = MAINTENANCE.lock() {
         *cached = None;
     }
@@ -300,6 +301,56 @@ pub fn clean_url(url: &str) -> Option<String> {
     fine.then(|| url.to_owned())
 }
 
+/// How long an instance reuses the public status it last built for a language.
+const STATUS_TTL: Duration = Duration::from_secs(10);
+
+static STATUS: Mutex<BTreeMap<&'static str, (Value, Instant)>> = Mutex::new(BTreeMap::new());
+
+/// The public status, built at most once per [`STATUS_TTL`] for each language on an instance,
+/// so a crowd of page loads costs the database one set of reads. Staff changes reach every
+/// instance within that time. Tests read it fresh every time.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn cached_status(ctx: &AppContext, language: Language) -> Result<Value> {
+    let cache = ctx.environment != Environment::Test;
+    if cache {
+        if let Some(value) = STATUS
+            .lock()
+            .ok()
+            .and_then(|kept| fresh(&kept, language.code(), STATUS_TTL, Instant::now()))
+        {
+            return Ok(value);
+        }
+    }
+    let value = status(ctx, language).await?;
+    if cache {
+        if let Ok(mut kept) = STATUS.lock() {
+            kept.insert(language.code(), (value.clone(), Instant::now()));
+        }
+    }
+    Ok(value)
+}
+
+fn fresh(
+    kept: &BTreeMap<&'static str, (Value, Instant)>,
+    key: &str,
+    ttl: Duration,
+    now: Instant,
+) -> Option<Value> {
+    kept.get(key)
+        .filter(|(_, at)| now.saturating_duration_since(*at) < ttl)
+        .map(|(value, _)| value.clone())
+}
+
+/// Drops the remembered public status, after staff change what it shows.
+pub fn forget_status() {
+    if let Ok(mut kept) = STATUS.lock() {
+        kept.clear();
+    }
+}
+
 /// What `GET /api/v1/platform` answers: everything here is public.
 ///
 /// # Errors
@@ -340,4 +391,26 @@ pub async fn changing_maintenance<T>(work: impl Future<Output = Result<T>>) -> R
     let done = work.await;
     forget_maintenance();
     done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_remembered_status_is_reused_until_it_expires() {
+        let started = Instant::now();
+        let mut kept = BTreeMap::new();
+        kept.insert("en", (json!({ "links": [] }), started));
+        let ttl = Duration::from_secs(10);
+        assert_eq!(
+            fresh(&kept, "en", ttl, started + Duration::from_secs(9)),
+            Some(json!({ "links": [] }))
+        );
+        assert_eq!(
+            fresh(&kept, "en", ttl, started + Duration::from_secs(10)),
+            None
+        );
+        assert_eq!(fresh(&kept, "hi", ttl, started), None);
+    }
 }

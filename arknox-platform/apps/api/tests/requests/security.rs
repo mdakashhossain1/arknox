@@ -397,3 +397,24 @@ async fn a_signed_in_session_can_only_read_so_fast_and_others_are_not_slowed() {
     sign_in(&mut server, &ctx, "other@example.org").await;
     server.get("/api/v1/auth/current").await.assert_status_ok();
 }
+
+#[tokio::test]
+#[serial]
+async fn the_public_status_and_the_catalog_answer_conditional_requests() {
+    let (server, _ctx) = boot_with(json!({})).await;
+    for path in ["/api/v1/platform", "/api/v1/store/products"] {
+        let first = server.get(path).await;
+        first.assert_status_ok();
+        assert!(first
+            .header("cache-control")
+            .to_str()
+            .unwrap()
+            .starts_with("public"));
+        let etag = first.header("etag").to_str().unwrap().to_owned();
+        let again = server
+            .get(path)
+            .add_header("if-none-match", etag.as_str())
+            .await;
+        assert_eq!(again.status_code().as_u16(), 304, "{path}");
+    }
+}

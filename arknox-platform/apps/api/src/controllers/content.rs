@@ -3,12 +3,12 @@
 //! Public, cached for a minute, never a row number. `?lang=` picks the language; an item
 //! with no words in it comes in English, and says so in its `lang`.
 
-use axum::http::{header, HeaderValue};
+use axum::http::HeaderMap;
 use loco_rs::prelude::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::{content::public, files, pdf::labels::Language, staff_access::not_found};
+use crate::{content::public, files, http_cache, pdf::labels::Language, staff_access::not_found};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,16 +37,14 @@ fn language(code: Option<&str>) -> Language {
     code.and_then(Language::from_code).unwrap_or(Language::En)
 }
 
-fn cached(mut response: Response) -> Response {
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=60"),
-    );
-    response
-}
+const CACHE: &str = "public, max-age=60";
 
 #[debug_handler]
-async fn posts(State(ctx): State<AppContext>, Query(query): Query<PostsQuery>) -> Result<Response> {
+async fn posts(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Query(query): Query<PostsQuery>,
+) -> Result<Response> {
     // A page past the last is empty; the cap keeps the offset from overflowing.
     let page = query.page.unwrap_or(1).clamp(1, 100_000);
     let per_page = query.per_page.unwrap_or(10);
@@ -58,70 +56,83 @@ async fn posts(State(ctx): State<AppContext>, Query(query): Query<PostsQuery>) -
         query.full.unwrap_or(false),
     )
     .await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
 async fn post(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Path(slug): Path<String>,
     Query(query): Query<LangQuery>,
 ) -> Result<Response> {
     let post = public::post_by_slug(&ctx.db, language(query.lang.as_deref()), &slug)
         .await?
         .ok_or_else(not_found)?;
-    Ok(cached(format::json(post)?))
+    http_cache::json(&headers, &post, CACHE)
 }
 
 #[debug_handler]
 async fn categories(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Query(query): Query<LangQuery>,
 ) -> Result<Response> {
     let list = public::categories(&ctx.db, language(query.lang.as_deref())).await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
-async fn faq(State(ctx): State<AppContext>, Query(query): Query<LangQuery>) -> Result<Response> {
+async fn faq(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Query(query): Query<LangQuery>,
+) -> Result<Response> {
     let list = public::faq(&ctx.db, language(query.lang.as_deref())).await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
 async fn testimonials(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Query(query): Query<LangQuery>,
 ) -> Result<Response> {
     let list = public::testimonials(&ctx.db, language(query.lang.as_deref())).await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
 async fn portfolio(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Query(query): Query<LangQuery>,
 ) -> Result<Response> {
     let list = public::portfolio(&ctx.db, language(query.lang.as_deref())).await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
 async fn banners(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Query(query): Query<LangQuery>,
 ) -> Result<Response> {
     let list = public::banners(&ctx.db, language(query.lang.as_deref())).await?;
-    Ok(cached(format::json(list)?))
+    http_cache::json(&headers, &list, CACHE)
 }
 
 #[debug_handler]
-async fn image(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn image(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let pid = Uuid::parse_str(&pid).map_err(|_| not_found())?;
     let file = public::image_file(&ctx.db, pid)
         .await?
         .ok_or_else(not_found)?;
-    files::public_image(&ctx, &file).await
+    files::public_image(&ctx, &file, &headers).await
 }
 
 pub fn routes() -> Routes {

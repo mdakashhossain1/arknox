@@ -1,0 +1,99 @@
+//! Conditional answers for public pages: an `ETag`, and `304 Not Modified` when the caller
+//! already holds the same bytes, so a revalidation costs neither a body nor a storage read.
+
+use axum::{
+    body::Body,
+    http::{
+        header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH},
+        HeaderMap, HeaderValue, StatusCode,
+    },
+    response::Response,
+};
+use loco_rs::{Error, Result};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+/// A strong validator for these bytes.
+#[must_use]
+pub fn etag(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let short: String = digest
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("\"{short}\"")
+}
+
+/// Whether the caller's `If-None-Match` names `etag` (or is `*`).
+#[must_use]
+pub fn is_current(request: &HeaderMap, etag: &str) -> bool {
+    request
+        .get_all(IF_NONE_MATCH)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .any(|candidate| {
+            candidate == "*" || candidate.strip_prefix("W/").unwrap_or(candidate) == etag
+        })
+}
+
+/// `304` with the validator and the caching rule, no body.
+///
+/// # Errors
+///
+/// When the response cannot be built.
+pub fn not_modified(etag: &str, cache_control: &'static str) -> Result<Response> {
+    Response::builder()
+        .status(StatusCode::NOT_MODIFIED)
+        .header(ETAG, etag)
+        .header(CACHE_CONTROL, HeaderValue::from_static(cache_control))
+        .body(Body::empty())
+        .map_err(|err| Error::Message(err.to_string()))
+}
+
+/// The value as JSON, answered `304` when the caller holds this exact answer.
+///
+/// # Errors
+///
+/// When the value cannot be written as JSON.
+pub fn json<T: Serialize>(
+    request: &HeaderMap,
+    value: &T,
+    cache_control: &'static str,
+) -> Result<Response> {
+    let bytes = serde_json::to_vec(value)?;
+    let etag = etag(&bytes);
+    if is_current(request, &etag) {
+        return not_modified(&etag, cache_control);
+    }
+    Response::builder()
+        .header(CONTENT_TYPE, "application/json")
+        .header(ETAG, etag)
+        .header(CACHE_CONTROL, HeaderValue::from_static(cache_control))
+        .body(Body::from(bytes))
+        .map_err(|err| Error::Message(err.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_matching_validator_is_current() {
+        let tag = etag(b"hello");
+        let mut headers = HeaderMap::new();
+        assert!(!is_current(&headers, &tag));
+        headers.insert(IF_NONE_MATCH, HeaderValue::from_str(&tag).unwrap());
+        assert!(is_current(&headers, &tag));
+        headers.insert(
+            IF_NONE_MATCH,
+            HeaderValue::from_str(&format!("\"other\", W/{tag}")).unwrap(),
+        );
+        assert!(is_current(&headers, &tag));
+        headers.insert(IF_NONE_MATCH, HeaderValue::from_static("\"other\""));
+        assert!(!is_current(&headers, &tag));
+        assert_ne!(etag(b"a"), etag(b"b"));
+    }
+}

@@ -6,7 +6,10 @@
 
 use std::result::Result as StdResult;
 
-use axum::extract::{rejection::QueryRejection, Query};
+use axum::{
+    extract::{rejection::QueryRejection, Query},
+    http::HeaderMap,
+};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
 use serde_json::json;
@@ -22,7 +25,7 @@ use crate::{
         staff::timestamp,
         store::{DownloadLinkResponse, LanguageQuery, OrderInput},
     },
-    files,
+    files, http_cache,
     initializers::rate_limit::ClientAddress,
     models::{
         _entities::{files as file_rows, store_product_images, store_products},
@@ -36,6 +39,8 @@ use crate::{
         views::{self, OrderFilter},
     },
 };
+
+const PUBLIC_CACHE: &str = "public, max-age=60";
 
 fn language(query: StdResult<Query<LanguageQuery>, QueryRejection>) -> Result<String> {
     let Query(query) = query.map_err(|_| invalid_request())?;
@@ -56,15 +61,21 @@ fn order_language(
 #[debug_handler(state = AppContext)]
 async fn catalog(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     query: StdResult<Query<LanguageQuery>, QueryRejection>,
 ) -> Result<Response> {
     let language = language(query)?;
-    format::json(views::public_products(&ctx.db, &language, None).await?)
+    http_cache::json(
+        &headers,
+        &views::public_products(&ctx.db, &language, None).await?,
+        PUBLIC_CACHE,
+    )
 }
 
 #[debug_handler(state = AppContext)]
 async fn product(
     State(ctx): State<AppContext>,
+    headers: HeaderMap,
     Path(slug): Path<String>,
     query: StdResult<Query<LanguageQuery>, QueryRejection>,
 ) -> Result<Response> {
@@ -73,12 +84,16 @@ async fn product(
         .await?
         .pop()
         .ok_or_else(not_found)?;
-    format::json(found)
+    http_cache::json(&headers, &found, PUBLIC_CACHE)
 }
 
 /// A picture of a product on sale.
 #[debug_handler(state = AppContext)]
-async fn image(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result<Response> {
+async fn image(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    Path(pid): Path<String>,
+) -> Result<Response> {
     let image = store_product_images::Entity::find()
         .filter(store_product_images::Column::Pid.eq(path_pid(&pid)?))
         .one(&ctx.db)
@@ -93,7 +108,7 @@ async fn image(State(ctx): State<AppContext>, Path(pid): Path<String>) -> Result
         .one(&ctx.db)
         .await?
         .ok_or_else(not_found)?;
-    files::public_image(&ctx, &file).await
+    files::public_image(&ctx, &file, &headers).await
 }
 
 async fn organization(
