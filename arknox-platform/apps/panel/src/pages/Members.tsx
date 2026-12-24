@@ -213,7 +213,7 @@ type Action = { label: string; icon: IconSvgElement; run: () => void; destructiv
 
 function More({ name, busy, actions }: { name: string; busy: boolean; actions: Action[] }) {
   // Keeps the roles of rows with and without a menu in line.
-  if (!actions.length) return <span className="hidden size-9 shrink-0 sm:block" />
+  if (!actions.length) return <span className="hidden shrink-0 sm:block sm:size-8" />
   return (
     <Menu>
       <MenuTrigger

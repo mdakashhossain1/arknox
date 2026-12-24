@@ -194,3 +194,21 @@
     }
   }
 }
+
+[data-tab-bar] {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+[dir='rtl'] [data-tab-bar] {
+  mask-image: linear-gradient(to left, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+[data-tab-bar][data-more-start] {
+  --fade-start: 1.5rem;
+}
+
+[data-tab-bar][data-more-end] {
+  --fade-end: 1.5rem;
+}

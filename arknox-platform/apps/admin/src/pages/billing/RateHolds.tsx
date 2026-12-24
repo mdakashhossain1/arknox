@@ -60,9 +60,9 @@ export function RateHolds({ holds, reload }: { holds: RateHold[]; reload: () => 
             <p className="text-muted-foreground text-sm">{m.rate_holds_hint()}</p>
             {!decides && <p className="text-muted-foreground text-sm">{m.rate_holds_owner_only()}</p>}
           </div>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid gap-4 xl:grid-cols-2 xl:[&>li:only-child]:col-span-2">
             {pending.map((hold) => (
-              <li key={hold.pid}>
+              <li key={hold.pid} className="@container">
                 <Pending hold={hold} decides={decides} onDecide={(confirm) => setDecision({ hold, confirm })} />
               </li>
             ))}
@@ -155,7 +155,7 @@ function Pending({ hold, decides, onDecide }: { hold: RateHold; decides: boolean
 
 function Details({ hold }: { hold: RateHold }) {
   return (
-    <dl className="flex flex-col gap-2">
+    <dl className="flex flex-col gap-2 @2xl:grid @2xl:grid-cols-2 @2xl:gap-x-8">
       <CardRow label={m.rate_hold_stored()}>
         {hold.storedRateMicros !== undefined ? (
           <>

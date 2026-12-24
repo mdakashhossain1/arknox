@@ -1,10 +1,11 @@
 import { AlertCircleIcon, ArrowLeft01Icon, Compass01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
-import type { ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '../usePageTitle'
 import { m } from '../paraglide/messages'
+import { PanelContext } from './panel'
 
 type PageProps = {
   title: string
@@ -16,11 +17,12 @@ type PageProps = {
 
 export function Page({ title, description, action, back, children }: PageProps) {
   usePageTitle(title)
+  const current = useContext(PanelContext)?.current
 
   return (
     <div className="mx-auto flex w-full max-w-400 flex-col gap-7">
       <Link
-        to={back?.to ?? '/'}
+        to={back?.to ?? (current ? `/o/${current.pid}` : '/')}
         className="-mb-3 inline-flex min-h-8 items-center gap-1.5 self-start rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
       >
         <HugeiconsIcon icon={ArrowLeft01Icon} className="size-4.5 rtl:-scale-x-100" aria-hidden="true" />
@@ -83,12 +85,13 @@ export function LoadFailure({ message, onRetry }: { message: string; onRetry: ()
 
 export function NotFound() {
   usePageTitle(m.not_found_title())
+  const current = useContext(PanelContext)?.current
 
   return (
     <div className="mx-auto">
       <Message icon={Compass01Icon} title={m.not_found_title()} heading>
         <p className="text-muted-foreground">{m.not_found_text()}</p>
-        <Button render={<Link to="/" />}>{m.not_found_home()}</Button>
+        <Button render={<Link to={current ? `/o/${current.pid}` : '/'} />}>{m.not_found_home()}</Button>
       </Message>
     </div>
   )

@@ -40,38 +40,47 @@ export function Standing({ site, onPayAll }: { site: Site; onPayAll?: () => void
 
   if (stopped) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/6 px-4 py-3">
-        <p className="flex items-center gap-2 font-bold text-destructive-foreground">
-          <HugeiconsIcon icon={AlertCircleIcon} className="size-5 shrink-0" aria-hidden="true" />
-          {m.hosting_stopped()}
-        </p>
-        <p className="text-sm">{m.hosting_stopped_text()}</p>
-        <dl className="grid w-full max-w-sm grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-          {owed.map((invoice) => (
-            <div key={periodKey(invoice.period)} className="col-span-2 grid grid-cols-subgrid">
-              <dt>
-                {formatMonth(invoice.period)}
-                <PartPaid site={site} invoice={invoice} line={line(invoice.period)} payable={payable} />
-                {waiting(invoice.period) && (
-                  <span className="block text-warning-foreground">{m.hosting_waiting()}</span>
-                )}
-              </dt>
+      <div
+        role="alert"
+        className="grid gap-x-10 gap-y-3 rounded-lg border border-destructive/40 bg-destructive/6 px-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]"
+      >
+        <div className="flex flex-col items-start gap-3">
+          <p className="flex items-center gap-2 font-bold text-destructive-foreground">
+            <HugeiconsIcon icon={AlertCircleIcon} className="size-5 shrink-0" aria-hidden="true" />
+            {m.hosting_stopped()}
+          </p>
+          <p className="text-sm">{m.hosting_stopped_text()}</p>
+          <p className="text-sm text-muted-foreground">{m.hosting_restore_time()}</p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <dl className="grid w-full grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+            {owed.map((invoice) => (
+              <div key={periodKey(invoice.period)} className="col-span-2 grid grid-cols-subgrid">
+                <dt>
+                  {formatMonth(invoice.period)}
+                  <PartPaid site={site} invoice={invoice} line={line(invoice.period)} payable={payable} />
+                  {waiting(invoice.period) && (
+                    <span className="block text-warning-foreground">{m.hosting_waiting()}</span>
+                  )}
+                </dt>
+                <dd className="justify-self-end">
+                  <bdi>{money(payable(invoice))}</bdi>
+                </dd>
+              </div>
+            ))}
+            <div className="col-span-2 grid grid-cols-subgrid border-t pt-1 font-bold">
+              <dt>{m.hosting_restore_total()}</dt>
               <dd className="justify-self-end">
-                <bdi>{money(payable(invoice))}</bdi>
+                <bdi>{money(pending)}</bdi>
               </dd>
             </div>
-          ))}
-          <div className="col-span-2 grid grid-cols-subgrid border-t pt-1 font-bold">
-            <dt>{m.hosting_restore_total()}</dt>
-            <dd className="justify-self-end">
-              <bdi>{money(pending)}</bdi>
-            </dd>
-          </div>
-        </dl>
-        <p className="text-sm text-muted-foreground">{m.hosting_incl_tax()}</p>
-        <p className="text-sm text-muted-foreground">{m.hosting_restore_time()}</p>
+          </dl>
+          <p className="text-sm text-muted-foreground">{m.hosting_incl_tax()}</p>
+        </div>
         {onPayAll && unsent.periods.length > 0 && (
-          <Button onClick={onPayAll}>{m.hosting_pay_all()}</Button>
+          <Button className="justify-self-start lg:col-span-2" onClick={onPayAll}>
+            {m.hosting_pay_all()}
+          </Button>
         )}
       </div>
     )

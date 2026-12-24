@@ -55,9 +55,9 @@ export function Reversals({ reversals, reload }: { reversals: GatewayReversal[];
             <h2 className="font-semibold text-base">{m.reversals_title()}</h2>
             <p className="text-muted-foreground text-sm">{m.reversals_hint()}</p>
           </div>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid gap-4 xl:grid-cols-2 xl:[&>li:only-child]:col-span-2">
             {open.map((reversal) => (
-              <li key={reversal.pid}>
+              <li key={reversal.pid} className="@container">
                 <Reversal reversal={reversal} decides={decides} onDecide={(take, opener) => setDecision({ reversal, take, opener })} />
               </li>
             ))}
@@ -133,7 +133,7 @@ function Reversal({ reversal, decides, onDecide }: { reversal: GatewayReversal; 
           </div>
           <Badge variant={waiting ? 'warning' : 'outline'}>{badge(reversal)}</Badge>
         </div>
-        <dl className="flex flex-col gap-2">
+        <dl className="flex flex-col gap-2 @2xl:grid @2xl:grid-cols-2 @2xl:gap-x-8">
           <CardRow label={m.uncredited_payment()}>
             <CopyId id={reversal.payment} />
             {m.reversals_added({ amount: money(reversal, reversal.added), date: formatDate(reversal.addedAt) })}

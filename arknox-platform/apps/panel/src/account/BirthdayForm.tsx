@@ -105,7 +105,7 @@ export function BirthdayForm() {
           <HugeiconsIcon icon={BirthdayCakeIcon} className="size-4" aria-hidden="true" />
           {m.birthday_label()}
         </p>
-        <div className="grid w-full grid-cols-2 gap-2 @xs:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(5rem,1fr)]">
+        <div className="grid w-full grid-cols-2 gap-2 @lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(8.5rem,1fr)]">
           <Select
             items={months}
             value={month || null}

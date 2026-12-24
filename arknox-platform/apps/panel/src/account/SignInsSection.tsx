@@ -1,13 +1,11 @@
 import { ComputerIcon, SmartPhone01Icon, UserBlock01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatList } from '../format'
 import { m } from '../paraglide/messages'
 import { LoadFailure, Message, Section } from '../shell/Page'
-import { SignOutEverywhere } from './SignOutEverywhere'
 import { deviceText, isPhone, placeText, type SignIns } from './signIns'
 
 export const signInsId = 'recent-sign-ins'
@@ -37,11 +35,10 @@ export function LastSignIn({ signIns }: Pick<Props, 'signIns'>) {
 }
 
 export function SignInsSection({ signIns, onRetry }: Props) {
-  const navigate = useNavigate()
   const [shown, setShown] = useState(FIRST)
 
   return (
-    <div id={signInsId} className="scroll-mt-20 lg:col-span-2 xl:col-span-3">
+    <div id={signInsId} className="scroll-mt-20 lg:col-span-2">
       <Section title={m.recent_sign_ins()} description={m.recent_sign_ins_text()}>
         {signIns.kind === 'loading' ? (
           <div className="flex flex-col gap-3" aria-busy="true">
@@ -71,17 +68,11 @@ export function SignInsSection({ signIns, onRetry }: Props) {
             ))}
           </ul>
         )}
-        <div className="flex flex-wrap gap-3">
-          {signIns.kind === 'ready' && signIns.items.length > shown && (
-            <Button variant="outline" onClick={() => setShown((count) => count + FIRST * 2)}>
-              {m.signins_show_more()}
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => void navigate('/account', { state: { password: true } })}>
-            {m.signins_change_password()}
+        {signIns.kind === 'ready' && signIns.items.length > shown && (
+          <Button variant="outline" className="self-start" onClick={() => setShown((count) => count + FIRST * 2)}>
+            {m.signins_show_more()}
           </Button>
-          <SignOutEverywhere />
-        </div>
+        )}
       </Section>
     </div>
   )

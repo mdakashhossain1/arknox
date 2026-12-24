@@ -120,7 +120,7 @@ function SiteCard({ site, bill, orgPid, onRetry }: SiteCardProps) {
       </div>
       {!site.monitor && <Unreachable onRetry={onRetry} />}
       <Standing site={site} />
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className={`grid gap-5 ${site.monitor ? 'md:grid-cols-3' : ''}`}>
         {site.monitor && (
           <>
             <Column title={m.hosting_this_month()}>

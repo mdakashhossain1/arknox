@@ -44,9 +44,9 @@ export function Uncredited({ payments, reload }: { payments: UncreditedPayment[]
             <h2 className="font-semibold text-base">{m.uncredited_title()}</h2>
             <p className="text-muted-foreground text-sm">{m.uncredited_hint()}</p>
           </div>
-          <ul className="grid gap-4 xl:grid-cols-2">
+          <ul className="grid gap-4 xl:grid-cols-2 xl:[&>li:only-child]:col-span-2">
             {waiting.map((payment) => (
-              <li key={payment.pid}>
+              <li key={payment.pid} className="@container">
                 <Waiting payment={payment} onDecide={(add) => setDecision({ payment, add })} />
               </li>
             ))}
@@ -122,7 +122,7 @@ function Waiting({ payment, onDecide }: { payment: UncreditedPayment; onDecide: 
           </div>
           <Badge variant="warning">{m.uncredited_waiting()}</Badge>
         </div>
-        <dl className="flex flex-col gap-2">
+        <dl className="flex flex-col gap-2 @2xl:grid @2xl:grid-cols-2 @2xl:gap-x-8">
           <CardRow label={m.uncredited_why()}>
             {why(payment)}
             {payment.why === 'order_paid' && payment.paidBy && (

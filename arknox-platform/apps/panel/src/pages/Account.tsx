@@ -25,26 +25,30 @@ export function Account() {
   return (
     <Page title={m.account()}>
       <LastSignIn signIns={state} />
-      <div className="grid grid-cols-1 gap-7 lg:grid-cols-2 xl:grid-cols-3">
-      <Section title={m.profile()}>
-        <Profile />
-      </Section>
-      <Section title={m.password_change()} description={m.password_change_text()}>
-        <Password />
-      </Section>
-      <Section title={m.sessions()} description={m.sessions_text()}>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => void signOut()}>
-            <HugeiconsIcon icon={Logout01Icon} className="rtl:-scale-x-100" aria-hidden="true" />
-            {m.sign_out()}
-          </Button>
-          <SignOutEverywhere />
+      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
+        <Section title={m.profile()}>
+          <Profile />
+        </Section>
+        <div className="flex flex-col gap-7">
+          <Section title={m.password_change()} description={m.password_change_text()}>
+            <Password />
+          </Section>
+          <Section title={m.sessions()} description={m.sessions_text()}>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={() => void signOut()}>
+                <HugeiconsIcon icon={Logout01Icon} className="rtl:-scale-x-100" aria-hidden="true" />
+                {m.sign_out()}
+              </Button>
+              <SignOutEverywhere />
+            </div>
+          </Section>
         </div>
-      </Section>
-      <SignInsSection signIns={state} onRetry={reload} />
-      <Section title={m.delete_account()} description={m.delete_account_text()}>
-        <DeleteAccount />
-      </Section>
+        <SignInsSection signIns={state} onRetry={reload} />
+        <div className="lg:col-span-2">
+          <Section title={m.delete_account()} description={m.delete_account_text()}>
+            <DeleteAccount />
+          </Section>
+        </div>
       </div>
     </Page>
   )
