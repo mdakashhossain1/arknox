@@ -27,6 +27,7 @@ use crate::{
     identity::{check_password, clean_name, is_guessable, normalize_email, refusal},
     initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
+    mail_caps,
     models::{
         audit_logs,
         staff::is_email,
@@ -165,6 +166,7 @@ async fn register(
     }
     params.name = check_name(&params.name)?;
     check_strength(&params.password, &params.name, &params.email).await?;
+    mail_caps::take(&ctx, ip.as_deref(), &params.email).await?;
 
     unhurried(&ctx, async {
         match users::Model::create_with_password(&ctx.db, &params).await {
@@ -270,10 +272,22 @@ async fn resend_verification(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    mail_if_known(&ctx, &params.email, AccountMail::Verification).await
+    mail_if_known(
+        &ctx,
+        ip.as_deref(),
+        &params.email,
+        AccountMail::Verification,
+    )
+    .await
 }
 
-async fn mail_if_known(ctx: &AppContext, email: &str, mail: AccountMail) -> Result<Response> {
+async fn mail_if_known(
+    ctx: &AppContext,
+    ip: Option<&str>,
+    email: &str,
+    mail: AccountMail,
+) -> Result<Response> {
+    mail_caps::take(ctx, ip, &normalize_email(email)).await?;
     unhurried(ctx, async {
         match users::Model::find_by_email(&ctx.db, &normalize_email(email)).await {
             Ok(user) => send_account_mail(ctx, user.id, mail).await?,
@@ -302,7 +316,7 @@ async fn forgot(
     Json(params): Json<EmailParams>,
 ) -> Result<Response> {
     platform::verify_bot(&ctx, &headers, ip.as_deref()).await?;
-    mail_if_known(&ctx, &params.email, AccountMail::Reset).await
+    mail_if_known(&ctx, ip.as_deref(), &params.email, AccountMail::Reset).await
 }
 
 #[debug_handler]

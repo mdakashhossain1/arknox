@@ -4,7 +4,10 @@ use std::fmt;
 use loco_rs::{config::Config, environment::Environment, Error, Result};
 use serde::Deserialize;
 
-use crate::{identity::HashingSettings, initializers::rate_limit::RateLimit, secrets::Keyring};
+use crate::{
+    identity::HashingSettings, initializers::rate_limit::RateLimit, mail_caps::MailCaps,
+    secrets::Keyring,
+};
 
 const PROXY_SECRET_LENGTH: usize = 32;
 
@@ -23,6 +26,9 @@ pub struct Settings {
     /// How many passwords are hashed at once; see `docs/specs/deploy-hardening.md`.
     #[serde(default)]
     pub password_hashing: HashingSettings,
+    /// Daily caps on account mail per client address and recipient domain.
+    #[serde(default)]
+    pub mail_caps: MailCaps,
     /// Where the daily exchange rates come from. Empty or missing: none are fetched, so
     /// once the stored rates are 36 hours old, bills in US dollars are paid only from a
     /// US dollar balance.

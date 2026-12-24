@@ -16,6 +16,7 @@ pub mod google_sign_in;
 pub mod identity;
 pub mod initializers;
 pub mod jobs;
+pub mod mail_caps;
 pub mod mailers;
 pub mod models;
 pub mod money;

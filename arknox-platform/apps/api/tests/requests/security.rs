@@ -315,3 +315,61 @@ async fn a_required_bot_check_guards_the_phone_code_and_the_resend_form() {
         .await
         .assert_status_ok();
 }
+
+#[tokio::test]
+#[serial]
+async fn account_mail_is_capped_per_address_and_per_recipient_domain() {
+    let (server, _ctx) = boot_with(json!({
+        "mail_caps": { "per_ip_daily": 3, "per_domain_daily": 6 }
+    }))
+    .await;
+    let ip = next_ip();
+    let mut answers = Vec::new();
+    for at in 0..5 {
+        let email = format!("user{at}@example.org");
+        let (status, body) = post_from(
+            &server,
+            &ip,
+            "/api/v1/auth/forgot",
+            json!({ "email": email }),
+        )
+        .await;
+        answers.push((status, body["error"].as_str().map(str::to_owned)));
+    }
+    assert_eq!(answers[2].0, 200, "{answers:?}");
+    assert_eq!(
+        answers[3],
+        (429, Some("daily_mail_limit".to_owned())),
+        "{answers:?}"
+    );
+
+    for at in 0..3 {
+        let (status, _) = post_from(
+            &server,
+            &next_ip(),
+            "/api/v1/auth/forgot",
+            json!({ "email": format!("more{at}@example.org") }),
+        )
+        .await;
+        assert_eq!(status, 200);
+    }
+    let (status, body) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/register",
+        json!({ "name": "Test User", "email": "late@example.org", "password": PASSWORD }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (429, Some("daily_mail_limit"))
+    );
+    let (status, _) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/forgot",
+        json!({ "email": "someone@example.com" }),
+    )
+    .await;
+    assert_eq!(status, 200);
+}
