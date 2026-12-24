@@ -1,6 +1,7 @@
 import { Logo } from '@/components/Logo'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { LanguageSelect } from '../LanguageSelect'
+import { ThemeSelect } from '../ThemeSelect'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { useMediaQuery } from '../useMediaQuery'
@@ -35,6 +36,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
             </span>
           ))}
           <LanguageSelect />
+          <span aria-hidden="true">·</span>
+          <ThemeSelect />
         </footer>
       </div>
       {wide && (

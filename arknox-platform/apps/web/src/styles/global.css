@@ -28,7 +28,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --page: #101115;
     --surface: #191b21;
     --ink: #eef0f3;
@@ -38,6 +38,43 @@
     --on-accent: #17100c;
     --tint: #2a1c14;
   }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #101115;
+    --surface: #191b21;
+    --ink: #eef0f3;
+    --muted: #a7adb8;
+    --line: #2b2e36;
+    --accent: #ff7a3d;
+    --on-accent: #17100c;
+    --tint: #2a1c14;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+.theme-sun {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .theme-sun {
+    display: inline-block;
+  }
+  :root:not([data-theme]) .theme-moon {
+    display: none;
+  }
+}
+
+:root[data-theme='dark'] .theme-sun {
+  display: inline-block;
+}
+
+:root[data-theme='dark'] .theme-moon {
+  display: none;
 }
 
 @layer base {

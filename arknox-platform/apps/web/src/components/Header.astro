@@ -30,6 +30,7 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
       ))}
     </nav>
     <a href={localePath('/search')} aria-label={m.search_open()} aria-current={current === '/search' ? 'page' : undefined} class="ms-auto flex p-2 text-muted hover:text-ink aria-[current=page]:text-accent md:ms-0"><Icon name="search" class="size-6" /></a>
+    <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex cursor-pointer p-2 text-muted hover:text-ink"><Icon name="moon" class="theme-moon size-6" /><Icon name="sun" class="theme-sun size-6" /></button>
     <details class="relative" name="header-menu">
       <summary class="flex cursor-pointer list-none p-2 text-muted hover:text-ink" aria-label={m.language()}><Icon name="globe" class="size-6" /></summary>
       <ul class="absolute end-0 mt-2 grid w-40 rounded-lg border border-line bg-page p-2 shadow-lg">
@@ -50,6 +51,17 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
     </details>
   </div>
 </header>
+
+<script>
+  document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try {
+      localStorage.setItem('arknox.theme', root.dataset.theme);
+    } catch {}
+  });
+</script>
 
 <script>
   // The header menus are <details>: close an open one on Escape or on a tap outside it.

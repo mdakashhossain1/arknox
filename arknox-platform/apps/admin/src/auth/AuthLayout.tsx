@@ -12,8 +12,32 @@ import { errorText } from '../labels'
 import { languages } from '../languages'
 import { m } from '../paraglide/messages'
 import { getLocale, setLocale, type Locale } from '../paraglide/runtime'
+import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
 
 type Props = { title: string; description?: ReactNode; wide?: boolean; children: ReactNode }
+
+function ThemeSelect() {
+  const theme = useTheme()
+  const items = themes.map((value) => ({ value, label: themeLabel[value]() }))
+  return (
+    <Select items={items} value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+      <SelectPrimitive.Trigger
+        aria-label={m.theme()}
+        className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <SelectPrimitive.Value />
+        <Icon icon={ArrowDown01Icon} className="size-4" />
+      </SelectPrimitive.Trigger>
+      <SelectPopup alignItemWithTrigger={false} side="top">
+        {items.map(({ value, label }) => (
+          <SelectItem key={value} value={value}>
+            {label}
+          </SelectItem>
+        ))}
+      </SelectPopup>
+    </Select>
+  )
+}
 
 export function AuthLayout({ title, description, wide, children }: Props) {
   usePageTitle(title)
@@ -58,6 +82,7 @@ export function AuthLayout({ title, description, wide, children }: Props) {
             ))}
           </SelectPopup>
         </Select>
+        <ThemeSelect />
       </div>
     </main>
   )
