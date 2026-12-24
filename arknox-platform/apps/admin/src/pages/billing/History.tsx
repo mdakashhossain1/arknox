@@ -37,7 +37,7 @@ export function History({ items }: { items: HistoryItem[] }) {
     payment.charged ? (
       <span className="flex flex-col">
         <bdi className="whitespace-nowrap tabular-nums">{formatMoney(payment.charged.amount, payment.charged.currency)}</bdi>
-        <span className="text-muted-foreground text-xs">{formatExchange(payment.charged.rate, payment.charged.currency, currency)}</span>
+        <span className="text-muted-foreground text-xs">{formatExchange(payment.charged.rate, currency, payment.charged.currency)}</span>
       </span>
     ) : (
       <span className="text-muted-foreground">—</span>

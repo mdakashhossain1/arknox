@@ -333,6 +333,15 @@ test('every wrong field is marked on the first try, also when the discount is to
   expect(sent('PUT', `${path}/draft`)).toHaveLength(0)
 })
 
+test('the new quotation page renders and an item opens its folded details', async () => {
+  serve('finance', { 'GET /quotations/defaults': { body: defaults }, 'GET /clients/list': clientPage([client(1)]) })
+  const user = open('/sales/quotations/new')
+  expect(await screen.findByRole('heading', { name: m.quote_new() })).toBeTruthy()
+  const details = screen.getByRole('button', { name: m.quote_details() })
+  expect(details.getAttribute('aria-expanded')).toBe('false')
+  await user.click(details)
+  expect(details.getAttribute('aria-expanded')).toBe('true')
+})
 test('saving a new quotation again keeps its key until the document changes', async () => {
   const sent = serve('finance', {
     [`GET /leads/${pid}`]: { body: { ...plainLead, client: { pid: client(1).pid, name: 'Client 1' } } },

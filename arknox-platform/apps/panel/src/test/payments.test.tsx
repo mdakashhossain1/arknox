@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { m } from '../paraglide/messages'
-import { paymentsSource, toCsv, type PaymentRow } from '../payments/source'
+import { paymentsSource, reportFileName, toCsv, type PaymentRow } from '../payments/source'
 import { serve, shop } from './billing'
 
 const rows: PaymentRow[] = [
@@ -113,6 +113,12 @@ test('a reversal\'s negative amount stays a number in the CSV, while a formula a
   expect(csv).toBe('\uFEFF"Amount","Reference"\r\n"-1180.00","\'-2+3+cmd|calc"\r\n"-5","\'-"\r\n')
 })
 
+test('the report file is named by its dates, or by today when there is no date filter', () => {
+  expect(reportFileName({}, '2026-12-25')).toBe('payments-2026-12-25.csv')
+  expect(reportFileName({ project: 'p1' }, '2026-12-25')).toBe('payments-2026-12-25.csv')
+  expect(reportFileName({ from: '2026-12-01', to: '2026-12-20' }, '2026-12-25')).toBe('payments-2026-12-01-to-2026-12-20.csv')
+  expect(reportFileName({ from: '2026-12-01' }, '2026-12-25')).toBe('payments-2026-12-01-to-2026-12-25.csv')
+})
 test('the file takes every page from the export endpoint', async () => {
   const pages = [
     { rows: [{ pid: 'a' }], more: true },

@@ -22,6 +22,9 @@ export type PaymentRow = {
 
 export type ReportFilter = { from?: string; to?: string; project?: string }
 
+export const reportFileName = (filter: ReportFilter, today: string) =>
+  filter.from || filter.to ? `payments-${filter.from ?? 'start'}-to-${filter.to ?? today}.csv` : `payments-${today}.csv`
+
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 
 export const paymentsSource = {

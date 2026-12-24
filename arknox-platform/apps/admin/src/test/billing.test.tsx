@@ -303,7 +303,7 @@ test('a reported transfer is rejected with a reason', async () => {
   expect(await panel.findByText(m.transfer_no_screenshot())).toBeTruthy()
   await user.click(panel.getByRole('button', { name: m.transfer_reject() }))
   const dialog = within(await screen.findByRole('dialog'))
-  await user.type(dialog.getByLabelText(m.reason()), 'Not in the bank')
+  await user.type(dialog.getByLabelText(m.reason()), '  Not   in  the bank ')
   await user.click(dialog.getByRole('button', { name: m.transfer_reject() }))
   await waitFor(() => expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/reject`)).toHaveLength(1))
   expect(sent('POST', `/bank-transfers/${waitingTransfer.pid}/reject`)[0]!.body).toEqual({ reason: 'Not in the bank' })

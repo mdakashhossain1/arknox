@@ -18,7 +18,7 @@ import { balanceHref } from '../../data/balance'
 import { formatDate, formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
-import { reasonGiven, reasonLimit, reasonProblem } from '../../reason'
+import { reasonGiven, reasonLimit, reasonProblem, reasonToSend } from '../../reason'
 import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
 import { lineSubject } from '../balanceLine'
@@ -324,7 +324,7 @@ function Close({ reversal, opener, onClose, onDone }: DialogProps & { opener: El
       onClose={onClose}
       onSubmit={async () => {
         try {
-          await api.closeReversal(reversal.pid, reason.trim(), code)
+          await api.closeReversal(reversal.pid, reasonToSend(reason), code)
         } catch (error) {
           if (isCode(error, 'already_decided')) onDone()
           throw error

@@ -12,6 +12,7 @@ import { ApiError, api, type RateHold } from '../../data'
 import { minorUnits } from '../../data/projectMath'
 import { formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
+import { reasonToSend } from '../../reason'
 import { getLocale } from '../../paraglide/runtime'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
@@ -188,7 +189,7 @@ function Details({ hold }: { hold: RateHold }) {
 function Decide({ hold, confirm, onClose, onDone }: Decision & { onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [code, setCode] = useState('')
-  const trimmed = reason.trim()
+  const trimmed = reasonToSend(reason)
   const money = (micros: number) => formatMoney(exampleCost(hold.currency, micros), hold.currency)
   const bill = formatMoney(EXAMPLE_BILL, 'USD')
   const description = confirm

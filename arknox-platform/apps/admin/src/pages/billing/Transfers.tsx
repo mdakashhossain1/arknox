@@ -16,6 +16,7 @@ import { EmptyState } from '../../components/states'
 import { errorMessage } from '../../errorMessage'
 import { formatDateTime, formatMoney } from '../../format'
 import { m } from '../../paraglide/messages'
+import { reasonToSend } from '../../reason'
 import { useStaff } from '../../session'
 
 export type TransferItem = {
@@ -206,7 +207,7 @@ function Decide({ transfer, decision, onClose, onDone }: Decision & { onClose: (
       blocked={rejecting ? reason.trim().length < 3 : !entered || forbidden || (needsCode && code.length < 6)}
       onClose={onClose}
       onSubmit={async () => {
-        await transfer.decide(decision, reason.trim() || undefined, rejecting ? undefined : entered!, needsCode ? code : undefined)
+        await transfer.decide(decision, reasonToSend(reason) || undefined, rejecting ? undefined : entered!, needsCode ? code : undefined)
         onDone()
       }}
     >

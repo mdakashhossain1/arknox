@@ -15,7 +15,7 @@ import { api, type Project } from '../../data'
 import { ledger } from '../../data/projectMath'
 import { formatDate, formatMoney, formatPeriod, projectCreator } from '../../format'
 import { m } from '../../paraglide/messages'
-import { reasonGiven, reasonLimit } from '../../reason'
+import { reasonGiven, reasonLimit, reasonToSend } from '../../reason'
 
 type Row = { pid: string; at: string; by: string; delta: number; total: number; reason?: string; agreed: boolean }
 
@@ -128,7 +128,7 @@ function ChangeAmount({ project, onClose, onDone }: { project: Project; onClose:
       blocked={!amount || !!error || !reasonGiven(reason)}
       onClose={onClose}
       onSubmit={async () => {
-        await api.changeAmount(project.pid, delta, reason.trim(), key)
+        await api.changeAmount(project.pid, delta, reasonToSend(reason), key)
         onDone()
       }}
     >

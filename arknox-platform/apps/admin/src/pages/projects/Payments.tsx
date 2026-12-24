@@ -25,7 +25,7 @@ import { EmptyState } from '../../components/states'
 import { InstalmentBadge } from '../../components/status'
 import { api, type Payment, type Project } from '../../data'
 import { ledger, paymentNumber, type InstalmentLine } from '../../data/projectMath'
-import { billTitle, formatDueDate, formatMoney } from '../../format'
+import { billTitle, formatDueDate, formatExchange, formatMoney } from '../../format'
 import { gateways } from '../../gateways'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
@@ -187,6 +187,8 @@ export function Payments({ project, reload }: { project: Project; reload: () => 
           {row.original.charged && (
             <span className="text-muted-foreground text-xs">
               {m.payment_charged_as({ amount: formatMoney(row.original.charged.amount, row.original.charged.currency) })}
+              {' · '}
+              {formatExchange(row.original.charged.rate, project.currency, row.original.charged.currency)}
             </span>
           )}
         </span>

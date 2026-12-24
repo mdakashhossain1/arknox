@@ -11,7 +11,7 @@ import type { BalanceChange, Money } from '../data/balance'
 import { supportedCurrencies } from '../data/rates'
 import { formatMoney } from '../format'
 import { m } from '../paraglide/messages'
-import { reasonGiven, reasonLimit } from '../reason'
+import { reasonGiven, reasonLimit, reasonToSend } from '../reason'
 
 type Props = { clientPid: string; kind: BalanceChange['kind']; balances: Money[]; onClose: () => void; onDone: () => void }
 
@@ -40,7 +40,7 @@ export function BalanceChangeDialog({ clientPid, kind, balances, onClose, onDone
       blocked={!amount || tooMuch || !reasonGiven(reason) || code.length < 6}
       onClose={onClose}
       onSubmit={async () => {
-        await api.changeBalance(clientPid, { kind, currency, amount: takes && !refund ? -amount! : amount!, reason: reason.trim(), code }, key)
+        await api.changeBalance(clientPid, { kind, currency, amount: takes && !refund ? -amount! : amount!, reason: reasonToSend(reason), code }, key)
         onDone()
       }}
     >

@@ -8,8 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { saveFile } from '../download'
 import { currencyDigits, formatDay, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
-import { paymentsSource, toCsv, type PaymentRow, type ReportFilter } from '../payments/source'
+import { paymentsSource, reportFileName, toCsv, type PaymentRow, type ReportFilter } from '../payments/source'
 import { projectsSource } from '../projects/source'
+import { today } from '../projects/totals'
 import { useSource } from '../projects/useSource'
 import { LoadFailure, Message, Page, Section } from '../shell/Page'
 import { usePanel } from '../shell/panel'
@@ -50,7 +51,7 @@ export function Payments() {
       plain(row.tax, row.currency),
     ])
     const csv = new Blob([toCsv(header, lines)], { type: 'text/csv;charset=utf-8' })
-    saveFile(csv, `payments-${filter.from ?? 'start'}-${filter.to ?? 'today'}.csv`)
+    saveFile(csv, reportFileName(filter, today()))
   }
 
   return (

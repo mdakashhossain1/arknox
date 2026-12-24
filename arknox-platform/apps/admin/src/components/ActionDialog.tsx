@@ -21,7 +21,7 @@ import type { ErrorCode } from '../data'
 import { errorMessage } from '../errorMessage'
 import { errorText } from '../labels'
 import { m } from '../paraglide/messages'
-import { reasonLimit, reasonProblem } from '../reason'
+import { reasonLimit, reasonProblem, reasonToSend } from '../reason'
 import { errorCode } from '../useLoad'
 import { CodeInput } from './CodeInput'
 import { Icon } from './Icon'
@@ -68,7 +68,7 @@ function ActionForm({ action, onClose, onDone }: { action: Action; onClose: () =
     setBusy(true)
     setFailure(undefined)
     try {
-      await action.run({ reason: reason.trim(), code })
+      await action.run({ reason: reasonToSend(reason), code })
       toastManager.add({ type: 'success', title: action.done })
       onDone()
       onClose()
