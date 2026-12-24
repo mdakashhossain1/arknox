@@ -184,7 +184,7 @@ export function AppShell({ user, setUser, signOut }: Props) {
                   <Alert className="mx-auto mb-6 w-full max-w-400 bg-window">
                     <HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
                     <AlertDescription className="text-foreground">{notice.text}</AlertDescription>
-                    <AlertAction>
+                    <AlertAction className="max-sm:col-start-3 max-sm:row-start-1 max-sm:row-end-3 max-sm:mt-0 max-sm:self-center">
                       <Button variant="ghost" size="icon-sm" aria-label={m.close()} onClick={() => setNotice(undefined)}>
                         <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
                       </Button>
