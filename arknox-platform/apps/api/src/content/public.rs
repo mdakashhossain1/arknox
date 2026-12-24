@@ -133,7 +133,7 @@ fn post(
         category: row.category_id.and_then(|id| categories.get(&id).cloned()),
         tags: serde_json::from_value(row.tags).unwrap_or_default(),
         author: row.author_name,
-        published_at: row.publish_at.map(timestamp).unwrap_or_default(),
+        published_at: row.publish_at.map_or_default(timestamp),
         updated_at: timestamp(row.updated_at),
         cover: image(images, row.cover_file_id),
     })

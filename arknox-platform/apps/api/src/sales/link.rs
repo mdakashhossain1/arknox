@@ -198,7 +198,7 @@ pub async fn view(ctx: &AppContext, token: &str) -> Result<PublicQuotationRespon
         });
     Ok(PublicQuotationResponse {
         state: state(&quotation, today).to_owned(),
-        number: quotation.number.map(display_number).unwrap_or_default(),
+        number: quotation.number.map_or_default(display_number),
         version: version.n,
         title: version.title.clone(),
         language: version.language.clone(),
@@ -461,7 +461,7 @@ pub async fn deliver_code(ctx: &AppContext, pid: Uuid) -> Result<()> {
         return Ok(());
     }
     let labels = language(&version.language).labels();
-    let number = quotation.number.map(display_number).unwrap_or_default();
+    let number = quotation.number.map_or_default(display_number);
     let text = fill(&labels.mail_code, &[("number", &number), ("code", &code)]);
     let mail = Outgoing {
         to: row.email.clone(),
@@ -817,7 +817,7 @@ pub async fn deliver_confirmation(ctx: &AppContext, pid: Uuid, to_company: bool)
         .await?
         .ok_or_else(not_found)?;
     let labels = language(&version.language).labels();
-    let number = quotation.number.map(display_number).unwrap_or_default();
+    let number = quotation.number.map_or_default(display_number);
     let name = quotation.accepted_name.clone().unwrap_or_default();
     let text = fill(
         &labels.mail_accepted,

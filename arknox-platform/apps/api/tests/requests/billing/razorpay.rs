@@ -1342,7 +1342,7 @@ async fn a_completed_project_takes_no_online_payment() {
         )
         .await
         .refused(409, "project_closed");
-        assert!(seen.calls().is_empty());
+        assert_eq!(seen.calls().len(), 0);
 
         // On hold, its unpaid instalments may still be paid.
         ctx.db.execute_unprepared(&set("on_hold")).await.unwrap();

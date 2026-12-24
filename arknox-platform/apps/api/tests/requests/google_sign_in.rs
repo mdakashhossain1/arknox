@@ -277,7 +277,7 @@ async fn a_new_google_account_signs_up_and_signs_in_again() {
             come_back(&server, "not-the-state", "good-code").await,
             "/register?google_error=failed"
         );
-        assert!(google.0.lock().unwrap().calls.is_empty());
+        assert_eq!(google.0.lock().unwrap().calls.len(), 0);
         // The attempt was used up by that visit.
         assert_eq!(
             come_back(&server, &state, "good-code").await,

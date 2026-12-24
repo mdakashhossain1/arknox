@@ -534,8 +534,8 @@ impl Loaded {
         let product = self.products.get(&item.product_id);
         OrderItemResponse {
             pid: item.pid.to_string(),
-            product_pid: product.map(|row| row.pid.to_string()).unwrap_or_default(),
-            product_slug: product.map(|row| row.slug.clone()).unwrap_or_default(),
+            product_pid: product.map_or_default(|row| row.pid.to_string()),
+            product_slug: product.map_or_default(|row| row.slug.clone()),
             title: item_title(item, language).to_owned(),
             price: item.price,
             download_limit: item.download_limit,

@@ -101,8 +101,7 @@ impl MailSettingsResponse {
             reply_to: row.reply_to.clone().unwrap_or_default(),
             connection: state
                 .connection(row.connection_id)
-                .map(|connection| connection.pid.to_string())
-                .unwrap_or_default(),
+                .map_or_default(|connection| connection.pid.to_string()),
             is_default: row.is_default,
             on: row.enabled,
         };

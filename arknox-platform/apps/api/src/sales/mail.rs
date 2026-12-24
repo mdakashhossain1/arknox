@@ -205,7 +205,7 @@ async fn audit(
     let mut event = actor.event(action, Some(quotation.organization_id));
     event.target = Some(format!(
         "{} v{}",
-        quotation.number.map(display_number).unwrap_or_default(),
+        quotation.number.map_or_default(display_number),
         quotation.current_version.unwrap_or_default()
     ));
     event.reason = reason;

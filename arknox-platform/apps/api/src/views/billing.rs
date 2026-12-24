@@ -282,12 +282,8 @@ pub async fn wallet<C: ConnectionTrait>(
     Ok(WalletResponse {
         balances: balances(&history),
         auto_pay: auto_pay(db, organization_id).await?,
-        gateways: razorpay
-            .map(|_| vec![deposits::RAZORPAY.to_owned()])
-            .unwrap_or_default(),
-        gateway_currencies: razorpay
-            .map(|settings| settings.currencies().collect())
-            .unwrap_or_default(),
+        gateways: razorpay.map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
+        gateway_currencies: razorpay.map_or_default(|settings| settings.currencies().collect()),
         international: false,
         deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
@@ -707,8 +703,7 @@ pub async fn project<C: ConnectionTrait>(
             .filter(users::Column::Pid.eq(project.by_pid))
             .one(db)
             .await?
-            .map(|user| user.name)
-            .unwrap_or_default()
+            .map_or_default(|user| user.name)
     } else {
         project.by_name
     };
@@ -1257,8 +1252,7 @@ pub async fn panel_projects<C: ConnectionTrait>(
                 .filter(|settings| {
                     project.status != "completed" && settings.takes(&project.currency)
                 })
-                .map(|_| vec![deposits::RAZORPAY.to_owned()])
-                .unwrap_or_default(),
+                .map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
             international: false,
             transfers: transfers.remove(&project.id).unwrap_or_default(),
             changes: records
