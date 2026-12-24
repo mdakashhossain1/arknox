@@ -1,4 +1,5 @@
 import {
+  Archive02Icon,
   ArrowRight01Icon,
   Building06Icon,
   CheckmarkCircle02Icon,
@@ -25,13 +26,15 @@ import { PageHeader } from '../components/PageHeader'
 import { usePageTitle } from '../usePageTitle'
 import { PersonAvatar } from '../components/PersonAvatar'
 import { EmptyState, LoadFailure } from '../components/states'
-import { api, type AuditEvent, type Overview } from '../data'
+import { activityApi, api, type ActivityMonth, type AuditEvent, type Overview } from '../data'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
+import { useNow } from '../useNow'
+import { firstInTrouble, needsAttention } from './audit/months'
 import { MoneyCards } from './MoneyCards'
 import { SignUpsChart } from './SignUpsChart'
 
@@ -42,6 +45,12 @@ export function Home() {
   // Owners also see failed background jobs; a failure to read them only leaves the line out.
   const owner = can(staff.role, 'manage_settings')
   const failedJobs = useLoad(owner ? () => api.jobsSummary().then((summary) => summary.counts.failed, () => 0) : async () => 0, `failed-jobs:${owner}`)
+
+  const viewer = can(staff.role, 'view_activity')
+  const archive = useLoad(
+    viewer ? () => activityApi.months().then((months): ArchiveCheck => ({ months }), (): ArchiveCheck => ({ failed: true })) : async (): Promise<ArchiveCheck> => ({ months: [] }),
+    `archive-check:${viewer}`,
+  )
 
   return (
     <>
@@ -57,7 +66,7 @@ export function Home() {
           <Stats overview={data} />
           <div className="grid gap-6 xl:grid-cols-3">
             <SignUpsChart data={data.signUps} className="min-w-0 max-xl:order-2 xl:col-span-2" />
-            <Attention attention={data.attention} failedJobs={failedJobs.data ?? 0} />
+            <Attention attention={data.attention} failedJobs={failedJobs.data ?? 0} archive={archive.data} />
           </div>
           {can(staff.role, 'billing') && <MoneyCards />}
           <Recent events={data.recent} />
@@ -106,9 +115,20 @@ function Stat({ icon, label, value, note }: { icon: IconSvgElement; label: strin
   )
 }
 
-function Attention({ attention, failedJobs }: { attention: Overview['attention']; failedJobs: number }) {
+type ArchiveCheck = { months?: ActivityMonth[]; failed?: boolean }
+
+function Attention({ attention, failedJobs, archive }: { attention: Overview['attention']; failedJobs: number; archive?: ArchiveCheck }) {
+  const now = useNow()
+  const stuck = archive?.months?.filter((month) => needsAttention(month, now)) ?? []
   const items = [
     { count: failedJobs, label: m.attention_failed_jobs({ count: failedJobs }), icon: ServerStack01Icon, to: '/operations', tone: 'bg-destructive/10 text-destructive-foreground' },
+    {
+      count: stuck.length,
+      label: m.attention_archive(),
+      icon: Archive02Icon,
+      to: `/audit/retention?month=${firstInTrouble(stuck, now)?.month ?? ''}`,
+      tone: 'bg-destructive/10 text-destructive-foreground',
+    },
     { count: attention.uncredited ?? 0, label: m.attention_uncredited({ count: attention.uncredited ?? 0 }), icon: MoneyReceiveSquareIcon, to: '/billing?tab=approvals', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.reversals ?? 0, label: m.attention_reversals({ count: attention.reversals ?? 0 }), icon: MoneySendSquareIcon, to: '/billing?tab=approvals', tone: 'bg-warning/15 text-warning-foreground' },
     { count: attention.failedSignIns, label: m.attention_failed(), icon: LockPasswordIcon, to: '/clients?attention=failed_sign_ins', tone: 'bg-destructive/10 text-destructive-foreground' },
@@ -125,7 +145,8 @@ function Attention({ attention, failedJobs }: { attention: Overview['attention']
         <CardDescription>{m.attention_description()}</CardDescription>
       </CardHeader>
       <CardPanel className="flex flex-col gap-2">
-        {!items.length && <EmptyState icon={CheckmarkCircle02Icon} title={m.attention_empty()} />}
+        {!items.length && !archive?.failed && <EmptyState icon={CheckmarkCircle02Icon} title={m.attention_empty()} />}
+        {archive?.failed && <p className="rounded-lg border border-dashed p-3 text-muted-foreground text-sm">{m.attention_archive_unknown()}</p>}
         {items.map((item) => (
           <Link key={item.label} to={item.to} className="group flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/60">
             <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', item.tone)}>

@@ -42,6 +42,7 @@ const heading = (name: string) => screen.findByRole('heading', { name })
 
 beforeAll(() => {
   Element.prototype.scrollTo = () => {}
+  Element.prototype.scrollIntoView = () => {}
   window.matchMedia = (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
 })
 

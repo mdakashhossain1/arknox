@@ -130,7 +130,7 @@ function Screens() {
           <Route path="staff" element={<Staff />} />
           <Route path="staff/roles" element={<Roles />} />
           <Route path="staff/:pid" element={<Staff />} />
-          <Route path="audit" element={<Audit />} />
+          <Route path="audit/*" element={<Audit />} />
           <Route path="operations" element={<Operations />} />
           <Route path="content" element={<Content />} />
           <Route path="content/posts/new" element={<PostEditor />} />

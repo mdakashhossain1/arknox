@@ -13,6 +13,7 @@ import type { AdminApi } from './types'
 // the rest is still sample data.
 export const api: AdminApi = { ...mockApi, ...billingApi, ...staffApi, ...mailApi, ...salesApi, ...accountsApi, ...platformApi, ...opsApi }
 export { onSessionLost } from './staffApi'
+export * from './activity'
 export * from './mail'
 export * from './sales'
 export * from './types'

@@ -533,7 +533,8 @@ export type JobStatus = (typeof jobStatuses)[number]
 export const scheduleNames = ['daily', 'monthly', 'sweep'] as const
 export type ScheduleName = (typeof scheduleNames)[number]
 export type ScheduleRun = { name: ScheduleName; startedAt: string; finishedAt?: string; outcome?: 'ok' | 'failed'; jobsStarted: number }
-export type JobsSummary = { counts: Record<JobStatus, number>; runs: ScheduleRun[]; noDailyRun26h: boolean; kinds: string[] }
+export type ActivityHealth = { writeFailures: number; lastFailureAt?: string; failedMonths: number }
+export type JobsSummary = { counts: Record<JobStatus, number>; runs: ScheduleRun[]; noDailyRun26h: boolean; kinds: string[]; activity?: ActivityHealth }
 /** A background job. Its arguments never reach the admin; `lastError` is cut to 300 characters. */
 export type Job = {
   pid: string
