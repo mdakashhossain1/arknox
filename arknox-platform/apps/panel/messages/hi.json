@@ -910,6 +910,17 @@
   "services_none_action": "सेवा के बारे में पूछें",
   "balance_empty_action": "पैसे जोड़ें",
   "hosting_none_action": "होस्टिंग के बारे में पूछें",
-  "empty_browse_store": "स्टोर देखें"
-
+  "empty_browse_store": "स्टोर देखें",
+  "recent_sign_ins": "हाल के साइन-इन",
+  "recent_sign_ins_text": "पिछले 90 दिनों में आपके खाते में हुए साइन-इन, अधिकतम 30। अगर कोई आपका नहीं है, तो पासवर्ड बदलें और हर जगह से साइन आउट करें।",
+  "signins_empty": "अभी दिखाने के लिए कोई साइन-इन नहीं है।",
+  "signins_empty_hint": "आपका अगला साइन-इन यहाँ दिखेगा।",
+  "signins_place_unknown": "जगह पता नहीं",
+  "signins_device_unknown": "अज्ञात डिवाइस",
+  "signins_device_other": "अन्य",
+  "signins_device": "{system} पर {browser}",
+  "signins_show_more": "और दिखाएँ",
+  "signins_change_password": "पासवर्ड अपडेट करें",
+  "last_sign_in": "पिछला साइन-इन: {when}, {details}",
+  "last_sign_in_link": "सभी हाल के साइन-इन देखें"
 }

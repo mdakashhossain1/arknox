@@ -2,21 +2,14 @@ import { Logout01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Form } from '@/components/ui/form'
 import { Spinner } from '@/components/ui/spinner'
 import { DeleteAccount } from '../account/DeleteAccount'
 import { Profile } from '../account/Profile'
+import { LastSignIn, SignInsSection } from '../account/SignInsSection'
+import { SignOutEverywhere } from '../account/SignOutEverywhere'
+import { useSignIns } from '../account/signIns'
 import { api, ApiError, errorText } from '../api'
 import { PasswordField } from '../auth/fields'
 import { FormError } from '../auth/parts'
@@ -27,9 +20,11 @@ import { Saved } from './Saved'
 
 export function Account() {
   const { signOut } = usePanel()
+  const { state, reload } = useSignIns()
 
   return (
     <Page title={m.account()}>
+      <LastSignIn signIns={state} />
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-2 xl:grid-cols-3">
       <Section title={m.profile()}>
         <Profile />
@@ -43,25 +38,10 @@ export function Account() {
             <HugeiconsIcon icon={Logout01Icon} className="rtl:-scale-x-100" aria-hidden="true" />
             {m.sign_out()}
           </Button>
-          <AlertDialog>
-            <AlertDialogTrigger render={<Button variant="destructive-outline" />}>
-              {m.sign_out_everywhere()}
-            </AlertDialogTrigger>
-            <AlertDialogPopup>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{m.sign_out_everywhere_title()}</AlertDialogTitle>
-                <AlertDialogDescription>{m.sign_out_everywhere_text()}</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="ghost" />}>{m.cancel()}</AlertDialogClose>
-                <AlertDialogClose render={<Button variant="destructive" />} onClick={() => void signOut(true)}>
-                  {m.sign_out_everywhere()}
-                </AlertDialogClose>
-              </AlertDialogFooter>
-            </AlertDialogPopup>
-          </AlertDialog>
+          <SignOutEverywhere />
         </div>
       </Section>
+      <SignInsSection signIns={state} onRetry={reload} />
       <Section title={m.delete_account()} description={m.delete_account_text()}>
         <DeleteAccount />
       </Section>

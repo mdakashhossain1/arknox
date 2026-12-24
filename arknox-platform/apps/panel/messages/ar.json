@@ -930,6 +930,17 @@
   "services_none_action": "اسأل عن خدمة",
   "balance_empty_action": "أضف المال",
   "hosting_none_action": "اسأل عن الاستضافة",
-  "empty_browse_store": "تصفح المتجر"
-
+  "empty_browse_store": "تصفح المتجر",
+  "recent_sign_ins": "عمليات تسجيل الدخول الأخيرة",
+  "recent_sign_ins_text": "عمليات تسجيل الدخول إلى حسابك خلال آخر 90 يومًا، بحد أقصى 30. إذا لم تكن إحداها لك، فغيّر كلمة المرور وسجّل الخروج من كل مكان.",
+  "signins_empty": "لا توجد عمليات تسجيل دخول لعرضها بعد.",
+  "signins_empty_hint": "سيظهر تسجيل دخولك التالي هنا.",
+  "signins_place_unknown": "المكان غير معروف",
+  "signins_device_unknown": "جهاز غير معروف",
+  "signins_device_other": "أخرى",
+  "signins_device": "{browser} على {system}",
+  "signins_show_more": "عرض المزيد",
+  "signins_change_password": "تحديث كلمة المرور",
+  "last_sign_in": "آخر تسجيل دخول: {when}، {details}",
+  "last_sign_in_link": "عرض كل عمليات تسجيل الدخول الأخيرة"
 }

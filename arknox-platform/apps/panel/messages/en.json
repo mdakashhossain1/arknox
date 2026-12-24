@@ -910,6 +910,17 @@
   "services_none_action": "Ask about a service",
   "balance_empty_action": "Add money",
   "hosting_none_action": "Ask about hosting",
-  "empty_browse_store": "Browse the store"
-
+  "empty_browse_store": "Browse the store",
+  "recent_sign_ins": "Recent sign-ins",
+  "recent_sign_ins_text": "Sign-ins to your account in the last 90 days, up to 30. If one is not yours, change your password and sign out everywhere.",
+  "signins_empty": "No sign-ins to show yet.",
+  "signins_empty_hint": "Your next sign-in will appear here.",
+  "signins_place_unknown": "Place not known",
+  "signins_device_unknown": "Unknown device",
+  "signins_device_other": "Other",
+  "signins_device": "{browser} on {system}",
+  "signins_show_more": "Show more",
+  "signins_change_password": "Update password",
+  "last_sign_in": "Last sign-in: {when}, {details}",
+  "last_sign_in_link": "See all recent sign-ins"
 }
