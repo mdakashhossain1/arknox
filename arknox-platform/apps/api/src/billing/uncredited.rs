@@ -174,7 +174,8 @@ fn decided(
 ///
 /// # Errors
 ///
-/// `not_found`, `already_decided`, `payment_refunded` when nothing is left of it, or on a
+/// `not_found`, `already_decided`, `payment_refunded` when nothing is left of it, `payment_disputed` while the
+/// gateway holds an open or lost dispute of it, or on a
 /// database error.
 pub async fn credit(
     txn: &DatabaseTransaction,
@@ -184,6 +185,9 @@ pub async fn credit(
 ) -> Result<i64> {
     let row = waiting(txn, pid).await?;
     let back = taken_back(txn, &row.gateway, vec![row.payment.clone()]).await?;
+    if back.get(&row.payment).is_some_and(|back| back.disputed) {
+        return Err(conflict("payment_disputed"));
+    }
     let left = row.amount - back.get(&row.payment).map_or(0, |back| back.refunded);
     if left <= 0 {
         return Err(conflict("payment_refunded"));

@@ -309,14 +309,16 @@ async fn only_what_was_not_refunded_can_be_added() {
             .await
             .refused(409, "partly_refunded");
 
-        ok(owner
+        owner
             .post(
                 &server,
                 &act(&items[0], "credit"),
                 json!({ "code": fresh_code(&ctx).await }),
             )
-            .await);
-        assert_eq!(balance(&ctx, &organization, "INR").await, 25_000);
+            .await
+            .refused(409, "payment_disputed");
+        assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        assert_eq!(listed(&server, &mut owner).await.len(), 2, "still waiting");
         owner
             .post(
                 &server,
@@ -328,7 +330,7 @@ async fn only_what_was_not_refunded_can_be_added() {
 
         // The order itself is still open: its right payment is credited as ever.
         take(&server, "pay_Right1", "order_Fake1", 50_000).await;
-        assert_eq!(balance(&ctx, &organization, "INR").await, 75_000);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
         // The first payment sent again, now that the order is paid, is not a new one.
         take(&server, "pay_Less1", "order_Fake1", 40_000).await;
         assert_eq!(audits(&ctx, "gateway_payment_uncredited").await, 2);

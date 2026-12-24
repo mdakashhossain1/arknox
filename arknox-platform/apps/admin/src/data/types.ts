@@ -305,6 +305,8 @@ export const errorCodes = [
   'changed',
   'not_failed',
   'payment_refunded',
+  'payment_disputed',
+  'nothing_to_take',
   'partly_refunded',
   'invalid_refund',
   'incomplete',

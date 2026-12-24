@@ -391,6 +391,8 @@ export const errorText: Record<ErrorCode, () => string> = {
   not_failed: m.error_not_failed,
   partly_refunded: m.error_partly_refunded,
   payment_refunded: m.error_payment_refunded,
+  payment_disputed: m.error_payment_disputed,
+  nothing_to_take: m.error_nothing_to_take,
   invalid_refund: m.error_invalid_refund,
   no_recipient: m.error_no_recipient,
   version_changed: m.error_version_changed,

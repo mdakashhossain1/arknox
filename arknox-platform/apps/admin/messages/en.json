@@ -1565,6 +1565,8 @@
   "error_partly_refunded": "Razorpay reported only a part of it as refunded. Refund the rest there first, or add the rest to the balance.",
   "error_not_failed": "This job is no longer failed. Someone may have retried it already.",
   "error_payment_refunded": "Razorpay refunded all of this payment, so there is nothing to add.",
+  "error_payment_disputed": "Razorpay has an open or lost dispute on this payment, so it cannot be added. The Owner decides it.",
+  "error_nothing_to_take": "Nothing of this deposit is left to take back. Close the row instead.",
   "error_invalid_refund": "This is not a Razorpay refund id. It starts with rfnd_.",
   "rate_holds_title": "Exchange rates waiting for you",
   "rate_holds_hint": "Converted auto-pay from these currencies is paused until you decide.",

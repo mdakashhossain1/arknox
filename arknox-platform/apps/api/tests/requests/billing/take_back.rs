@@ -215,7 +215,7 @@ async fn an_owner_takes_refunds_back_once_and_never_more_than_was_added() {
         );
         take_back(&server, &ctx, &mut owner, &list[0])
             .await
-            .refused(409, "insufficient_balance");
+            .refused(409, "nothing_to_take");
         ok(close(&server, &ctx, &mut owner, &list[0]).await);
         assert_eq!(balance(&ctx, &organization, "INR").await, 100_000);
         assert_eq!(attention(&server, &mut owner).await, 0);

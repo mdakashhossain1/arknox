@@ -250,7 +250,8 @@ pub async fn take_back(
 /// # Errors
 ///
 /// What [`take_back`] answers, `insufficient_balance` when the balance cannot give the money,
-/// or `changed` when it would no longer do what the Owner saw. The caller drops `txn` then.
+/// `nothing_to_take` when none of it is left to take, or `changed` when it would no longer do
+/// what the Owner saw. The caller drops `txn` then.
 pub async fn take_back_as_seen(
     txn: &DatabaseTransaction,
     actor: Actor<'_>,
@@ -260,7 +261,11 @@ pub async fn take_back_as_seen(
 ) -> Result<()> {
     let done = take_back(txn, actor, pid, note).await?;
     if done.after.is_none() {
-        return Err(conflict("insufficient_balance"));
+        return Err(conflict(if done.take == 0 {
+            "nothing_to_take"
+        } else {
+            "insufficient_balance"
+        }));
     }
     if !seen.holds(&done) {
         return Err(conflict("changed"));

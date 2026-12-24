@@ -67,5 +67,11 @@ async fn save(
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth/current")
-        .add("/tour", get(show).put(save))
+        .add("/tour", get(show))
+}
+
+pub fn guarded_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth/current")
+        .add("/tour", put(save))
 }

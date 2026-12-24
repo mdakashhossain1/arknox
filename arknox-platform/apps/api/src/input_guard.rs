@@ -1,6 +1,6 @@
 //! Refuses input no route can use, before any route sees it.
 //!
-//! A NUL character in the path, the//! query or a JSON text (the database cannot store one, so it would answer 500), and a JSON
+//! A NUL character in the path, the query or a JSON text (the database cannot store one, so it would answer 500), and a JSON
 //! body past the limit, answered `413` instead of the framework's `400`.
 
 use axum::{
@@ -72,7 +72,7 @@ pub async fn guard(request: Request, next: Next) -> Response {
         .and_then(|value| value.parse::<usize>().ok());
     let staff = request.uri().path().starts_with(STAFF_PREFIX);
     let oversize = declared.is_some_and(|length| length > JSON_BODY_LIMIT);
-    if staff && (declared.is_none() || oversize) {
+    if staff && oversize {
         return next.run(request).await;
     }
     if oversize {

@@ -65,6 +65,32 @@ async fn a_new_device_and_a_new_country_are_written_once_the_usual_ones_are_know
 
 #[tokio::test]
 #[serial]
+async fn only_the_fifty_latest_devices_of_a_person_are_remembered() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        customer(&server, CLIENT).await;
+        sql(&ctx, "TRUNCATE known_sign_ins").await;
+        let mut laptop = Visitor::new("IN", CHROME);
+        laptop.sign_in(&server, CLIENT).await;
+        sql(
+            &ctx,
+            "INSERT INTO known_sign_ins (person_pid, kind, value, last_seen_at) \
+             SELECT person_pid, 'device', 'old' || n, now() - make_interval(days => n) \
+             FROM known_sign_ins, generate_series(1, 60) AS n WHERE kind = 'device'",
+        )
+        .await;
+        let mut phone = Visitor::new("IN", IPHONE);
+        phone.sign_in(&server, CLIENT).await;
+        let devices = "SELECT count(*) FROM known_sign_ins WHERE kind = 'device'";
+        assert_eq!(number(&ctx, devices).await, 50);
+        let oldest = "SELECT count(*) FROM known_sign_ins WHERE value = 'old60'";
+        assert_eq!(number(&ctx, oldest).await, 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
 async fn staff_sign_ins_are_watched_too() {
     environment();
     request::<App, _, _>(|server, ctx| async move {

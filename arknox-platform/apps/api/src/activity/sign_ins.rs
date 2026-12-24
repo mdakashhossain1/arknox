@@ -1,4 +1,4 @@
-//! Sign-ins from a device or country a person has not used before.
+﻿//! Sign-ins from a device or country a person has not used before.
 //!
 //! A device is known by a random cookie, of which only the hash is kept. The country comes from
 //! a header of the trusted proxy (`settings.client_country_header`); without it no country is
@@ -32,6 +32,8 @@ const TOKEN_LENGTH: usize = 43;
 /// How many of their own sign-ins a client is shown.
 const LISTED: u64 = 30;
 const LISTED_DAYS: i64 = 90;
+/// How many devices are remembered for one person; the oldest by last use are forgotten.
+const DEVICES_KEPT: i64 = 50;
 
 /// Whether a device cookie looks like one of ours.
 pub(super) fn is_token(value: &str) -> bool {
@@ -153,6 +155,14 @@ async fn compare(
         .as_deref()
         .is_some_and(|country| is_new("country", country));
     let device = learn(&txn, person.pid, "device", &device).await?;
+    txn.execute_raw(Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        "DELETE FROM known_sign_ins WHERE person_pid = $1 AND kind = 'device' AND id NOT IN \
+         (SELECT id FROM known_sign_ins WHERE person_pid = $1 AND kind = 'device' \
+          ORDER BY last_seen_at DESC, id DESC LIMIT $2)",
+        [person.pid.into(), DEVICES_KEPT.into()],
+    ))
+    .await?;
     let country = match origin.place.country.as_deref() {
         Some(country) => Some(learn(&txn, person.pid, "country", country).await?),
         None => None,
