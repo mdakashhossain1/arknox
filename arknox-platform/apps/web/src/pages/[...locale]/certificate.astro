@@ -23,7 +23,7 @@ const certificates = [
           <p class="mt-2 text-muted">{item.text}</p>
           <a href={`/assets/certificates/${item.file}`} class="btn-ghost mt-4">{m.certificate_view()}</a>
         </div>
-        {item.image && <img src={`/assets/images/${item.image}`} alt="" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />}
+        {item.image && <img src={`/assets/images/${item.image}`} alt={m.certificate_image_alt({ title: item.title })} width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />}
       </li>
     ))}
   </ul>

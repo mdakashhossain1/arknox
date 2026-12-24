@@ -24,7 +24,7 @@ const services = [
     <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp}>
       <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
       <div class="grid gap-5 sm:grid-cols-2">
-        <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" required maxlength="120" /></label>
+        <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" /></label>
         <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
       </div>
       <label class="grid gap-2 font-medium">{m.contact_service()}

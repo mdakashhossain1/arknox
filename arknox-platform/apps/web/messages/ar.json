@@ -177,6 +177,7 @@
   "certificate_gst": "مسجلون في ضريبة GST",
   "certificate_gst_text": "مسجلون في ضريبة السلع والخدمات لضمان معاملات تجارية شفافة.",
   "certificate_view": "عرض الشهادة",
+  "certificate_image_alt": "نسخة ممسوحة من الشهادة: {title}",
   "faq_title": "Arknox | الأسئلة الشائعة",
   "faq_description": "إجابات عن الأسئلة الشائعة حول المدفوعات والحسابات والاسترداد والدعم في Arknox.",
   "faq_heading": "الأسئلة الأكثر شيوعاً",

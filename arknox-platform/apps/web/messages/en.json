@@ -191,6 +191,7 @@
   "certificate_gst": "GST Registered",
   "certificate_gst_text": "Registered under Goods and Services Tax for transparent business transactions.",
   "certificate_view": "View certificate",
+  "certificate_image_alt": "Scan of the certificate: {title}",
   "faq_title": "Arknox | FAQs",
   "faq_description": "Answers to common questions about payments, accounts, refunds and support at Arknox.",
   "faq_heading": "Frequently Asked Questions",

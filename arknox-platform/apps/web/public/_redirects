@@ -28,6 +28,8 @@
 /home/return/ /return 301
 /home/shipping /shipping 301
 /home/shipping/ /shipping 301
+/hi/ /hi 301
+/ar/ /ar 301
 /index.php / 301
 # Old index.php addresses go to fixed pages; no splat, so no address can lead off-site.
 /index.php/about /about 301

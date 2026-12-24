@@ -177,6 +177,7 @@
   "certificate_gst": "GST पंजीकृत",
   "certificate_gst_text": "पारदर्शी लेन-देन के लिए वस्तु एवं सेवा कर (GST) में पंजीकृत।",
   "certificate_view": "प्रमाणपत्र देखें",
+  "certificate_image_alt": "प्रमाणपत्र की स्कैन की हुई प्रति: {title}",
   "faq_title": "Arknox | सामान्य प्रश्न",
   "faq_description": "Arknox में भुगतान, खाते, रिफ़ंड और सहायता से जुड़े आम सवालों के जवाब।",
   "faq_heading": "अक्सर पूछे जाने वाले सवाल",
