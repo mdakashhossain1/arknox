@@ -9,7 +9,9 @@ Approved 2026-12-12: design "B, product preview".
 - Screens: sign in, create account, forgot password, new password, plus their sent, error
   and loading states.
 - Footer under the form: Privacy, Terms, Help (website pages) and the language menu.
-- Create account and new password show a strength bar. Create account links the Terms and
+- Create account and new password show a strength bar. It follows the length, but a single word
+  with digits or marks around it, or a password with the person's name or address in it, stays
+  at the middle and never turns green. The server decides. Create account links the Terms and
   Privacy Policy.
 - No social sign-in: the API has none.
 

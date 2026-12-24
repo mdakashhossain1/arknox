@@ -6,6 +6,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input, type InputProps } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { m } from '../paraglide/messages'
+import { passwordStrength, type Strength } from './strength'
 import { StrengthBar } from './StrengthBar'
 
 const control = 'bg-window has-[input:read-only]:bg-card dark:bg-window'
@@ -40,11 +41,19 @@ type PasswordFieldProps = {
   error?: string
   onEdit?: () => void
   aside?: ReactNode
+  /** The person's name and address, where the form itself does not ask for them. */
+  known?: string[]
 }
 
-export function PasswordField({ label, busy, isNew, aside, name = 'password', error, onEdit }: PasswordFieldProps) {
+/** The name and address typed in the same form, which make a password easy to guess. */
+function namesIn(form: HTMLFormElement | null) {
+  const typed = form ? new FormData(form) : undefined
+  return ['name', 'email'].map((field) => String(typed?.get(field) ?? ''))
+}
+
+export function PasswordField({ label, busy, isNew, aside, name = 'password', error, onEdit, known }: PasswordFieldProps) {
   const [shown, setShown] = useState(false)
-  const [length, setLength] = useState(0)
+  const [strength, setStrength] = useState<Strength>({ filled: 0, weak: false })
 
   return (
     <Field name={name} invalid={error ? true : undefined} className="grid grid-cols-[1fr_auto] items-center">
@@ -62,7 +71,7 @@ export function PasswordField({ label, busy, isNew, aside, name = 'password', er
           autoCapitalize="none"
           spellCheck={false}
           onChange={(event) => {
-            setLength(event.target.value.length)
+            if (isNew) setStrength(passwordStrength(event.target.value, known ?? namesIn(event.target.form)))
             onEdit?.()
           }}
         />
@@ -79,7 +88,7 @@ export function PasswordField({ label, busy, isNew, aside, name = 'password', er
       </InputGroup>
       {isNew && (
         <>
-          <StrengthBar length={length} />
+          <StrengthBar {...strength} />
           <FieldDescription className="col-span-2">{m.password_hint()}</FieldDescription>
         </>
       )}
