@@ -48,6 +48,9 @@ server:
       mode: header
     limit_payload:
       body_limit: 1mb
+    timeout_request:
+      enable: true
+      timeout: <%= get_env(name="REQUEST_TIMEOUT_MS", default="30000") %>
 
 workers:
   # specifies the worker mode. Options:
@@ -99,10 +102,12 @@ database:
   uri: <%= get_env(name="DATABASE_URL") %>
   # When enabled, the sql query will be logged.
   enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
-  # Set the timeout duration when acquiring a connection.
-  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
-  # Set the idle duration before closing a connection.
-  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  # Milliseconds to wait for a free connection before the request fails.
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="5000") %>
+  # Milliseconds an idle connection is kept before it is closed.
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="600000") %>
+  # Pool size: DB_MIN_CONNECTIONS and DB_MAX_CONNECTIONS, per instance. Keep
+  # max_connections times the instance count under the database's own limit.
   # Minimum number of connections for a pool.
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. Serving real traffic on the
@@ -171,4 +176,6 @@ settings:
     burst: 10
     # A header with the one client address (cf-connecting-ip), never X-Forwarded-For.
     client_ip_header: <%= get_env(name="CLIENT_IP_HEADER", default="") %>
+    # Only for a host with no proxy in front. The app refuses to start with it on Cloud Run
+    # (K_SERVICE is set), where every client would share the proxy's address.
     direct_clients: <%= get_env(name="CLIENT_IP_DIRECT", default="false") %>
