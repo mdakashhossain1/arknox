@@ -373,3 +373,27 @@ async fn account_mail_is_capped_per_address_and_per_recipient_domain() {
     .await;
     assert_eq!(status, 200);
 }
+
+#[tokio::test]
+#[serial]
+async fn a_signed_in_session_can_only_read_so_fast_and_others_are_not_slowed() {
+    let (mut server, ctx) = boot_with(json!({
+        "read_rate_limit": { "session_replenish_ms": 60000, "session_burst": 5 }
+    }))
+    .await;
+    sign_in(&mut server, &ctx, "reader@example.org").await;
+    let mut statuses = Vec::new();
+    for _ in 0..8 {
+        let response = server.get("/api/v1/auth/current").await;
+        statuses.push(response.status_code().as_u16());
+    }
+    assert_eq!(&statuses[..5], &[200; 5], "{statuses:?}");
+    assert!(
+        statuses[5..].iter().all(|status| *status == 429),
+        "{statuses:?}"
+    );
+
+    server.clear_cookies();
+    sign_in(&mut server, &ctx, "other@example.org").await;
+    server.get("/api/v1/auth/current").await.assert_status_ok();
+}

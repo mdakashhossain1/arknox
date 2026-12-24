@@ -69,7 +69,7 @@ impl Hooks for App {
 
     fn routes(ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
+            .add_route(rate_limit::apply_reads(ctx, controllers::auth::routes()))
             .add_route(rate_limit::apply(ctx, controllers::auth::guarded_routes()))
             .add_route(rate_limit::apply(ctx, controllers::auth::login_routes()))
             .add_routes(controllers::auth::account_routes(ctx))
@@ -84,13 +84,16 @@ impl Hooks for App {
             // the account, staff routes and webhooks stay open.
             .add_route(during_maintenance(
                 ctx,
-                controllers::organizations::routes(),
+                rate_limit::apply_reads(ctx, controllers::organizations::routes()),
             ))
             .add_route(during_maintenance(
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::organizations::guarded_routes()),
             ))
-            .add_route(during_maintenance(ctx, controllers::billing::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_reads(ctx, controllers::billing::routes()),
+            ))
             .add_route(during_maintenance(
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::billing::guarded_routes()),
@@ -100,7 +103,10 @@ impl Hooks for App {
                 rate_limit::apply_coded(ctx, controllers::quotation_link::routes()),
             ))
             .add_route(controllers::store::public_routes())
-            .add_route(during_maintenance(ctx, controllers::store::routes()))
+            .add_route(during_maintenance(
+                ctx,
+                rate_limit::apply_reads(ctx, controllers::store::routes()),
+            ))
             .add_route(during_maintenance(
                 ctx,
                 rate_limit::apply_coded(ctx, controllers::store::guarded_routes()),

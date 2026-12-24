@@ -126,3 +126,9 @@ settings:
     per_seconds: 60
     burst: 10
     client_ip_header: x-test-client-ip
+  # Loose in tests, so a test that reads a lot is not limited; the limit has its own tests.
+  read_rate_limit:
+    session_replenish_ms: 1
+    session_burst: 100000
+    ip_replenish_ms: 1
+    ip_burst: 100000

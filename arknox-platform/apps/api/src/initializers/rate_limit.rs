@@ -12,16 +12,20 @@ use axum::{
     body::Body,
     extract::{ConnectInfo, FromRequestParts},
     http::{
-        header::RETRY_AFTER, request::Parts, Extensions, HeaderMap, HeaderValue, Request,
-        StatusCode,
+        header::{COOKIE, RETRY_AFTER},
+        request::Parts,
+        Extensions, HeaderMap, HeaderValue, Request, StatusCode,
     },
     response::{IntoResponse, Response},
 };
+use governor::middleware::NoOpMiddleware;
 use loco_rs::prelude::*;
 use serde::Deserialize;
 use tokio::time::sleep;
 use tower_governor::{
-    governor::GovernorConfigBuilder, key_extractor::KeyExtractor, GovernorError, GovernorLayer,
+    governor::{GovernorConfig, GovernorConfigBuilder},
+    key_extractor::KeyExtractor,
+    GovernorError, GovernorLayer,
 };
 
 use crate::{controllers::coded_error, settings::Settings};
@@ -192,7 +196,20 @@ fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Route
         })
         .finish()
         .expect("auth_rate_limit needs a positive per_seconds and burst");
-    // The limiter keeps every address it ever saw, so counters that are full again are
+    layered(routes, config, on_refusal)
+}
+
+/// Adds the limiter to `routes`.
+fn layered<K>(
+    routes: Routes,
+    config: GovernorConfig<K, NoOpMiddleware>,
+    on_refusal: Option<Refusal>,
+) -> Routes
+where
+    K: KeyExtractor + Send + Sync + 'static,
+    K::Key: Send + Sync + 'static,
+{
+    // The limiter keeps every client it ever saw, so counters that are full again are
     // dropped now and then. Ends when the routes are gone.
     let counters = Arc::downgrade(config.limiter());
     tokio::spawn(async move {
@@ -210,6 +227,125 @@ fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Route
         Some(handler) => routes.layer(layer.error_handler(handler)),
         None => routes.layer(layer),
     }
+}
+
+/// The limit on what a signed-in person can read; the `read_rate_limit` block of the settings.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ReadLimit {
+    /// One more request is allowed every this many milliseconds for one session.
+    #[serde(default = "default_session_replenish_ms")]
+    pub session_replenish_ms: u64,
+    #[serde(default = "default_session_burst")]
+    pub session_burst: u32,
+    /// The same for one client address, whatever sessions it shows. Far looser, as the one
+    /// address may be an office; it only stops a script that sends a new session every time.
+    #[serde(default = "default_ip_replenish_ms")]
+    pub ip_replenish_ms: u64,
+    #[serde(default = "default_ip_burst")]
+    pub ip_burst: u32,
+}
+
+const fn default_session_replenish_ms() -> u64 {
+    100
+}
+
+const fn default_session_burst() -> u32 {
+    30
+}
+
+const fn default_ip_replenish_ms() -> u64 {
+    20
+}
+
+const fn default_ip_burst() -> u32 {
+    150
+}
+
+impl Default for ReadLimit {
+    fn default() -> Self {
+        Self {
+            session_replenish_ms: default_session_replenish_ms(),
+            session_burst: default_session_burst(),
+            ip_replenish_ms: default_ip_replenish_ms(),
+            ip_burst: default_ip_burst(),
+        }
+    }
+}
+
+/// Counts a signed-in person by the session cookie, and anyone else by address.
+#[derive(Debug, Clone)]
+struct SessionOrIp {
+    cookie: String,
+    header: Option<String>,
+}
+
+impl KeyExtractor for SessionOrIp {
+    type Key = String;
+
+    fn extract<T>(&self, request: &Request<T>) -> StdResult<String, GovernorError> {
+        let session = request
+            .headers()
+            .get_all(COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(';'))
+            .filter_map(|pair| pair.trim().split_once('='))
+            .find(|(name, value)| name.ends_with(&self.cookie) && !value.is_empty())
+            .map(|(_, value)| value);
+        Ok(session.map_or_else(
+            || {
+                let address = client_address(
+                    self.header.as_deref(),
+                    request.headers(),
+                    request.extensions(),
+                )
+                .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+                format!("ip:{}", bucket(address))
+            },
+            |value| format!("session:{}", &value[..value.len().min(256)]),
+        ))
+    }
+}
+
+/// Limits what the routes of a signed-in person may be asked, per session and per address,
+/// answering `too_many_attempts`. A second limit for the whole session, apart from the
+/// counters of [`apply_coded`]. Applies when `settings.auth_rate_limit` is set.
+///
+/// # Panics
+///
+/// As [`apply`].
+#[must_use]
+pub fn apply_reads(ctx: &AppContext, routes: Routes) -> Routes {
+    let settings = Settings::load(&ctx.config).expect("settings are malformed");
+    let Some(limit) = settings.auth_rate_limit else {
+        return routes;
+    };
+    let reads = settings.read_rate_limit;
+    let cookie = ctx
+        .config
+        .auth
+        .as_ref()
+        .and_then(|auth| auth.session.as_ref())
+        .and_then(|session| session.cookie_name.clone())
+        .unwrap_or_else(|| "loco_session".to_owned());
+    let header = limit.client_ip_header().map(str::to_owned);
+    let per_session = GovernorConfigBuilder::default()
+        .per_millisecond(reads.session_replenish_ms)
+        .burst_size(reads.session_burst)
+        .key_extractor(SessionOrIp {
+            cookie,
+            header: header.clone(),
+        })
+        .finish()
+        .expect("read_rate_limit needs a positive session_replenish_ms and session_burst");
+    let per_address = GovernorConfigBuilder::default()
+        .per_millisecond(reads.ip_replenish_ms)
+        .burst_size(reads.ip_burst)
+        .key_extractor(ClientIp { header })
+        .finish()
+        .expect("read_rate_limit needs a positive ip_replenish_ms and ip_burst");
+    let routes = layered(routes, per_session, Some(refusal));
+    layered(routes, per_address, Some(refusal))
 }
 
 #[cfg(test)]

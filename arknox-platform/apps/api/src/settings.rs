@@ -5,7 +5,9 @@ use loco_rs::{config::Config, environment::Environment, Error, Result};
 use serde::Deserialize;
 
 use crate::{
-    identity::HashingSettings, initializers::rate_limit::RateLimit, mail_caps::MailCaps,
+    identity::HashingSettings,
+    initializers::rate_limit::{RateLimit, ReadLimit},
+    mail_caps::MailCaps,
     secrets::Keyring,
 };
 
@@ -23,6 +25,9 @@ pub struct Settings {
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
+    /// How fast one signed-in session may read; see `docs/specs/deploy-hardening.md`.
+    #[serde(default)]
+    pub read_rate_limit: ReadLimit,
     /// How many passwords are hashed at once; see `docs/specs/deploy-hardening.md`.
     #[serde(default)]
     pub password_hashing: HashingSettings,
