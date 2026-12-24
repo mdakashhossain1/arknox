@@ -400,8 +400,9 @@ impl KeyExtractor for SessionOrIp {
     }
 }
 
-/// Limits what the routes of a signed-in person may be asked, per session and per address,
-/// answering `too_many_attempts`. A second limit for the whole session, apart from the
+/// Limits what the routes of a signed-in person may be asked, per session and per address.
+///
+/// Answers `too_many_attempts`. A second limit for the whole session, apart from the
 /// counters of [`apply_coded`]. Applies when `settings.auth_rate_limit` is set.
 ///
 /// # Panics

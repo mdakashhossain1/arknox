@@ -1,5 +1,6 @@
-//! Daily caps on the account mail a stranger can ask for: sign-up, forgotten password and
-//! a new email check link. They hold per client address and per recipient domain, so one
+//! Daily caps on the account mail a stranger can ask for.
+//!
+//! Sign-up, forgotten password and//! a new email check link. They hold per client address and per recipient domain, so one
 //! script cannot use the platform to mail a crowd or to flood one company's mailboxes.
 //! Every request counts, whether or not the address has an account, so the answer does not
 //! tell.

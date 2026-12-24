@@ -547,9 +547,15 @@ mod cloud_run_tests {
 
     #[test]
     fn direct_client_addresses_are_refused_on_cloud_run_only() {
-        assert!(direct_behind_cloud_run(&limit(true), Some("api".to_owned())));
+        assert!(direct_behind_cloud_run(
+            &limit(true),
+            Some("api".to_owned())
+        ));
         assert!(!direct_behind_cloud_run(&limit(true), None));
         assert!(!direct_behind_cloud_run(&limit(true), Some(String::new())));
-        assert!(!direct_behind_cloud_run(&limit(false), Some("api".to_owned())));
+        assert!(!direct_behind_cloud_run(
+            &limit(false),
+            Some("api".to_owned())
+        ));
     }
 }

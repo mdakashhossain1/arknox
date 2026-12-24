@@ -306,8 +306,9 @@ const STATUS_TTL: Duration = Duration::from_secs(10);
 
 static STATUS: Mutex<BTreeMap<&'static str, (Value, Instant)>> = Mutex::new(BTreeMap::new());
 
-/// The public status, built at most once per [`STATUS_TTL`] for each language on an instance,
-/// so a crowd of page loads costs the database one set of reads. Staff changes reach every
+/// The public status, built at most once per [`STATUS_TTL`] for each language on an instance.
+///
+/// A crowd of page loads costs the database one set of reads. Staff changes reach every
 /// instance within that time. Tests read it fresh every time.
 ///
 /// # Errors

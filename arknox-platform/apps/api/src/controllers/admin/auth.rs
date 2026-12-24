@@ -137,7 +137,7 @@ async fn known_address_attempt(
         .map_or(window, |at| at.max(window));
     let failures =
         audit_logs::Model::staff_addresses_since(&txn, person.id, "sign_in_failed", since).await?;
-    let failures = same_network(&failures, network) as i64;
+    let failures = i64::try_from(same_network(&failures, network)).unwrap_or(i64::MAX);
     let open = failures < i64::from(ATTEMPT_LIMIT);
     let locks_now = open && !correct && failures + 1 >= i64::from(ATTEMPT_LIMIT);
     if open && !correct {

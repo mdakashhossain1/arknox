@@ -110,8 +110,7 @@ static OUTBOX: Mutex<Vec<Message>> = Mutex::new(Vec::new());
 pub fn outbox() -> Vec<Message> {
     OUTBOX
         .lock()
-        .map(|messages| messages.clone())
-        .unwrap_or_default()
+        .map_or_else(|_| Vec::new(), |messages| messages.clone())
 }
 
 /// Writes messages to the log instead of sending them.

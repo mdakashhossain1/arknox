@@ -607,8 +607,9 @@ pub async fn inline_if_stored(ctx: &AppContext, file: &files::Model) -> Result<O
 
 const PUBLIC_IMAGE_CACHE: &str = "public, max-age=31536000, immutable";
 
-/// A website image that anyone may see. Its bytes never change under its public id, so
-/// it may be kept for a year; the stored checksum is its `ETag`, and a caller that holds it
+/// A website image that anyone may see.
+///
+/// Its bytes never change under its public id, so it may be kept for a year; the stored checksum is its `ETag`, and a caller that holds it
 /// gets `304` without the bytes being read. Call only after checking that a published item
 /// uses it.
 ///

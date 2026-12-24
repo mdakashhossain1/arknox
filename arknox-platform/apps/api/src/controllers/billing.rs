@@ -318,8 +318,7 @@ async fn order_status(
 ) -> Result<Response> {
     let key_id = Settings::load(&ctx.config)?
         .razorpay(&ctx.environment)
-        .map(|settings| settings.key_id.clone())
-        .unwrap_or_default();
+        .map_or_else(String::new, |settings| settings.key_id.clone());
     let organization = organization(&ctx, &pid, &user).await?;
     let order =
         gateway_orders::Model::find_in_organization(&ctx.db, organization.id, path_pid(&order)?)

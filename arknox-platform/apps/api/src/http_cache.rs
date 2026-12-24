@@ -12,17 +12,24 @@ use axum::{
 use loco_rs::{Error, Result};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::fmt::Write;
 
 /// A strong validator for these bytes.
 #[must_use]
 pub fn etag(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let short: String = digest
+    format!("\"{}\"", short_hex(&Sha256::digest(bytes)))
+}
+
+/// The first 16 bytes of a digest as lower-case hex.
+#[must_use]
+pub fn short_hex(digest: &[u8]) -> String {
+    digest
         .iter()
         .take(16)
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    format!("\"{short}\"")
+        .fold(String::new(), |mut text, byte| {
+            let _ = write!(text, "{byte:02x}");
+            text
+        })
 }
 
 /// Whether the caller's `If-None-Match` names `etag` (or is `*`).

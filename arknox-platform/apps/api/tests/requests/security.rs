@@ -157,7 +157,7 @@ async fn ask_code(server: &TestServer) -> (u16, Value) {
     .await
 }
 
-fn sms(extra: Value) -> Value {
+fn sms(extra: &Value) -> Value {
     let mut sms = json!({ "driver": "log" });
     for (key, value) in extra.as_object().unwrap() {
         sms[key] = value.clone();
@@ -168,7 +168,7 @@ fn sms(extra: Value) -> Value {
 #[tokio::test]
 #[serial]
 async fn a_phone_code_needs_a_verified_email() {
-    let (mut server, ctx) = boot_with(sms(json!({}))).await;
+    let (mut server, ctx) = boot_with(sms(&json!({}))).await;
     sign_in(&mut server, &ctx, "unverified@example.org").await;
     server
         .patch("/api/v1/auth/current")
@@ -187,7 +187,7 @@ async fn a_phone_code_needs_a_verified_email() {
 #[tokio::test]
 #[serial]
 async fn only_allowed_countries_get_a_phone_code() {
-    let (mut server, ctx) = boot_with(sms(json!({}))).await;
+    let (mut server, ctx) = boot_with(sms(&json!({}))).await;
     phone_user(&mut server, &ctx, "abroad@example.org", "+919876543210").await;
     server
         .patch("/api/v1/auth/current")
@@ -200,7 +200,7 @@ async fn only_allowed_countries_get_a_phone_code() {
         (400, Some("phone_country"))
     );
 
-    let (mut server, ctx) = boot_with(sms(json!({ "countries": ["IN", "US"] }))).await;
+    let (mut server, ctx) = boot_with(sms(&json!({ "countries": ["IN", "US"] }))).await;
     phone_user(&mut server, &ctx, "abroad@example.org", "+919876543210").await;
     server
         .patch("/api/v1/auth/current")
@@ -213,7 +213,7 @@ async fn only_allowed_countries_get_a_phone_code() {
 #[tokio::test]
 #[serial]
 async fn one_number_gets_a_limited_number_of_codes_whichever_accounts_ask() {
-    let (mut server, ctx) = boot_with(sms(json!({ "per_number_daily": 2 }))).await;
+    let (mut server, ctx) = boot_with(sms(&json!({ "per_number_daily": 2 }))).await;
     for (at, email) in ["a@example.org", "b@example.org", "c@example.org"]
         .into_iter()
         .enumerate()
@@ -234,7 +234,7 @@ async fn one_number_gets_a_limited_number_of_codes_whichever_accounts_ask() {
 #[tokio::test]
 #[serial]
 async fn the_daily_sms_budget_stops_codes_and_tells_staff_once() {
-    let (mut server, ctx) = boot_with(sms(json!({ "daily_cap": 1 }))).await;
+    let (mut server, ctx) = boot_with(sms(&json!({ "daily_cap": 1 }))).await;
     phone_user(&mut server, &ctx, "a@example.org", "+919876543210").await;
     assert_eq!(ask_code(&server).await.0, 200);
     for (email, number) in [
@@ -292,7 +292,7 @@ async fn a_required_bot_check_guards_the_phone_code_and_the_resend_form() {
     let url = format!("http://{}/siteverify", listener.local_addr().unwrap());
     tokio::spawn(axum::serve(listener, app).into_future());
 
-    let mut patch = sms(json!({}));
+    let mut patch = sms(&json!({}));
     patch["turnstile_verify_url"] = Value::from(url);
     let (mut server, ctx) = boot_with(patch).await;
     phone_user(&mut server, &ctx, "bot@example.org", "+919876543210").await;

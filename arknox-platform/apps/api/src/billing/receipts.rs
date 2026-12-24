@@ -16,6 +16,8 @@ use chrono::NaiveDate;
 use loco_rs::prelude::*;
 use sea_orm::{sea_query::Expr, QueryOrder, QuerySelect};
 use sha2::{Digest, Sha256};
+
+use crate::http_cache::short_hex;
 use uuid::Uuid;
 
 use crate::{
@@ -163,9 +165,10 @@ pub async fn pdf(
     Ok((name, bytes))
 }
 
-/// Where the PDF of this payment in this language is kept. The name holds a fingerprint of
-/// the finished source and pictures, so a changed company profile, reversal or logo reaches
-/// a new object and a stale PDF is never served.
+/// Where the PDF of this payment in this language is kept.
+///
+/// The name holds a fingerprint of the finished source and pictures, so a changed company
+/// profile, reversal or logo reaches a new object and a stale PDF is never served.
 #[must_use]
 pub fn cache_key(payment: Uuid, language: Language, source: &str, images: &[Image]) -> String {
     let mut digest = Sha256::new();
@@ -174,12 +177,7 @@ pub fn cache_key(payment: Uuid, language: Language, source: &str, images: &[Imag
         digest.update(image.name.as_bytes());
         digest.update(Sha256::digest(&image.bytes));
     }
-    let fingerprint: String = digest
-        .finalize()
-        .iter()
-        .take(16)
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let fingerprint = short_hex(&digest.finalize());
     format!("receipts/{payment}/{}/{fingerprint}.pdf", language.code())
 }
 
@@ -299,55 +297,8 @@ pub async fn report<C: ConnectionTrait>(
         });
     }
     if query.project.is_none() {
-        let spent: HashMap<String, i64> = project_payments::Entity::find()
-            .select_only()
-            .column(project_payments::Column::SourceKey)
-            .column_as(
-                Expr::cust("COALESCE(SUM(amount + tax), 0)::bigint"),
-                "total",
-            )
-            .filter(project_payments::Column::ProjectId.is_in(projects.keys().copied()))
-            .filter(project_payments::Column::SourceKey.is_not_null())
-            .group_by(project_payments::Column::SourceKey)
-            .into_tuple::<(String, i64)>()
-            .all(db)
-            .await?
-            .into_iter()
-            .collect();
-        let mut deposits = balance_entries::Model::history(db, organization_id).await?;
-        deposits.retain(|entry| entry.kind == "deposit");
-        let times = deposits.iter().map(|entry| entry.created_at).collect();
-        let days = billing_settings::Model::days(db, times).await?;
-        for (entry, day) in deposits.into_iter().zip(days) {
-            let used = entry
-                .source_key
-                .as_ref()
-                .and_then(|key| spent.get(key))
-                .copied()
-                .unwrap_or(0);
-            let left = entry.amount - used;
-            if left <= 0 || !query.holds(day) {
-                continue;
-            }
-            rows.push(ReportRow {
-                kind: "deposit",
-                pid: entry.pid,
-                date: day,
-                project: None,
-                store_order: None,
-                receipt: None,
-                method: entry
-                    .source_key
-                    .as_deref()
-                    .and_then(|key| key.split_once(':'))
-                    .map_or_else(|| "other".to_owned(), |(method, _)| method.to_owned()),
-                reference: None,
-                amount: left,
-                tax: 0,
-                currency: entry.currency,
-                reversed: false,
-            });
-        }
+        let ids: Vec<i64> = projects.keys().copied().collect();
+        rows.extend(deposit_rows(db, organization_id, &ids, query).await?);
     }
     rows.sort_by_key(|row| std::cmp::Reverse(row.date));
     let offset = usize::try_from(query.offset).unwrap_or(usize::MAX);
@@ -355,6 +306,66 @@ pub async fn report<C: ConnectionTrait>(
     let more = more_payments || rows.len() > offset.saturating_add(limit);
     let page = rows.into_iter().skip(offset).take(limit).collect();
     Ok((page, more))
+}
+
+/// The part of each deposit that is still in the balance, in the report's range.
+async fn deposit_rows<C: ConnectionTrait>(
+    db: &C,
+    organization_id: i64,
+    project_ids: &[i64],
+    query: ReportQuery,
+) -> Result<Vec<ReportRow>> {
+    let mut rows = Vec::new();
+    let spent: HashMap<String, i64> = project_payments::Entity::find()
+        .select_only()
+        .column(project_payments::Column::SourceKey)
+        .column_as(
+            Expr::cust("COALESCE(SUM(amount + tax), 0)::bigint"),
+            "total",
+        )
+        .filter(project_payments::Column::ProjectId.is_in(project_ids.iter().copied()))
+        .filter(project_payments::Column::SourceKey.is_not_null())
+        .group_by(project_payments::Column::SourceKey)
+        .into_tuple::<(String, i64)>()
+        .all(db)
+        .await?
+        .into_iter()
+        .collect();
+    let mut deposits = balance_entries::Model::history(db, organization_id).await?;
+    deposits.retain(|entry| entry.kind == "deposit");
+    let times = deposits.iter().map(|entry| entry.created_at).collect();
+    let days = billing_settings::Model::days(db, times).await?;
+    for (entry, day) in deposits.into_iter().zip(days) {
+        let used = entry
+            .source_key
+            .as_ref()
+            .and_then(|key| spent.get(key))
+            .copied()
+            .unwrap_or(0);
+        let left = entry.amount - used;
+        if left <= 0 || !query.holds(day) {
+            continue;
+        }
+        rows.push(ReportRow {
+            kind: "deposit",
+            pid: entry.pid,
+            date: day,
+            project: None,
+            store_order: None,
+            receipt: None,
+            method: entry
+                .source_key
+                .as_deref()
+                .and_then(|key| key.split_once(':'))
+                .map_or_else(|| "other".to_owned(), |(method, _)| method.to_owned()),
+            reference: None,
+            amount: left,
+            tax: 0,
+            currency: entry.currency,
+            reversed: false,
+        });
+    }
+    Ok(rows)
 }
 
 #[cfg(test)]
@@ -368,23 +379,33 @@ mod tests {
             name: "logo.png",
             bytes: vec![1, 2, 3],
         };
-        let key = cache_key(payment, Language::En, "source", &[logo.clone()]);
+        let key = cache_key(payment, Language::En, "source", std::slice::from_ref(&logo));
         assert!(key.starts_with(&format!("receipts/{payment}/en/")));
         assert_eq!(
             key,
-            cache_key(payment, Language::En, "source", &[logo.clone()])
+            cache_key(payment, Language::En, "source", std::slice::from_ref(&logo))
         );
         assert_ne!(
             key,
-            cache_key(payment, Language::En, "changed", &[logo.clone()])
+            cache_key(
+                payment,
+                Language::En,
+                "changed",
+                std::slice::from_ref(&logo)
+            )
         );
         assert_ne!(
             key,
-            cache_key(payment, Language::Hi, "source", &[logo.clone()])
+            cache_key(payment, Language::Hi, "source", std::slice::from_ref(&logo))
         );
         assert_ne!(
             key,
-            cache_key(Uuid::from_u128(1), Language::En, "source", &[logo])
+            cache_key(
+                Uuid::from_u128(1),
+                Language::En,
+                "source",
+                std::slice::from_ref(&logo)
+            )
         );
         assert_ne!(key, cache_key(payment, Language::En, "source", &[]));
     }
