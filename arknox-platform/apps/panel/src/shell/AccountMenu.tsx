@@ -1,6 +1,7 @@
 import {
   CustomerSupportIcon,
   HelpCircleIcon,
+  Route01Icon,
   LanguageCircleIcon,
   Logout01Icon,
   Sun03Icon,
@@ -28,10 +29,12 @@ import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { getLocale, setLocale, type Locale } from '../paraglide/runtime'
 import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
+import { useTour } from '../tour/context'
 import { usePanel } from './panel'
 
 export function AccountMenu() {
-  const { user, signOut, avatarUrl } = usePanel()
+  const { user, signOut, avatarUrl, current } = usePanel()
+  const { replay } = useTour()
   const navigate = useNavigate()
   const theme = useTheme()
 
@@ -39,6 +42,7 @@ export function AccountMenu() {
     <Menu>
       <MenuTrigger
         aria-label={m.account_menu({ name: user.name })}
+        data-tour="help"
         className="grid size-9 cursor-pointer place-items-center rounded-full border border-foreground/70 outline-none transition-shadow hover:ring-4 hover:ring-accent focus-visible:ring-2 focus-visible:ring-ring data-popup-open:ring-4 data-popup-open:ring-accent"
       >
         <AvatarImage name={user.name} url={avatarUrl} className="size-full" />
@@ -92,6 +96,15 @@ export function AccountMenu() {
           <HugeiconsIcon icon={HelpCircleIcon} aria-hidden="true" />
           {m.footer_help()}
         </MenuLinkItem>
+        <MenuItem
+          onClick={() => {
+            if (current) void navigate(`/o/${current.pid}`)
+            replay()
+          }}
+        >
+          <HugeiconsIcon icon={Route01Icon} aria-hidden="true" />
+          {m.tour_replay()}
+        </MenuItem>
         <MenuItem disabled>
           <HugeiconsIcon icon={CustomerSupportIcon} aria-hidden="true" />
           {m.support()}

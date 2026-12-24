@@ -10,6 +10,7 @@ import { projectsSource } from '../projects/source'
 import { isOverdue, owedByCurrency, totals } from '../projects/totals'
 import type { Project, ProjectStatus } from '../projects/types'
 import { useSource } from '../projects/useSource'
+import { AskActions } from '../shell/EmptyActions'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 
@@ -38,6 +39,7 @@ export function Projects() {
         <div className={surface}>
           <Message icon={Folder01Icon} title={m.projects_none()}>
             <p className="px-6 text-muted-foreground">{m.projects_none_text()}</p>
+            <AskActions label={m.projects_none_action()} store />
           </Message>
         </div>
       )}
