@@ -643,3 +643,55 @@ async fn an_account_locked_again_and_again_leaves_one_entry_for_staff() {
     }
     assert_eq!(staff_entries(&ctx, "lockouts_repeated").await, 1);
 }
+
+#[tokio::test]
+#[serial]
+async fn a_nul_character_is_refused_instead_of_answering_500() {
+    let (server, _ctx) = boot_with(json!({})).await;
+    for path in [
+        "/api/v1/content/posts/%00",
+        "/api/v1/store/products/%00",
+        "/api/v1/content/posts?category=a%00b",
+    ] {
+        let response = server.get(path).await;
+        assert_eq!(response.status_code().as_u16(), 400, "{path}");
+        assert_eq!(response.json::<Value>()["error"], "invalid_request");
+    }
+    let (status, body) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/login",
+        json!({ "email": "a\u{0}b@example.org", "password": PASSWORD }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("invalid_request"))
+    );
+    let (status, _) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/login",
+        json!({ "email": "type \\u0000 here@example.org", "password": PASSWORD }),
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+#[serial]
+async fn a_json_body_past_the_limit_is_413() {
+    let (server, _ctx) = boot_with(json!({})).await;
+    let big = "x".repeat(2 * 1024 * 1024);
+    let (status, body) = post_from(
+        &server,
+        &next_ip(),
+        "/api/v1/auth/login",
+        json!({ "email": big, "password": PASSWORD }),
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (413, Some("payload_too_large"))
+    );
+}

@@ -16,6 +16,7 @@ pub mod google_sign_in;
 pub mod http_cache;
 pub mod identity;
 pub mod initializers;
+pub mod input_guard;
 pub mod jobs;
 pub mod mail_caps;
 pub mod mailers;
