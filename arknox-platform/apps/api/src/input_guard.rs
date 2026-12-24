@@ -16,6 +16,9 @@ use axum::{
 
 use crate::controllers::coded_error;
 
+/// Staff routes set their own larger limits and answer their own 413 to admitted sessions.
+const STAFF_PREFIX: &str = "/api/v1/admin/";
+
 /// The largest JSON body; the same as `limit_payload` in the configuration.
 pub const JSON_BODY_LIMIT: usize = 1024 * 1024;
 
@@ -67,7 +70,12 @@ pub async fn guard(request: Request, next: Next) -> Response {
         .get(CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<usize>().ok());
-    if declared.is_some_and(|length| length > JSON_BODY_LIMIT) {
+    let staff = request.uri().path().starts_with(STAFF_PREFIX);
+    let oversize = declared.is_some_and(|length| length > JSON_BODY_LIMIT);
+    if staff && (declared.is_none() || oversize) {
+        return next.run(request).await;
+    }
+    if oversize {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large");
     }
     let (parts, body) = request.into_parts();
