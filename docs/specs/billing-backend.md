@@ -179,7 +179,9 @@ can be recorded again on the right project. Transfers and deposits use the same 
 `read_at?` (read by the organization, not per person).
 
 **project_totals** (view): per project `total` (first amount plus changes), `paid`, `scheduled`,
-`overdue`, `next_due`. Lists sort and page on it; no total is stored.
+`overdue`, `next_due`. Lists sort and page on it; no total is stored. It reads the billing time
+zone as one value, never as a join: the planner guesses hundreds of settings rows for a join, and
+then compiles (JIT) every list with totals, which takes over a second.
 
 ### Invariants enforced by the database
 
