@@ -171,6 +171,17 @@ impl Drop for Folder {
     }
 }
 
+/// The LaTeX source of a finished document.
+///
+/// # Errors
+///
+/// [`PdfError::Unsupported`] when a character is in no font.
+pub fn source(document: latex::Document) -> Result<String, PdfError> {
+    document
+        .finish()
+        .map_err(|latex::Unsupported(chars)| PdfError::Unsupported(chars))
+}
+
 /// Compiles a finished document.
 ///
 /// # Errors
@@ -181,9 +192,19 @@ pub async fn compile(
     document: latex::Document,
     images: Vec<Image>,
 ) -> Result<Vec<u8>, PdfError> {
-    let source = document
-        .finish()
-        .map_err(|latex::Unsupported(chars)| PdfError::Unsupported(chars))?;
+    compile_source(settings, source(document)?, images).await
+}
+
+/// Compiles LaTeX source made by [`source`].
+///
+/// # Errors
+///
+/// [`PdfError`]: the slot is taken, or the compile failed.
+pub async fn compile_source(
+    settings: &PdfSettings,
+    source: String,
+    images: Vec<Image>,
+) -> Result<Vec<u8>, PdfError> {
     let _slot = tokio::time::timeout(QUEUE_LIMIT, slot().acquire())
         .await
         .map_err(|_| PdfError::Busy)?

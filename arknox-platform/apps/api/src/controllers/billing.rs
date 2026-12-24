@@ -1,4 +1,7 @@
-use axum::extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart};
+use axum::{
+    extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
+    http::HeaderValue,
+};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
 use serde_json::json;
@@ -476,13 +479,20 @@ async fn payments(
         ),
         None => None,
     };
+    let per_page = query
+        .per_page
+        .unwrap_or(receipts::REPORT_PAGE_MAX)
+        .clamp(1, receipts::REPORT_PAGE_MAX);
+    let page = query.page.unwrap_or(1).clamp(1, 100_000);
     let report = ReportQuery {
         from: report_day(query.from.as_deref())?,
         to: report_day(query.to.as_deref())?,
         project,
+        offset: (page - 1) * per_page,
+        limit: per_page,
     };
-    let rows = receipts::report(&ctx.db, organization.id, report).await?;
-    format::json(
+    let (rows, more) = receipts::report(&ctx.db, organization.id, report).await?;
+    let mut response = format::json(
         rows.into_iter()
             .map(|row| PaymentReportRow {
                 kind: row.kind.to_owned(),
@@ -500,7 +510,12 @@ async fn payments(
                 reversed: row.reversed,
             })
             .collect::<Vec<_>>(),
-    )
+    )?;
+    response.headers_mut().insert(
+        "x-has-more",
+        HeaderValue::from_static(if more { "true" } else { "false" }),
+    );
+    Ok(response)
 }
 
 /// The receipt of one of the organization's payments as a PDF, in the person's language.

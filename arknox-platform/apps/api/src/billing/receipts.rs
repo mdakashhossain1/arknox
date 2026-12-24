@@ -3,13 +3,19 @@
 //!
 //! Every payment received has a receipt number from one counter, given by the database
 //! when the payment is written (`RCT-00001`, never reused). A receipt is drawn from the
-//! records each time it is asked for; it is not stored.
+//! records, and its PDF is kept in file storage under a fingerprint of what it prints, so the
+//! second request for the same receipt in the same language compiles nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
+use bytes::Bytes;
 use chrono::NaiveDate;
 use loco_rs::prelude::*;
-use sea_orm::QueryOrder;
+use sea_orm::{sea_query::Expr, QueryOrder, QuerySelect};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::{
@@ -24,6 +30,7 @@ use crate::{
         labels::Language,
         quotation::Party,
         receipt::{Line, Receipt},
+        Image,
     },
     sales::render::{client_party, company_party, images},
     settings::Settings,
@@ -136,10 +143,44 @@ pub async fn pdf(
         reversed_on,
     };
     let settings = Settings::load(&ctx.config)?.pdf;
-    let bytes = pdf::compile(&settings, document.document(), images)
+    let source =
+        pdf::source(document.document()).map_err(|err| crate::sales::render::pdf_error(&err))?;
+    let key = cache_key(payment.pid, language, &source, &images);
+    let name = format!("{}.pdf", receipt.label());
+    if let Ok(kept) = ctx.storage.download::<Vec<u8>>(Path::new(&key)).await {
+        return Ok((name, kept));
+    }
+    let bytes = pdf::compile_source(&settings, source, images)
         .await
         .map_err(|err| crate::sales::render::pdf_error(&err))?;
-    Ok((format!("{}.pdf", receipt.label()), bytes))
+    if let Err(err) = ctx
+        .storage
+        .upload(Path::new(&key), &Bytes::from(bytes.clone()))
+        .await
+    {
+        tracing::warn!(error = %err, "a receipt PDF could not be kept");
+    }
+    Ok((name, bytes))
+}
+
+/// Where the PDF of this payment in this language is kept. The name holds a fingerprint of
+/// the finished source and pictures, so a changed company profile, reversal or logo reaches
+/// a new object and a stale PDF is never served.
+#[must_use]
+pub fn cache_key(payment: Uuid, language: Language, source: &str, images: &[Image]) -> String {
+    let mut digest = Sha256::new();
+    digest.update(source.as_bytes());
+    for image in images {
+        digest.update(image.name.as_bytes());
+        digest.update(Sha256::digest(&image.bytes));
+    }
+    let fingerprint: String = digest
+        .finalize()
+        .iter()
+        .take(16)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("receipts/{payment}/{}/{fingerprint}.pdf", language.code())
 }
 
 /// One row of the client's payment report.
@@ -160,13 +201,15 @@ pub struct ReportRow {
     pub reversed: bool,
 }
 
-/// What the report covers: days in the billing time zone, both ends included, and one
-/// project.
+/// What the report covers: days in the billing time zone, both ends included, one project,
+/// and the page: `limit` rows after `offset` rows.
 #[derive(Clone, Copy)]
 pub struct ReportQuery {
     pub from: Option<NaiveDate>,
     pub to: Option<NaiveDate>,
     pub project: Option<i64>,
+    pub offset: u64,
+    pub limit: u64,
 }
 
 impl ReportQuery {
@@ -175,12 +218,17 @@ impl ReportQuery {
     }
 }
 
-/// Every payment of the organization's projects, and money added to its balance, newest
-/// first.
+/// The most rows one page of the report holds.
+pub const REPORT_PAGE_MAX: u64 = 500;
+
+/// One page of the payments of the organization's projects and the money added to its
+/// balance, newest first, and whether more follow.
 ///
 /// A deposit that paid a project at once (a gateway or bank transfer payment for a
 /// project) shows as that project payment; only what it left in the balance shows as
 /// money added. Money added is left out when a project is chosen.
+///
+/// Only the newest payments that the page can reach are read, not all of them.
 ///
 /// # Errors
 ///
@@ -189,7 +237,7 @@ pub async fn report<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
     query: ReportQuery,
-) -> Result<Vec<ReportRow>> {
+) -> Result<(Vec<ReportRow>, bool)> {
     let projects: HashMap<i64, projects::Model> =
         projects::Model::of_organization(db, organization_id)
             .await?
@@ -197,26 +245,37 @@ pub async fn report<C: ConnectionTrait>(
             .filter(|project| query.project.is_none_or(|id| id == project.id))
             .map(|project| (project.id, project))
             .collect();
-    let payments = project_payments::Entity::find()
+    let reach = query.offset.saturating_add(query.limit);
+    let mut reachable = project_payments::Entity::find()
         .filter(project_payments::Column::ProjectId.eq_any(projects.keys().copied()))
         .order_by_desc(project_payments::Column::PaidOn)
         .order_by_desc(project_payments::Column::Id)
-        .all(db)
-        .await?;
+        .limit(reach.saturating_add(1));
+    if let Some(from) = query.from {
+        reachable = reachable.filter(project_payments::Column::PaidOn.gte(from));
+    }
+    if let Some(to) = query.to {
+        reachable = reachable.filter(project_payments::Column::PaidOn.lte(to));
+    }
+    let mut payments = reachable.all(db).await?;
+    let more_payments = payments.len() as u64 > reach;
+    payments.truncate(usize::try_from(reach).unwrap_or(usize::MAX));
     let numbers =
         receipts::Model::of_payments(db, payments.iter().map(|payment| payment.id).collect())
             .await?;
     let orders = store_order_numbers(db, projects.keys().copied().collect()).await?;
-    let reversed: HashSet<i64> = payments.iter().filter_map(|p| p.reverses_id).collect();
-    let mut spent: HashMap<String, i64> = HashMap::new();
+    let reversed: HashSet<i64> = project_payments::Entity::find()
+        .select_only()
+        .column(project_payments::Column::ReversesId)
+        .filter(project_payments::Column::ReversesId.is_in(payments.iter().map(|p| p.id)))
+        .into_tuple::<Option<i64>>()
+        .all(db)
+        .await?
+        .into_iter()
+        .flatten()
+        .collect();
     let mut rows = Vec::new();
     for payment in &payments {
-        if let Some(key) = &payment.source_key {
-            *spent.entry(key.clone()).or_default() += payment.amount + payment.tax;
-        }
-        if !query.holds(payment.paid_on) {
-            continue;
-        }
         let Some(project) = projects.get(&payment.project_id) else {
             continue;
         };
@@ -240,6 +299,21 @@ pub async fn report<C: ConnectionTrait>(
         });
     }
     if query.project.is_none() {
+        let spent: HashMap<String, i64> = project_payments::Entity::find()
+            .select_only()
+            .column(project_payments::Column::SourceKey)
+            .column_as(
+                Expr::cust("COALESCE(SUM(amount + tax), 0)::bigint"),
+                "total",
+            )
+            .filter(project_payments::Column::ProjectId.is_in(projects.keys().copied()))
+            .filter(project_payments::Column::SourceKey.is_not_null())
+            .group_by(project_payments::Column::SourceKey)
+            .into_tuple::<(String, i64)>()
+            .all(db)
+            .await?
+            .into_iter()
+            .collect();
         let mut deposits = balance_entries::Model::history(db, organization_id).await?;
         deposits.retain(|entry| entry.kind == "deposit");
         let times = deposits.iter().map(|entry| entry.created_at).collect();
@@ -276,5 +350,42 @@ pub async fn report<C: ConnectionTrait>(
         }
     }
     rows.sort_by_key(|row| std::cmp::Reverse(row.date));
-    Ok(rows)
+    let offset = usize::try_from(query.offset).unwrap_or(usize::MAX);
+    let limit = usize::try_from(query.limit).unwrap_or(usize::MAX);
+    let more = more_payments || rows.len() > offset.saturating_add(limit);
+    let page = rows.into_iter().skip(offset).take(limit).collect();
+    Ok((page, more))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_pdf_is_named_for_the_payment_language_and_what_it_prints() {
+        let payment = Uuid::nil();
+        let logo = Image {
+            name: "logo.png",
+            bytes: vec![1, 2, 3],
+        };
+        let key = cache_key(payment, Language::En, "source", &[logo.clone()]);
+        assert!(key.starts_with(&format!("receipts/{payment}/en/")));
+        assert_eq!(
+            key,
+            cache_key(payment, Language::En, "source", &[logo.clone()])
+        );
+        assert_ne!(
+            key,
+            cache_key(payment, Language::En, "changed", &[logo.clone()])
+        );
+        assert_ne!(
+            key,
+            cache_key(payment, Language::Hi, "source", &[logo.clone()])
+        );
+        assert_ne!(
+            key,
+            cache_key(Uuid::from_u128(1), Language::En, "source", &[logo])
+        );
+        assert_ne!(key, cache_key(payment, Language::En, "source", &[]));
+    }
 }
