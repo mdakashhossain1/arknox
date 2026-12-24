@@ -199,6 +199,7 @@ test('a newer version closes the form and asks for a review', async () => {
   const user = open()
   await fillAndAccept(user)
   expect(await screen.findByText(m.quote_updated())).toBeTruthy()
+  expect(screen.queryByText(m.quote_refused())).toBeNull()
   expect(screen.getByRole('heading', { name: m.quote_heading({ number: 'Q-0012', version: '3' }) })).toBeTruthy()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   // The code mailed for version 2 ended with it: reopening asks for a new one.
@@ -218,4 +219,44 @@ test('reopening the form does not mail a second code', async () => {
   await user.click(screen.getAllByRole('button', { name: m.quote_accept_quotation() })[0])
   expect(await within(await screen.findByRole('dialog')).findByText(m.quote_code_sent({ email: 'm***@example.org' }))).toBeTruthy()
   expect(bodies(fetch, '/code')).toHaveLength(1)
+})
+
+test('a refusal that leaves the quotation open is said on the page, until the form opens again', async () => {
+  serve({
+    '/view': () => [200, quote()],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
+    '/accept': () => [404, { error: 'link_unavailable' }],
+  })
+  const user = open()
+  await fillAndAccept(user)
+  const notice = (await screen.findByText(m.quote_refused())).closest('[role=alert]') as HTMLElement
+  expect(within(notice).getByRole('link', { name: m.quote_refused_contact() }).getAttribute('href')).toContain('mailto:hello@example.org')
+  await waitFor(() => expect(notice.contains(document.activeElement)).toBe(true))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getAllByRole('button', { name: m.quote_accept_quotation() })[0])
+  await screen.findByRole('dialog')
+  expect(screen.queryByText(m.quote_refused())).toBeNull()
+})
+
+test('a refused code request that leaves the quotation open is said too', async () => {
+  serve({ '/view': () => [200, quote()], '/code': () => [404, { error: 'link_unavailable' }] })
+  const user = open()
+  await user.click((await screen.findAllByRole('button', { name: m.quote_accept_quotation() }))[0])
+  expect(await screen.findByText(m.quote_refused())).toBeTruthy()
+})
+
+test('an expired or newer quotation shows its own text, not the general refusal', async () => {
+  let refused = false
+  serve({
+    '/view': () => [200, quote(refused ? { state: 'expired' } : {})],
+    '/code': () => [200, { email: 'm***@example.org', ticket: 'tkt-1' }],
+    '/accept': () => {
+      refused = true
+      return [409, { error: 'expired' }]
+    },
+  })
+  const user = open()
+  await fillAndAccept(user)
+  expect(await screen.findByText(m.quote_expired_ask())).toBeTruthy()
+  expect(screen.queryByText(m.quote_refused())).toBeNull()
 })

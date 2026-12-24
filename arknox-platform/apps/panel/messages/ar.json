@@ -589,6 +589,8 @@
   "quote_send_again": "إعادة الإرسال",
   "quote_send_again_in": "إعادة الإرسال بعد {seconds} ث",
   "quote_too_many": "محاولات كثيرة. انتظر قليلا ثم افتح الصفحة مجددا.",
+  "quote_refused": "لا يمكن قبول عرض السعر هذا الآن. لم يُقبل شيء.",
+  "quote_refused_contact": "يرجى التواصل معنا",
   "quote_agree": "أوافق على عرض السعر هذا وشروطه",
   "quote_agree_required": "ضع علامة في المربع للقبول.",
   "quote_accept": "قبول",

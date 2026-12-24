@@ -826,7 +826,9 @@ wrapped in the coded rate limit; answers carry `Referrer-Policy: no-referrer`, `
   mails a new one.
 - Signer name and designation refuse control characters and direction overrides.
 - A suspended client's link still opens and shows the quotation, but accepting answers
-  `link_unavailable` and no project is made (confirmed by the user, 2026-12-20).
+  `link_unavailable` and no project is made (confirmed by the user, 2026-12-20). The page then
+  stays open and says that the quotation can't be accepted right now, with a mail link to the
+  company.
 - Expiry: while a quotation has a link, the link's last day decides (staff may set it past the
   valid-until date in the send popup); without a link, the version's valid-until date. Issuing
   a new version restarts an existing link's last day from that version's valid-until date, so

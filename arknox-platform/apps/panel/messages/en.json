@@ -589,6 +589,8 @@
   "quote_send_again": "Send again",
   "quote_send_again_in": "Send again in {seconds} s",
   "quote_too_many": "Too many tries. Wait a while, then open this page again.",
+  "quote_refused": "This quotation can't be accepted right now. Nothing was accepted.",
+  "quote_refused_contact": "Please contact us",
   "quote_agree": "I accept this quotation and its terms",
   "quote_agree_required": "Tick the box to accept.",
   "quote_accept": "Accept",
