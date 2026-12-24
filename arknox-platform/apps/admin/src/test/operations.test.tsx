@@ -144,8 +144,8 @@ test('an Owner opens Operations from the rail and reads a failed job in its shee
   expect(within(sheet).getByText(m.job_error_detail())).toBeDefined()
   expect(within(sheet).getByText('smtp refused the message')).toBeDefined()
   expect(within(sheet).getByText(failed.pid)).toBeDefined()
-  expect(within(sheet).getByText(m.job_retry_later())).toBeDefined()
-  expect(within(sheet).queryByRole('button', { name: /retry/i })).toBeNull()
+  expect(within(sheet).getByRole('button', { name: m.job_retry() })).toBeDefined()
+  expect(within(sheet).queryByText(m.job_error_check_mail())).toBeNull()
 
   await user.keyboard('{Escape}')
   await user.click(screen.getByRole('tab', { name: new RegExp(m.job_status_done()) }))
@@ -191,6 +191,7 @@ test('a known error code reads as words, never as its code', async () => {
   expect(within(sheet).getByText(m.job_error_mail_send_failed())).toBeDefined()
   expect(within(sheet).queryByText('mail_send_failed')).toBeNull()
   expect(within(sheet).queryByText(m.job_error_detail())).toBeNull()
+  expect(within(sheet).getByRole('link', { name: m.job_error_mail_settings() }).getAttribute('href')).toBe('/settings/email')
 })
 
 test('with no daily run ever recorded, Operations says so plainly instead of warning about 26 hours', async () => {

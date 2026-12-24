@@ -1,21 +1,26 @@
-import { Alert02Icon, CheckmarkCircle02Icon, Copy01Icon, InformationCircleIcon, ServerStack01Icon } from '@hugeicons/core-free-icons'
+import { Alert02Icon, CheckmarkCircle02Icon, Copy01Icon, InformationCircleIcon, RefreshIcon, ServerStack01Icon } from '@hugeicons/core-free-icons'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useEffect, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardPanel, CardTitle } from '@/components/ui/card'
-import { Sheet, SheetDescription, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
+import { toastManager } from '@/components/ui/toast'
+import { AuthError } from '../auth/AuthLayout'
+import { useSubmit } from '../auth/useSubmit'
 import { DataTable } from '../components/DataTable'
 import { FilterSelect } from '../components/FilterSelect'
+import { FormDialog } from '../components/FormDialog'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
-import { api, jobStatuses, scheduleNames, type Job, type JobStatus, type ScheduleName, type ScheduleRun } from '../data'
+import { ApiError, api, jobStatuses, retryLimit, scheduleNames, type Job, type JobStatus, type ScheduleName, type ScheduleRun } from '../data'
 import { copyText } from '../copyText'
+import { errorMessage } from '../errorMessage'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
@@ -151,7 +156,15 @@ function Screen() {
   const neverRanDaily = !!summary.data && !summary.data.runs.some((run) => run.name === 'daily')
   const kinds = summary.data?.kinds ?? []
   const kindItems = [{ value: '', label: m.jobs_all_kinds() }, ...kinds.map((value) => ({ value, label: jobKindLabel(value) }))]
-  const open = list.data?.items.find((item) => item.pid === job)
+  // A job put back leaves the failed list; its sheet stays and shows it waiting.
+  const [putBack, setPutBack] = useState<Job>()
+  const open = list.data?.items.find((item) => item.pid === job) ?? (putBack?.pid === job ? putBack : undefined)
+  const [retrying, setRetrying] = useState(false)
+  const failedShown = status === 'failed' ? (list.data?.total ?? 0) : 0
+  const reload = () => {
+    list.reload()
+    summary.reload()
+  }
 
   const columns: ColumnDef<Job>[] = [
     { id: 'kind', header: m.jobs_column_kind(), cell: ({ row }) => <span className="font-medium">{jobKindLabel(row.original.kind)}</span> },
@@ -225,7 +238,15 @@ function Screen() {
               </TabsList>
             </Tabs>
           </div>
-          <FilterSelect label={m.jobs_kind_filter()} value={kind} items={kindItems} onChange={(value) => update({ kind: value || undefined, job: undefined })} className="w-full sm:w-auto" />
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+            <FilterSelect label={m.jobs_kind_filter()} value={kind} items={kindItems} onChange={(value) => update({ kind: value || undefined, job: undefined })} className="w-full sm:w-auto" />
+            {failedShown > 1 && (
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => setRetrying(true)}>
+                <Icon icon={RefreshIcon} />
+                {m.jobs_retry_all({ count: failedShown })}
+              </Button>
+            )}
+          </div>
         </div>
         <DataTable
           label={m.operations_jobs_title()}
@@ -276,8 +297,21 @@ function Screen() {
         />
       </section>
       <Sheet open={!!open} onOpenChange={(next) => !next && update({ job: undefined }, true)}>
-        <SheetPopup>{open && <JobDetail job={open} />}</SheetPopup>
+        <SheetPopup>
+          {open && (
+            <JobDetail
+              key={open.pid}
+              job={open}
+              onRetried={() => {
+                setPutBack({ ...open, status: 'queued', attempts: 0, finishedAt: undefined, lastError: undefined })
+                reload()
+              }}
+              onChanged={reload}
+            />
+          )}
+        </SheetPopup>
       </Sheet>
+      {retrying && <RetryAll total={failedShown} kind={kind || undefined} onClose={() => setRetrying(false)} onDone={reload} />}
     </>
   )
 }
@@ -332,7 +366,47 @@ function LastError({ error }: { error: string }) {
   )
 }
 
-function JobDetail({ job }: { job: Job }) {
+function RetryAll({ total, kind, onClose, onDone }: { total: number; kind?: string; onClose: () => void; onDone: () => void }) {
+  // The list is read again behind the dialog, which keeps the number it was opened with.
+  const [opened] = useState(total)
+  const count = Math.min(opened, retryLimit)
+  return (
+    <FormDialog
+      title={m.jobs_retry_title({ count })}
+      description={m.jobs_retry_hint()}
+      submitLabel={m.jobs_retry_submit({ count })}
+      done=""
+      onClose={onClose}
+      onSubmit={async () => {
+        const retried = await api.retryJobs(kind)
+        toastManager.add({ type: 'success', title: m.jobs_retry_all_done({ count: retried }) })
+        onDone()
+        onClose()
+        return false
+      }}
+    >
+      <div className="flex flex-col gap-1 text-sm">
+        <p>{m.jobs_retry_kind({ kind: kind ? jobKindLabel(kind) : m.jobs_all_kinds() })}</p>
+        {opened > retryLimit && <p className="text-muted-foreground">{m.jobs_retry_oldest({ count: retryLimit })}</p>}
+      </div>
+    </FormDialog>
+  )
+}
+
+function JobDetail({ job, onRetried, onChanged }: { job: Job; onRetried: () => void; onChanged: () => void }) {
+  const retry = useSubmit(async () => {
+    try {
+      await api.retryJob(job.pid)
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'not_failed')) throw error
+      // Someone else retried it. The list is read again, which closes this sheet, so the message is a toast.
+      toastManager.add({ type: 'info', title: errorMessage(error) })
+      onChanged()
+      return
+    }
+    toastManager.add({ type: 'success', title: m.job_retry_done() })
+    onRetried()
+  })
   return (
     <>
       <SheetHeader>
@@ -368,8 +442,24 @@ function JobDetail({ job }: { job: Job }) {
           </Fact>
         </dl>
         {job.lastError && <LastError error={job.lastError} />}
-        {job.status === 'failed' && <p className="text-muted-foreground text-sm">{m.job_retry_later()}</p>}
+        {job.lastError === 'mail_send_failed' && job.kind.startsWith('mail.') && (
+          <p className="text-muted-foreground text-sm">
+            {m.job_error_check_mail()}{' '}
+            <Link to="/settings/email" className="text-foreground underline underline-offset-4">
+              {m.job_error_mail_settings()}
+            </Link>
+          </p>
+        )}
+        <AuthError error={retry.error} message={retry.message} />
       </SheetPanel>
+      {job.status === 'failed' && (
+        <SheetFooter>
+          <Button loading={retry.busy} onClick={() => void retry.submit()}>
+            <Icon icon={RefreshIcon} />
+            {m.job_retry()}
+          </Button>
+        </SheetFooter>
+      )}
     </>
   )
 }

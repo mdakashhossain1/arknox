@@ -1,27 +1,31 @@
-//! Operations: background jobs and timed runs, read only, for Owners
+//! Operations: background jobs and timed runs, for Owners, who may put a failed job back
 //! (`docs/specs/jobs.md`, "Operations screen").
 //!
 //! A job's arguments and unique key never leave the server; its last error is cut short.
 
-use std::result::Result as StdResult;
+use std::{collections::BTreeMap, result::Result as StdResult};
 
 use axum::extract::{rejection::QueryRejection, Query};
 use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
+use sea_orm::TransactionTrait;
 use serde::Deserialize;
+use serde_json::json;
 
-use super::invalid_request;
+use super::{actor, invalid_request, path_pid, Body};
 use crate::{
+    billing::conflict,
     dtos::staff::{
-        timestamp, JobCounts, JobPageResponse, JobResponse, JobsSummaryResponse,
-        ScheduleRunResponse,
+        timestamp, JobCounts, JobPageResponse, JobResponse, JobsSummaryResponse, RetryJobsInput,
+        RetryJobsResponse, ScheduleRunResponse,
     },
-    jobs::{Kind, Schedule},
+    jobs::{dispatch_all_soon, Kind, Schedule, RETRY_LIMIT},
     models::{
+        audit_logs,
         jobs::{self, STATUSES},
         schedule_runs,
     },
-    staff_access::{gate, CurrentStaff, Gate, Permission},
+    staff_access::{gate, not_found, CurrentStaff, Gate, Permission},
 };
 
 /// The longest part of a job's last error that is shown.
@@ -36,6 +40,17 @@ struct ListParams {
     status: Option<String>,
     kind: Option<String>,
     page: Option<u64>,
+}
+
+/// A kind the query or body names; empty means every kind.
+fn known_kind(kind: Option<&str>) -> Result<Option<&'static str>> {
+    kind.filter(|kind| !kind.is_empty())
+        .map(|kind| {
+            Kind::parse(kind)
+                .map(Kind::name)
+                .ok_or_else(invalid_request)
+        })
+        .transpose()
 }
 
 fn cut(error: &str) -> String {
@@ -118,16 +133,7 @@ async fn list(
                 .ok_or_else(invalid_request)
         })
         .transpose()?;
-    let kind = params
-        .kind
-        .as_deref()
-        .filter(|kind| !kind.is_empty())
-        .map(|kind| {
-            Kind::parse(kind)
-                .map(Kind::name)
-                .ok_or_else(invalid_request)
-        })
-        .transpose()?;
+    let kind = known_kind(params.kind.as_deref())?;
     let page = params.page.unwrap_or(1);
     if !(1..=MOST_PAGES).contains(&page) {
         return Err(invalid_request());
@@ -141,6 +147,61 @@ async fn list(
     })
 }
 
+/// Puts one failed job back with fresh attempts. The job is sent after the commit, so a
+/// delivery never finds it still failed.
+#[debug_handler(state = AppContext)]
+async fn retry(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Path(pid): Path<String>,
+) -> Result<Response> {
+    let pid = path_pid(&pid)?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let Some(job) = jobs::Model::retry(&txn, pid).await? else {
+        return Err(if jobs::Model::find_by_pid(&txn, pid).await?.is_some() {
+            conflict("not_failed")
+        } else {
+            not_found()
+        });
+    };
+    let mut event = actor(&current).event("job_retried", None);
+    event.target = Some(format!("{} {pid}", job.kind));
+    audit_logs::Model::record_staff(&txn, event).await?;
+    txn.commit().await?;
+    dispatch_all_soon(&ctx, vec![pid]).await;
+    format::json(json!({}))
+}
+
+/// Puts the oldest failed jobs back, at most [`RETRY_LIMIT`] at a time, with one audit row
+/// for each kind.
+#[debug_handler(state = AppContext)]
+async fn retry_all(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<RetryJobsInput>,
+) -> Result<Response> {
+    let kind = known_kind(input.kind.as_deref())?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let retried = jobs::Model::retry_failed(&txn, kind, RETRY_LIMIT).await?;
+    let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+    for job in &retried {
+        *kinds.entry(job.kind.as_str()).or_default() += 1;
+    }
+    for (kind, count) in kinds {
+        let mut event = actor(&current).event("job_retried", None);
+        event.target = Some(format!("{kind} x{count}"));
+        audit_logs::Model::record_staff(&txn, event).await?;
+    }
+    txn.commit().await?;
+    let pids: Vec<Uuid> = retried.iter().map(|job| job.pid).collect();
+    dispatch_all_soon(&ctx, pids).await;
+    format::json(RetryJobsResponse {
+        retried: retried.len(),
+    })
+}
+
 #[must_use]
 pub fn routes(ctx: &AppContext) -> Routes {
     // Operations is the Owner's; the Owner is the role that manages settings.
@@ -149,6 +210,8 @@ pub fn routes(ctx: &AppContext) -> Routes {
         .prefix("/api/v1/admin")
         .add("/jobs/summary", owner(get(summary)))
         .add("/jobs", owner(get(list)))
+        .add("/jobs/retry", owner(post(retry_all)))
+        .add("/jobs/{pid}/retry", owner(post(retry)))
 }
 
 #[cfg(test)]

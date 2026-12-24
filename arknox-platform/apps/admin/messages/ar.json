@@ -476,6 +476,7 @@
   "my_account": "حسابي",
   "permission_manage_settings": "تغيير الإعدادات",
   "action_settings_updated": "غيّر الإعدادات",
+  "action_job_retried": "أعاد تشغيل مهمة خلفية",
   "action_test_email_sent": "أرسل رسالة تجريبية",
   "action_profile_updated": "حدّث ملفه الشخصي",
   "action_authenticator_changed": "غيّر تطبيق المصادقة",
@@ -1510,7 +1511,8 @@
   "resend_verification_description": "يُرسل إلى {email} رابطًا جديدًا للتحقق من العنوان.",
   "send_reset_title": "إرسال إعادة تعيين كلمة المرور إلى {name}؟",
   "send_reset_description": "يُرسل إلى {email} رابطًا لاختيار كلمة مرور جديدة. تبقى كلمة المرور الحالية صالحة حتى تُغيَّر.",
-  "error_already_decided": "تم البتّ في هذا السعر من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
+  "error_already_decided": "تم البتّ في هذا من قبل. أعد تحميل الصفحة لرؤية النتيجة.",
+  "error_not_failed": "لم تعد هذه المهمة فاشلة. ربما أعاد شخص آخر تشغيلها.",
   "rate_holds_title": "أسعار صرف تنتظر قرارك",
   "rate_holds_hint": "الدفع التلقائي بالتحويل من هذه العملات متوقف حتى تقرر.",
   "rate_holds_owner_only": "المالك وحده يمكنه تأكيد السعر أو رفضه.",
@@ -1737,7 +1739,89 @@
   "job_error_job_args_invalid": "لا تذكر المهمة ما هي له، فلا يمكن تشغيلها.",
   "job_error_job_failed": "واجهت المهمة خطأً. التفاصيل في سجل خادم API.",
   "job_error_detail": "تفاصيل تقنية",
-  "job_retry_later": "إعادة المحاولة من هذه الشاشة تأتي لاحقًا. حتى ذلك الحين يمكن لمهندس إعادة تشغيلها على خادم API بهذا المرجع.",
+  "job_retry": "إعادة التشغيل",
+  "job_retry_done": "المهمة في انتظار التشغيل من جديد",
+  "job_error_check_mail": "تحقّق من الاتصال أولًا.",
+  "job_error_mail_settings": "إعدادات البريد",
+  "jobs_retry_kind": "النوع: {kind}",
+  "jobs_retry_hint": "تعمل كل مهمة من جديد بخمس محاولات جديدة. البريد الذي لم يعد مطلوبًا لا يُرسل.",
+  "jobs_retry_oldest": "تبدأ أقدم {count: number} مهمة أولًا. أعد التشغيل مرة أخرى للباقي.",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة تشغيل المهام الفاشلة…",
+        "countPlural=one": "إعادة تشغيل المهمة الفاشلة…",
+        "countPlural=two": "إعادة تشغيل المهمتين الفاشلتين…",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام فاشلة…",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة فاشلة…",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة فاشلة…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة تشغيل المهام الفاشلة؟",
+        "countPlural=one": "إعادة تشغيل المهمة الفاشلة؟",
+        "countPlural=two": "إعادة تشغيل المهمتين الفاشلتين؟",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام فاشلة؟",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة فاشلة؟",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة فاشلة؟"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "إعادة التشغيل",
+        "countPlural=one": "إعادة تشغيل المهمة",
+        "countPlural=two": "إعادة تشغيل المهمتين",
+        "countPlural=few": "إعادة تشغيل {count: number} مهام",
+        "countPlural=many": "إعادة تشغيل {count: number} مهمة",
+        "countPlural=other": "إعادة تشغيل {count: number} مهمة"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=zero": "لم تُعَد أي مهمة",
+        "countPlural=one": "أُعيدت مهمة واحدة للتشغيل",
+        "countPlural=two": "أُعيدت مهمتان للتشغيل",
+        "countPlural=few": "أُعيدت {count: number} مهام للتشغيل",
+        "countPlural=many": "أُعيدت {count: number} مهمة للتشغيل",
+        "countPlural=other": "أُعيدت {count: number} مهمة للتشغيل"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "الدفع التلقائي للفواتير المستحقة",
   "job_kind_jobs_cleanup": "تنظيف المهام القديمة",
   "job_kind_mail_account_verify": "بريد التحقق من البريد الإلكتروني",

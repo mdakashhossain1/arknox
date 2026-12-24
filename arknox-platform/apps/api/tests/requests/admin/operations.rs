@@ -257,3 +257,151 @@ async fn a_failed_timed_run_is_written_as_failed() {
     })
     .await;
 }
+
+/// A failed job of `kind`, written `minutes` ago.
+async fn failed_job(ctx: &loco_rs::app::AppContext, kind: Kind, minutes: i32) -> uuid::Uuid {
+    let pid = jobs::enqueue(&ctx.db, NewJob::new(kind)).await.unwrap();
+    sql(
+        ctx,
+        &format!(
+            "UPDATE jobs SET status = 'failed', attempts = 5, last_error = 'job_failed', \
+             finished_at = now(), created_at = now() - interval '{minutes} minutes' \
+             WHERE pid = '{pid}'"
+        ),
+    )
+    .await;
+    pid
+}
+
+async fn status_of(ctx: &loco_rs::app::AppContext, pid: uuid::Uuid) -> (String, i32) {
+    let job = arknox_api::models::jobs::Model::find_by_pid(&ctx.db, pid)
+        .await
+        .unwrap()
+        .unwrap();
+    (job.status, job.attempts)
+}
+
+async fn retried_targets(ctx: &loco_rs::app::AppContext) -> Vec<String> {
+    use arknox_api::models::audit_logs::{Column, Entity};
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
+    Entity::find()
+        .filter(Column::Action.eq("job_retried"))
+        .filter(Column::ActorPid.is_not_null())
+        .order_by_asc(Column::Id)
+        .all(&ctx.db)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|row| row.target)
+        .collect()
+}
+
+#[tokio::test]
+#[serial]
+async fn the_owner_puts_one_failed_job_back_and_it_runs() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        sql(&ctx, "DELETE FROM jobs").await;
+        let mut owner = owner(&server, &ctx).await;
+        let pid = failed_job(&ctx, Kind::JobsCleanup, 1).await;
+        let path = admin(&format!("jobs/{pid}/retry"));
+
+        for role in [Role::Finance, Role::Support] {
+            let mut other = staff(
+                &server,
+                &ctx,
+                &format!("retry-{role:?}@example.org").to_lowercase(),
+                role,
+            )
+            .await;
+            other
+                .post(&server, &path, json!({}))
+                .await
+                .refused(404, "not_found");
+            other
+                .post(&server, &admin("jobs/retry"), json!({}))
+                .await
+                .refused(404, "not_found");
+        }
+        assert_eq!(status_of(&ctx, pid).await, ("failed".to_owned(), 5));
+
+        // The test queue runs a job as it is sent.
+        ok(owner.post(&server, &path, json!({})).await);
+        assert_eq!(status_of(&ctx, pid).await, ("done".to_owned(), 1));
+        assert_eq!(
+            retried_targets(&ctx).await,
+            [format!("jobs.cleanup {pid}")],
+            "written once, by a named person"
+        );
+
+        owner
+            .post(&server, &path, json!({}))
+            .await
+            .refused(409, "not_failed");
+        for unknown in [uuid::Uuid::new_v4().to_string(), "nonsense".to_owned()] {
+            owner
+                .post(&server, &admin(&format!("jobs/{unknown}/retry")), json!({}))
+                .await
+                .refused(404, "not_found");
+        }
+        assert_eq!(retried_targets(&ctx).await.len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn retry_all_takes_the_oldest_hundred_of_one_kind_or_of_all() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        sql(&ctx, "DELETE FROM jobs").await;
+        let mut owner = owner(&server, &ctx).await;
+        let path = admin("jobs/retry");
+        let cleanup = failed_job(&ctx, Kind::JobsCleanup, 5).await;
+        let autopay = failed_job(&ctx, Kind::BillingAutopay, 3).await;
+
+        for body in [json!({ "kind": "nope" }), json!([])] {
+            owner
+                .post(&server, &path, body)
+                .await
+                .refused(400, "invalid_request");
+        }
+        let one = ok(owner
+            .post(&server, &path, json!({ "kind": "jobs.cleanup" }))
+            .await);
+        assert_eq!(one, json!({ "retried": 1 }));
+        assert_eq!(status_of(&ctx, cleanup).await.0, "done");
+        assert_eq!(status_of(&ctx, autopay).await.0, "failed");
+
+        // 101 older jobs whose kind no longer exists: they fail again at once.
+        sql(
+            &ctx,
+            "INSERT INTO jobs (pid, kind, args, status, attempts, created_at, finished_at) \
+             SELECT gen_random_uuid(), 'old.kind', '{}', 'failed', 5, \
+                    now() - make_interval(hours => n), now() \
+             FROM generate_series(1, 101) AS n",
+        )
+        .await;
+        let hundred = ok(owner.post(&server, &path, json!({})).await);
+        assert_eq!(hundred["retried"], 100);
+        assert_eq!(
+            status_of(&ctx, autopay).await.0,
+            "failed",
+            "newer than the oldest hundred"
+        );
+        assert_eq!(
+            retried_targets(&ctx).await,
+            ["jobs.cleanup x1", "old.kind x100"]
+        );
+
+        sql(&ctx, "DELETE FROM jobs WHERE status = 'failed'").await;
+        let none = ok(owner.post(&server, &path, json!({})).await);
+        assert_eq!(none["retried"], 0);
+        assert_eq!(
+            retried_targets(&ctx).await.len(),
+            2,
+            "nothing done, nothing written"
+        );
+    })
+    .await;
+}

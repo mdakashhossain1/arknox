@@ -36,6 +36,8 @@ pub const MAILS_PER_HOUR: u64 = 5;
 pub const MOST_MAILS_PER_HOUR: u64 = 10;
 /// Most jobs one sweep sends.
 const SWEEP_LIMIT: u64 = 500;
+/// Most failed jobs staff put back at once.
+pub const RETRY_LIMIT: u64 = 100;
 /// Days a `done` job is kept before the daily clean-up deletes it.
 ///
 /// Failed jobs stay until staff deal with them. A `unique_key` guards against a repeat

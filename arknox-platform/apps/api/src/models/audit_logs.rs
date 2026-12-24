@@ -63,6 +63,7 @@ const STAFF_ACTIONS: &[&str] = &[
     "invite_resent",
     "invite_cancelled",
     "settings_updated",
+    "job_retried",
     "test_email_sent",
     "profile_updated",
     "authenticator_changed",

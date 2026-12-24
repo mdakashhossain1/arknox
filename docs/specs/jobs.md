@@ -93,8 +93,6 @@ Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS
 
 ## Not built yet
 
-- Retrying a failed job from the staff screen (the Operations screen shows them, read only).
-  Until then: `cargo run -- task jobs retry:<job pid>`.
 - The Cloud Tasks queue (max attempts at least 5) and the three Cloud Scheduler jobs (same
   service account, audience ending in `/schedules`) are created at deploy time.
 - Failed rows are kept until staff retry them; there is no clean-up for them yet.
@@ -122,7 +120,7 @@ Background jobs
 | Quotation mail    | ● Failed | 5     | 2 h ago    | 2 h ago    |
                                     Showing 1–1 of 1   [‹ Previous] [Next ›]
 Row → side sheet: kind, status, tries, created/started/finished, reference (pid, Copy),
-last error (cut to 300 characters), and "Retrying from this screen comes later".
+last error (cut to 300 characters), and Retry for a failed job (below).
 ```
 
 - Backend: migration `m20261221_000006_schedule_runs` (`name` daily|monthly|sweep,
@@ -155,13 +153,10 @@ last error (cut to 300 characters), and "Retrying from this screen comes later".
 - Index `jobs_status_newest_idx (status, created_at DESC, id DESC)` serves the list
   (migration `m20261221_000007_jobs_list_index`).
 - Counts in these screens use each language's plural forms (Paraglide variants; Arabic has six).
-- No Retry button yet (a later decision); until then `cargo run -- task jobs retry:<job pid>`, with
-  the reference from the sheet.
 
-## Proposed: Retry on the Operations screen (24 Dec 2026, waits for the user's yes)
+## Retry on the Operations screen (approved and built 24 Dec 2026)
 
-Nothing here is built. The server can already put a failed job back (`jobs::retry`); staff can only
-reach it from a terminal.
+The terminal way stays too: `cargo run -- task jobs retry:<job pid>`.
 
 ```
 Background jobs
@@ -203,10 +198,9 @@ tries. Mail that is no longer wanted is not sent.
 - **It fails again:** the job comes back to Failed with its new error. **Someone else retried it:** 409
   `not_failed`, a message, and the list loads again. **Loading, empty and error** stay as they are.
   **Phone:** the sheet is full width with the button at its end.
-- Owner only, as the screen is. Audit `job_retried` with the kind and the job's `pid`.
+- Owner only, as the screen is. Audit `job_retried` with the kind and the job's `pid`, or one row for
+  each kind with how many when many go at once. A retry is not limited further.
 - API: `POST /api/v1/admin/jobs/{pid}/retry`, `POST /api/v1/admin/jobs/retry` `{kind?}` answering
   how many. Parts: Button, Sheet, AlertDialog and toast, all in the admin already.
 
-| # | Question | Recommendation |
-| :-- | :--- | :--- |
-| J1 | "Retry all" as well as one at a time? | Yes |
+J1, "Retry all" as well as one at a time: yes, a hundred at a time (the user, 24 Dec 2026).

@@ -486,6 +486,7 @@
   "my_account": "My account",
   "permission_manage_settings": "Change settings",
   "action_settings_updated": "Changed settings",
+  "action_job_retried": "Retried a background job",
   "action_test_email_sent": "Sent a test email",
   "action_profile_updated": "Updated own profile",
   "action_authenticator_changed": "Changed authenticator app",
@@ -1512,7 +1513,8 @@
   "resend_verification_description": "Sends {email} a new link to verify the address.",
   "send_reset_title": "Send {name} a password reset?",
   "send_reset_description": "Sends {email} a link to choose a new password. The current password keeps working until it is changed.",
-  "error_already_decided": "This rate has already been decided. Reload the page to see the outcome.",
+  "error_already_decided": "This has already been decided. Reload the page to see the outcome.",
+  "error_not_failed": "This job is no longer failed. Someone may have retried it already.",
   "rate_holds_title": "Exchange rates waiting for you",
   "rate_holds_hint": "Converted auto-pay from these currencies is paused until you decide.",
   "rate_holds_owner_only": "Only an Owner can confirm or reject a rate.",
@@ -1723,7 +1725,73 @@
   "job_error_job_args_invalid": "The job does not name what it is for, so it cannot run.",
   "job_error_job_failed": "The job hit an error. The details are in the API server log.",
   "job_error_detail": "Technical detail",
-  "job_retry_later": "Retrying from this screen comes later. Until then, an engineer can retry it on the API host with this reference.",
+  "job_retry": "Retry",
+  "job_retry_done": "The job is waiting to run again",
+  "job_error_check_mail": "Check the connection first.",
+  "job_error_mail_settings": "Email settings",
+  "jobs_retry_kind": "Kind: {kind}",
+  "jobs_retry_hint": "Each one runs again with five new tries. Mail that is no longer wanted is not sent.",
+  "jobs_retry_oldest": "The oldest {count: number} go first. Retry again for the rest.",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number} failed…",
+        "countPlural=other": "Retry all {count: number} failed…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number} failed job?",
+        "countPlural=other": "Retry {count: number} failed jobs?"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Retry {count: number}",
+        "countPlural=other": "Retry {count: number}"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} job put back to run again",
+        "countPlural=other": "{count: number} jobs put back to run again"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "Auto-pay of due bills",
   "job_kind_jobs_cleanup": "Clean-up of old jobs",
   "job_kind_mail_account_verify": "Email check mail",

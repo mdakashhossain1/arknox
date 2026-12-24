@@ -75,6 +75,7 @@ export const auditActions = [
   'site_added',
   'site_updated',
   'mark_paid_retried',
+  'job_retried',
   'balance_refunded',
   'balance_adjusted',
   'client_saved',
@@ -280,6 +281,7 @@ export const errorCodes = [
   'idempotency_mismatch',
   'already_reversed',
   'already_decided',
+  'not_failed',
   'incomplete',
   'unsupported_characters',
   'not_available',
@@ -513,11 +515,17 @@ export type Job = {
 export type JobQuery = { status?: JobStatus; kind?: string; page: number }
 export type JobPage = { items: Job[]; total: number; page: number; pageSize: number }
 
+/** The API's `RETRY_LIMIT`. */
+export const retryLimit = 100
+
 /** Owner only: Settings › Payments and Operations. */
 export interface OpsApi {
   paymentSettings(): Promise<PaymentSettings>
   jobsSummary(): Promise<JobsSummary>
   jobs(query: JobQuery): Promise<JobPage>
+  retryJob(pid: string): Promise<void>
+  /** Puts back the oldest failed jobs, at most `retryLimit` at a time; answers how many. */
+  retryJobs(kind?: string): Promise<number>
 }
 
 /** Methods whose money must be traceable to one bank record, so a reference is required. */

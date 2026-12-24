@@ -458,6 +458,7 @@
   "my_account": "मेरा खाता",
   "permission_manage_settings": "सेटिंग्स बदलना",
   "action_settings_updated": "सेटिंग्स बदलीं",
+  "action_job_retried": "बैकग्राउंड जॉब दोबारा चलाया",
   "action_test_email_sent": "टेस्ट ईमेल भेजा",
   "action_profile_updated": "अपनी प्रोफ़ाइल बदली",
   "action_authenticator_changed": "ऑथेंटिकेटर ऐप बदला",
@@ -1456,7 +1457,8 @@
   "resend_verification_description": "{email} पर पता verify करने का नया link भेजा जाएगा।",
   "send_reset_title": "{name} को password reset भेजें?",
   "send_reset_description": "{email} पर नया password चुनने का link भेजा जाएगा। बदलने तक मौजूदा password चलता रहेगा।",
-  "error_already_decided": "इस दर पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
+  "error_already_decided": "इस पर फ़ैसला हो चुका है। नतीजा देखने के लिए पेज रीलोड करें।",
+  "error_not_failed": "यह जॉब अब असफल नहीं है। शायद किसी ने इसे पहले ही दोबारा चला दिया है।",
   "rate_holds_title": "आपके फ़ैसले का इंतज़ार कर रही विनिमय दरें",
   "rate_holds_hint": "आपके फ़ैसले तक इन मुद्राओं से बदलकर होने वाला ऑटो-पे रुका है।",
   "rate_holds_owner_only": "दर की पुष्टि या अस्वीकार सिर्फ़ Owner कर सकता है।",
@@ -1667,7 +1669,73 @@
   "job_error_job_args_invalid": "जॉब में यह नहीं लिखा कि वह किसके लिए है, इसलिए वह चल नहीं सकता।",
   "job_error_job_failed": "जॉब में त्रुटि आई। विवरण API सर्वर लॉग में है।",
   "job_error_detail": "तकनीकी विवरण",
-  "job_retry_later": "इस स्क्रीन से दोबारा कोशिश बाद में आएगी। तब तक कोई इंजीनियर इस संदर्भ से API होस्ट पर इसे दोबारा चला सकता है।",
+  "job_retry": "दोबारा चलाएँ",
+  "job_retry_done": "जॉब दोबारा चलने के इंतज़ार में है",
+  "job_error_check_mail": "पहले कनेक्शन जाँच लें।",
+  "job_error_mail_settings": "ईमेल सेटिंग्स",
+  "jobs_retry_kind": "प्रकार: {kind}",
+  "jobs_retry_hint": "हर जॉब पाँच नई कोशिशों के साथ फिर चलेगा। जिस मेल की अब ज़रूरत नहीं, वह नहीं भेजी जाएगी।",
+  "jobs_retry_oldest": "सबसे पुराने {count: number} पहले चलेंगे। बाकी के लिए फिर से दोबारा चलाएँ।",
+  "jobs_retry_all": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} असफल जॉब दोबारा चलाएँ…",
+        "countPlural=other": "सभी {count: number} असफल जॉब दोबारा चलाएँ…"
+      }
+    }
+  ],
+  "jobs_retry_title": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} असफल जॉब दोबारा चलाएँ?",
+        "countPlural=other": "{count: number} असफल जॉब दोबारा चलाएँ?"
+      }
+    }
+  ],
+  "jobs_retry_submit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} दोबारा चलाएँ",
+        "countPlural=other": "{count: number} दोबारा चलाएँ"
+      }
+    }
+  ],
+  "jobs_retry_all_done": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count: number} जॉब दोबारा चलने के लिए रखा गया",
+        "countPlural=other": "{count: number} जॉब दोबारा चलने के लिए रखे गए"
+      }
+    }
+  ],
   "job_kind_billing_autopay": "देय बिलों का ऑटो-पे",
   "job_kind_jobs_cleanup": "पुराने जॉब की सफ़ाई",
   "job_kind_mail_account_verify": "ईमेल जाँच मेल",

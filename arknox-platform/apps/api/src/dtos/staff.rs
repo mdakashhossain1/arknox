@@ -354,6 +354,21 @@ pub struct JobResponse {
     pub last_error: Option<String>,
 }
 
+/// Puts the oldest failed jobs back, of one kind when `kind` is set.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryJobsInput {
+    #[ts(optional)]
+    pub kind: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RetryJobsResponse {
+    /// How many went back to the queue.
+    pub retried: usize,
+}
+
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct JobPageResponse {
