@@ -1,4 +1,4 @@
-import { api, apiFile } from '../api'
+import { api, apiFile, apiPage } from '../api'
 import { projectTitle } from '../format'
 
 /** One row of the payment report; `amount` includes tax and is negative for a reversal. */
@@ -30,6 +30,18 @@ export const paymentsSource = {
     const query = params.size ? `?${params}` : ''
     const rows = await api<PaymentRow[]>(`${base(orgPid)}/payments${query}`)
     return rows.map((row) => (row.project ? { ...row, project: projectTitle(row.project, row.storeOrder) } : row))
+  },
+  /** Every row of the report for the file, page after page, through the endpoint that writes the activity log. */
+  exportAll: async (orgPid: string, filter: ReportFilter = {}) => {
+    const all: PaymentRow[] = []
+    for (let page = 1; page <= 200; page++) {
+      const params = new URLSearchParams({ page: String(page) })
+      for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value)
+      const { rows, more } = await apiPage<PaymentRow>(`${base(orgPid)}/payments/export?${params}`)
+      all.push(...rows)
+      if (!more) break
+    }
+    return all.map((row) => (row.project ? { ...row, project: projectTitle(row.project, row.storeOrder) } : row))
   },
   /** A payment's receipt PDF; the server checks the person may read it. */
   receipt: (orgPid: string, projectPid: string, paymentPid: string) =>

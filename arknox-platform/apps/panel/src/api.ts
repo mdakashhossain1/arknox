@@ -127,6 +127,14 @@ export async function apiFile(path: string): Promise<{ blob: Blob; name?: string
   return { blob: await response.blob(), name: fileName(response.headers.get('Content-Disposition')) }
 }
 
+/** One page of a list, and whether the server has more after it. */
+export async function apiPage<T>(path: string): Promise<{ rows: T[]; more: boolean }> {
+  const response = await fetch(`/api/v1${path}`)
+  if (!response.ok) throw await refusal(path, 'GET', response)
+  const rows = (await response.json().catch(() => null)) as T[] | null
+  return { rows: rows ?? [], more: response.headers.get('x-has-more') === 'true' }
+}
+
 export async function api<T>(path: string, method = 'GET', body?: unknown, extra?: Record<string, string>): Promise<T> {
   const json = body === undefined ? undefined : { 'Content-Type': 'application/json' }
   const headers = json || extra ? { ...json, ...extra } : undefined

@@ -34,8 +34,9 @@ export function Payments() {
   // While a new filter loads, the rows on screen are still the last one's: the file waits.
   const ready = !!rows?.length && report.data?.filter === filter
 
-  function download() {
-    if (!rows || !ready) return
+  async function download() {
+    if (!current || !ready) return
+    const rows = await paymentsSource.exportAll(current.pid, filter)
     const header = [m.balance_date(), m.payments_column_what(), m.payments_column_receipt(), m.pay_method(), m.pay_reference(), m.payments_column_currency(), m.payments_column_amount(), m.payments_column_tax()]
     const plain = (minor: number, currency: string) => (minor / 10 ** currencyDigits(currency)).toFixed(currencyDigits(currency))
     const lines = rows.map((row) => [

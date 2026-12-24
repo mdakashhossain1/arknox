@@ -112,3 +112,23 @@ test('a reversal\'s negative amount stays a number in the CSV, while a formula a
   const csv = toCsv(['Amount', 'Reference'], [['-1180.00', '-2+3+cmd|calc'], ['-5', '-']])
   expect(csv).toBe('\uFEFF"Amount","Reference"\r\n"-1180.00","\'-2+3+cmd|calc"\r\n"-5","\'-"\r\n')
 })
+
+test('the file takes every page from the export endpoint', async () => {
+  const pages = [
+    { rows: [{ pid: 'a' }], more: true },
+    { rows: [{ pid: 'b' }], more: false },
+  ]
+  const fetched: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    fetched.push(url)
+    const page = pages[fetched.length - 1]!
+    return new Response(JSON.stringify(page.rows), { headers: { 'x-has-more': String(page.more) } })
+  })
+  const all = await paymentsSource.exportAll('o1', { from: '2026-12-01' })
+  vi.unstubAllGlobals()
+  expect(all.map((row) => row.pid)).toEqual(['a', 'b'])
+  expect(fetched).toEqual([
+    '/api/v1/organizations/o1/payments/export?page=1&from=2026-12-01',
+    '/api/v1/organizations/o1/payments/export?page=2&from=2026-12-01',
+  ])
+})
