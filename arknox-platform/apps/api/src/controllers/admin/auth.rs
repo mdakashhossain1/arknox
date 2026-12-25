@@ -1,6 +1,6 @@
 use std::{net::IpAddr, time::Duration};
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use chrono::{Duration as ChronoDuration, Utc};
 use loco_rs::{auth::session::Session, prelude::*};
 use sea_orm::{DatabaseConnection, TransactionTrait};
@@ -22,6 +22,7 @@ use crate::{
         staff_backup_codes,
         staff_sessions::{self, Step},
     },
+    platform,
     staff_access::{
         authenticator_code, claim_code, gate, keys, not_found, refuse_code, resolve, CurrentStaff,
         Gate, SESSION_KEY,
@@ -79,6 +80,14 @@ async fn current(State(ctx): State<AppContext>, session: Session) -> Result<Resp
     format::json(response)
 }
 
+#[debug_handler]
+async fn bot_check(State(ctx): State<AppContext>) -> Result<Response> {
+    let site_key = platform::staff_bot_check_keys(&ctx)
+        .await?
+        .map(|(site_key, _)| site_key);
+    format::json(json!({ "siteKey": site_key }))
+}
+
 fn invalid_credentials() -> Error {
     refused(StatusCode::UNAUTHORIZED, "invalid_credentials")
 }
@@ -87,11 +96,15 @@ fn invalid_credentials() -> Error {
 async fn sign_in(
     State(ctx): State<AppContext>,
     origin: Origin,
+    headers: HeaderMap,
     session: Session,
     Body(params): Body<Credentials>,
 ) -> Result<Response> {
     let earliest = Instant::now() + SIGN_IN_FLOOR;
-    let answer = check_credentials(&ctx, origin, session, params).await;
+    let answer = match platform::verify_staff_bot(&ctx, &headers, origin.ip.as_deref()).await {
+        Ok(()) => check_credentials(&ctx, origin, session, params).await,
+        Err(refusal) => Err(refusal),
+    };
     sleep_until(earliest).await;
     answer
 }
@@ -488,6 +501,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
     let open = Routes::new()
         .prefix(PREFIX)
         .add("/session", get(current))
+        .add("/bot-check", get(bot_check))
         .add("/sign-out", post(sign_out))
         .add("/extend", gate(ctx, Gate::SignedIn, post(extend)));
     let two_factor = |route| gate(ctx, Gate::TwoFactor, route);

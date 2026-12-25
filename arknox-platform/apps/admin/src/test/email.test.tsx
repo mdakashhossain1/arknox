@@ -44,7 +44,7 @@ const fallback: Record<string, { status?: number; body?: unknown }> = {
     body: {
       maintenance: { on: false, texts: { en: { title: 'Back soon', message: 'Soon.' } } },
       links: [],
-      botCheck: { required: false, siteKey: '', secretKey: { set: false }, configured: false },
+      botCheck: { required: false, staffRequired: false, siteKey: '', secretKey: { set: false }, configured: false },
       google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
     },
   },

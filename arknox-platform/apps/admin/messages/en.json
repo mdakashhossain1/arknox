@@ -2288,5 +2288,8 @@
   "log_delete_started": "Deleting started. The row shows Deleting until it is finished.",
   "attention_archive": "Activity log months need attention",
   "attention_archive_unknown": "Could not check the activity log archives",
-  "log_download_recorded": "The download is recorded in the audit log."
+  "log_download_recorded": "The download is recorded in the audit log.",
+  "error_bot_check_failed": "The security check did not pass. Wait a moment and try again.",
+  "bot_staff_switch": "Require it on staff sign in",
+  "bot_staff_hint": "Adds an invisible check to this admin's sign-in, using the same keys. If Cloudflare is down and you are locked out, an owner with database access can switch it off; the steps are in the runbook."
 }

@@ -41,6 +41,19 @@ the platform settings table; the daily SMS counter shows to staff as an activity
 a dashboard figure; the bot check on register, sign-in, forgot, resend and the phone code
 applies only when the platform setting is on and the keys are configured.
 
+### Staff sign-in bot check, and getting back in
+
+Staff sign-in has its own switch (Settings > Sign-in methods, owner only), separate from the
+client one. It uses the same Turnstile keys and only takes effect while both keys are stored.
+If Cloudflare is down and the owner cannot sign in, turn it off in the database:
+
+```sql
+UPDATE platform_settings SET bot_check_staff_required = false, updated_at = now() WHERE id = 1;
+```
+
+Staff sign-in works again at once; the public status cache clears within 10 seconds. To open
+the client forms the same way, set `bot_check_required = false`.
+
 ## 2. Deploy checklist
 
 Nothing below can be done in the code.

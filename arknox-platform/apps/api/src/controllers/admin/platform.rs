@@ -51,6 +51,8 @@ pub struct GoogleInput {
 #[serde(rename_all = "camelCase")]
 pub struct BotCheckInput {
     pub required: bool,
+    #[serde(default)]
+    pub staff_required: bool,
     pub site_key: String,
     /// Left out or empty, the stored secret stays.
     #[serde(default)]
@@ -79,7 +81,7 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
             json!({ "pid": link.pid, "platform": link.platform, "url": link.url, "active": link.active })
         })
         .collect();
-    let configured = platform::bot_check_keys(ctx).await?.is_some();
+    let configured = platform::bot_check_configured(ctx).await?;
     let google_ready = crate::google_sign_in::client(ctx).await?.is_some();
     let settings = crate::settings::Settings::load(&ctx.config)?;
     Ok(json!({
@@ -87,6 +89,7 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
         "links": links,
         "botCheck": {
             "required": row.bot_check_required,
+            "staffRequired": row.bot_check_staff_required,
             "siteKey": row.bot_check_site_key,
             "secretKey": secret(row.bot_check_secret.is_some(), row.bot_check_secret_updated_at),
             "configured": configured,
@@ -256,13 +259,14 @@ async fn save_bot_check(
     let current = current.lock(&txn).await?;
     let row = platform::row(&txn).await?;
     // Required needs both keys, stored or given now.
-    if input.required
+    if (input.required || input.staff_required)
         && (site_key.is_empty() || (new_secret.is_none() && row.bot_check_secret.is_none()))
     {
         return Err(invalid_request());
     }
     let mut row: platform_settings::ActiveModel = row.into_active_model();
     row.bot_check_required = Set(input.required);
+    row.bot_check_staff_required = Set(input.staff_required);
     row.bot_check_site_key = Set(site_key);
     if let Some(secret) = new_secret {
         row.bot_check_secret = Set(Some(

@@ -60,8 +60,8 @@ export function upload<T = void>(method: 'POST' | 'PUT', path: string, form: For
 }
 
 /** `key` is sent as `Idempotency-Key`, so that a repeated money request changes nothing. */
-export async function request<T>(method: Method, path: string, body?: object, key?: string): Promise<T> {
-  const headers: Record<string, string> = {}
+export async function request<T>(method: Method, path: string, body?: object, key?: string, extra?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { ...extra }
   if (body) headers['Content-Type'] = 'application/json'
   if (key) headers['Idempotency-Key'] = key
   let response: Response
@@ -90,7 +90,9 @@ let enrolling: Promise<{ secret: string; uri: string }> | undefined
 
 export const staffApi: StaffApi = {
   session: () => get<Session>('/auth/session'),
-  signIn: (email, password) => post<Session>('/auth/sign-in', { email, password }),
+  signIn: (email, password, botToken) =>
+    request<Session>('POST', '/auth/sign-in', { email, password }, undefined, botToken ? { 'cf-turnstile-response': botToken } : undefined),
+  signInBotCheck: async () => (await get<{ siteKey: string | null }>('/auth/bot-check')).siteKey,
   verifyCode: (code) => post('/auth/verify', { code }),
   twoFactorSecret: () =>
     (enrolling ??= post<{ secret: string; uri: string }>('/auth/two-factor/secret').finally(() => {

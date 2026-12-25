@@ -201,7 +201,7 @@ const settings: Settings = {
   ],
   mail: sampleMail(uuid, ago, scenario() === 'empty'),
   google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/google/callback' },
-  botCheck: { required: true, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
+  botCheck: { required: true, staffRequired: false, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
   taxRate: 1800,
 }
 
@@ -346,7 +346,7 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof Acco
     reply(() => {
       needCode(code)
       const stored = replaced(settings.botCheck.secretKey, secretKey)
-      settings.botCheck = { ...input, secretKey: stored, configured: input.required && !!input.siteKey && stored.set }
+      settings.botCheck = { ...input, secretKey: stored, configured: !!input.siteKey && stored.set }
       changed('bot check')
     }),
 

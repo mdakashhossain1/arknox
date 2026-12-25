@@ -1,5 +1,5 @@
 import { Badge } from '@/components/ui/badge'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { FormCard } from '../../components/FormCard'
 import { SecretField } from '../../components/SecretField'
@@ -85,7 +85,7 @@ function Google({ settings, reload }: Props) {
 
 function BotCheckCard({ settings, reload }: Props) {
   const { secretKey, configured, ...stored } = settings.botCheck
-  const { draft, dirty, set, commit } = useDraft<{ required: boolean; siteKey: string; secretKey?: string }>(stored)
+  const { draft, dirty, set, commit } = useDraft<{ required: boolean; staffRequired: boolean; siteKey: string; secretKey?: string }>(stored)
 
   const [ask, dialog] = useCodeSave()
   const save = () =>
@@ -114,12 +114,19 @@ function BotCheckCard({ settings, reload }: Props) {
             {m.bot_switch()}
           </FieldLabel>
         </Field>
+        <Field name="staffRequired">
+          <FieldLabel>
+            <Switch checked={draft.staffRequired} onCheckedChange={(staffRequired) => set({ staffRequired })} />
+            {m.bot_staff_switch()}
+          </FieldLabel>
+          <FieldDescription>{m.bot_staff_hint()}</FieldDescription>
+        </Field>
         <TextField
           name="siteKey"
           label={m.bot_site_key()}
           dir="ltr"
           autoComplete="off"
-          required={draft.required}
+          required={draft.required || draft.staffRequired}
           pattern="[A-Za-z0-9_\-]*"
           value={draft.siteKey}
           onValueChange={(siteKey) => set({ siteKey })}
@@ -129,7 +136,7 @@ function BotCheckCard({ settings, reload }: Props) {
           label={m.bot_secret_key()}
           secret={secretKey}
           value={draft.secretKey}
-          required={draft.required && !secretKey.set}
+          required={(draft.required || draft.staffRequired) && !secretKey.set}
           onValueChange={(next) => set({ secretKey: next })}
         />
       </FormCard>

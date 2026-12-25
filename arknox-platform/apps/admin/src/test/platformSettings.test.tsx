@@ -21,7 +21,7 @@ const ready = (): Session => ({ step: 'ready', staff: owner, expiresAt: Date.now
 const platform = {
   maintenance: { on: false, texts: { en: { title: 'Back soon', message: 'We are updating Arknox.' } } },
   links: [{ pid: 'a0000000-0000-4000-8000-000000000001', platform: 'linkedin', url: 'https://www.linkedin.com/company/arknox', active: true }],
-  botCheck: { required: false, siteKey: '', secretKey: { set: false }, configured: false },
+  botCheck: { required: false, staffRequired: false, siteKey: '', secretKey: { set: false }, configured: false },
   google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/google/callback' },
 }
 
@@ -93,10 +93,21 @@ test('the maintenance text is saved per language from the real settings', async 
 test('the bot check says whether it is configured', async () => {
   serve({
     'GET /auth/session': { body: ready() },
-    'GET /settings/platform': { body: { ...platform, botCheck: { required: true, siteKey: '0x4AAA', secretKey: { set: true }, configured: true } } },
+    'GET /settings/platform': { body: { ...platform, botCheck: { required: true, staffRequired: false, siteKey: '0x4AAA', secretKey: { set: true }, configured: true } } },
   })
   open('/settings/sign-in')
   expect(await screen.findByText(m.bot_configured(), undefined, { timeout: 8000 })).toBeTruthy()
+})
+
+test('the staff sign-in switch has its own state beside the client one', async () => {
+  serve({
+    'GET /auth/session': { body: ready() },
+    'GET /settings/platform': { body: { ...platform, botCheck: { required: false, staffRequired: true, siteKey: '0x4AAA', secretKey: { set: true }, configured: true } } },
+  })
+  open('/settings/sign-in')
+  const staff = await screen.findByRole('switch', { name: m.bot_staff_switch() }, { timeout: 8000 })
+  expect(staff.getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('switch', { name: m.bot_switch() }).getAttribute('aria-checked')).toBe('false')
 })
 
 test('saving a half-written translation opens its tab instead of doing nothing', async () => {

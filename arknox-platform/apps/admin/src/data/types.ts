@@ -240,6 +240,7 @@ export const errorCodes = [
   'service_ended',
   'service_billed',
   'invalid_credentials',
+  'bot_check_failed',
   'too_many_attempts',
   'invalid_code',
   'invite_expired',
@@ -354,7 +355,7 @@ export type Maintenance = { on: boolean; texts: Partial<Record<TextLanguage, Mai
 /** `configured`: on with an id and a readable secret, so clients see the Google button. */
 export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret; configured: boolean; redirectUri: string }
 /** `configured`: required with both keys readable, so the sign-in forms ask for a check now. */
-export type BotCheck = { required: boolean; siteKey: string; secretKey: Secret; configured: boolean }
+export type BotCheck = { required: boolean; staffRequired: boolean; siteKey: string; secretKey: Secret; configured: boolean }
 
 export type Settings = {
   maintenance: Maintenance
@@ -710,14 +711,16 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
   removeSocialLink(pid: string): Promise<void>
   saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
-  saveBotCheck(input: { required: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>
+  saveBotCheck(input: { required: boolean; staffRequired: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>
   account(): Promise<Account>
   updateProfile(name: string): Promise<Session>
   changePassword(current: string, next: string): Promise<void>
   checkOwnCode(code: string): Promise<void>
   replaceBackupCodes(code: string): Promise<{ backupCodes: string[] }>
   session(): Promise<Session>
-  signIn(email: string, password: string): Promise<Session>
+  signIn(email: string, password: string, botToken?: string): Promise<Session>
+  /** The Turnstile site key sign-in must pass, or `null` while staff sign-in asks for no check. */
+  signInBotCheck(): Promise<string | null>
   acceptInvite(token: string, name: string, password: string): Promise<Session>
   invite(token: string): Promise<{ email: string }>
   twoFactorSecret(): Promise<{ secret: string; uri: string }>
@@ -757,6 +760,7 @@ export type StaffApi = Pick<
   AdminApi,
   | 'session'
   | 'signIn'
+  | 'signInBotCheck'
   | 'verifyCode'
   | 'twoFactorSecret'
   | 'confirmTwoFactor'

@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 use serial_test::serial;
 
 use super::{
-    admin::support::environment,
+    admin::support::{environment, PASSWORD as STAFF_PASSWORD, PROXY_HEADER, PROXY_SECRET},
     billing::support::{fresh_code, ok, owner, sign_up, staff, ADMIN},
     prepare_data::PASSWORD,
 };
@@ -45,7 +45,7 @@ async fn the_status_is_public_and_quiet_by_default() {
         );
         assert_eq!(
             response.json::<Value>(),
-            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "google": false, "phone_verification": false })
+            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "staff_bot_check": null, "google": false, "phone_verification": false })
         );
     })
     .await;
@@ -318,4 +318,91 @@ async fn a_required_bot_check_guards_the_sign_in_forms() {
         assert_eq!(settings["botCheck"]["secretKey"]["set"], true);
     })
     .await;
+}
+
+async fn staff_sign_in(server: &TestServer, token: Option<&str>) -> (u16, Value) {
+    let mut call = server
+        .post("/api/v1/admin/auth/sign-in")
+        .add_header(PROXY_HEADER, PROXY_SECRET)
+        .add_header(
+            "x-test-client-ip",
+            super::admin::support::next_ip().as_str(),
+        )
+        .json(&json!({ "email": "owner@example.org", "password": STAFF_PASSWORD }));
+    if let Some(token) = token {
+        call = call.add_header("cf-turnstile-response", token);
+    }
+    let response = call.await;
+    (response.status_code().as_u16(), response.json::<Value>())
+}
+
+#[tokio::test]
+#[serial]
+async fn the_staff_switch_alone_guards_staff_sign_in() {
+    let (url, seen) = stand_in().await;
+    with_turnstile(&url, |server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let path = format!("{ADMIN}/settings/bot-check");
+        let settings_path = format!("{ADMIN}/settings/platform");
+
+        owner
+            .put(&server, &path, json!({ "required": false, "staffRequired": true, "siteKey": "0x4AAA", "code": fresh_code(&ctx).await }))
+            .await
+            .refused(400, "invalid_request");
+
+        // Keys saved with both switches off: nothing asks for a token.
+        ok(owner
+            .put(&server, &path, json!({ "required": false, "staffRequired": false, "siteKey": "0x4AAA", "secretKey": "fake-secret-key", "code": fresh_code(&ctx).await }))
+            .await);
+        let status: Value = server.get(STATUS).await.json();
+        assert_eq!(status["staff_bot_check"], Value::Null);
+        let check: Value = server.get(&format!("{ADMIN}/auth/bot-check")).add_header(PROXY_HEADER, PROXY_SECRET).await.json();
+        assert_eq!(check, json!({ "siteKey": null }));
+        let (code, body) = staff_sign_in(&server, None).await;
+        assert_eq!(code, 200, "{body}");
+        assert!(seen.0.lock().unwrap().is_empty());
+
+        ok(owner
+            .put(&server, &path, json!({ "required": false, "staffRequired": true, "siteKey": "0x4AAA", "code": fresh_code(&ctx).await }))
+            .await);
+        let settings = ok(owner.get(&server, &settings_path).await);
+        assert_eq!(settings["botCheck"]["staffRequired"], true);
+        assert_eq!(settings["botCheck"]["required"], false);
+        let status: Value = server.get(STATUS).await.json();
+        assert_eq!(status["staff_bot_check"], json!({ "site_key": "0x4AAA" }));
+        assert_eq!(status["bot_check"], Value::Null);
+        assert!(!status.to_string().contains("fake-secret-key"));
+        let check: Value = server.get(&format!("{ADMIN}/auth/bot-check")).add_header(PROXY_HEADER, PROXY_SECRET).await.json();
+        assert_eq!(check, json!({ "siteKey": "0x4AAA" }));
+
+        let (code, body) = staff_sign_in(&server, None).await;
+        assert_eq!((code, body["error"].as_str()), (400, Some("bot_check_failed")));
+        let (code, body) = staff_sign_in(&server, Some("bad-token")).await;
+        assert_eq!((code, body["error"].as_str()), (400, Some("bot_check_failed")));
+        assert_eq!(staff_sign_in(&server, Some("good-token")).await.0, 200);
+        assert!(seen.0.lock().unwrap().iter().all(|call| call["secret"] == "fake-secret-key"));
+
+        // The client forms stay untouched by the staff switch.
+        assert_ne!(login_status(&server).await, 400);
+
+        ok(owner
+            .put(&server, &path, json!({ "required": false, "staffRequired": false, "siteKey": "0x4AAA", "code": fresh_code(&ctx).await }))
+            .await);
+        let (code, body) = staff_sign_in(&server, None).await;
+        assert_eq!(code, 200, "{body}");
+    })
+    .await;
+}
+
+async fn login_status(server: &TestServer) -> u16 {
+    server
+        .post("/api/v1/auth/login")
+        .add_header(
+            "x-test-client-ip",
+            super::admin::support::next_ip().as_str(),
+        )
+        .json(&json!({ "email": "nobody@example.org", "password": PASSWORD }))
+        .await
+        .status_code()
+        .as_u16()
 }

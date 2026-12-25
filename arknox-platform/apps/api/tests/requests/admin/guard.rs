@@ -51,6 +51,7 @@ const GUARDED: &[(&str, &str, Needs)] = &[
 
 const PUBLIC: &[(&str, &str)] = &[
     ("GET", "/api/v1/admin/auth/session"),
+    ("GET", "/api/v1/admin/auth/bot-check"),
     ("POST", "/api/v1/admin/auth/sign-in"),
     ("POST", "/api/v1/admin/auth/sign-out"),
     ("POST", "/api/v1/admin/auth/invite"),

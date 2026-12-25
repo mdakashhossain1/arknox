@@ -344,6 +344,7 @@ export const errorText: Record<ErrorCode, () => string> = {
   not_pending: m.error_not_pending,
   keys_missing: m.error_keys_missing,
   invalid_credentials: m.error_invalid_credentials,
+  bot_check_failed: m.error_bot_check_failed,
   too_many_attempts: m.error_too_many_attempts,
   invalid_code: m.error_invalid_code,
   invite_expired: m.error_invite_expired,

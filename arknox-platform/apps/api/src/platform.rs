@@ -192,21 +192,49 @@ pub fn during_maintenance(ctx: &AppContext, routes: Routes) -> Routes {
 /// On a database error.
 pub async fn bot_check_keys(ctx: &AppContext) -> Result<Option<(String, String)>> {
     let settings = row(&ctx.db).await?;
-    if !settings.bot_check_required || settings.bot_check_site_key.is_empty() {
-        return Ok(None);
+    Ok(settings
+        .bot_check_required
+        .then(|| stored_keys(ctx, &settings))
+        .flatten())
+}
+
+/// The same keys when staff sign-in has its own switch on and both keys are set.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn staff_bot_check_keys(ctx: &AppContext) -> Result<Option<(String, String)>> {
+    let settings = row(&ctx.db).await?;
+    Ok(settings
+        .bot_check_staff_required
+        .then(|| stored_keys(ctx, &settings))
+        .flatten())
+}
+
+/// Whether both keys are stored and readable, whichever switches are on.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn bot_check_configured(ctx: &AppContext) -> Result<bool> {
+    let settings = row(&ctx.db).await?;
+    Ok(stored_keys(ctx, &settings).is_some())
+}
+
+fn stored_keys(ctx: &AppContext, settings: &platform_settings::Model) -> Option<(String, String)> {
+    if settings.bot_check_site_key.is_empty() {
+        return None;
     }
-    let Some(sealed) = settings.bot_check_secret.as_deref() else {
-        return Ok(None);
-    };
+    let sealed = settings.bot_check_secret.as_deref()?;
     let Some(secret) = staff_access::keys(ctx)
         .ok()
         .and_then(|keys| keys.decrypt(sealed, BOT_CHECK_SECRET_CONTEXT))
         .and_then(|plain| String::from_utf8(plain).ok())
     else {
         tracing::error!("the stored Turnstile secret cannot be read with the staff keys");
-        return Ok(None);
+        return None;
     };
-    Ok(Some((settings.bot_check_site_key, secret)))
+    Some((settings.bot_check_site_key.clone(), secret))
 }
 
 fn bot_check_failed() -> Error {
@@ -230,9 +258,34 @@ struct Verdict {
 /// `bot_check_failed` for a missing, malformed or refused token, or when Cloudflare cannot
 /// be reached (the form is refused rather than let through unchecked).
 pub async fn verify_bot(ctx: &AppContext, headers: &HeaderMap, ip: Option<&str>) -> Result<()> {
-    let Some((_, secret)) = bot_check_keys(ctx).await? else {
-        return Ok(());
-    };
+    match bot_check_keys(ctx).await? {
+        Some((_, secret)) => check_token(ctx, &secret, headers, ip).await,
+        None => Ok(()),
+    }
+}
+
+/// [`verify_bot`] for staff sign-in, which has its own switch.
+///
+/// # Errors
+///
+/// As [`verify_bot`].
+pub async fn verify_staff_bot(
+    ctx: &AppContext,
+    headers: &HeaderMap,
+    ip: Option<&str>,
+) -> Result<()> {
+    match staff_bot_check_keys(ctx).await? {
+        Some((_, secret)) => check_token(ctx, &secret, headers, ip).await,
+        None => Ok(()),
+    }
+}
+
+async fn check_token(
+    ctx: &AppContext,
+    secret: &str,
+    headers: &HeaderMap,
+    ip: Option<&str>,
+) -> Result<()> {
     let token = headers
         .get(BOT_CHECK_HEADER)
         .and_then(|value| value.to_str().ok())
@@ -373,11 +426,15 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
     let bot_check = bot_check_keys(ctx)
         .await?
         .map(|(site_key, _)| json!({ "site_key": site_key }));
+    let staff_bot_check = staff_bot_check_keys(ctx)
+        .await?
+        .map(|(site_key, _)| json!({ "site_key": site_key }));
     let google = crate::google_sign_in::client(ctx).await?.is_some();
     Ok(json!({
         "maintenance": maintenance,
         "links": links,
         "bot_check": bot_check,
+        "staff_bot_check": staff_bot_check,
         "google": google,
         "phone_verification": crate::phone_verification::available(ctx)?,
     }))
