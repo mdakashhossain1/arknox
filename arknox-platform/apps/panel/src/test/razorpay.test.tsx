@@ -138,6 +138,23 @@ test('a Razorpay failure says Razorpay could not be reached, and an amount it re
   expect(open).toHaveBeenCalledTimes(2)
 })
 
+test('too many open Razorpay orders says so instead of the generic message', async () => {
+  serve('owner', { wallet: offered() })
+  stubCheckout()
+  vi.spyOn(balanceSource, 'openGatewayOrder').mockRejectedValueOnce(new ApiError(409, '', 'too_many_open_orders'))
+  window.history.pushState(null, '', path)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  await user.clear(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })))
+  await user.type(dialog.getByLabelText(m.balance_add_label({ currency: 'INR' })), '5000')
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.error_too_many_open_orders())).toBeTruthy()
+  expect(dialog.queryByText(m.error_generic())).toBeNull()
+})
+
 test('Razorpay is offered only in the currencies the server takes', async () => {
   serve('owner', { wallet: { ...offered(), gatewayCurrencies: ['USD'] } })
   window.history.pushState(null, '', path)

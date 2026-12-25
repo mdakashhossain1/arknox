@@ -148,6 +148,8 @@ function gatewayProblem(cause: unknown, name: string) {
       return m.error_suspended()
     case 'too_many_attempts':
       return m.error_try_later()
+    case 'too_many_open_orders':
+      return m.error_too_many_open_orders()
   }
   if (cause.status === 429) return m.error_try_later()
   return cause.status === 503 ? m.pay_gateway_unavailable({ gateway: name }) : m.error_generic()
