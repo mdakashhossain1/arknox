@@ -55,6 +55,7 @@ export function BotCheck({ round = 0 }: { round?: number }) {
           language: getLocale(),
           theme: 'auto',
           size: 'flexible',
+          appearance: 'interaction-only',
           'response-field-name': BOT_CHECK_FIELD,
         })
       },
@@ -67,5 +68,5 @@ export function BotCheck({ round = 0 }: { round?: number }) {
   }, [siteKey, round])
 
   if (!siteKey) return null
-  return <div ref={box} className="min-h-16.5" data-testid="bot-check" />
+  return <div ref={box} data-testid="bot-check" />
 }
