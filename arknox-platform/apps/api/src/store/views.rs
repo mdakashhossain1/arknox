@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 
+use chrono::{DateTime, FixedOffset};
 use loco_rs::prelude::*;
 use sea_orm::{QueryOrder, QuerySelect};
 
 use super::{
-    catalog::images_of,
+    catalog::{images_of, sold_at},
     orders::{self, downloads_until, Order, Paid},
     pick,
 };
@@ -482,7 +483,7 @@ impl Loaded {
                 .iter()
                 .map(|item| OrderItemResponse {
                     downloads_until: until(item).map(timestamp),
-                    ..self.line(item, filter.language)
+                    ..self.line(item, filter.language, paid.at)
                 })
                 .collect(),
             receipts,
@@ -513,11 +514,12 @@ impl Loaded {
         &self,
         item: &store_order_items::Model,
         language: Option<Language>,
+        paid_at: Option<DateTime<FixedOffset>>,
     ) -> OrderItemResponse {
         let downloads = of_id(&self.downloads, item.id);
         let files = of_id(&self.product_files, item.product_id)
             .iter()
-            .filter(|file| file.removed_at.is_none())
+            .filter(|file| sold_at(file, paid_at))
             .filter_map(|file| {
                 let stored = self.stored.get(&file.file_id)?;
                 let used = downloads

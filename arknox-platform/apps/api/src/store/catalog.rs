@@ -1,6 +1,6 @@
 //! The catalog: categories, products, their pictures and files. Staff only.
 
-use chrono::Utc;
+use chrono::{DateTime, FixedOffset, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, PaginatorTrait, QueryOrder, QuerySelect};
 
@@ -456,8 +456,19 @@ pub async fn add_file(
     Ok(row.pid)
 }
 
-/// Takes a file off the product. Its bytes stay, so the download log still names it; buyers
-/// no longer get it. The last file of a product on sale cannot go.
+/// Whether an order paid at `paid_at` gets this file: one on the product now, or one taken off
+/// only after the order was paid.
+#[must_use]
+pub fn sold_at(file: &store_product_files::Model, paid_at: Option<DateTime<FixedOffset>>) -> bool {
+    match (file.removed_at, paid_at) {
+        (None, _) => true,
+        (Some(removed), Some(paid)) => file.created_at <= paid && removed > paid,
+        (Some(_), None) => false,
+    }
+}
+
+/// Takes a file off the product for new sales. Its bytes stay, so the download log still names
+/// it and orders paid before keep it. The last file of a product on sale cannot go.
 ///
 /// # Errors
 ///

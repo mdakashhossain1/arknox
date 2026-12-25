@@ -6,13 +6,16 @@
 
 use std::fmt::Write;
 
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, FixedOffset, Utc};
 use loco_rs::prelude::*;
 use rand::RngCore;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, PaginatorTrait, QueryOrder, QuerySelect};
 use sha2::{Digest, Sha256};
 
-use super::orders::{self, downloads_until, Order, State};
+use super::{
+    catalog::sold_at,
+    orders::{self, downloads_until, Order, State},
+};
 use crate::{
     billing::{conflict, Actor},
     models::{
@@ -43,7 +46,7 @@ pub struct Target {
     pub file: store_product_files::Model,
 }
 
-/// The item of `order` and the live file of its product, both by public id.
+/// The item of `order` and a file of its product, both by public id.
 async fn target<C: ConnectionTrait>(
     db: &C,
     order: &Order,
@@ -59,7 +62,6 @@ async fn target<C: ConnectionTrait>(
     let file = store_product_files::Entity::find()
         .filter(store_product_files::Column::Pid.eq(file))
         .filter(store_product_files::Column::ProductId.eq(item.product_id))
-        .filter(store_product_files::Column::RemovedAt.is_null())
         .one(db)
         .await?
         .ok_or_else(not_found)?;
@@ -112,7 +114,7 @@ async fn open_for_download<C: ConnectionTrait>(
     db: &C,
     order: &Order,
     item: &store_order_items::Model,
-) -> Result<()> {
+) -> Result<DateTime<FixedOffset>> {
     let paid = orders::paid(db, order).await?;
     match orders::state(order, &paid) {
         State::Paid => {}
@@ -123,7 +125,7 @@ async fn open_for_download<C: ConnectionTrait>(
     if Utc::now() > downloads_until(at, item) {
         return Err(conflict("download_expired"));
     }
-    Ok(())
+    Ok(at)
 }
 
 /// Locks an order's item, so its links and downloads are counted one request at a time.
@@ -153,7 +155,10 @@ pub async fn link(
 ) -> Result<(String, chrono::DateTime<Utc>)> {
     let Target { item, file } = target(txn, order, item, file).await?;
     suspended(txn, order.organization_id).await?;
-    open_for_download(txn, order, &item).await?;
+    let paid_at = open_for_download(txn, order, &item).await?;
+    if !sold_at(&file, Some(paid_at)) {
+        return Err(not_found());
+    }
     let item = locked_item(txn, item.id).await?;
     let left = left(txn, &item, file.id).await?;
     let surplus: Vec<i64> = store_download_links::Entity::find()
@@ -234,9 +239,11 @@ async fn allowed<C: ConnectionTrait>(
     let file = store_product_files::Entity::find_by_id(link.product_file_id)
         .one(db)
         .await?
-        .filter(|file| file.removed_at.is_none())
         .ok_or_else(not_found)?;
-    open_for_download(db, &order, item).await?;
+    let paid_at = open_for_download(db, &order, item).await?;
+    if !sold_at(&file, Some(paid_at)) {
+        return Err(not_found());
+    }
     left(db, item, file.id).await?;
     Ok((file, order.organization_id))
 }
@@ -311,7 +318,10 @@ pub async fn staff(
     file: Uuid,
 ) -> Result<file_rows::Model> {
     let Target { item, file } = target(txn, order, item, file).await?;
-    open_for_download(txn, order, &item).await?;
+    let paid_at = open_for_download(txn, order, &item).await?;
+    if !sold_at(&file, Some(paid_at)) {
+        return Err(not_found());
+    }
     let person = actor.staff.ok_or_else(not_found)?;
     let stored = file_rows::Entity::find_by_id(file.file_id)
         .one(txn)

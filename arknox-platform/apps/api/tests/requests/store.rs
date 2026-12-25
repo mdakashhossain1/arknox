@@ -1662,3 +1662,127 @@ async fn a_description_may_be_as_long_as_it_is_allowed_to_be() {
     })
     .await;
 }
+
+#[tokio::test]
+#[serial]
+async fn a_file_taken_off_a_product_stays_with_the_orders_paid_before() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, old_file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let order_pid = order["pid"].as_str().unwrap();
+        let item = order["items"][0]["pid"].as_str().unwrap();
+
+        let added = ok(owner
+            .form(
+                &server,
+                false,
+                &store(&format!("products/{product}/files")),
+                upload("extra.zip", ZIP),
+            )
+            .await);
+        let new_file = added["pid"].as_str().unwrap();
+        ok(owner
+            .delete(
+                &server,
+                &store(&format!("products/{product}/files/{old_file}")),
+            )
+            .await);
+
+        let shown = ok(client
+            .get(
+                &server,
+                &org(&organization, &format!("store/orders/{order_pid}")),
+            )
+            .await);
+        let listed: Vec<&str> = shown["items"][0]["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|file| file["pid"].as_str().unwrap())
+            .collect();
+        assert!(listed.contains(&old_file.as_str()), "{listed:?}");
+        assert!(listed.contains(&new_file), "{listed:?}");
+
+        let link_path = org(
+            &organization,
+            &format!("store/orders/{order_pid}/items/{item}/files/{old_file}/link"),
+        );
+        let link = ok(client.post(&server, &link_path, json!({})).await);
+        let url = link["url"].as_str().unwrap().to_owned();
+        assert_eq!(client.download(&server, &url).await.0, 200);
+
+        let public = ok(owner
+            .get(&server, &store(&format!("products/{product}")))
+            .await);
+        let files: Vec<&str> = public["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|file| file["pid"].as_str().unwrap())
+            .collect();
+        assert!(!files.contains(&old_file.as_str()), "{files:?}");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_file_removed_before_an_order_was_paid_is_not_part_of_it() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (product, old_file) = on_sale(&server, &mut owner, "seo-kit", 100_000).await;
+        ok(owner
+            .form(
+                &server,
+                false,
+                &store(&format!("products/{product}/files")),
+                upload("extra.zip", ZIP),
+            )
+            .await);
+        ok(owner
+            .delete(
+                &server,
+                &store(&format!("products/{product}/files/{old_file}")),
+            )
+            .await);
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        verify(&ctx, CLIENT).await;
+        credit(&server, &ctx, &mut owner, &organization, 118_000).await;
+        let order = ordered(
+            &server,
+            &mut owner,
+            &mut client,
+            &organization,
+            &[&product],
+            "balance",
+        )
+        .await;
+        let link_path = org(
+            &organization,
+            &format!(
+                "store/orders/{}/items/{}/files/{old_file}/link",
+                order["pid"].as_str().unwrap(),
+                order["items"][0]["pid"].as_str().unwrap()
+            ),
+        );
+        client
+            .post(&server, &link_path, json!({}))
+            .await
+            .refused(404, "not_found");
+    })
+    .await;
+}
