@@ -812,7 +812,7 @@
   "delete_account_warning": "This cannot be undone. You will be signed out everywhere.",
   "delete_blocked_title": "First sort out these organizations",
   "delete_blocker_members": "you are its only owner and others belong to it. On its Members page, make someone else an owner or remove the others.",
-  "delete_blocker_balance": "its balance still holds money. Use it or ask our support team about a refund.",
+  "delete_blocker_balance": "its balance still holds money. Use it on another project or service first; paid money is not returned.",
   "delete_blocker_transfer": "a bank transfer you reported is waiting for our team to check it. You can delete your account once it is approved or rejected.",
   "delete_code_explain": "We will email a code to {email}. You enter it with your password to confirm.",
   "delete_send_code": "Email me a code",
