@@ -1,0 +1,398 @@
+# Deploy plan
+
+Planning only (25 Dec 2026). Nothing below has been run; no cloud resource was created or
+changed while writing it. It follows `deploy-hardening.md` (limits and checklist), `jobs.md`
+(Cloud Tasks and Scheduler) and `staff-auth.md` (admin proxy). Names such as `arknox.in`,
+`app.arknox.in` and `admin.arknox.in` are assumptions until the owner confirms them (Q1).
+
+Owner decisions (final): API on a new Cloud Run service in GCP project
+`youtube-embedder-495514`, region `asia-south1` (Mumbai), scale to zero first; Supabase free
+plan (Mumbai, plain Postgres); website, panel and admin static on Cloudflare; production runs
+no queue worker. The existing service `youtube-embedder-arknox-git` (asia-southeast1) and its
+Scheduler job `embedr-tick` are never touched.
+
+## 1. Architecture
+
+```
+Visitor ──> Cloudflare edge (DNS proxy, WAF, rate-limit rules, cache rules, Turnstile)
+              ├─ arknox.in            Worker assets: Astro site (static, no API calls yet)
+              ├─ app.arknox.in        Worker "arknox-panel": static React + /api/* forwarded
+              └─ admin.arknox.in      Worker "arknox-admin": static React + /api/* forwarded
+                                         (Cloudflare Access in front, optional)
+                     │  adds: x-origin-secret, x-client-ip (=cf-connecting-ip),
+                     │        x-client-country (=cf-ipcountry); admin also x-admin-proxy-secret
+                     ▼
+Cloud Run service "arknox-api" (asia-south1, min 0, max 3, one Rust container, no worker)
+   │  ├── DATABASE_URL ──> Supabase free Postgres, Mumbai (session-mode pooler, IPv4)
+   │  ├── private files ─> Cloudflare R2 bucket (S3 API)
+   │  └── mail ─────────> SMTP provider
+   ▲
+   ├── Cloud Tasks queue "arknox-jobs"  ─ POST /internal/jobs/{pid}        (Google OIDC)
+   └── Cloud Scheduler: arknox-daily, arknox-monthly, arknox-sweep ─ POST /internal/schedules/{name}
+Cloud Scheduler "arknox-db-backup" ──> Cloud Run Job "arknox-db-dump" ──> bucket "arknox-db-backups"
+Cloud Run Job "arknox-migrate" (same image, `db migrate`) runs before each release.
+Cloud Build builds the image ──> Artifact Registry "arknox" (asia-south1) ──> deploy
+```
+
+Why a Worker forwards `/api/*` instead of CORS: the panel and admin sessions are `__Host-`
+cookies (`Secure`, no `Domain`, `SameSite=Lax`), so each host keeps its own cookie, and the
+browser only ever talks to its own host. No CORS rule exists and none is added. Cloud Tasks
+and Cloud Scheduler call the Cloud Run URL directly with a Google token, not through
+Cloudflare.
+
+Website: Workers static assets (the existing `apps/web/wrangler.jsonc`), not Pages; the same
+mechanism as the panel and admin, one tool (`wrangler`) for all three.
+
+## 2. Runbook
+
+`Owner` = the owner in a browser or with their own login. `Us` = commands we run from the
+terminal once the owner has approved that step. Every step names its check and its undo.
+Placeholders: `PROJECT=youtube-embedder-495514`, `REGION=asia-south1`.
+
+### Phase A, accounts and database
+
+| # | Who | Step | Check after |
+| :-- | :-- | :-- | :-- |
+| A1 | Owner | Confirm host names (Q1) and that `arknox.in` is a zone in the Cloudflare account. | DNS tab lists the zone as Active. |
+| A2 | Owner | Supabase: new organization (free), new project, region Mumbai (`ap-south-1`), strong DB password kept in the password manager. Turn off the Data API and Auth products we do not use. | Project shows Healthy; Settings > Database shows the region. |
+| A3 | Owner | Supabase > Connect > Session pooler: copy the connection string into Secret Manager in step B4 (never into chat or the repo). The direct host is IPv6 only on free, and Cloud Run egress is IPv4, so the session pooler (port 5432) is the connection; it keeps prepared statements working. Transaction mode (6543) is not used. | `psql` from the owner's machine connects and `select version();` answers. |
+| A4 | Owner | Supabase > Reports: note the pooler pool size and max client connections for this plan (Q4 - unverified). | Written in Section 4's sizing line. |
+
+### Phase B, Google Cloud (all `Us`, owner approves each group first)
+
+| # | Who | Step | Check after |
+| :-- | :-- | :-- | :-- |
+| B1 | Owner | Billing: create budget alerts on the project at 50, 90 and 100 percent of Rs 1,500 a month to an inbox the owner reads. | Budget appears in Billing > Budgets. |
+| B2 | Us | Enable only the missing API: `gcloud services enable cloudtasks.googleapis.com --project $PROJECT`. | `gcloud services list --enabled` shows it. Undo: `services disable`. |
+| B3 | Us | Service accounts: `arknox-api` (runtime) and `arknox-jobs` (the identity Google signs tokens as). Roles below. | `gcloud iam service-accounts list`. |
+| B4 | Owner + Us | Secrets: `gcloud secrets create NAME --replication-policy=user-managed --locations=asia-south1` then the owner pastes each value through `gcloud secrets versions add NAME --data-file=-` (stdin, no file, no shell history) or the Secret Manager page. Names in Section 3. | `gcloud secrets list` shows every name; versions: 1 each. |
+| B5 | Us | Artifact Registry: `gcloud artifacts repositories create arknox --repository-format=docker --location=$REGION` plus a cleanup policy keeping the last 5 versions. | `repositories describe` works. |
+| B6 | Us | Build the first image in Cloud Build (Section 6). | Build succeeds; image digest listed; the Dockerfile's own proof step (three languages compile offline) passed. |
+| B7 | Us | Cloud Run Job `arknox-migrate` from that image: command `/usr/app/arknox_api-cli`, args `db,migrate`, secrets `DATABASE_URL`, `QUEUE_URL`, all other env the config needs. Execute it once. | Job exit 0; in Supabase Table Editor the tables and `loco_sessions` exist. |
+| B8 | Us | Create `arknox-api` (settings in Section 4) with `--no-traffic` first, unauthenticated invoker, `JOBS_DELIVERY=loco` and the Cloud Tasks variables empty. | Revision Ready; startup probe passes; the app starts (it refuses to start on a bad setting, and the log names it). |
+| B9 | Us | Read the service URL (`gcloud run services describe arknox-api --format='value(status.url)'`). Update env `API_URL` and `CLOUD_TASKS_AUDIENCE` to that URL (same value, no trailing slash); move traffic to 100. | `curl -i $URL/_health` answers 200 (confirm Loco's built-in route name, Q9). A request without `x-origin-secret` answers 404 (after task T1). |
+| B10 | Us | Cloud Tasks: `gcloud tasks queues create arknox-jobs --location=$REGION --max-attempts=5 --min-backoff=10s --max-backoff=3600s --max-doublings=6 --max-dispatches-per-second=5 --max-concurrent-dispatches=5`. Grant `arknox-api` `roles/cloudtasks.enqueuer` on the queue and `roles/iam.serviceAccountUser` on `arknox-jobs`. | `queues describe` shows 5 attempts. |
+| B11 | Us | Scheduler (Mumbai), all with OIDC as `arknox-jobs`, audience `<API_URL>/schedules`, URI `<API_URL>/internal/schedules/<name>`, POST, attempt deadline 120s, retry 3: `arknox-daily` `30 2 * * *` Asia/Kolkata (Q6), `arknox-monthly` `0 3 1 * *`, `arknox-sweep` `7 * * * *`. Grant `arknox-jobs` `roles/run.invoker` on `arknox-api`. | `gcloud scheduler jobs run arknox-sweep` once; Admin > Operations shows the sweep as Finished (or `schedule_runs` row in the database). |
+| B12 | Us | Switch to Cloud Tasks: set `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT` (the `arknox-jobs` address) and redeploy. | App starts (it refuses with any one missing). Send a test account mail from the panel: the task shows in the queue and the job ends `done` in Operations. |
+| B13 | Us | Backups: bucket, dump job and its Scheduler entry (Section 8). | A dump file exists in the bucket; the restore drill (Section 8) passes once before launch. |
+
+IAM, least privilege. `arknox-api`: `secretmanager.secretAccessor` per secret (not project
+wide), `cloudtasks.enqueuer` on the queue. `arknox-jobs`: `run.invoker` on `arknox-api` only,
+plus `iam.serviceAccountTokenCreator` for the Cloud Tasks and Scheduler service agents on it.
+Dump job account `arknox-backup`: `storage.objectCreator` on the backup bucket, access to the
+one DB-URL secret. The Cloud Build account: `run.admin` scoped to the three resources,
+`artifactregistry.writer`, and `iam.serviceAccountUser` on `arknox-api`.
+
+### Phase C, Cloudflare
+
+| # | Who | Step | Check after |
+| :-- | :-- | :-- | :-- |
+| C1 | Owner | Create an API token limited to Workers Scripts edit, Workers Routes, DNS edit and Rate-limit rules for this one zone; store it in Cloud Build's Secret Manager (`CLOUDFLARE_API_TOKEN`). | `wrangler whoami` with it names the account. |
+| C2 | Us | Build and deploy the three static apps with `wrangler deploy` (website first, then panel and admin Workers, Section 5). Panel and admin Workers get `ORIGIN_SECRET`, `API_ORIGIN` and, admin only, `ADMIN_PROXY_SECRET` through `wrangler secret put`. | Hosts load on `*.workers.dev` first. |
+| C3 | Owner | Add custom domains to the Workers (Workers > Settings > Domains). DNS records are created by Cloudflare as proxied (orange). | Browser shows the site over HTTPS; `curl -I` shows `server: cloudflare`. |
+| C4 | Us | Rate-limit and cache rules (Section 5). | Hit the sign-in route 20 times: the later calls answer 429 from Cloudflare, not the app. |
+| C5 | Owner | Turnstile: create one widget for the three hosts; paste site and secret keys in Admin > Settings > Sign-in methods; leave the client switch off until tested, the staff switch off by default (Section 5). | Admin screen shows keys stored; sign-in unchanged while off. |
+| C6 | Us | Run the checklist of `deploy-hardening.md` section 2 line by line and record each result in this file's Section 10 log. | Every box ticked or an open question. |
+
+### Phase D, first launch
+
+D1 Owner creates the first Owner staff account the way `staff-auth.md` describes (invite or
+the one-time seed task, run as the Cloud Run Job image with `task` args) and enrols the
+authenticator. D2 Us: end-to-end test in one browser tab: client sign up, mail arrives, sign
+in, staff sign in with code, a quotation PDF, a failed job retried. D3 Owner decides when
+Razorpay goes on (test keys never in production; separate staging, Q7).
+
+## 3. Secrets (names only)
+
+Secret Manager, project `youtube-embedder-495514`, replication in `asia-south1`, mounted as
+env on the service. Values are never in the repo, the chat or Cloud Run's plain env list.
+
+| Name | Used for |
+| :-- | :-- |
+| `DATABASE_URL` | Supabase session-pooler URL. |
+| `QUEUE_URL` | Required by `production.yaml` with no default; same value as `DATABASE_URL` (see Q2). |
+| `SESSION_SECRET` | Signs the session cookie. 64+ random bytes. |
+| `ADMIN_PROXY_SECRET` | 32+ characters; the admin Worker sends it; admin routes answer 404 without it. |
+| `ORIGIN_SECRET` | New (task T1): proves a request came through our Workers. |
+| `STAFF_SECRET_KEY_ID`, `STAFF_SECRET_KEY` | Encrypts staff TOTP secrets. Also `STAFF_SECRET_KEY_OLD_ID`, `STAFF_SECRET_KEY_OLD` only during rotation. Losing the key locks staff out of codes: keep an offline copy. |
+| `MAILER_USER`, `MAILER_PASSWORD` | SMTP login. |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Token limited to the one private bucket. |
+| `CONTENT_DEPLOY_HOOK` | Secret URL that rebuilds the website. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Created only when payments go live. |
+| `CLOUDFLARE_API_TOKEN` | Used by Cloud Build to deploy Workers. |
+
+Plain env (not secret): `HOST`, `PANEL_URL`, `ADMIN_URL`, `API_URL`, `JOBS_DELIVERY`,
+`CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT`, `_AUDIENCE`,
+`CLIENT_IP_HEADER`, `CLIENT_COUNTRY_HEADER`, `MAILER_HOST`, `MAILER_PORT`, `R2_BUCKET`,
+`R2_ENDPOINT`, `REQUEST_TIMEOUT_MS`, `LOG_LEVEL`, `DB_*`, `DB_AUTO_MIGRATE=false`,
+`RAZORPAY_ENABLED=false`.
+
+Cloudflare: Worker secrets `ORIGIN_SECRET` (panel, admin), `ADMIN_PROXY_SECRET` (admin only);
+the Turnstile keys live in the database through the admin screen, not in any secret store.
+`production.yaml` mentions `JWT_SECRET` in its header, but no key reads it (confirm, Q9).
+Rotate: add a new Secret Manager version, redeploy, disable the old version after a day.
+
+## 4. Cloud Run settings
+
+```
+gcloud run deploy arknox-api --project $PROJECT --region asia-south1 \
+  --image asia-south1-docker.pkg.dev/$PROJECT/arknox/api:<git sha> \
+  --service-account arknox-api@$PROJECT.iam.gserviceaccount.com \
+  --cpu 1 --memory 1Gi --cpu-boost --concurrency 20 --timeout 60 \
+  --min-instances 0 --max-instances 3 --port 5150 \
+  --ingress all --allow-unauthenticated \
+  --args=start,--server \
+  --set-env-vars DB_MAX_CONNECTIONS=4,DB_MIN_CONNECTIONS=0,DB_AUTO_MIGRATE=false,... \
+  --set-secrets DATABASE_URL=DATABASE_URL:latest,... --no-traffic
+```
+
+| Setting | Value | Reason |
+| :-- | :-- | :-- |
+| CPU / memory | 1 vCPU, 1 GiB; try 2 GiB if a PDF compile is killed (Q8) | Argon2 hashing (4 at once, default) plus Tectonic in the same container. |
+| Concurrency | 20 | Mostly waiting on the database; hashing is capped inside by `password_hashing.concurrency`, a wait over 2 s is `429 server_busy`. |
+| Max instances | 3 | `DB_MAX_CONNECTIONS` 4 x 3 = 12 connections, leaving room for the migrate and dump jobs and a `psql` session under the Supabase free pooler's pool (Q4). Raise both together only after raising the database plan. |
+| Min instances | 0 | Scale to zero first. To remove cold starts (about 2 to 5 s on the first request after idle, and the first hourly sweep also wakes it): `gcloud run services update arknox-api --region asia-south1 --min-instances 1` (about Rs 700 to 1,100 a month more, Section 7). Undo with `--min-instances 0`. |
+| Request timeout | 60 s | Above the app's 30 s `REQUEST_TIMEOUT_MS`. |
+| Args | `start --server` | The Dockerfile's default is `start --server-and-worker`; production has no worker, so the argument is overridden (task T2 changes the Dockerfile default). |
+| Ingress | `all`, no IAM invoker check | Cloud Tasks, Scheduler and our Workers call the public URL. Protection is layered: Google token checked by the app on `/internal/*`, origin secret header on everything else (task T1). Without a load balancer Cloud Run cannot check a header itself. Needs "allow unauthenticated" permitted by org policy (Q5). |
+| Origin secret | Workers add `x-origin-secret`; the API answers 404 to any request without it, except `/internal/*` | Stops direct use of the `run.app` URL, which would skip Cloudflare's limits and could forge the client-address header. |
+| `CLIENT_IP_HEADER` | `x-client-ip`, set by our Worker from `cf-connecting-ip` | Never `X-Forwarded-For`. The Worker overwrites any client-sent copy. `CLIENT_IP_DIRECT` stays unset (the app refuses it on Cloud Run). `CLIENT_COUNTRY_HEADER=x-client-country` from `cf-ipcountry`. |
+| Startup probe | HTTP `/_health`, period 5 s, failure 12 | Rust starts fast; migrations are not run at start. |
+| Execution env | gen2 | Needed for `prlimit` and Tectonic. |
+| Logs | JSON to Cloud Logging (free 50 GiB a month) | `LOG_LEVEL=info`. |
+
+Each deploy: run `arknox-migrate` first, then deploy `--no-traffic --tag canary`, check
+`https://canary---<url>/_health`, then `update-traffic --to-latest`.
+
+## 5. Cloudflare
+
+**DNS.** `arknox.in`, `app`, `admin` are created by attaching Workers custom domains; all
+proxied. Email records (SPF, DKIM, DMARC) follow the SMTP provider and stay DNS-only. No
+public record points at the Cloud Run URL.
+
+**Workers.** `apps/web/wrangler.jsonc` stays as is. Add `apps/panel/wrangler.jsonc` and
+`apps/admin/wrangler.jsonc`: assets from `./dist`, `not_found_handling:
+"single-page-application"`, `run_worker_first: ["/api/*"]`, and a small `src/worker.ts` that
+for `/api/*` removes any inbound `x-client-ip`, `x-client-country`, `x-origin-secret`,
+`x-admin-proxy-secret`, then sets them from Cloudflare data and secrets and forwards to
+`API_ORIGIN`. It passes `Set-Cookie`, never caches `/api/*` itself, and adds the security
+headers of `deploy-hardening.md` (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy) to
+static responses. Free Workers allow 100,000 requests a day (an upgrade is $5 a month, about
+Rs 425, if the panel and admin together pass it; unverified current limit, Q10).
+
+**Rate-limit rules** (a tighter limit than the app's, per client address, action Block 10
+minutes or Managed Challenge on sign-in). Paths are the API paths under `/api/v1`; fill the
+exact strings from the router when writing the rules.
+
+| Route | Start limit |
+| :-- | :-- |
+| Client sign-in | 10 per minute |
+| Register | 5 per 10 minutes |
+| Forgot password, resend verification | 5 per 10 minutes |
+| Phone code | 5 per 10 minutes |
+| Staff sign-in and code (admin host) | 10 per minute |
+| Quotation public link | 30 per minute |
+| Gateway orders | 10 per minute |
+
+The free plan allows very few rules and short periods (unverified, Q10). If only one fits,
+make it one rule on the union of the sign-in and register paths and let the app's own
+`auth_rate_limit` and `read_rate_limit` carry the rest; the paid plan is the way to the full
+table.
+
+**Cache rules.** Public GET routes (`/content`, `/store`, platform status, public images):
+Eligible for cache, respect origin `Cache-Control` and `ETag`. Everything else, and all of
+admin: bypass cache. Admin API replies already send `no-store`.
+
+**Turnstile.** One widget, hostnames the three hosts; keys entered in the admin Settings
+screen. Client switch stays off until the form is tested on the real hosts; the staff switch
+(own switch, owner only) is **off by default** and turned on only after the owner has signed in
+once with the keys stored. If Cloudflare is down: Section 8.
+
+**Access (optional, ask first).** Cloudflare Access on `admin.arknox.in`, free up to 50 users
+(confirm when creating, per `staff-auth.md`).
+
+## 6. CI/CD outline
+
+The Rust image is built in Cloud Build, never on a laptop (an x86-64 Linux build; the
+Tectonic download in the Dockerfile is x86-64 only).
+
+1. `apps/api/cloudbuild.yaml` (new, task T3): step 1 `docker build` with BuildKit
+   (`DOCKER_BUILDKIT=1`; the Dockerfile uses `RUN --network=none --mount=type=bind`), with
+   `--build-arg BUILD_SHA=$COMMIT_SHA`, `--cache-from` the previous image; machine type
+   `E2_HIGHCPU_8`, timeout 1800 s; step 2 push `api:$COMMIT_SHA`; step 3 run the migrate job
+   (`gcloud run jobs update arknox-migrate --image ...` then `execute --wait`); step 4 deploy
+   `--no-traffic --tag canary`; step 5 probe `/_health`; step 6 `update-traffic`. Fails and
+   stops at the first bad step, leaving the old revision serving.
+2. `apps/panel`, `apps/admin`, `apps/web`: `npm ci`, the messages check script, build,
+   `wrangler deploy` (token from Secret Manager). Run on the Cloud Build trigger for their
+   paths, or GitHub Actions if the owner prefers (Q11); no paid minutes used either way.
+3. Trigger: start by hand with `gcloud builds submit --config apps/api/cloudbuild.yaml
+   arknox-platform` (source uploads, build runs in Google). Then a trigger on `main` once the
+   owner connects GitHub (Owner, browser: Cloud Build > Repositories, install the GitHub app
+   for `mdakashhossain1/arknox`). Tag-only deploys (`release-*`) so a merge does not release
+   by itself.
+4. Gate before the deploy step: `cargo test` and the web and panel tests run in a separate
+   earlier build; the image build is the compile proof for the PDF templates.
+5. Image retention: Artifact Registry keeps the last 5 images, so rollback has real targets.
+
+## 7. Monthly cost (INR at 85 per USD)
+
+Cloud Run Mumbai is Tier 1 pricing (verified on cloud.google.com/run/pricing, 25 Dec 2026,
+default prices, no committed-use discount). Request-based (the default we use): active CPU
+$0.000024 per vCPU-second, active memory $0.0000025 per GiB-second, requests $0.40 per
+million (first 2 million free), idle time of a minimum instance $0.0000025 per vCPU-second and
+$0.0000025 per GiB-second. Instance-based: $0.000018 per vCPU-second and $0.000002 per
+GiB-second. Free tier (billing-account wide, shared with the existing service): 180,000
+vCPU-seconds, 360,000 GiB-seconds, 2 million requests a month, applied as a Tier 1 discount.
+
+| Item | Scale to zero | Min instance 1 | Note |
+| :-- | :-- | :-- | :-- |
+| Cloud Run API | Rs 0 to 250 | Rs 700 to 1,300 | Min 1, 1 vCPU, 1 GiB idle: 2,592,000 s x $0.000005 = $12.96 (Rs 1,100) before the free-tier credit of about $5 (Rs 425) plus active time. Instance-based at min 1 would be about $52 (Rs 4,400) and is not chosen. |
+| Cloud Run jobs (migrate, dump) | Rs 0 | Rs 0 | Seconds a month, inside free tier. |
+| Cloud Tasks | Rs 0 | Rs 0 | First 1 million operations free (unverified, Q10). |
+| Cloud Scheduler | about Rs 17 | about Rs 17 | 3 free jobs per billing account; the existing `embedr-tick` uses one, we add 4 (daily, monthly, sweep, backup): 2 paid at $0.10 (unverified). |
+| Secret Manager | about Rs 70 | about Rs 70 | About 20 secret versions, 6 free, then $0.06 each (unverified). |
+| Artifact Registry | Rs 0 to 25 | Rs 0 to 25 | About 1 GB per image x 5, 0.5 GB free, then $0.10 per GB (unverified). |
+| Cloud Storage backups | Rs 5 to 15 | Rs 5 to 15 | 30 daily dumps, small, Mumbai standard. |
+| Cloud Build | Rs 0 to 300 | Rs 0 to 300 | A Rust image build is 15 to 25 minutes on `E2_HIGHCPU_8`; free minutes and price unverified (Q10). Fewer, tagged releases cost less. |
+| Cloud Logging, monitoring | Rs 0 | Rs 0 | Under free allowances. |
+| Supabase free | Rs 0 | Rs 0 | Free plan limits in Section 9. |
+| Cloudflare Workers, DNS, Turnstile, R2 (10 GB free) | Rs 0 | Rs 0 | Workers paid plan Rs 425 only if limits are passed. |
+| Mail provider | not chosen | not chosen | Outside this plan. |
+| **Total** | **about Rs 100 to 700** | **about Rs 800 to 1,750** | Domain renewal not included. |
+
+Cold start: the first request after idle waits 2 to 5 s (estimate, to measure at B9). Staff
+and clients notice it on the first sign-in of the day. The hourly sweep and keep-alive keep
+waking the instance (about 720 wake-ups a month, a few seconds each, well inside the free
+tier), so the instance is rarely cold during working hours only if traffic is regular.
+
+## 8. Backups, rollback and failure plans
+
+**Why we must back up.** Supabase free has no automatic backups and no point-in-time
+recovery. Our own dump is the only copy.
+
+**Daily dump.** A Cloud Run Job `arknox-db-dump` from a small image (new, task T4: Postgres
+client of the same major version as the Supabase server, plus the Google CLI) runs
+`pg_dump --format=custom --no-owner "$DATABASE_URL"` over the session pooler, gzip is built
+in, writes `gs://arknox-db-backups/daily/YYYY-MM-DD.dump`, prints the file size and the
+database size. Cloud Scheduler `arknox-db-backup` triggers it at 03:30 Asia/Kolkata through
+the Cloud Run Jobs API, as `arknox-backup`.
+
+**Bucket.** Created in `asia-south1`, uniform access, no public access, object versioning
+off, lifecycle: delete `daily/` after 35 days; copy the first of each month to `monthly/`
+(kept 12 months). A second copy to a bucket in another account or region is Q12. Access
+logs and the dump job's failure (non-zero exit) raise a Cloud Monitoring alert by email;
+a log-based alert also fires when the database size printed exceeds 300 MB.
+
+**Keep-alive.** Supabase pauses a free project after 7 days of low activity. The hourly
+`arknox-sweep` queries the `jobs` table and writes a `schedule_runs` row, so it touches the
+database every hour and doubles as the keep-alive; no separate job is needed. If the sweep is
+ever disabled, add a Scheduler job calling a read-only route. The dump job also connects daily.
+
+**Restore drill** (before launch, then every quarter; Us, owner watches):
+1. Download the newest dump. 2. Create a scratch local Postgres (Docker) or a throwaway
+Supabase project. 3. `pg_restore --no-owner --clean --if-exists -d <scratch> file.dump`.
+4. Run the API's `db migrate` against it (expect nothing to apply) and start the API against
+it with `JOBS_DELIVERY=loco`. 5. Check: row counts of `users`, `staff`, `jobs`, `audit_logs`
+match the production figures taken at the dump time; sign in with a test account. 6. Record
+the date and the time it took in Section 10. A backup never restored counts as no backup.
+
+**Real restore:** stop traffic (deploy a maintenance page on the Workers), restore into a new Supabase project, change the `DATABASE_URL`
+secret to the new URL, redeploy, switch traffic back. Expect up to 24 hours of lost writes;
+payments from the gateway are reconciled from the gateway's own records.
+
+**Rollback.**
+- API: `gcloud run services update-traffic arknox-api --region asia-south1
+  --to-revisions=<previous revision>=100` (seconds). Revisions stay listed.
+- Migrations are written expand-then-contract, so the previous revision still runs on the new
+  schema; a destructive migration is a separate release after the code that no longer needs it.
+  If a migration itself is wrong, restore from the dump taken just before it (the migrate step
+  starts with a manual on-demand dump).
+- Workers: `wrangler rollback` (or deploy the previous commit); the website: previous deployment
+  in the Cloudflare dashboard.
+- Scheduler and Cloud Tasks: `gcloud scheduler jobs pause <name>`; set `JOBS_DELIVERY=loco`
+  only with a worker running, so in production pause instead and retry failed jobs in Operations.
+- Secrets: the previous Secret Manager version is re-enabled, then redeploy.
+
+**If Supabase pauses** (or is down): the API answers 5xx. Owner: open the project and press
+Restore (free projects can be restored within a window after pausing; check the limit, Q4).
+Check `/_health`, then Admin > Operations for failed jobs and use Retry all. If the project
+cannot be restored, follow Real restore into a new project.
+
+**If Cloudflare is down:** nothing public works (the edge is the only door). Do not expose the
+`run.app` URL. If the outage is long: the owner sets the DNS records of a Workers-free static
+status page (kept ready at a second host, Q12). For staff stuck behind a failing Turnstile,
+use the SQL in `deploy-hardening.md` (`bot_check_staff_required = false`) through the Supabase
+SQL editor. Jobs keep running: Tasks and Scheduler call Cloud Run directly.
+
+**If the disk limit nears.** Supabase free: 500 MB billing quota, and the 2 GB disk goes
+read-only at 95 percent. Alert at 300 MB (above). Cheap relief first: the 90-day jobs
+clean-up and activity-log archives already delete old rows; check `loco_sessions` and
+`audit_logs` growth.
+
+**Move to Cloud SQL.** Trigger: the database reaches 300 to 400 MB, or the owner needs
+backups and recovery managed, no pause, or more connections. Roughly Rs 1,200 to 2,500 a month
+for the smallest Mumbai instance (unverified). How: create the instance in `asia-south1`,
+take a dump, a maintenance window (about 30 minutes), `pg_restore`, set the `DATABASE_URL`
+secret to the Cloud SQL URL (private IP needs a VPC connector; the Cloud SQL socket needs
+`--add-cloudsql-instances`), redeploy, verify, keep Supabase read-only for 7 days as the way
+back, and move the dump job to the new URL.
+
+## 9. Supabase free plan, designed around
+
+| Limit (Supabase docs, per the owner) | Our answer |
+| :-- | :-- |
+| 500 MB billing quota; 2 GB disk read-only at 95 percent | 300 MB alert; Cloud SQL trigger above. |
+| Pause after 7 days of low activity | Hourly sweep touches the database. |
+| No automatic backups | Daily dump, retention, restore drill. |
+| Connection limits (direct is IPv6 only; pooler pool size small, Q4) | Session-mode pooler, `DB_MAX_CONNECTIONS` 4, max-instances 3. |
+| Shared compute | Expect slower heavy queries; PDF and report routes are paged already. |
+
+## 10. Risks, tasks and questions
+
+**Code and config tasks this plan needs (not done):**
+- T1 Backend: origin-secret middleware (`ORIGIN_SECRET`, 404 without it, `/internal/*`
+  exempt) and the Worker that sets the headers. Without it the `run.app` URL bypasses every
+  edge limit and can forge `x-client-ip`. This blocks launch.
+- T2 Dockerfile `CMD` to `start --server` for production, and `queue`/`workers` in
+  `production.yaml` made optional so `QUEUE_URL` is not required when delivery is
+  `cloud_tasks` (today it must be set, and a Postgres queue pool still connects at start).
+- T3 `apps/api/cloudbuild.yaml`, the migrate job, panel and admin `wrangler.jsonc` and
+  `worker.ts`.
+- T4 Backup image and dump script.
+- T5 Confirm Loco's `/_health` and `/_ping`, or add a plain health route that does not touch
+  the database (so a paused Supabase does not mark the service unhealthy).
+
+**Risks.**
+1. Single points: one free database with no automatic backups; our daily dump is everything.
+2. Cold starts of 2 to 5 s on the scale-to-zero setting; sign-in feels slow first thing.
+3. The PDF compiler shares the API container; a burst of PDFs can starve sign-in (hardening
+   suggests a worker container later; a second Cloud Run service for PDFs is the fix).
+4. Free Cloudflare plan limits may not hold the full rate-limit table or 100,000 Worker
+   requests a day.
+5. A loss of `STAFF_SECRET_KEY` or `SESSION_SECRET` has real effects (staff codes, all sessions).
+6. Cloud Run is open to the internet by design; the layers are the origin secret and Google
+   token checks, so T1 is mandatory.
+7. Migrations on a live free database cannot be undone except from the dump.
+
+**Questions for the owner.**
+- Q1 Final host names: website `arknox.in`, panel `app.arknox.in`, admin `admin.arknox.in`?
+- Q2 May we change `production.yaml` so no `QUEUE_URL` is needed (T2)?
+- Q3 Is the Cloud Run budget alert amount of Rs 1,500 right, and who gets the emails?
+- Q4 Supabase pooler pool size and the project-restore window after a pause: owner to read
+  them from the dashboard; sizing in Section 4 depends on it.
+- Q5 Is "allow unauthenticated" allowed on this Google organisation, and may the existing
+  project (shared with the other service) hold this one?
+- Q6 Daily run time: 02:30 India time, or a time that suits clients in other countries?
+- Q7 A staging copy (second Supabase free project and a second Cloud Run service) for test
+  payment keys: yes or later?
+- Q8 Accept 1 GiB memory to begin, raising to 2 GiB if a PDF fails?
+- Q9 Confirm Loco's health route and that `JWT_SECRET` is unused (we will check).
+- Q10 Current free limits and prices marked unverified (Cloud Tasks, Scheduler, Secret Manager,
+  Artifact Registry, Cloud Build, Cloudflare free rate-limit rules and Workers): we check the
+  official pages before the first paid step.
+- Q11 Deploy the static apps from Cloud Build or from GitHub Actions?
+- Q12 A second backup copy outside Google (another account or a Cloudflare R2 bucket), and a
+  static status page on another host?
+
+**Deploy log** (filled during the runbook): date, step, result, who.
