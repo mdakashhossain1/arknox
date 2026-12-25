@@ -316,6 +316,8 @@ pub async fn image_pids<C: ConnectionTrait>(
 /// Every place a website image may be used.
 const IMAGE_USES: &str = "
     SELECT cover_file_id AS id FROM content_posts WHERE cover_file_id IS NOT NULL
+    UNION SELECT f.id FROM files f JOIN content_posts p ON strpos(p.texts::text, f.pid::text) > 0
+          WHERE f.kind = 'content'
     UNION SELECT photo_file_id FROM content_testimonials WHERE photo_file_id IS NOT NULL
     UNION SELECT file_id FROM content_portfolio_images
     UNION SELECT image_file_id FROM content_banners WHERE image_file_id IS NOT NULL";

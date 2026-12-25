@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "node ../../scripts/check-messages.mjs && paraglide-js compile --strategy url baseLocale && astro check && astro build && node ../../scripts/check-redirects.mjs",
     "preview": "astro preview",
-    "test": "node --test src/season/looks.test.ts"
+    "test": "node --test src/season/looks.test.ts src/data/postBody.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/karla": "^5.3.1",

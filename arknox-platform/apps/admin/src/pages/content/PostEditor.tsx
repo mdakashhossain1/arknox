@@ -36,6 +36,7 @@ import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
 import { NotFound } from '../NotFound'
+import { BlockHelp } from './BlockHelp'
 import { PostStatusBadge, statusLabel } from './Posts'
 import { announce, ImageField, LanguageTabs } from './shared'
 
@@ -152,6 +153,7 @@ function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
                       <FieldDescription>{m.content_post_excerpt_hint()}</FieldDescription>
                     </Field>
                     <RichTextEditor label={m.content_post_body()} required={needed} maxLength={100_000} value={text.body} onValueChange={(body) => setText(code, { body })} />
+                    <BlockHelp />
                     <details className="rounded-lg border p-4">
                       <summary className="cursor-pointer font-medium text-sm">{m.content_seo()}</summary>
                       <div className="mt-4 flex flex-col gap-4">

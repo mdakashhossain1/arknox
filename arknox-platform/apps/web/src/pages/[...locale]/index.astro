@@ -4,6 +4,7 @@ import Icon from '../../components/Icon.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
+import { showTestimonials } from '../../data/company';
 import TestimonialCard from '../../components/content/TestimonialCard.astro';
 import { content } from '../../data/content';
 import { services } from '../../data/services';
@@ -124,7 +125,7 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
     </ul>
   </section>
 
-  {testimonials.length > 0 && (
+  {showTestimonials && testimonials.length > 0 && (
     <section class="bg-surface py-16">
       <div class="wrap">
         <div class="flex flex-wrap items-end justify-between gap-4">

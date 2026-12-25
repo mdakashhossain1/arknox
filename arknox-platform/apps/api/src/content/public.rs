@@ -499,6 +499,8 @@ pub async fn image_file<C: ConnectionTrait>(db: &C, pid: Uuid) -> Result<Option<
             "SELECT f.* FROM files f WHERE f.pid = $1 AND f.kind = 'content' AND (
                 EXISTS (SELECT 1 FROM content_posts p WHERE p.cover_file_id = f.id
                         AND p.published AND p.publish_at <= now())
+                OR EXISTS (SELECT 1 FROM content_posts p WHERE p.published
+                           AND p.publish_at <= now() AND strpos(p.texts::text, f.pid::text) > 0)
                 OR EXISTS (SELECT 1 FROM content_testimonials t WHERE t.photo_file_id = f.id
                            AND t.shown)
                 OR EXISTS (SELECT 1 FROM content_portfolio_images i

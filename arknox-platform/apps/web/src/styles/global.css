@@ -174,4 +174,45 @@
   a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   blockquote { border-inline-start: 4px solid var(--accent); padding-inline-start: 1rem; color: var(--muted); font-style: italic; }
   > :first-child { margin-top: 0; }
+  h2, h3 { scroll-margin-top: 6rem; position: relative; }
+  .heading-anchor { margin-inline-start: 0.5rem; text-decoration: none; opacity: 0; font-weight: 400; }
+  h2:hover .heading-anchor, h3:hover .heading-anchor, .heading-anchor:focus-visible { opacity: 1; }
+  a[rel~='noopener'] { text-decoration-style: solid; }
+  figure { margin: 2rem 0; }
+  figcaption, caption { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-top: 0.6rem; }
+  caption { text-align: start; margin: 0 0 0.6rem; caption-side: top; }
+  .post-figure img { width: 100%; height: auto; border-radius: 0.75rem; background: var(--surface); }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.75rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; line-height: 1.5; }
+  th, td { padding: 0.65rem 0.9rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
+  thead th { background: var(--surface); font-weight: 700; }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+  tbody th { font-weight: 600; }
+  .callout { margin: 1.5rem 0; padding: 1rem 1.25rem; border-radius: 0.75rem; border: 1px solid var(--line); border-inline-start-width: 4px; background: var(--surface); }
+  .callout p { margin: 0.35rem 0 0; }
+  .callout-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin: 0 !important; }
+  .callout-title svg { color: var(--accent); }
+  .callout-tip { border-inline-start-color: var(--accent); }
+  .callout-warning { border-inline-start-color: #c2410c; }
+  .callout-note { border-inline-start-color: var(--muted); }
+  .takeaways { margin: 0 0 2rem; padding: 1.25rem 1.5rem; border-radius: 0.75rem; background: var(--tint); }
+  .takeaways h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+  .checklist { list-style: none; padding-inline-start: 0; }
+  .checklist li { position: relative; padding-inline-start: 2rem; }
+  .checklist li::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.45rem; width: 1.15rem; height: 1.15rem; border: 2px solid var(--accent); border-radius: 0.4rem; }
+  .post-code pre { overflow-x: auto; padding: 1rem 1.25rem; border-radius: 0.75rem; background: var(--surface); border: 1px solid var(--line); font-size: 0.9rem; line-height: 1.6; text-align: left; }
+  .post-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .video-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 0.75rem; background: var(--surface); }
+  .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  details > summary { cursor: pointer; font-weight: 600; margin-top: 0.75rem; }
+  .post-chart svg { width: 100%; height: auto; margin-top: 0.75rem; direction: ltr; }
+  .post-chart svg text { unicode-bidi: plaintext; }
+  .post-chart svg text { fill: var(--ink); font-size: 14px; }
+  .post-chart svg .chart-value { fill: var(--muted); }
+  .post-chart .chart-bar { fill: var(--accent); }
+  .post-cta { margin: 2rem 0; padding: 1.25rem 1.5rem; border-radius: 0.75rem; background: var(--tint); }
+  .post-cta .cta-title { font-weight: 800; font-size: 1.15rem; margin: 0; }
+  .post-cta .btn-primary { text-decoration: none; color: var(--on-accent); margin-top: 0.5rem; }
+  .post-faq .faq-item { margin: 1.25rem 0; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  .post-faq h3 { margin-top: 0; font-size: 1.1rem; }
 }

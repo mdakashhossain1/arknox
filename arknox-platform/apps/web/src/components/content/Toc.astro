@@ -1,0 +1,21 @@
+---
+import type { Heading } from '../../data/postBody';
+import { m } from '../../paraglide/messages';
+
+interface Props {
+  headings: Heading[];
+}
+
+const { headings } = Astro.props;
+---
+
+{headings.length > 2 && (
+  <nav aria-labelledby="toc-title" class="rounded-lg border border-line bg-surface px-5 py-4">
+    <p id="toc-title" class="text-sm font-bold">{m.blog_toc()}</p>
+    <ol class="mt-3 space-y-1.5 text-sm">
+      {headings.map((item) => (
+        <li class={item.level === 3 ? 'ps-4' : ''}><a href={`#${item.id}`} class="text-muted hover:text-accent">{item.text}</a></li>
+      ))}
+    </ol>
+  </nav>
+)}

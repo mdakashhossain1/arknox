@@ -2,9 +2,16 @@
 import type { GetStaticPaths } from 'astro';
 import ContactBand from '../../../../components/ContactBand.astro';
 import Icon from '../../../../components/Icon.astro';
+import AuthorBox from '../../../../components/content/AuthorBox.astro';
 import PostCard from '../../../../components/content/PostCard.astro';
+import PostCta from '../../../../components/content/PostCta.astro';
+import ShareLinks from '../../../../components/content/ShareLinks.astro';
+import Toc from '../../../../components/content/Toc.astro';
+import { authors } from '../../../../data/authors';
+import { ids } from '../../../../data/company';
 import { categoryPath, directionOf, postPath, readableDate } from '../../../../data/blog';
 import { content, plainText, type Post } from '../../../../data/content';
+import { viewOf } from '../../../../data/postPage';
 import { site } from '../../../../data/site';
 import { localeParams, localePath } from '../../../../i18n';
 import Base from '../../../../layouts/Base.astro';
@@ -23,35 +30,77 @@ const { post } = Astro.props as { post: Post };
 const locale = getLocale();
 const english = post.lang !== locale;
 const { posts } = await content(locale);
-const related = posts.filter((item) => item.slug !== post.slug && post.category && item.category?.slug === post.category.slug).slice(0, 3);
+const view = await viewOf(post);
+const related = posts
+  .filter((item) => item.slug !== post.slug)
+  .map((item) => ({ item, score: (item.category && item.category.slug === post.category?.slug ? 2 : 0) + item.tags.filter((tag) => post.tags.includes(tag)).length }))
+  .sort((a, b) => b.score - a.score || b.item.publishedAt.localeCompare(a.item.publishedAt))
+  .slice(0, 3)
+  .map(({ item }) => item);
 const description = post.seoDescription || post.excerpt || plainText(post.body).slice(0, 157);
-const url = new URL(localePath(postPath(post.slug), english ? baseLocale : locale), Astro.site).href;
+const canonicalPath = localePath(postPath(post.slug), english ? baseLocale : locale);
+const abs = (path: string) => new URL(path, Astro.site).href;
+const url = abs(canonicalPath);
+const updated = post.updatedAt.slice(0, 10) !== post.publishedAt.slice(0, 10);
+const known = authors[post.author];
+const videos = view.videos.filter((video) => video.uploadDate);
 const schema = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'BlogPosting',
+      '@id': `${url}#article`,
       headline: post.title,
       description,
       inLanguage: post.lang,
+      url,
       datePublished: post.publishedAt,
       dateModified: post.updatedAt,
-      author: { '@type': 'Person', name: post.author },
-      publisher: { '@type': 'Organization', name: 'Arknox Technology', logo: new URL('/assets/images/log.svg', Astro.site).href },
-      mainEntityOfPage: url,
-      ...(post.cover ? { image: new URL(post.cover.src, Astro.site).href } : {}),
+      author: {
+        '@type': 'Person',
+        name: post.author,
+        worksFor: { '@id': ids.organization },
+        ...(known?.bio ? { description: known.bio } : {}),
+        ...(known?.role ? { jobTitle: known.role } : {}),
+        ...(known?.url ? { url: known.url } : {}),
+        ...(known?.sameAs?.length ? { sameAs: known.sameAs } : {}),
+      },
+      publisher: { '@id': ids.organization },
+      mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+      image: [abs(post.cover?.src ?? '/og-default.png')],
+      wordCount: view.words,
+      timeRequired: `PT${view.minutes}M`,
+      isAccessibleForFree: true,
+      ...(post.category ? { articleSection: post.category.name } : {}),
       ...(post.tags.length ? { keywords: post.tags.join(', ') } : {}),
+      ...(videos.length ? { video: videos.map((video) => ({ '@id': `${url}#video-${video.id}` })) } : {}),
     },
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: site.name, item: new URL(localePath('/'), Astro.site).href },
-        { '@type': 'ListItem', position: 2, name: m.nav_blog(), item: new URL(localePath('/blog'), Astro.site).href },
-        { '@type': 'ListItem', position: 3, name: post.title, item: url },
+        { '@type': 'ListItem', position: 1, name: m.blog_home(), item: abs(localePath('/')) },
+        { '@type': 'ListItem', position: 2, name: m.nav_blog(), item: abs(localePath('/blog')) },
+        ...(post.category ? [{ '@type': 'ListItem', position: 3, name: post.category.name, item: abs(localePath(categoryPath(post.category.slug))) }] : []),
+        { '@type': 'ListItem', position: post.category ? 4 : 3, name: post.title, item: url },
       ],
     },
+    ...(view.questions.length
+      ? [{ '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: view.questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })) }]
+      : []),
+    ...videos.map((video) => ({
+      '@type': 'VideoObject',
+      '@id': `${url}#video-${video.id}`,
+      name: video.title,
+      description: video.description,
+      thumbnailUrl: `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`,
+      uploadDate: video.uploadDate,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${video.id}`,
+      ...(video.transcript ? { transcript: video.transcript } : {}),
+    })),
   ],
 };
+const dir = english ? directionOf(post.lang) : undefined;
+const lang = english ? post.lang : undefined;
 ---
 
 <Base
@@ -63,12 +112,23 @@ const schema = {
   image={post.cover?.src}
   feed
 >
-  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <Fragment slot="head">
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+    <link rel="alternate" type="text/markdown" href={`${canonicalPath}.md`} />
+    <meta property="article:published_time" content={post.publishedAt} />
+    <meta property="article:modified_time" content={post.updatedAt} />
+    <meta property="article:author" content={post.author} />
+    {post.category && <meta property="article:section" content={post.category.name} />}
+    {post.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+    <meta name="author" content={post.author} />
+  </Fragment>
   <article>
     <header class="border-b border-line bg-surface">
       <div class="wrap max-w-3xl py-12 md:py-16">
         <nav aria-label={m.breadcrumb()} class="text-sm text-muted">
           <ol class="flex flex-wrap items-center gap-2">
+            <li><a href={localePath('/')} class="hover:text-accent">{m.blog_home()}</a></li>
+            <li aria-hidden="true">/</li>
             <li><a href={localePath('/blog')} class="hover:text-accent">{m.nav_blog()}</a></li>
             {post.category && (
               <>
@@ -78,30 +138,41 @@ const schema = {
             )}
           </ol>
         </nav>
-        <h1 class="mt-4 text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined}>{post.title}</h1>
-        {post.excerpt && <p class="mt-4 text-lg text-muted" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined}>{post.excerpt}</p>}
+        <h1 class="mt-4 text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={lang} dir={dir}>{post.title}</h1>
+        {post.excerpt && <p class="mt-4 text-lg text-muted" lang={lang} dir={dir}>{post.excerpt}</p>}
         <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-          <span class="inline-flex items-center gap-2"><Icon name="user" class="size-4" /><bdi>{post.author}</bdi></span>
+          <span class="inline-flex items-center gap-2"><Icon name="user" class="size-4" /><span class="sr-only">{m.blog_by()}</span><bdi>{post.author}</bdi></span>
           <span class="inline-flex items-center gap-2"><Icon name="calendar" class="size-4" /><time datetime={post.publishedAt}>{readableDate(post.publishedAt, locale)}</time></span>
+          {updated && <span><time datetime={post.updatedAt}>{m.blog_updated({ date: readableDate(post.updatedAt, locale) })}</time></span>}
+          <span class="inline-flex items-center gap-2"><Icon name="clock" class="size-4" />{m.blog_reading_time({ minutes: new Intl.NumberFormat(locale).format(view.minutes) })}</span>
         </p>
         {english && <p class="mt-6 rounded-lg border border-line bg-page px-4 py-3 text-sm">{m.blog_english_only()}</p>}
       </div>
     </header>
     <div class="wrap max-w-3xl py-12">
       {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-10 aspect-video w-full rounded-lg bg-surface object-cover" />}
-      <div class="prose-post" lang={english ? post.lang : undefined} dir={english ? directionOf(post.lang) : undefined} set:html={post.body} />
+      <div class="mb-10"><Toc headings={view.headings} /></div>
+      <div class="prose-post" lang={lang} dir={dir} set:html={view.html} />
       {post.tags.length > 0 && (
         <ul class="mt-10 flex flex-wrap gap-2" aria-label={m.blog_tags()}>
           {post.tags.map((tag) => <li class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm text-muted"><Icon name="tag" class="size-3.5" /><bdi>{tag}</bdi></li>)}
         </ul>
       )}
+      <div class="mt-10 space-y-6">
+        <ShareLinks url={url} title={post.title} />
+        <AuthorBox name={post.author} />
+        <PostCta />
+      </div>
+      <p class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <a href={`${canonicalPath}.md`} class="text-muted hover:text-accent" type="text/markdown">{m.blog_markdown()}</a>
+      </p>
       <a href={localePath('/blog')} class="btn-ghost mt-10"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
     </div>
   </article>
   {related.length > 0 && (
     <section class="border-t border-line bg-surface py-14">
       <div class="wrap">
-        <h2 class="h2">{m.blog_related()}</h2>
+        <h2 class="h2">{m.blog_more_posts()}</h2>
         <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {related.map((item) => <PostCard post={item} level={3} />)}
         </div>

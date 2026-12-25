@@ -1,0 +1,24 @@
+---
+import Icon from '../Icon.astro';
+import { authors } from '../../data/authors';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+
+interface Props {
+  name: string;
+}
+
+const { name } = Astro.props;
+const known = authors[name];
+---
+
+<aside aria-labelledby="author-title" class="flex gap-4 rounded-lg border border-line bg-surface p-5">
+  <Icon name="user" class="size-12 text-accent" />
+  <div>
+    <p id="author-title" class="text-sm text-muted">{m.blog_author_heading()}</p>
+    <p class="text-lg font-bold"><bdi>{name}</bdi></p>
+    {known?.role && <p class="text-sm text-muted">{known.role}</p>}
+    <p class="mt-2 text-sm">{known?.bio ?? m.blog_author_text({ name })}</p>
+    <a href={known?.url ?? localePath('/about')} class="mt-2 inline-block text-sm font-semibold text-accent hover:underline">{m.blog_author_more()}</a>
+  </div>
+</aside>

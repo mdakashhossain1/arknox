@@ -2354,5 +2354,21 @@
   "authside_scheduled": "Scheduled",
   "authside_review": "In review",
   "authside_languages": "Languages",
-  "authside_trust_languages": "3 languages"
+  "authside_trust_languages": "3 languages",
+  "content_blocks_title": "Special blocks for the article",
+  "content_blocks_intro": "Type one of these on its own line in the article. The website turns it into a formatted block. Separate the parts with a vertical bar.",
+  "content_blocks_takeaways": "Key takeaways box: write [takeaways], then a bullet list on the next lines.",
+  "content_blocks_callout": "Callout: [note: text], [tip: text] or [warning: text].",
+  "content_blocks_table": "Table: optional [table: caption], then one line per row such as | Name | Price |. The first row is the header.",
+  "content_blocks_chart": "Bar chart: [chart: Title | Label=10, Other label=25 | unit]. A data table is added under it.",
+  "content_blocks_video": "YouTube video: [youtube: 11-character video id | Title | Transcript text | upload date 2026-01-31]. The transcript and the date are optional but help search.",
+  "content_blocks_faq": "Questions: [faq], then each question as a small heading (H3) followed by its answer, and [/faq] at the end.",
+  "content_blocks_code": "Code or plain text block: [code], the lines, then [/code].",
+  "content_blocks_checklist": "Checklist: write [checklist], then a bullet list.",
+  "content_blocks_cta": "Call to action: [cta: /services | Heading | Short text | Button label]. The address must be a page of this website.",
+  "content_blocks_links": "Links: a link to another website follows search rankings by default. Add #sponsored (paid) or #nofollow at the end of the address to mark it. Links to arknox.in stay inside the site.",
+  "content_image_block_title": "Picture inside the article",
+  "content_image_block_hint": "Upload a picture, copy the line below, paste it on its own line in the article and replace the description (alt text) and the caption.",
+  "content_image_block_copy": "Copy",
+  "content_image_block_copied": "Copied"
 }

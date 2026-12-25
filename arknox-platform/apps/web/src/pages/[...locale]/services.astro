@@ -3,11 +3,32 @@ import ContactBand from '../../components/ContactBand.astro';
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import { services } from '../../data/services';
+import { ids } from '../../data/company';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 
 export const getStaticPaths = localePaths;
+const questions = [
+  [m.services_faq_1_q(), m.services_faq_1_a()],
+  [m.services_faq_2_q(), m.services_faq_2_a()],
+  [m.services_faq_3_q(), m.services_faq_3_a()],
+  [m.services_faq_4_q(), m.services_faq_4_a()],
+];
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'ItemList',
+      itemListElement: services.map((service, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: { '@type': 'Service', name: service.title(), description: service.summary(), provider: { '@id': ids.organization }, ...('platforms' in service ? { serviceType: service.platforms!.join(', ') } : {}) },
+      })),
+    },
+    { '@type': 'FAQPage', mainEntity: questions.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) },
+  ],
+};
 ---
 
 <Base title={m.services_title()} description={m.services_description()}>
@@ -45,6 +66,18 @@ export const getStaticPaths = localePaths;
         </li>
       ))}
     </ul>
+    <section aria-labelledby="services-faq" class="mx-auto max-w-3xl">
+      <h2 id="services-faq" class="text-2xl font-bold">{m.services_faq_heading()}</h2>
+      <dl class="mt-6 space-y-5">
+        {questions.map(([question, answer]) => (
+          <div>
+            <dt class="font-bold">{question}</dt>
+            <dd class="mt-1 text-muted">{answer}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   </div>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <ContactBand />
 </Base>

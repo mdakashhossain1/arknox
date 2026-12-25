@@ -1,7 +1,9 @@
 ---
 import '../styles/global.css';
+import karla from '@fontsource-variable/karla/files/karla-latin-wght-normal.woff2?url';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import { company, englishServices, ids } from '../data/company';
 import { site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { localePath, pagePath } from '../i18n';
@@ -28,16 +30,47 @@ const locale = getLocale();
 const path = pagePath(Astro.url.pathname);
 const urlFor = (target: string) => new URL(localePath(path, target), Astro.site).href;
 const canonical = urlFor(englishContent ? baseLocale : locale);
-const organization = {
+const abs = (path: string) => new URL(path, Astro.site).href;
+const graph = {
   '@context': 'https://schema.org',
-  '@type': 'Organization',
-  name: 'Arknox Technology',
-  url: Astro.site?.href,
-  logo: new URL('/assets/images/log.svg', Astro.site).href,
-  email: site.email,
-  telephone: site.tel,
-  sameAs: (await socialLinks()).map((item) => item.href),
+  '@graph': [
+    {
+      '@type': ['Organization', 'ProfessionalService'],
+      '@id': ids.organization,
+      name: company.name,
+      alternateName: company.brand,
+      url: `${company.url}/`,
+      logo: { '@type': 'ImageObject', url: company.logo, width: 192, height: 192 },
+      image: company.image,
+      email: company.email,
+      telephone: company.telephone,
+      address: { '@type': 'PostalAddress', ...company.address },
+      contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: company.email, telephone: company.telephone, url: abs('/contact') }],
+      founder: { '@id': ids.founder },
+      sameAs: (await socialLinks()).map((item) => item.href),
+      knowsAbout: englishServices().map((item) => item.name),
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Arknox services',
+        itemListElement: englishServices().map((item) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: item.name, description: item.text, provider: { '@id': ids.organization } } })),
+      },
+      ...(company.foundingDate ? { foundingDate: company.foundingDate } : {}),
+      ...(company.legalName ? { legalName: company.legalName } : {}),
+    },
+    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, jobTitle: company.founder.jobTitle, url: abs('/ceo'), worksFor: { '@id': ids.organization } },
+    {
+      '@type': 'WebSite',
+      '@id': ids.website,
+      url: `${company.url}/`,
+      name: company.name,
+      inLanguage: locales,
+      publisher: { '@id': ids.organization },
+      potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${company.url}${localePath('/search')}?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
+    },
+  ],
 };
+const ogImage = new URL(image ?? '/og-default.png', Astro.site).href;
+const ogLocale = { en: 'en_US', hi: 'hi_IN', ar: 'ar' }[locale] ?? locale;
 ---
 
 <!doctype html>
@@ -51,20 +84,28 @@ const organization = {
     {!noindex && !englishContent && alternates.length > 1 && locales.filter((item) => alternates.includes(item)).map((item) => <link rel="alternate" hreflang={item} href={urlFor(item)} />)}
     {!noindex && !englishContent && alternates.length > 1 && <link rel="alternate" hreflang="x-default" href={urlFor(baseLocale)} />}
     {feed && <link rel="alternate" type="application/rss+xml" title={m.blog_rss_title()} href={localePath('/blog/rss.xml')} />}
+    {feed && <link rel="alternate" type="application/feed+json" title={m.blog_rss_title()} href={localePath('/blog/feed.json')} />}
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(image ?? '/android-icon-192x192.png', Astro.site).href} />
-    {image && <meta name="twitter:card" content="summary_large_image" />}
+    <meta property="og:image" content={ogImage} />
+    {!image && <meta property="og:image:width" content="1200" />}
+    {!image && <meta property="og:image:height" content="630" />}
+    <meta property="og:locale" content={ogLocale} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="preload" href={karla} as="font" type="font/woff2" crossorigin />
     <meta name="theme-color" content="#f25c05" />
     <script is:inline src="/theme.js"></script>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="apple-touch-icon" href="/apple-icon-180x180.png" />
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(organization).replaceAll('<', '\\u003c')} />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(graph).replaceAll('<', '\\u003c')} />
     <slot name="head" />
   </head>
   <body class="font-sans antialiased">

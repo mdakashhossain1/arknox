@@ -1,4 +1,38 @@
+# Search engines and AI search or answer tools are welcome on the whole public site, so that
+# people asking about Arknox find correct, citable information. Nothing private is served here.
 User-agent: *
+Allow: /
 Disallow: /cgi-bin/
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
 Sitemap: https://arknox.in/sitemap.xml
 Sitemap: https://arknox.in/sitemap-store.xml

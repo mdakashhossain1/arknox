@@ -1,0 +1,13 @@
+---
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+---
+
+<aside class="rounded-lg border border-line bg-tint p-6 md:p-8">
+  <h2 class="text-xl font-extrabold md:text-2xl">{m.blog_cta_title()}</h2>
+  <p class="mt-2 text-muted">{m.blog_cta_text()}</p>
+  <div class="mt-5 flex flex-wrap gap-3">
+    <a href={localePath('/services')} class="btn-primary">{m.blog_cta_services()}</a>
+    <a href={localePath('/contact')} class="btn-ghost">{m.blog_cta_contact()}</a>
+  </div>
+</aside>

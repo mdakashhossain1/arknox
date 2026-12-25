@@ -14,7 +14,7 @@ export const getStaticPaths = localePaths;
 const { testimonials } = await content(getLocale());
 ---
 
-<Base title={m.testimonials_title()} description={m.testimonials_description()} noindex={testimonials.length === 0}>
+<Base title={m.testimonials_title()} description={m.testimonials_description()} noindex>
   <PageHeader title={m.footer_testimonials()} lead={testimonials.length ? m.testimonials_lead_items() : m.testimonials_lead()} />
   {testimonials.length > 0 && (
     <ul class="wrap grid gap-6 py-16 md:grid-cols-2 lg:grid-cols-3">

@@ -2400,5 +2400,21 @@
   "authside_scheduled": "مجدول",
   "authside_review": "قيد المراجعة",
   "authside_languages": "اللغات",
-  "authside_trust_languages": "3 لغات"
+  "authside_trust_languages": "3 لغات",
+  "content_blocks_title": "كتل خاصة للمقال",
+  "content_blocks_intro": "اكتب أحد هذه الأسطر في سطر مستقل داخل المقال، وسيحوّله الموقع إلى كتلة منسقة. افصل الأجزاء بخط عمودي.",
+  "content_blocks_takeaways": "صندوق أهم النقاط: اكتب [takeaways] ثم قائمة نقطية في الأسطر التالية.",
+  "content_blocks_callout": "تنبيه: [note: النص] أو [tip: النص] أو [warning: النص].",
+  "content_blocks_table": "جدول: [table: العنوان] اختياري، ثم سطر لكل صف مثل | الاسم | السعر |. الصف الأول هو الترويسة.",
+  "content_blocks_chart": "رسم أعمدة: [chart: العنوان | الاسم=10, آخر=25 | الوحدة]. يُضاف جدول بيانات تحته.",
+  "content_blocks_video": "فيديو يوتيوب: [youtube: معرّف الفيديو من 11 حرفًا | العنوان | النص المكتوب | تاريخ الرفع 2026-01-31]. النص والتاريخ اختياريان لكنهما يفيدان البحث.",
+  "content_blocks_faq": "أسئلة: [faq] ثم كل سؤال كعنوان صغير (H3) تتبعه إجابته، وفي النهاية [/faq].",
+  "content_blocks_code": "كتلة شيفرة أو نص: [code] ثم الأسطر ثم [/code].",
+  "content_blocks_checklist": "قائمة تحقق: اكتب [checklist] ثم قائمة نقطية.",
+  "content_blocks_cta": "دعوة لاتخاذ إجراء: [cta: /services | العنوان | نص قصير | نص الزر]. يجب أن يكون العنوان صفحة من هذا الموقع.",
+  "content_blocks_links": "الروابط: الرابط إلى موقع آخر يُحتسب في ترتيب البحث افتراضيًا. أضف #sponsored (مدفوع) أو #nofollow في نهاية العنوان لتمييزه. الروابط إلى arknox.in تبقى داخل الموقع.",
+  "content_image_block_title": "صورة داخل المقال",
+  "content_image_block_hint": "ارفع صورة، وانسخ السطر أدناه، والصقه في سطر مستقل داخل المقال، ثم استبدل الوصف (النص البديل) والتعليق.",
+  "content_image_block_copy": "نسخ",
+  "content_image_block_copied": "تم النسخ"
 }

@@ -1,5 +1,6 @@
 ---
 import Icon from '../../../components/store/StoreIcon.astro';
+import { ids } from '../../../data/company';
 import { catalog, money, panelUrl, picturePaths, product as read } from '../../../data/store';
 import { localePath } from '../../../i18n';
 import Base from '../../../layouts/Base.astro';
@@ -31,7 +32,9 @@ const schema = {
   description: item.summary || undefined,
   image: images.map((path) => new URL(path, Astro.site).href),
   url,
+  brand: { '@type': 'Brand', name: 'Arknox' },
   offers: {
+    seller: { '@id': ids.organization },
     '@type': 'Offer',
     priceCurrency: item.currency,
     price: (item.gross / 10 ** (new Intl.NumberFormat('en', { style: 'currency', currency: item.currency }).resolvedOptions().maximumFractionDigits ?? 2)).toString(),

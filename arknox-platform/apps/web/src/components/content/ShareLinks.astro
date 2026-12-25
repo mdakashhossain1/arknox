@@ -1,0 +1,31 @@
+---
+import Icon from '../Icon.astro';
+import { m } from '../../paraglide/messages';
+
+interface Props {
+  url: string;
+  title: string;
+}
+
+const { url, title } = Astro.props;
+const link = encodeURIComponent(url);
+const text = encodeURIComponent(title);
+const targets = [
+  { icon: 'x-logo', label: m.blog_share_x(), href: `https://x.com/intent/post?url=${link}&text=${text}` },
+  { icon: 'linkedin-logo', label: m.blog_share_linkedin(), href: `https://www.linkedin.com/sharing/share-offsite/?url=${link}` },
+  { icon: 'facebook-logo', label: m.blog_share_facebook(), href: `https://www.facebook.com/sharer/sharer.php?u=${link}` },
+  { icon: 'whatsapp-logo', label: m.blog_share_whatsapp(), href: `https://wa.me/?text=${text}%20${link}` },
+  { icon: 'envelope-simple', label: m.blog_share_email(), href: `mailto:?subject=${text}&body=${link}` },
+];
+---
+
+<div class="flex flex-wrap items-center gap-3">
+  <p class="text-sm font-bold">{m.blog_share()}</p>
+  <ul class="flex gap-2">
+    {targets.map((item) => (
+      <li>
+        <a href={item.href} rel="noopener noreferrer" aria-label={item.label} title={item.label} class="inline-flex size-10 items-center justify-center rounded-full border border-line text-muted hover:border-accent hover:text-accent"><Icon name={item.icon} class="size-5" /></a>
+      </li>
+    ))}
+  </ul>
+</div>

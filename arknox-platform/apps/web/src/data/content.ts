@@ -3,6 +3,7 @@
 // and the pages show the text kept in this repository. Everything read is checked again
 // here: only expected fields, safe links and editor markup reach a page.
 import { fromApi, listFromApi } from './api';
+import { imageIds, type InlineImage } from './postBody';
 import { locales } from '../paraglide/runtime';
 
 export type Locale = (typeof locales)[number];
@@ -77,6 +78,9 @@ const pageOrLink = (value: unknown) =>
   typeof value === 'string' && /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(value) && value.length <= 300 ? value : safeLink(value);
 
 const images = new Map<string, Image>();
+// Pictures shown inside a post's text; their type and size are known once downloaded.
+const inline = new Set<string>();
+const sizes = new Map<string, { width: number; height: number }>();
 
 function image(value: unknown): Image | undefined {
   const item = record(value);
@@ -140,13 +144,15 @@ function post(value: unknown): Post | undefined {
   const publishedAt = time(item.publishedAt);
   if (!found || !title || !publishedAt) return undefined;
   const languages = list(item.languages).filter(isLocale);
+  const body = editorHtml(text(item.body));
+  for (const pid of imageIds(body)) inline.add(pid);
   return {
     slug: found,
     lang: lang(item.lang),
     languages: languages.length ? languages : ['en'],
     title,
     excerpt: text(item.excerpt, 300),
-    body: editorHtml(text(item.body)),
+    body,
     seoTitle: text(item.seoTitle, 70),
     seoDescription: text(item.seoDescription, 160),
     category: category(item.category),
@@ -265,18 +271,52 @@ export async function content(locale: string): Promise<Content> {
 // Images are copied into the built site under /media/, so pages never load them from the API.
 const bytes = new Map<string, ArrayBuffer>();
 
+/** Width and height of a PNG or JPEG, read from its first bytes. */
+export function sizeOf(data: ArrayBuffer): { width: number; height: number } | undefined {
+  const bytes = new Uint8Array(data);
+  const view = new DataView(data);
+  if (bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50) return { width: view.getUint32(16), height: view.getUint32(20) };
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  for (let at = 2; at + 9 < bytes.length; ) {
+    if (bytes[at] !== 0xff) return undefined;
+    const marker = bytes[at + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
+    at += 2 + view.getUint16(at + 2);
+  }
+  return undefined;
+}
+
 async function downloadImages() {
+  for (const pid of inline) if (!images.has(pid)) images.set(pid, { pid, type: 'image/jpeg', src: `/media/${pid}.jpg` });
   const queue = [...images.values()];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
-      const { pid, type } = next;
-      const data = await fromApi(`/api/v1/content/images/${pid}`, async (response) =>
-        response.headers.get('content-type') === type ? response.arrayBuffer() : undefined,
-      );
-      if (data) bytes.set(pid, data);
+      const picture = next;
+      const data = await fromApi(`/api/v1/content/images/${picture.pid}`, async (response) => {
+        const type = response.headers.get('content-type');
+        if (inline.has(picture.pid) && (type === 'image/png' || type === 'image/jpeg')) {
+          picture.type = type;
+          picture.src = `/media/${picture.pid}.${type === 'image/png' ? 'png' : 'jpg'}`;
+        }
+        return type === picture.type ? response.arrayBuffer() : undefined;
+      });
+      if (data) {
+        bytes.set(picture.pid, data);
+        const size = sizeOf(data);
+        if (size) sizes.set(picture.pid, size);
+      }
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
+}
+
+/** A picture shown inside a post's text, once it is downloaded. */
+export async function inlineImage(pid: string): Promise<InlineImage | undefined> {
+  everything ??= loadAll();
+  await everything;
+  const found = images.get(pid);
+  const size = sizes.get(pid);
+  return found && size && bytes.has(pid) && inline.has(pid) ? { src: found.src, ...size } : undefined;
 }
 
 /** Every image the pages use, with its bytes, for /media/. */

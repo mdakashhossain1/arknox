@@ -1,11 +1,13 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import { ids } from '../../data/company';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 
 export const getStaticPaths = localePaths;
+const schema = { '@context': 'https://schema.org', '@type': 'ProfilePage', mainEntity: { '@id': ids.founder } };
 ---
 
 <Base title={m.ceo_title()} description={m.ceo_description()}>
@@ -17,5 +19,6 @@ export const getStaticPaths = localePaths;
     <p class="text-muted">{m.ceo_text()}</p>
     <img src="/assets/images/signature.webp" alt={m.ceo_signature()} width="1049" height="238" loading="lazy" class="w-56 rounded-lg bg-white p-3" />
   </div>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
   <ContactBand />
 </Base>
