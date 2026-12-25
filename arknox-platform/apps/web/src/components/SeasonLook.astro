@@ -23,22 +23,7 @@ import Icon from './Icon.astro';
 
 <script>
   import { lookFor, looks, type Look } from '../season/looks';
-
-  const KEY = 'arknox-season-motion';
-  const saved = () => {
-    try {
-      return localStorage.getItem(KEY);
-    } catch {
-      return null;
-    }
-  };
-  const save = (value: string) => {
-    try {
-      localStorage.setItem(KEY, value);
-    } catch {
-      // Storage is blocked: the choice lasts for this page only.
-    }
-  };
+  import { isMoving, setMoving, showMotion } from '../season/motion';
 
   /** Today's look, or the one asked for in the address (`/?look=winter`), for checking a look early. */
   const today = (): Look | undefined => {
@@ -56,17 +41,17 @@ import Icon from './Icon.astro';
     const pause = button.querySelector<HTMLElement>('[data-icon="pause"]')!;
     const play = button.querySelector<HTMLElement>('[data-icon="play"]')!;
 
-    const choice = saved();
-    let moving = choice ? choice === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let moving = isMoving();
     const show = () => {
       stage.setMoving(moving);
+      showMotion(moving);
       button.setAttribute('aria-label', (moving ? button.dataset.pause : button.dataset.play)!);
       pause.hidden = !moving;
       play.hidden = moving;
     };
     button.addEventListener('click', () => {
       moving = !moving;
-      save(moving ? 'on' : 'off');
+      setMoving(moving);
       show();
     });
     show();

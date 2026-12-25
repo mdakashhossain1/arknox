@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { SeasonLogo } from '@/season/SeasonLogo'
 import { m } from '../paraglide/messages'
 
 export function StaffBadge({ className }: { className?: string }) {
@@ -17,7 +18,7 @@ export function StaffBadge({ className }: { className?: string }) {
 export function Mark({ className }: { className?: string }) {
   return (
     <span className={cn('grid size-8 shrink-0 place-items-center', className)}>
-      <img src="/logo-orange.svg" alt="" className="size-full" />
+      <SeasonLogo className="size-full" />
     </span>
   )
 }

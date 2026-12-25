@@ -19,7 +19,7 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
 <header class="sticky top-0 z-10 border-b border-line bg-page">
   <div class="wrap flex h-16 items-center justify-between gap-4">
     <a href={localePath('/')} class="flex items-center gap-2 text-xl font-bold">
-      <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
+      <span data-logo class="relative inline-flex size-8 shrink-0"><img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-full" /></span>
       {site.name}
     </a>
     <nav aria-label={m.nav_main()} class="ms-auto hidden items-center gap-7 md:flex">
@@ -51,6 +51,10 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
     </details>
   </div>
 </header>
+
+<script>
+  import '../season/logo';
+</script>
 
 <script>
   document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {

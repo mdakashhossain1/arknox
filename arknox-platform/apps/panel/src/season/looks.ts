@@ -28,3 +28,9 @@ export function lookFor(date: Date, timeZone: string): Look | undefined {
   if (winters.some((winter) => winter.zones.test(timeZone) && within(day, winter.start, winter.end))) return 'winter'
   return undefined
 }
+
+/** The doodle logo has its own list: summer has no dates yet, so it shows only when asked for with `?look=summer`. */
+export const logoLooks = ['winter', 'new-year', 'summer'] as const
+export type LogoLook = (typeof logoLooks)[number]
+
+export const logoLookFor = (asked: string | null, dated: Look | undefined): LogoLook | undefined => logoLooks.find((look) => look === asked) ?? dated

@@ -87,8 +87,32 @@ Festivals that follow the moon (Eid, Diwali, Holi) need their dates entered for 
 - The other sampled looks: rain, summer, autumn, spring, Diwali, Holi, Eid, Christmas.
 - Choosing, dating and switching off looks from the admin, as banners already work.
 
-## Logo variants
+## Logo doodle (decision of 25 Dec 2026)
 
-Logo variants: samples built 25 Dec, awaiting owner approval (winter snow cap, flakes and star; new-year confetti). Drawn as a small SVG overlay on the plain logo: `apps/web/src/components/LogoSeason.astro`, sample page `/dev/logo-seasons` (noindex).
-Not on any live page yet. To apply: wire `stage.setMoving` to set `<html data-motion="on|off">`, then use the component in the header, footer, panel and admin sidebar and the sign-in screens.
-Decide: keep both variants, the snow cap size, and whether the 24 px favicon-size use stays plain.
+The owner saw the first samples (small decorations over the logo) and found them too small: the
+logo is 24 to 48 px in real use. New approach, Google-Doodle style: the logo itself wears a bold
+prop with a simple loop. Applied on every look day; the owner can ask to remove it later.
+
+- Variants (data, one entry each in `src/season/logoVariants.ts`: small SVG, static CSS, motion CSS,
+  keyframes; the file is identical in `apps/web`, `apps/panel` and `apps/admin`):
+  - winter: red and white cap on the A, the bobble bounces, the cap sways; three flakes fall.
+  - new-year: striped party hat with a bobbing pom-pom, two big twinkling sparks.
+  - summer: sunglasses on the A (they bob, the glint pulses) and a pulsing sun. No summer dates yet:
+    later, owner to confirm the countries and dates. It shows only with `?look=summer`.
+- Size rule: the prop is at least 25 to 30 percent of the logo width, thick shapes, two or three
+  flat colours plus the brand orange, high contrast on light and dark, each variant under 3 KB.
+  Checked by eye at 24, 32, 48 and 96 px (screenshots `logo-doodle-<variant>-<light|dark>.png`).
+- Motion: 2 to 3 s loops, only while `<html data-motion="on">`. The pause choice
+  (`arknox-season-motion`) and reduced motion set `data-motion="off"` in all three apps, which
+  leaves a still picture. The overlay is aria-hidden; the logo keeps its plain accessible name.
+- Selection: today's look from `looks.ts`, or `?look=<name>` for checking; plain days keep the plain
+  logo and download nothing (the variants load by dynamic import). No tab icon.
+- Where: website header (the footer has no logo, only the name), panel top bar and sign-in,
+  admin sidebar, top bar and sign-in. Product previews in the panel stay plain.
+- The pause button is on the home page (website) and in the apps' menus; other website pages
+  follow the saved choice. Decide: whether the website needs a pause control on every page.
+- The sample sheet `/dev/logo-seasons#<variant>-<light|dark>` exists only under `astro dev`
+  (`apps/web/dev-sheets.mjs`); no build contains it.
+
+Later looks fit the same map: rain with umbrella, autumn leaf, spring flower, Diwali diya, Holi
+colour splash, Eid crescent.

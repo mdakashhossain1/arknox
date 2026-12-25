@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { lookFor, looks, type Look } from './looks'
+import { logoLookFor, lookFor, looks, type Look, type LogoLook } from './looks'
 
 // The same key as the website, so one choice follows the person.
 const KEY = 'arknox-season-motion'
@@ -60,4 +60,12 @@ let today: { look: Look | undefined } | undefined
 export function todaysLook() {
   today ??= { look: choose() }
   return today.look
+}
+
+let logo: { look: LogoLook | undefined } | undefined
+
+/** The doodle logo's look: today's, or `?look=summer` and the others for checking. Decided once, like the scene. */
+export function todaysLogoLook() {
+  logo ??= { look: asks('(prefers-reduced-data: reduce)') ? undefined : logoLookFor(new URLSearchParams(location.search).get('look'), todaysLook()) }
+  return logo.look
 }

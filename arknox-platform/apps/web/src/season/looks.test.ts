@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lookFor } from './looks.ts';
+import { logoLookFor, lookFor } from './looks.ts';
 
 const on = (month: number, day: number, zone: string) => lookFor(new Date(2027, month - 1, day), zone);
 
@@ -29,4 +29,12 @@ test('the south has its winter in June, and warm countries have none', () => {
   assert.equal(on(12, 25, 'Asia/Dubai'), undefined);
   assert.equal(on(7, 1, 'Asia/Kolkata'), undefined);
   assert.equal(on(12, 25, ''), undefined);
+});
+
+test('the logo look: a forced look wins, summer only when asked, else today\'s look', () => {
+  assert.equal(logoLookFor('summer', undefined), 'summer');
+  assert.equal(logoLookFor('summer', 'winter'), 'summer');
+  assert.equal(logoLookFor(null, 'new-year'), 'new-year');
+  assert.equal(logoLookFor('spring', 'winter'), 'winter');
+  assert.equal(logoLookFor(null, undefined), undefined);
 });

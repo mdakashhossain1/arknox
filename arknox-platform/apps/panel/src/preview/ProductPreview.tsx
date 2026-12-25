@@ -175,7 +175,7 @@ export default function ProductPreview() {
               className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
               dir="ltr"
             >
-              <Logo className="size-5" />
+              <Logo plain className="size-5" />
               Arknox
             </button>
             <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border" />

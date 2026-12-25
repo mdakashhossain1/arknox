@@ -1,0 +1,60 @@
+---
+// Developer sheet of the doodle logo looks, served by `astro dev` only (see astro.config.mjs).
+// Open /dev/logo-seasons#winter-light, #new-year-dark and so on; no hash shows all of them.
+import { logoLooks } from '../season/looks';
+
+const sizes = [24, 32, 48, 96];
+const themes = [
+  { key: 'light', bg: '#ffffff', fg: '#1b1b1f' },
+  { key: 'dark', bg: '#101216', fg: '#e8e8ec' },
+];
+const rows = [undefined, ...logoLooks];
+---
+
+<!doctype html>
+<html lang="en" data-motion="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>logo-seasons</title>
+    <style>
+      body { margin: 0; font: 13px system-ui, sans-serif; }
+      section { padding: 16px 22px; background: var(--bg); color: var(--fg); }
+      h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+      .row { display: flex; align-items: flex-end; gap: 28px; padding: 10px 0; }
+      .row > b { width: 70px; font-weight: 500; opacity: .7; }
+      .row span[data-logo] { position: relative; display: inline-flex; flex: none; }
+      .row img { width: 100%; height: 100%; }
+      body:has(:target) section:not(:target) { display: none; }
+      astro-dev-toolbar { display: none; }
+    </style>
+  </head>
+  <body>
+    {
+      logoLooks.flatMap((look) =>
+        themes.map((theme) => (
+          <section id={`${look}-${theme.key}`} style={`--bg:${theme.bg};--fg:${theme.fg}`}>
+            <h2>{look} / {theme.key}</h2>
+            {[undefined, look].map((row) => (
+              <div class="row">
+                <b>{row ?? 'plain'}</b>
+                {sizes.map((size) => (
+                  <span data-logo data-look={row} style={`width:${size}px;aspect-ratio:641.25/537.44`}>
+                    <img src="/assets/images/log.svg" alt="" width="641" height="537" />
+                  </span>
+                ))}
+              </div>
+            ))}
+          </section>
+        )),
+      )
+    }
+  </body>
+  <script>
+    import { dressLogo } from '../season/logoDress';
+    import type { LogoLook } from '../season/looks';
+
+    document.querySelectorAll<HTMLElement>('[data-logo][data-look]').forEach((host) => void dressLogo(host, host.dataset.look as LogoLook));
+  </script>
+</html>
