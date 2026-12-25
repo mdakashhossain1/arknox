@@ -9,7 +9,8 @@ import { getLocale } from '../paraglide/runtime'
 import { useSource } from '../projects/useSource'
 import { monthlyGross, servicesSource, type Service, type ServiceBill } from '../services/source'
 import { AskActions } from '../shell/EmptyActions'
-import { LoadFailure, Message, Page, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 
 const statusLabel = { active: m.service_active, paused: m.service_paused, ended: m.service_ended }
@@ -34,10 +35,9 @@ export function Services() {
       )}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={RepeatIcon} title={m.services_none()}>
-            <p className="px-6 text-muted-foreground">{m.services_none_text()}</p>
+          <EmptyState icon={RepeatIcon} title={m.services_none()} description={m.services_none_text()}>
             <AskActions label={m.services_none_action()} store />
-          </Message>
+          </EmptyState>
         </div>
       )}
       {!!data?.length && (

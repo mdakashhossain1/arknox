@@ -12,7 +12,8 @@ import { paymentsSource, reportFileName, toCsv, type PaymentRow, type ReportFilt
 import { projectsSource } from '../projects/source'
 import { today } from '../projects/totals'
 import { useSource } from '../projects/useSource'
-import { LoadFailure, Message, Page, Section } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, Section } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { MethodName } from './MethodName'
 import { methodLabel } from './methodLabels'
@@ -114,9 +115,7 @@ export function Payments() {
         ) : !rows ? (
           <Skeleton className="h-40 rounded-xl motion-reduce:animate-none" />
         ) : rows.length === 0 ? (
-          <Message icon={Invoice01Icon} title={m.payments_empty()}>
-            <p className="text-muted-foreground">{m.payments_empty_text()}</p>
-          </Message>
+          <EmptyState icon={Invoice01Icon} title={m.payments_empty()} description={m.payments_empty_text()} />
         ) : (
           <PaymentTable rows={rows} />
         )}

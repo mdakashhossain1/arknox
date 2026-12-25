@@ -12,7 +12,8 @@ import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import type { BankAccount } from '../projects/types'
 import { useSource } from '../projects/useSource'
-import { LoadFailure, Message, Page, Section, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { AddMoney } from './AddMoney'
 import { AutoPaySwitches } from './AutoPay'
@@ -232,15 +233,14 @@ function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
         ),
       )}
       {!rows.length && (
-        <Message icon={Wallet01Icon} title={m.balance_empty()}>
-          <p className="text-muted-foreground">{m.balance_empty_text()}</p>
+        <EmptyState icon={Wallet01Icon} title={m.balance_empty()} description={m.balance_empty_text()}>
           {onAdd && (
             <Button onClick={onAdd}>
               <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
               {m.balance_empty_action()}
             </Button>
           )}
-        </Message>
+        </EmptyState>
       )}
       {!!rows.length && (
         <table className="w-full border-collapse tabular-nums">

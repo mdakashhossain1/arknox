@@ -11,7 +11,8 @@ import { isOverdue, owedByCurrency, totals } from '../projects/totals'
 import type { Project, ProjectStatus } from '../projects/types'
 import { useSource } from '../projects/useSource'
 import { AskActions } from '../shell/EmptyActions'
-import { LoadFailure, Message, Page, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 
 const tabs: { status: ProjectStatus; label: () => string; empty: () => string }[] = [
@@ -37,10 +38,9 @@ export function Projects() {
       )}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={Folder01Icon} title={m.projects_none()}>
-            <p className="px-6 text-muted-foreground">{m.projects_none_text()}</p>
+          <EmptyState icon={Folder01Icon} title={m.projects_none()} description={m.projects_none_text()}>
             <AskActions label={m.projects_none_action()} store />
-          </Message>
+          </EmptyState>
         </div>
       )}
       {!!data?.length && (

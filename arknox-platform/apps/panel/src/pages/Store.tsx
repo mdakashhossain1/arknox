@@ -15,6 +15,7 @@ import { taxOn } from '../projects/totals'
 import { useSource } from '../projects/useSource'
 import { storeError } from '../store/errors'
 import { readCart, storeSource, writeCart, type StoreProduct } from '../store/source'
+import { EmptyState } from '../shell/EmptyState'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
 import { canManage, usePanel } from '../shell/panel'
 
@@ -108,9 +109,7 @@ export function Store() {
       )}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={ShoppingBag02Icon} title={m.store_none()}>
-            <p className="px-6 text-muted-foreground">{m.store_none_text()}</p>
-          </Message>
+          <EmptyState icon={ShoppingBag02Icon} title={m.store_none()} description={m.store_none_text()} />
         </div>
       )}
       {!!data?.length && (

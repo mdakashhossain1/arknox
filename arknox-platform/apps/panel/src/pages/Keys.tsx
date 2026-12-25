@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { ApiKey } from '../api'
 import { formatDateTime } from '../format'
 import { m } from '../paraglide/messages'
+import { EmptyState } from '../shell/EmptyState'
 import { LoadFailure, Message, Page, surface } from '../shell/Page'
 import { canManage, usePanel } from '../shell/panel'
 import { CreateKeyDialog } from './CreateKeyDialog'
@@ -83,10 +84,9 @@ export function Keys() {
       )}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={Key01Icon} title={m.keys_none()}>
-            <p className="px-6 text-muted-foreground">{m.keys_empty_text()}</p>
+          <EmptyState icon={Key01Icon} title={m.keys_none()} description={m.keys_empty_text()}>
             {createButton}
-          </Message>
+          </EmptyState>
         </div>
       )}
       {!!data?.length && <KeyList keys={data} onRevoke={setRevoking} />}

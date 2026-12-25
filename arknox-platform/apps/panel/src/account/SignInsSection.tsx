@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatList } from '../format'
 import { m } from '../paraglide/messages'
-import { LoadFailure, Message, Section } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Section } from '../shell/Page'
 import { deviceText, isPhone, placeText, type SignIns } from './signIns'
 
 export const signInsId = 'recent-sign-ins'
@@ -49,9 +50,7 @@ export function SignInsSection({ signIns, onRetry }: Props) {
         ) : signIns.kind === 'failed' ? (
           <LoadFailure message={signIns.error} onRetry={onRetry} />
         ) : signIns.items.length === 0 ? (
-          <Message icon={UserBlock01Icon} title={m.signins_empty()}>
-            <p className="text-muted-foreground">{m.signins_empty_hint()}</p>
-          </Message>
+          <EmptyState icon={UserBlock01Icon} title={m.signins_empty()} description={m.signins_empty_hint()} />
         ) : (
           <ul className="flex flex-col divide-y rounded-lg border" aria-label={m.recent_sign_ins()}>
             {signIns.items.slice(0, shown).map((item, index) => (

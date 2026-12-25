@@ -14,7 +14,8 @@ import { m } from '../paraglide/messages'
 import { SampleNotice } from '../projects/SampleMarker'
 import { useSource } from '../projects/useSource'
 import { AskActions } from '../shell/EmptyActions'
-import { LoadFailure, Message, Page, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { BalanceWill } from './BalanceWill'
 import { Health, PartPaid, Standing } from './hostingParts'
@@ -37,10 +38,9 @@ export function Hosting() {
       )}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={CloudServerIcon} title={m.hosting_none()}>
-            <p className="px-6 text-muted-foreground">{m.hosting_none_text()}</p>
+          <EmptyState icon={CloudServerIcon} title={m.hosting_none()} description={m.hosting_none_text()}>
             <AskActions label={m.hosting_none_action()} />
-          </Message>
+          </EmptyState>
         </div>
       )}
       {!!data?.length && (

@@ -20,7 +20,8 @@ import { api, ApiError, errorText, type Organization } from '../api'
 import { formatDay, initial, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { useSource } from '../projects/useSource'
-import { LoadFailure, Message, Page, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, Page, surface } from '../shell/Page'
 import { canManage, roleLabel, usePanel } from '../shell/panel'
 import { ConfirmDialog, InviteDialog, OwnerDialog, type Question } from './MemberDialogs'
 import {
@@ -174,10 +175,9 @@ function MembersOf({ organization }: { organization: Organization }) {
       )}
       {alone && manages && (
         <div className={surface}>
-          <Message icon={UserGroupIcon} title={m.members_alone()}>
-            <p className="px-6 text-muted-foreground">{m.members_alone_text()}</p>
+          <EmptyState icon={UserGroupIcon} title={m.members_alone()} description={m.members_alone_text()}>
             {inviteButton}
-          </Message>
+          </EmptyState>
         </div>
       )}
       {!!data?.invitations?.length && (

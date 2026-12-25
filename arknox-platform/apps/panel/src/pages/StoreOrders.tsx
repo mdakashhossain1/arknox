@@ -12,7 +12,8 @@ import { m } from '../paraglide/messages'
 import { useSource } from '../projects/useSource'
 import { downloadErrors, payErrors, storeError } from '../store/errors'
 import { storeSource, type OrderState, type StoreOrder } from '../store/source'
-import { LoadFailure, Message, NotFound, Page, Section, surface } from '../shell/Page'
+import { EmptyState } from '../shell/EmptyState'
+import { LoadFailure, NotFound, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { ReceiptDownload } from './ReceiptDownload'
 
@@ -43,7 +44,7 @@ export function StoreOrders() {
       {!data && !failed && <Skeleton role="status" aria-label={m.loading()} className="h-40 rounded-xl motion-reduce:animate-none" />}
       {data?.length === 0 && (
         <div className={surface}>
-          <Message icon={Invoice01Icon} title={m.store_no_orders()} />
+          <EmptyState icon={Invoice01Icon} title={m.store_no_orders()} />
         </div>
       )}
       {!!data?.length && (
