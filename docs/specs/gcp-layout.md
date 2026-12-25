@@ -85,3 +85,26 @@ Google OAuth clients cannot be moved between projects. The existing `GOOGLE_CLIE
 7. Sensitive scopes (YouTube, Sheets) need Google's app verification before the consent screen drops the unverified warning. Users who already connected must reconnect, because refresh tokens belong to the old client.
 
 The redirect URIs come from `lib/sso.ts`, `lib/youtubeConnect.ts` and `lib/googleSheets.ts` in the repo and from NextAuth's standard callback path; `NEXTAUTH_URL` is the custom domain, so the run.app URL cannot complete a Google sign-in.
+
+## Deploy path from GitHub (youtube-embedder)
+
+The repo `mdakashhossain1/youtube-embedder-arknox` deploys on push to `main` through `.github/workflows/deploy-cloud-run.yml` on the self-hosted runner (labels `self-hosted`, `embedr-cloudrun`). Every project value comes from GitHub repo variables, so the workflow file is unchanged.
+
+| Variable | Value |
+| :--- | :--- |
+| `GCP_PROJECT_ID` | `arknox-prod` |
+| `GCP_REGION` | `asia-southeast1` |
+| `CLOUD_RUN_SERVICE` | `youtube-embedder-arknox-git` |
+| `AR_LOCATION` / `AR_REPOSITORY` / `AR_PACKAGE` | `asia-southeast1` / `youtube-embedder` / `app` |
+| `HEALTH_URL` | `https://youtube-embedder.arknox.in/api/health` (works only after the domain switch; until then use the service's run.app URL) |
+| `WORKLOAD_IDENTITY_PROVIDER` | `projects/568328165708/locations/global/workloadIdentityPools/github-pool/providers/github-actions` |
+| `DEPLOYMENT_SERVICE_ACCOUNT` | `github-deployer@arknox-prod.iam.gserviceaccount.com` |
+| `CLEANUP_DRY_RUN` | pre-existing, `false`: the cleanup step really deletes unserved images in `youtube-embedder/app` |
+
+Workload Identity: pool `github-pool`, OIDC provider `github-actions`, condition `assertion.repository=='mdakashhossain1/youtube-embedder-arknox' && assertion.ref=='refs/heads/main'`. No keys exist.
+
+`github-deployer` has `run.developer` on the project, `iam.serviceAccountUser` on `youtube-embedder-run` only, `artifactregistry.writer` plus the custom role `arExtraDeleteImages` (versions/tags/packages delete) on the `youtube-embedder` repo only, and `workloadIdentityUser` for the repo's principal set.
+
+Roll back to the old project by setting the variables back (all nine, `gh variable set NAME --repo mdakashhossain1/youtube-embedder-arknox --body VALUE`): the old values are the fallbacks written in the workflow's `env` block (project `youtube-embedder-495514`, AR `asia-south1/cloud-run-source-deploy/mdakashhossain1-youtube-embedder-arknox/youtube-embedder-arknox-git`), or delete the variables to fall back to them. To roll back a bad release in the new project without a deploy: `gcloud run services update-traffic youtube-embedder-arknox-git --to-revisions=<previous-revision>=100 --project arknox-prod --region asia-southeast1`.
+
+Scheduler: job `embedr-tick` exists in arknox-prod (asia-southeast1), `11,41 * * * *` UTC, POST to the new service's run.app `/api/cron/tick`, same retry config and 120s deadline, same `Authorization` header (copied in memory, never stored). The old job in the old project is paused, not deleted; resume it with `gcloud scheduler jobs resume embedr-tick --project youtube-embedder-495514 --location asia-southeast1` and pause the new one when rolling back. After the domain switch the URI may be changed to the custom domain.
