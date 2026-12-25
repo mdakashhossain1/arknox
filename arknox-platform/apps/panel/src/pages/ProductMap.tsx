@@ -12,13 +12,6 @@ import { storeSource } from '../store/source'
 import { productGroups, type Product, type ProductId } from '../products'
 import { canManage, usePanel } from '../shell/panel'
 
-const columns: Record<number, string> = {
-  1: 'grid-cols-1',
-  2: 'grid-cols-2',
-  3: 'grid-cols-3',
-  4: 'grid-cols-2 md:grid-cols-4',
-}
-
 export function ProductMap() {
   const { current } = usePanel()
   const hidden: ProductId[] = current && !canManage(current) ? ['projects', 'services', 'store', 'hosting', 'balance'] : []
@@ -34,9 +27,7 @@ export function ProductMap() {
           <h2 id={`group-${group.id}`} className="mb-3 font-semibold text-muted-foreground sm:mb-5">
             {group.label()}
           </h2>
-          <ul
-            className={`grid gap-2.5 sm:gap-4.5 ${columns[group.products.length] ?? columns[4]}`}
-          >
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] sm:gap-4.5">
             {group.products.map((product) => (
               <li key={product.id} className="min-w-0">
                 <Place product={product} />
