@@ -176,6 +176,7 @@
   "error_invitation_mail_limit": "An invitation went to this address just now, or too many were sent today. Try again later.",
   "error_account_exists": "This address has an account already. Sign in to join.",
   "error_pdf_busy": "Other documents are being made right now. Try again in a moment.",
+  "error_pdf_unavailable": "Receipts cannot be made on this server right now. Please contact support.",
   "loading": "Loading",
   "retry": "Try again",
   "crash_title": "Something went wrong",

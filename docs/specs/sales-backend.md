@@ -244,6 +244,12 @@ build.
   removed afterwards. `--only-cached` means no network. Child environment cleared except the
   cache path and `HOME`. On Linux under `prlimit` (util-linux; 60 s of processor time, 2 GiB of
   address space, 64 MiB files), 30 second timeout, kill on drop. One compile per instance at a time; wait 30 seconds, then `pdf_busy`.
+- **Tools production needs**: the Tectonic program and the eight Noto font files of `FONTS`
+  (`fonts_dir`). The API Dockerfile already installs both (Tectonic 0.17.0 with a warmed cache,
+  `fonts-noto-core` copied to `/usr/share/fonts/truetype/noto`), so no Dockerfile change was
+  needed. A machine without them (such as a Windows dev machine) answers `503 pdf_unavailable`
+  with a reference, and the server log names the missing program or font folder. Documents
+  cannot be made there; set `settings.pdf.tectonic` and `fonts_dir` to use a local install.
 - **Failures** answer `pdf_failed` with a reference; the TeX log goes to the server log only,
   and never to the browser.
 - **Development on Windows** uses a locally installed Tectonic, path from settings.
@@ -408,7 +414,7 @@ acceptance, step 9").
 | 409 | `client_exists`, `email_unverified`, `stale`, `locked`, `over_total`, `incomplete` (with `missing`), `already_accepted`, `version_changed`, `expired`, `file_limit`, `no_sender`, `idempotency_mismatch` |
 | 413 | `file_too_large` |
 | 429 | `too_many_attempts` |
-| 500, 503 | `pdf_failed` (with `reference`), `pdf_busy` |
+| 500, 503 | `pdf_failed` (with `reference`), `pdf_busy`, `pdf_unavailable` (with `reference`) |
 
 ## Background jobs
 

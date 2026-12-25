@@ -61,6 +61,7 @@ const byCode: Record<string, () => string> = {
   already_owner: m.error_already_owner,
   account_exists: m.error_account_exists,
   pdf_busy: m.error_pdf_busy,
+  pdf_unavailable: m.error_pdf_unavailable,
   activity_unavailable: m.error_activity_unavailable,
   server_busy: m.error_busy,
   daily_mail_limit: m.error_daily_limit,

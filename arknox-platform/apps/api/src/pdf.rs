@@ -125,6 +125,8 @@ pub enum PdfError {
     Unsupported(Vec<char>),
     /// `pdf_busy`
     Busy,
+    /// `pdf_unavailable`: the compile program or the fonts are not installed on this server.
+    Unavailable { reference: Uuid },
     /// `pdf_failed`; the reference is in the server log with the cause.
     Failed { reference: Uuid },
 }
@@ -135,6 +137,7 @@ impl PdfError {
         match self {
             Self::Unsupported(_) => "unsupported_characters",
             Self::Busy => "pdf_busy",
+            Self::Unavailable { .. } => "pdf_unavailable",
             Self::Failed { .. } => "pdf_failed",
         }
     }
@@ -143,7 +146,9 @@ impl PdfError {
 impl std::fmt::Display for PdfError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Failed { reference } => write!(f, "pdf_failed ({reference})"),
+            Self::Failed { reference } | Self::Unavailable { reference } => {
+                write!(f, "{} ({reference})", self.code())
+            }
             other => f.write_str(other.code()),
         }
     }
@@ -155,6 +160,12 @@ fn failed(cause: &str) -> PdfError {
     let reference = Uuid::new_v4();
     tracing::error!(%reference, cause, "pdf compile failed");
     PdfError::Failed { reference }
+}
+
+fn missing(what: &str, cause: &std::io::Error) -> PdfError {
+    let reference = Uuid::new_v4();
+    tracing::error!(%reference, %cause, what, "pdf compile is not set up on this server");
+    PdfError::Unavailable { reference }
 }
 
 fn slot() -> &'static Semaphore {
@@ -215,7 +226,13 @@ pub async fn compile_source(
     tokio::task::spawn_blocking(move || prepare(&fonts, &path, &source, &images))
         .await
         .map_err(|err| failed(&err.to_string()))?
-        .map_err(|err| failed(&err.to_string()))?;
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                missing("fonts folder or font file", &err)
+            } else {
+                failed(&err.to_string())
+            }
+        })?;
     let log = std::fs::File::create(folder.0.join("tectonic.log"))
         .and_then(|file| Ok((file.try_clone()?, file)))
         .map_err(|err| failed(&err.to_string()))?;
@@ -241,9 +258,13 @@ pub async fn compile_source(
     }
     command.arg("main.tex");
 
-    let mut child = command
-        .spawn()
-        .map_err(|err| failed(&format!("could not start tectonic: {err}")))?;
+    let mut child = command.spawn().map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
+            missing("tectonic program", &err)
+        } else {
+            failed(&format!("could not start tectonic: {err}"))
+        }
+    })?;
     let status = if let Ok(status) = tokio::time::timeout(COMPILE_LIMIT, child.wait()).await {
         status.map_err(|err| failed(&err.to_string()))?
     } else {
@@ -380,6 +401,19 @@ mod tests {
             .markup("\\end{document}");
         let err = compile(&settings(), doc, Vec::new()).await.unwrap_err();
         assert_eq!(err.code(), "unsupported_characters");
+    }
+
+    #[tokio::test]
+    async fn a_missing_program_or_font_folder_is_unavailable_not_failed() {
+        let mut doc = latex::Document::new();
+        doc.markup(PREAMBLE)
+            .markup("\\begin{document}x\\end{document}");
+        let absent = PdfSettings {
+            fonts_dir: std::env::temp_dir().join("arknox-no-such-fonts"),
+            ..PdfSettings::default()
+        };
+        let err = compile(&absent, doc, Vec::new()).await.unwrap_err();
+        assert_eq!(err.code(), "pdf_unavailable");
     }
 
     /// Test 14 in the spec, and 12 for the compiler: hostile text prints as text.

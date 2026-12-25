@@ -74,7 +74,7 @@ pub async fn find<C: ConnectionTrait>(
 /// # Errors
 ///
 /// `not_found`, the renderer's codes (`unsupported_characters`, `pdf_busy`,
-/// `pdf_failed`), or on a database error.
+/// `pdf_unavailable`, `pdf_failed`), or on a database error.
 pub async fn pdf(
     ctx: &AppContext,
     project: &projects::Model,

@@ -363,7 +363,7 @@ pub fn layout(source: &Source<'_>) -> layout::Quotation {
 
 /// # Errors
 ///
-/// The renderer's codes: `unsupported_characters`, `pdf_busy`, `pdf_failed`.
+/// The renderer's codes: `unsupported_characters`, `pdf_busy`, `pdf_unavailable`, `pdf_failed`.
 pub async fn compile(ctx: &AppContext, source: &Source<'_>) -> Result<Vec<u8>> {
     let settings = Settings::load(&ctx.config)?.pdf;
     pdf::compile(&settings, layout(source).document(), source.images.to_vec())
@@ -382,11 +382,12 @@ pub(crate) fn pdf_error(err: &PdfError) -> Error {
     let status = match *err {
         PdfError::Unsupported(_) => StatusCode::BAD_REQUEST,
         PdfError::Busy => StatusCode::SERVICE_UNAVAILABLE,
+        PdfError::Unavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
         PdfError::Failed { .. } => StatusCode::INTERNAL_SERVER_ERROR,
     };
     let mut detail = loco_rs::controller::ErrorDetail::new(err.code(), err.code());
     match err {
-        PdfError::Failed { reference } => {
+        PdfError::Failed { reference } | PdfError::Unavailable { reference } => {
             detail.errors = Some(serde_json::json!({ "reference": reference.to_string() }));
         }
         PdfError::Unsupported(chars) => {
