@@ -48,6 +48,6 @@ export default defineConfig({
       '@base-ui/react/use-render',
     ],
   },
-  server: { proxy: { '/api': 'http://127.0.0.1:5150' } },
+  server: { proxy: { '/api': 'http://127.0.0.1:5150' }, fs: { allow: ['../..'] } },
   test: { environment: 'jsdom' },
 })
