@@ -92,6 +92,8 @@
   "sample_data": "Sample data",
   "sample_data_hint": "This page shows sample data. It is not connected yet.",
   "language": "Language",
+  "season_pause": "Pause seasonal effect",
+  "season_play": "Play seasonal effect",
   "theme": "Theme",
   "theme_system": "System",
   "theme_light": "Light",

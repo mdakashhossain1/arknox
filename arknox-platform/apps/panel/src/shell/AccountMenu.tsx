@@ -4,6 +4,8 @@ import {
   Route01Icon,
   LanguageCircleIcon,
   Logout01Icon,
+  PauseIcon,
+  PlayIcon,
   Sun03Icon,
   UserCircleIcon,
 } from '@hugeicons/core-free-icons'
@@ -28,6 +30,7 @@ import { languages } from '../languages'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
 import { getLocale, setLocale, type Locale } from '../paraglide/runtime'
+import { useSeasonSwitch } from '../season/state'
 import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
 import { useTour } from '../tour/context'
 import { usePanel } from './panel'
@@ -37,6 +40,7 @@ export function AccountMenu() {
   const { replay } = useTour()
   const navigate = useNavigate()
   const theme = useTheme()
+  const season = useSeasonSwitch()
 
   return (
     <Menu>
@@ -91,6 +95,12 @@ export function AccountMenu() {
             </MenuRadioGroup>
           </MenuSubPopup>
         </MenuSub>
+        {season && (
+          <MenuItem closeOnClick={false} onClick={season.toggle}>
+            <HugeiconsIcon icon={season.moving ? PauseIcon : PlayIcon} aria-hidden="true" />
+            {season.moving ? m.season_pause() : m.season_play()}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuLinkItem href={siteLink('contact')} target="_blank" rel="noopener">
           <HugeiconsIcon icon={HelpCircleIcon} aria-hidden="true" />

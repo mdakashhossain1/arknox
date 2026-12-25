@@ -1,4 +1,4 @@
-import { ComputerIcon, LanguageSquareIcon, Logout01Icon, Moon02Icon, Sun03Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
+import { ComputerIcon, LanguageSquareIcon, Logout01Icon, Moon02Icon, PauseIcon, PlayIcon, Sun03Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,6 +21,7 @@ import { roleLabel } from '../labels'
 import { languages } from '../languages'
 import { m } from '../paraglide/messages'
 import { getLocale, setLocale, type Locale } from '../paraglide/runtime'
+import { useSeasonSwitch } from '../season/state'
 import { useStaff } from '../session'
 import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
 import { useSignOut } from './useSignOut'
@@ -30,6 +31,7 @@ const themeIcon = { system: ComputerIcon, light: Sun03Icon, dark: Moon02Icon }
 export function UserMenu() {
   const staff = useStaff()
   const theme = useTheme()
+  const season = useSeasonSwitch()
   const signOut = useSignOut()
 
   return (
@@ -82,6 +84,12 @@ export function UserMenu() {
             </MenuRadioGroup>
           </MenuSubPopup>
         </MenuSub>
+        {season && (
+          <MenuItem closeOnClick={false} onClick={season.toggle}>
+            <Icon icon={season.moving ? PauseIcon : PlayIcon} />
+            {season.moving ? m.season_pause() : m.season_play()}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem onClick={() => void signOut()}>
           <Icon icon={Logout01Icon} className="rtl:-scale-x-100" />

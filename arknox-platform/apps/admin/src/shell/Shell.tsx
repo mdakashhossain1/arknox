@@ -12,6 +12,7 @@ import { Mark, StaffBadge } from '../components/Brand'
 import { Icon } from '../components/Icon'
 import { SampleBadge } from '../components/SampleBadge'
 import { m } from '../paraglide/messages'
+import { SeasonLook } from '../season/SeasonLook'
 import { AppSidebar } from './AppSidebar'
 import { Find } from './Find'
 import { showsSampleData } from './sample'
@@ -58,7 +59,8 @@ export function Shell() {
         {m.skip_to_content()}
       </a>
       <AppSidebar />
-      <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-stage">
+      <SidebarInset className="isolate min-h-0 min-w-0 overflow-hidden bg-stage">
+        <SeasonLook />
         <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 max-md:border-sidebar-border max-md:bg-sidebar max-md:text-sidebar-foreground md:px-4">
           <div className={cn('contents', mobile && 'dark')}>
             <SidebarTrigger />

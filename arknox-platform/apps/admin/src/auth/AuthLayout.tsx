@@ -13,6 +13,8 @@ import { errorText } from '../labels'
 import { languages } from '../languages'
 import { m } from '../paraglide/messages'
 import { getLocale, setLocale, type Locale } from '../paraglide/runtime'
+import { SeasonLook } from '../season/SeasonLook'
+import { SeasonSwitch } from '../season/SeasonSwitch'
 import { setTheme, themeLabel, themes, useTheme, type Theme } from '../theme'
 
 type Props = { title: string; description?: ReactNode; wide?: boolean; children: ReactNode }
@@ -43,7 +45,8 @@ function ThemeSelect() {
 export function AuthLayout({ title, description, wide, children }: Props) {
   usePageTitle(title)
   return (
-    <div className="grid min-h-svh bg-background lg:grid-cols-[minmax(28rem,2fr)_3fr]">
+    <div className="isolate grid min-h-svh bg-background lg:grid-cols-[minmax(28rem,2fr)_3fr]">
+      <SeasonLook />
       <div className="flex min-w-0 flex-col gap-6 px-4 py-8 sm:px-10">
         <header className="flex items-center gap-2.5">
           <Mark className="size-9" />
@@ -87,6 +90,7 @@ export function AuthLayout({ title, description, wide, children }: Props) {
             </SelectPopup>
           </Select>
           <ThemeSelect />
+          <SeasonSwitch />
         </footer>
       </div>
       <aside className="hidden min-w-0 flex-col gap-8 overflow-hidden border-s bg-stage px-10 py-16 lg:flex xl:px-16 xl:py-20">

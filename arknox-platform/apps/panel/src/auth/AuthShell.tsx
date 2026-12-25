@@ -4,6 +4,8 @@ import { LanguageSelect } from '../LanguageSelect'
 import { ThemeSelect } from '../ThemeSelect'
 import { siteLink } from '../links'
 import { m } from '../paraglide/messages'
+import { SeasonLook } from '../season/SeasonLook'
+import { SeasonSwitch } from '../season/SeasonSwitch'
 import { useMediaQuery } from '../useMediaQuery'
 
 const ProductPreview = lazy(() => import('../preview/ProductPreview'))
@@ -17,7 +19,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
   ] as const
 
   return (
-    <div className="grid min-h-svh bg-window lg:grid-cols-[minmax(28rem,2fr)_3fr]">
+    <div className="isolate grid min-h-svh bg-window lg:grid-cols-[minmax(28rem,2fr)_3fr]">
+      <SeasonLook />
       <div className="flex min-w-0 flex-col gap-6 px-6 py-7 sm:px-10 lg:gap-10">
         <header className="mx-auto w-full max-w-md lg:max-w-105">
           <p className="flex w-fit items-center gap-2 text-2xl font-bold tracking-tight" dir="ltr">
@@ -38,6 +41,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <LanguageSelect />
           <span aria-hidden="true">·</span>
           <ThemeSelect />
+          <SeasonSwitch />
         </footer>
       </div>
       {wide && (

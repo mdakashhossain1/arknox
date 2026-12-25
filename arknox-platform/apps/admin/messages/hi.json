@@ -64,6 +64,8 @@
   "sample_data": "नमूना डेटा",
   "sample_data_hint": "इस पेज पर नमूना डेटा है। यह अभी जुड़ा नहीं है।",
   "language": "भाषा",
+  "season_pause": "मौसमी प्रभाव रोकें",
+  "season_play": "मौसमी प्रभाव चलाएँ",
   "theme": "थीम",
   "theme_system": "सिस्टम",
   "theme_light": "हल्की",

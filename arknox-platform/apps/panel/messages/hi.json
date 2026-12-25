@@ -277,6 +277,8 @@
   "find_actions": "काम",
   "account": "खाता",
   "account_menu": "{name} का खाता मेनू",
+  "season_pause": "मौसमी प्रभाव रोकें",
+  "season_play": "मौसमी प्रभाव चलाएँ",
   "theme": "थीम",
   "theme_system": "सिस्टम",
   "theme_light": "हल्की",

@@ -277,6 +277,8 @@
   "find_actions": "Actions",
   "account": "Account",
   "account_menu": "Account menu for {name}",
+  "season_pause": "Pause seasonal effect",
+  "season_play": "Play seasonal effect",
   "theme": "Theme",
   "theme_system": "System",
   "theme_light": "Light",

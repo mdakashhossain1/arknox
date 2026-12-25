@@ -12,6 +12,7 @@ import { TourProvider } from '../tour/TourProvider'
 import { api, ApiError, errorText, type ApiKey, type Organization, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
+import { SeasonLook } from '../season/SeasonLook'
 import { Find } from './Find'
 import { NewOrganization } from './NewOrganization'
 import { LoadFailure } from './Page'
@@ -160,7 +161,8 @@ export function AppShell({ user, setUser, signOut }: Props) {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-stage">
+    <div className="isolate flex min-h-svh flex-col bg-stage">
+      <SeasonLook />
       <a
         href="#content"
         className="sr-only rounded-lg bg-window px-4 py-2 font-semibold focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-20"
