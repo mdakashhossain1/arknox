@@ -5,10 +5,9 @@ use sea_orm::TransactionTrait;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::coded_error;
+use super::{auth::check_name, coded_error};
 use crate::{
     activity::{self, Event, Person, Place},
-    identity::clean_name,
     initializers::rate_limit::ClientAddress,
     models::{
         api_keys, audit_logs,
@@ -25,10 +24,7 @@ pub struct NameParams {
 
 impl NameParams {
     fn checked(&self) -> Result<String> {
-        clean_name(&self.name).map_or_else(
-            || bad_request("name must be 2 to 100 characters without < or >"),
-            Ok,
-        )
+        check_name(&self.name)
     }
 }
 
@@ -117,6 +113,13 @@ async fn update(
     Json(params): Json<NameParams>,
 ) -> Result<Response> {
     let (organization, role) = manageable_logged(&ctx, pid, &user).await?;
+    if organization.is_suspended() {
+        return Err(coded_error(
+            StatusCode::FORBIDDEN,
+            "organization_suspended",
+            "this organization is suspended",
+        ));
+    }
     let organization = organization.rename(&ctx.db, &params.checked()?).await?;
     audit_logs::Model::record(
         &ctx.db,

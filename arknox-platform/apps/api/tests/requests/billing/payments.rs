@@ -247,17 +247,12 @@ async fn a_payment_without_an_instalment_fills_the_oldest_open_ones_first() {
             1
         );
 
-        // The rest of the last instalment, then the part not scheduled yet, which needs
-        // a title for the instalment it becomes.
-        record(&server, &mut owner, &pid, body(2_500_000))
-            .await
-            .refused(400, "invalid_request");
-        let mut titled = body(2_500_000);
-        titled["title"] = json!("Extra work");
-        ok(record(&server, &mut owner, &pid, titled).await);
+        // The rest of the last instalment, then the part not scheduled yet, which becomes an
+        // instalment kept under a code when no title is given.
+        ok(record(&server, &mut owner, &pid, body(2_500_000)).await);
         let project = detail(&server, &mut owner, &pid).await;
         assert_eq!(covered(&project, &launch), 2_000_000);
-        let created = line(&project["instalments"], "title", "Extra work");
+        let created = line(&project["instalments"], "title", "unscheduled");
         assert_eq!(created["amount"], 1_000_000);
         assert_eq!(
             covered(&project, created["pid"].as_str().unwrap()),

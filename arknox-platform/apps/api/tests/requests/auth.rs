@@ -83,12 +83,20 @@ async fn wrong_password_and_unknown_email_look_the_same() {
 #[serial]
 async fn short_passwords_are_refused() {
     request::<App, _, _>(|request, ctx| async move {
-        request
+        let refused = request
             .post("/api/v1/auth/register")
             .expect_failure()
             .json(&serde_json::json!({ "name": "Test User", "email": EMAIL, "password": "short" }))
-            .await
-            .assert_status_bad_request();
+            .await;
+        refused.assert_status_bad_request();
+        assert_eq!(refused.json::<Value>()["error"], "invalid_password");
+        let refused = request
+            .post("/api/v1/auth/register")
+            .expect_failure()
+            .json(&json!({ "name": "A", "email": EMAIL, "password": PASSWORD }))
+            .await;
+        refused.assert_status_bad_request();
+        assert_eq!(refused.json::<Value>()["error"], "invalid_name");
         assert!(users::Model::find_by_email(&ctx.db, EMAIL).await.is_err());
     })
     .await;

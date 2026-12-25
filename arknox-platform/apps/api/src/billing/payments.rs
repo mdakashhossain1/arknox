@@ -305,6 +305,9 @@ fn allocations_of(parts: &[(instalments::Model, Covered)]) -> (String, Vec<(i64,
     (titles.join(", "), allocations)
 }
 
+/// The title kept for money paid before its part was scheduled; clients write it in their language.
+pub const UNSCHEDULED_TITLE: &str = "unscheduled";
+
 /// The instalment written for money paid on the part of a project not scheduled yet.
 async fn unscheduled_part(
     txn: &DatabaseTransaction,
@@ -314,7 +317,7 @@ async fn unscheduled_part(
 ) -> Result<instalments::Model> {
     Ok(instalments::ActiveModel {
         project_id: Set(project.id),
-        title: Set(title(entry.title.unwrap_or_default())?.to_owned()),
+        title: Set(entry.title.map_or(Ok(UNSCHEDULED_TITLE), title)?.to_owned()),
         amount: Set(amount),
         due_on: Set(Some(entry.date)),
         unscheduled: Set(true),

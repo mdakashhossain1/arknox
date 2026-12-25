@@ -1,14 +1,18 @@
+use arknox_api::staff_access::Role as StaffRole;
 use arknox_api::{
     app::App,
     models,
     models::_entities::{api_keys, audit_logs, memberships, organizations},
 };
 use loco_rs::testing::prelude::*;
-use sea_orm::{ActiveModelTrait, ActiveValue::Set, EntityTrait};
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait, EntityTrait};
 use serde_json::{json, Value};
 use serial_test::serial;
 
-use super::prepare_data::{sign_in, verify_email};
+use super::{
+    admin::support::seed,
+    prepare_data::{sign_in, verify_email},
+};
 
 #[tokio::test]
 #[serial]
@@ -207,12 +211,13 @@ async fn only_owners_and_admins_can_rename_an_organization() {
             .json();
         assert_eq!(renamed["name"], "Acme");
         assert_eq!(renamed["role"], "owner");
-        request
+        let short = request
             .patch(&url)
             .json(&json!({ "name": "a" }))
             .expect_failure()
-            .await
-            .assert_status_bad_request();
+            .await;
+        short.assert_status_bad_request();
+        assert_eq!(short.json::<Value>()["error"], "invalid_name");
         let organization = organizations::Entity::find()
             .all(&ctx.db)
             .await
@@ -300,6 +305,38 @@ async fn an_unverified_email_cannot_create_api_keys() {
             .json(&json!({ "name": "server" }))
             .await
             .assert_status_ok();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_suspended_organization_cannot_be_renamed() {
+    request::<App, _, _>(|mut request, ctx| async move {
+        sign_in(&mut request, &ctx, "owner@example.org").await;
+        let listed: Value = request.get("/api/v1/organizations").await.json();
+        let url = format!(
+            "/api/v1/organizations/{}",
+            listed[0]["pid"].as_str().unwrap()
+        );
+        let staff = seed(&ctx, "staff@example.org", StaffRole::Owner).await;
+        ctx.db
+            .execute_unprepared(&format!(
+                "UPDATE organizations SET suspended_at = now(), suspension_reason = 'unpaid', \
+                 suspended_by = {}",
+                staff.id
+            ))
+            .await
+            .unwrap();
+        let refused = request
+            .patch(&url)
+            .json(&json!({ "name": "Renamed" }))
+            .expect_failure()
+            .await;
+        refused.assert_status_forbidden();
+        assert_eq!(refused.json::<Value>()["error"], "organization_suspended");
+        let listed: Value = request.get("/api/v1/organizations").await.json();
+        assert_ne!(listed[0]["name"], "Renamed");
     })
     .await;
 }

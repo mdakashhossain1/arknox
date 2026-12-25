@@ -111,7 +111,11 @@ fn check_length(password: &str) -> Result<()> {
     if PASSWORD_LENGTH.contains(&password.chars().count()) {
         Ok(())
     } else {
-        bad_request("password must be 10 to 128 characters")
+        Err(coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_password",
+            "the password length is not allowed",
+        ))
     }
 }
 
@@ -130,10 +134,13 @@ pub(super) async fn check_strength(password: &str, name: &str, email: &str) -> R
 }
 
 pub(super) fn check_name(name: &str) -> Result<String> {
-    clean_name(name).map_or_else(
-        || bad_request("name must be 2 to 100 characters without < or >"),
-        Ok,
-    )
+    clean_name(name).ok_or_else(|| {
+        coded_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_name",
+            "the name is not allowed",
+        )
+    })
 }
 
 /// Holds the answer of `work` back until [`ANSWER_FLOOR`] has passed. Tests do not wait.
