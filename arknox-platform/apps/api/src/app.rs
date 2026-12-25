@@ -1,5 +1,8 @@
 use async_trait::async_trait;
-use axum::{middleware::from_fn, Router};
+use axum::{
+    middleware::{from_fn, from_fn_with_state},
+    Router,
+};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::{BackgroundWorker, Queue},
@@ -21,6 +24,7 @@ use crate::{
     initializers::rate_limit,
     input_guard,
     models::_entities::{exchange_rates, staff, users},
+    origin,
     platform::during_maintenance,
     settings::Settings,
     tasks,
@@ -55,6 +59,7 @@ impl Hooks for App {
     async fn after_context(ctx: AppContext) -> Result<AppContext> {
         let settings = Settings::load(&ctx.config)?;
         settings.check(&ctx.environment)?;
+        settings.check_queue(&ctx.environment, ctx.config.queue.is_some())?;
         identity::configure_hashing(&settings.password_hashing);
         // Tests keep uploaded files in memory; other environments take `storage:` from
         // their configuration.
@@ -144,8 +149,13 @@ impl Hooks for App {
             .add_route(controllers::internal::routes())
             .add_route(controllers::webhooks::routes())
     }
-    async fn after_routes(router: Router, _ctx: &AppContext) -> Result<Router> {
-        Ok(router.layer(from_fn(input_guard::guard)))
+    async fn after_routes(router: Router, ctx: &AppContext) -> Result<Router> {
+        let origin = Arc::new(origin::OriginGuard::from_settings(&Settings::load(
+            &ctx.config,
+        )?));
+        Ok(router
+            .layer(from_fn(input_guard::guard))
+            .layer(from_fn_with_state(origin, origin::guard)))
     }
 
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {

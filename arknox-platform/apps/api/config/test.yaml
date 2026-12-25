@@ -110,6 +110,7 @@ settings:
   panel_url: http://panel.example.org
   admin_url: http://admin.example.org
   admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET", default="") %>"
+  origin_secret: "<%= get_env(name="ORIGIN_SECRET", default="") %>"
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

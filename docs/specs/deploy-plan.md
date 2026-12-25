@@ -70,7 +70,7 @@ Placeholders: `PROJECT=youtube-embedder-495514`, `REGION=asia-south1`.
 | B6 | Us | Build the first image in Cloud Build (Section 6). | Build succeeds; image digest listed; the Dockerfile's own proof step (three languages compile offline) passed. |
 | B7 | Us | Cloud Run Job `arknox-migrate` from that image: command `/usr/app/arknox_api-cli`, args `db,migrate`, secrets `DATABASE_URL`, `QUEUE_URL`, all other env the config needs. Execute it once. | Job exit 0; in Supabase Table Editor the tables and `loco_sessions` exist. |
 | B8 | Us | Create `arknox-api` (settings in Section 4) with `--no-traffic` first, unauthenticated invoker, `JOBS_DELIVERY=loco` and the Cloud Tasks variables empty. | Revision Ready; startup probe passes; the app starts (it refuses to start on a bad setting, and the log names it). |
-| B9 | Us | Read the service URL (`gcloud run services describe arknox-api --format='value(status.url)'`). Update env `API_URL` and `CLOUD_TASKS_AUDIENCE` to that URL (same value, no trailing slash); move traffic to 100. | `curl -i $URL/_health` answers 200 (confirm Loco's built-in route name, Q9). A request without `x-origin-secret` answers 404 (after task T1). |
+| B9 | Us | Read the service URL (`gcloud run services describe arknox-api --format='value(status.url)'`). Update env `API_URL` and `CLOUD_TASKS_AUDIENCE` to that URL (same value, no trailing slash); move traffic to 100. | `curl -i $URL/_health` answers 200 (confirm Loco's built-in route name, Q9). A request without `x-origin-secret` answers 403 `origin_not_allowed`. |
 | B10 | Us | Cloud Tasks: `gcloud tasks queues create arknox-jobs --location=$REGION --max-attempts=5 --min-backoff=10s --max-backoff=3600s --max-doublings=6 --max-dispatches-per-second=5 --max-concurrent-dispatches=5`. Grant `arknox-api` `roles/cloudtasks.enqueuer` on the queue and `roles/iam.serviceAccountUser` on `arknox-jobs`. | `queues describe` shows 5 attempts. |
 | B11 | Us | Scheduler (Mumbai), all with OIDC as `arknox-jobs`, audience `<API_URL>/schedules`, URI `<API_URL>/internal/schedules/<name>`, POST, attempt deadline 120s, retry 3: `arknox-daily` `30 2 * * *` Asia/Kolkata (Q6), `arknox-monthly` `0 3 1 * *`, `arknox-sweep` `7 * * * *`. Grant `arknox-jobs` `roles/run.invoker` on `arknox-api`. | `gcloud scheduler jobs run arknox-sweep` once; Admin > Operations shows the sweep as Finished (or `schedule_runs` row in the database). |
 | B12 | Us | Switch to Cloud Tasks: set `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT` (the `arknox-jobs` address) and redeploy. | App starts (it refuses with any one missing). Send a test account mail from the panel: the task shows in the queue and the job ends `done` in Operations. |
@@ -110,10 +110,10 @@ env on the service. Values are never in the repo, the chat or Cloud Run's plain 
 | Name | Used for |
 | :-- | :-- |
 | `DATABASE_URL` | Supabase session-pooler URL. |
-| `QUEUE_URL` | Required by `production.yaml` with no default; same value as `DATABASE_URL` (see Q2). |
+| `QUEUE_URL` | Not needed with `JOBS_DELIVERY=cloud_tasks` (built, T2): leave it unset and the app starts with no queue. Required only with `JOBS_DELIVERY=loco`, same value as `DATABASE_URL`; the app refuses to start with `loco` and no `QUEUE_URL`. |
 | `SESSION_SECRET` | Signs the session cookie. 64+ random bytes. |
 | `ADMIN_PROXY_SECRET` | 32+ characters; the admin Worker sends it; admin routes answer 404 without it. |
-| `ORIGIN_SECRET` | New (task T1): proves a request came through our Workers. |
+| `ORIGIN_SECRET` | Built (T1). 32+ characters; our Workers send it in `x-origin-secret`. The app refuses to start on Cloud Run (`K_SERVICE` set) without it, and with a shorter one anywhere in production. |
 | `STAFF_SECRET_KEY_ID`, `STAFF_SECRET_KEY` | Encrypts staff TOTP secrets. Also `STAFF_SECRET_KEY_OLD_ID`, `STAFF_SECRET_KEY_OLD` only during rotation. Losing the key locks staff out of codes: keep an offline copy. |
 | `MAILER_USER`, `MAILER_PASSWORD` | SMTP login. |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Token limited to the one private bucket. |
@@ -153,9 +153,9 @@ gcloud run deploy arknox-api --project $PROJECT --region asia-south1 \
 | Max instances | 3 | `DB_MAX_CONNECTIONS` 4 x 3 = 12 connections, leaving room for the migrate and dump jobs and a `psql` session under the Supabase free pooler's pool (Q4). Raise both together only after raising the database plan. |
 | Min instances | 0 | Scale to zero first. To remove cold starts (about 2 to 5 s on the first request after idle, and the first hourly sweep also wakes it): `gcloud run services update arknox-api --region asia-south1 --min-instances 1` (about Rs 700 to 1,100 a month more, Section 7). Undo with `--min-instances 0`. |
 | Request timeout | 60 s | Above the app's 30 s `REQUEST_TIMEOUT_MS`. |
-| Args | `start --server` | The Dockerfile's default is `start --server-and-worker`; production has no worker, so the argument is overridden (task T2 changes the Dockerfile default). |
+| Args | `start --server` | The Dockerfile default is now `start --server` (built, T2); a local worker runs with `start --server-and-worker`, see the Dockerfile comment. |
 | Ingress | `all`, no IAM invoker check | Cloud Tasks, Scheduler and our Workers call the public URL. Protection is layered: Google token checked by the app on `/internal/*`, origin secret header on everything else (task T1). Without a load balancer Cloud Run cannot check a header itself. Needs "allow unauthenticated" permitted by org policy (Q5). |
-| Origin secret | Workers add `x-origin-secret`; the API answers 404 to any request without it, except `/internal/*` | Stops direct use of the `run.app` URL, which would skip Cloudflare's limits and could forge the client-address header. |
+| Origin secret | Workers add `x-origin-secret`; the API answers `403 origin_not_allowed` (a code, no text) to any request without the right one, except `/internal/*` and `/_ping`, `/_health`, `/_readiness` | Stops direct use of the `run.app` URL, which would skip Cloudflare's limits and could forge the client-address header. Compared in constant time. On the exempt routes the `CLIENT_IP_HEADER` and `CLIENT_COUNTRY_HEADER` headers are removed, so the address is believed only on requests that carried the secret. Razorpay webhooks are not exempt: route them through a Worker that adds the header (open point). |
 | `CLIENT_IP_HEADER` | `x-client-ip`, set by our Worker from `cf-connecting-ip` | Never `X-Forwarded-For`. The Worker overwrites any client-sent copy. `CLIENT_IP_DIRECT` stays unset (the app refuses it on Cloud Run). `CLIENT_COUNTRY_HEADER=x-client-country` from `cf-ipcountry`. |
 | Startup probe | HTTP `/_health`, period 5 s, failure 12 | Rust starts fast; migrations are not run at start. |
 | Execution env | gen2 | Needed for `prlimit` and Tectonic. |
@@ -351,12 +351,11 @@ back, and move the dump job to the new URL.
 ## 10. Risks, tasks and questions
 
 **Code and config tasks this plan needs (not done):**
-- T1 Backend: origin-secret middleware (`ORIGIN_SECRET`, 404 without it, `/internal/*`
-  exempt) and the Worker that sets the headers. Without it the `run.app` URL bypasses every
-  edge limit and can forge `x-client-ip`. This blocks launch.
-- T2 Dockerfile `CMD` to `start --server` for production, and `queue`/`workers` in
-  `production.yaml` made optional so `QUEUE_URL` is not required when delivery is
-  `cloud_tasks` (today it must be set, and a Postgres queue pool still connects at start).
+- T1 Built: origin-secret middleware (`ORIGIN_SECRET`, header `x-origin-secret`, 403
+  `origin_not_allowed`, `/internal/*` and the health routes exempt). Still to do: the Worker
+  that sets the header.
+- T2 Built: Dockerfile `CMD` is `start --server`; `production.yaml` has `workers` and `queue`
+  only when `QUEUE_URL` is set, so `JOBS_DELIVERY=cloud_tasks` starts with no queue.
 - T3 `apps/api/cloudbuild.yaml`, the migrate job, panel and admin `wrangler.jsonc` and
   `worker.ts`.
 - T4 Backup image and dump script.
@@ -372,7 +371,7 @@ back, and move the dump job to the new URL.
    requests a day.
 5. A loss of `STAFF_SECRET_KEY` or `SESSION_SECRET` has real effects (staff codes, all sessions).
 6. Cloud Run is open to the internet by design; the layers are the origin secret and Google
-   token checks, so T1 is mandatory.
+   token checks, so T1 (built) is mandatory.
 7. Migrations on a live free database cannot be undone except from the dump.
 
 **Questions for the owner.**

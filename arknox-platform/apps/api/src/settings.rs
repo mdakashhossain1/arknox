@@ -22,6 +22,10 @@ pub struct Settings {
     pub admin_url: String,
     /// Header value the admin proxy adds; admin routes without it answer 404.
     pub admin_proxy_secret: Option<Hidden>,
+    /// Header value our edge adds to every request; with it set, requests without it answer
+    /// 403 `origin_not_allowed`, except the routes Google and the health pings call.
+    #[serde(default)]
+    pub origin_secret: Option<Hidden>,
     #[serde(default)]
     pub staff_keys: StaffKeys,
     pub auth_rate_limit: Option<RateLimit>,
@@ -448,6 +452,11 @@ impl Settings {
     }
 
     #[must_use]
+    pub fn origin_secret(&self) -> Option<&str> {
+        set(self.origin_secret.as_ref().map(|secret| &secret.0))
+    }
+
+    #[must_use]
     pub fn client_country_header(&self) -> Option<&str> {
         set(self.client_country_header.as_ref())
     }
@@ -522,6 +531,8 @@ impl Settings {
             .is_none_or(|secret| secret.len() < PROXY_SECRET_LENGTH)
         {
             "set ADMIN_PROXY_SECRET to at least 32 random characters"
+        } else if let Some(problem) = self.origin_problem(env::var("K_SERVICE").ok()) {
+            problem
         } else if !self.panel_url.starts_with("https://") {
             "set PANEL_URL to the https URL of the panel"
         } else if !self.admin_url.starts_with("https://") {
@@ -547,6 +558,36 @@ impl Settings {
             return Ok(());
         };
         Err(Error::Message(problem.to_owned()))
+    }
+}
+
+impl Settings {
+    /// # Errors
+    ///
+    /// In production, when jobs go through Loco's queue and the configuration names none.
+    pub fn check_queue(&self, environment: &Environment, queue_configured: bool) -> Result<()> {
+        if matches!(environment, Environment::Production)
+            && self.jobs.delivery == Delivery::Loco
+            && !queue_configured
+        {
+            return Err(Error::Message(
+                "set QUEUE_URL, or use JOBS_DELIVERY=cloud_tasks which needs no queue".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn origin_problem(&self, service: Option<String>) -> Option<&'static str> {
+        match self.origin_secret() {
+            Some(secret) if secret.len() < PROXY_SECRET_LENGTH => {
+                Some("set ORIGIN_SECRET to at least 32 random characters, or leave it empty")
+            }
+            None if service.is_some_and(|name| !name.is_empty()) => Some(
+                "set ORIGIN_SECRET on Cloud Run: without it the service address skips the \
+                 edge limits and a client could name its own address",
+            ),
+            _ => None,
+        }
     }
 }
 
@@ -577,5 +618,40 @@ mod cloud_run_tests {
             &limit(false),
             Some("api".to_owned())
         ));
+    }
+
+    fn settings(secret: &str, delivery: &str) -> Settings {
+        serde_json::from_value(serde_json::json!({
+            "panel_url": "https://panel.example.org",
+            "admin_url": "https://admin.example.org",
+            "origin_secret": secret,
+            "jobs": { "delivery": delivery },
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn cloud_run_needs_a_long_origin_secret_and_elsewhere_it_is_optional() {
+        let long = "x".repeat(32);
+        let cloud = Some("api".to_owned());
+        assert!(settings("", "loco").origin_problem(cloud.clone()).is_some());
+        assert!(settings("", "loco").origin_problem(None).is_none());
+        assert!(settings("short", "loco").origin_problem(None).is_some());
+        assert!(settings(&long, "loco").origin_problem(cloud).is_none());
+    }
+
+    #[test]
+    fn production_asks_for_a_queue_only_when_jobs_use_loco() {
+        let production = Environment::Production;
+        assert!(settings("", "loco")
+            .check_queue(&production, false)
+            .is_err());
+        assert!(settings("", "loco").check_queue(&production, true).is_ok());
+        assert!(settings("", "cloud_tasks")
+            .check_queue(&production, false)
+            .is_ok());
+        assert!(settings("", "loco")
+            .check_queue(&Environment::Test, false)
+            .is_ok());
     }
 }

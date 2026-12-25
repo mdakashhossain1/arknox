@@ -25,6 +25,7 @@ pub mod mailers;
 pub mod members;
 pub mod models;
 pub mod money;
+pub mod origin;
 pub mod pdf;
 pub mod phone;
 pub mod phone_verification;

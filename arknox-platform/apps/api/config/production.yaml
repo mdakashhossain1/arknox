@@ -53,23 +53,22 @@ server:
       enable: true
       timeout: <%= get_env(name="REQUEST_TIMEOUT_MS", default="30000") %>
 
+# The Loco queue exists only when QUEUE_URL is set. With JOBS_DELIVERY=cloud_tasks leave it
+# unset: there is no queue worker and no queue connection, and the app refuses to start with
+# JOBS_DELIVERY=loco and no QUEUE_URL.
+<% if get_env(name="QUEUE_URL", default="") != "" %>
 workers:
-  # specifies the worker mode. Options:
-  #   - BackgroundQueue - Workers operate asynchronously in the background, processing queued.
-  #   - ForegroundBlocking - Workers operate in the foreground and block until tasks are completed.
-  #   - BackgroundAsync - Workers operate asynchronously in the background, processing tasks with async capabilities.
   mode: BackgroundQueue
 
-  
-# Queue Configuration
 queue:
   kind: Postgres
-  
   # Postgres connection URI. Commonly the same value as DATABASE_URL.
   uri: <%= get_env(name="QUEUE_URL") %>
-  # Dangerously flush all data in the queue table on startup. dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_flush: false
-  
+<% else %>
+workers:
+  mode: ForegroundBlocking
+<% endif %>
 
 # Mailer Configuration.
 mailer:
@@ -152,6 +151,8 @@ settings:
   panel_url: <%= get_env(name="PANEL_URL") %>
   admin_url: <%= get_env(name="ADMIN_URL") %>
   admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET") %>"
+  # Set on Cloud Run (the app refuses to start there without it): the header our Workers add.
+  origin_secret: "<%= get_env(name="ORIGIN_SECRET", default="") %>"
   # Background jobs: `loco` needs a worker process (`start --server-and-worker`);
   # `cloud_tasks` needs none and is called back by Google. See docs/specs/jobs.md.
   jobs:

@@ -70,4 +70,8 @@ RUN --network=none --mount=type=bind,from=builder,source=/usr/src/target/release
         rm "/tmp/${language}.pdf"; \
     done
 ENTRYPOINT ["/usr/app/arknox_api-cli"]
-CMD ["start", "--server-and-worker"]
+# Production runs the server only: jobs arrive from Cloud Tasks (docs/specs/jobs.md), so there
+# is no queue worker and no QUEUE_URL. To run the Loco queue worker too, for example locally
+# with JOBS_DELIVERY=loco and QUEUE_URL set:
+#   docker run ... <image> start --server-and-worker
+CMD ["start", "--server"]
