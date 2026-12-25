@@ -2235,5 +2235,19 @@
   "log_download_recorded": "डाउनलोड ऑडिट लॉग में दर्ज होता है।",
   "error_bot_check_failed": "सुरक्षा जाँच पूरी नहीं हुई। थोड़ा रुककर फिर कोशिश करें।",
   "bot_staff_switch": "स्टाफ साइन इन पर ज़रूरी करें",
-  "bot_staff_hint": "इसी admin के साइन इन पर वही keys इस्तेमाल करके एक अदृश्य जाँच जुड़ती है। अगर Cloudflare बंद हो और आप बाहर हो जाएँ, तो database की पहुँच वाला owner इसे बंद कर सकता है; तरीका runbook में है।"
+  "bot_staff_hint": "इसी admin के साइन इन पर वही keys इस्तेमाल करके एक अदृश्य जाँच जुड़ती है। अगर Cloudflare बंद हो और आप बाहर हो जाएँ, तो database की पहुँच वाला owner इसे बंद कर सकता है; तरीका runbook में है।",
+  "authside_headline": "टीम का सारा काम, एक ही जगह",
+  "authside_sample": "नमूना",
+  "authside_clients": "क्लाइंट",
+  "authside_projects": "प्रोजेक्ट",
+  "authside_billing": "बिलिंग",
+  "authside_approvals": "मंज़ूरियाँ",
+  "authside_waiting": "{count} इंतज़ार में",
+  "authside_jobs": "जॉब",
+  "authside_jobs_ok": "सब समय पर",
+  "authside_caption": "नमूना डेटा है, असली नहीं।",
+  "authside_trust_code": "2-चरण कोड",
+  "authside_trust_log": "गतिविधि लॉग",
+  "authside_trust_roles": "भूमिकाएँ",
+  "authside_preview_label": "एडमिन का नमूना"
 }

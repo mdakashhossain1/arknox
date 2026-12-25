@@ -2337,5 +2337,19 @@
   "log_download_recorded": "يُسجَّل التنزيل في سجل التدقيق.",
   "error_bot_check_failed": "لم ينجح الفحص الأمني. انتظر قليلًا ثم حاول مرة أخرى.",
   "bot_staff_switch": "إلزامه عند تسجيل دخول الموظفين",
-  "bot_staff_hint": "يضيف فحصًا غير مرئي إلى تسجيل الدخول في هذه اللوحة باستخدام المفاتيح نفسها. إذا تعطل Cloudflare وتعذر عليك الدخول، يمكن لمالك لديه وصول إلى قاعدة البيانات إيقافه؛ الخطوات في دليل التشغيل."
+  "bot_staff_hint": "يضيف فحصًا غير مرئي إلى تسجيل الدخول في هذه اللوحة باستخدام المفاتيح نفسها. إذا تعطل Cloudflare وتعذر عليك الدخول، يمكن لمالك لديه وصول إلى قاعدة البيانات إيقافه؛ الخطوات في دليل التشغيل.",
+  "authside_headline": "كل ما يديره الفريق في مكان واحد",
+  "authside_sample": "نموذج",
+  "authside_clients": "العملاء",
+  "authside_projects": "المشاريع",
+  "authside_billing": "الفوترة",
+  "authside_approvals": "الموافقات",
+  "authside_waiting": "{count} بالانتظار",
+  "authside_jobs": "المهام",
+  "authside_jobs_ok": "كلها في موعدها",
+  "authside_caption": "بيانات نموذجية وليست حقيقية.",
+  "authside_trust_code": "رمز من خطوتين",
+  "authside_trust_log": "سجل النشاط",
+  "authside_trust_roles": "الأدوار",
+  "authside_preview_label": "معاينة نموذجية للوحة الإدارة"
 }
