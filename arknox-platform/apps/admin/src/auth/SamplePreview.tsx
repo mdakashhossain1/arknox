@@ -1,19 +1,33 @@
-import { Clock01Icon, FileSearchIcon, FolderOpenIcon, SecurityLockIcon, UserGroupIcon, UserShield01Icon, Wallet01Icon } from '@hugeicons/core-free-icons'
+import {
+  File01Icon,
+  FileSearchIcon,
+  Globe02Icon,
+  HelpCircleIcon,
+  LanguageSquareIcon,
+  NewsIcon,
+  SecurityLockIcon,
+  ShoppingBag01Icon,
+  UserShield01Icon,
+} from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { Badge } from '@/components/ui/badge'
-import { Progress } from '@/components/ui/progress'
 import { Icon } from '../components/Icon'
-import { formatMoney, formatNumber } from '../format'
 import { m } from '../paraglide/messages'
 
-function Stat({ icon, label, value }: { icon: IconSvgElement; label: string; value: string }) {
+type Tone = 'success' | 'warning' | 'info' | 'outline'
+
+function Row({ icon, label, status, tone }: { icon: IconSvgElement; label: string; status: string; tone: Tone }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-lg border bg-background p-3">
-      <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
-        <Icon icon={icon} className="size-4 shrink-0" />
+    <div className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
+      <span className="flex min-w-0 items-center gap-2.5 font-medium">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
+          <Icon icon={icon} className="size-4.5" />
+        </span>
         <span className="truncate">{label}</span>
       </span>
-      <span className="truncate font-semibold text-lg tabular-nums">{value}</span>
+      <Badge size="sm" variant={tone}>
+        {status}
+      </Badge>
     </div>
   )
 }
@@ -29,44 +43,42 @@ export function SamplePreview() {
               <span className="size-2.5 rounded-full bg-muted-foreground/30" />
               <span className="size-2.5 rounded-full bg-muted-foreground/30" />
             </span>
+            <span className="font-medium text-muted-foreground text-xs">{m.authside_site()}</span>
             <Badge size="sm" variant="outline" className="ms-auto">
               {m.authside_sample()}
             </Badge>
           </div>
-          <div className="flex flex-col gap-4 p-4">
-            <div className="grid grid-cols-3 gap-3">
-              <Stat icon={UserGroupIcon} label={m.authside_clients()} value={formatNumber(128)} />
-              <Stat icon={FolderOpenIcon} label={m.authside_projects()} value={formatNumber(42)} />
-              <Stat icon={Wallet01Icon} label={m.authside_billing()} value={formatMoney(1248000, 'USD', { maximumFractionDigits: 0 })} />
-            </div>
-            <div className="flex flex-col gap-2 rounded-lg border bg-background p-3">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium">{m.authside_approvals()}</span>
-                <span className="text-muted-foreground text-xs">{m.authside_waiting({ count: formatNumber(3) })}</span>
-              </div>
-              <Progress value={60} aria-label={m.authside_approvals()} />
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border bg-background p-3 text-sm">
+          <div className="flex flex-col gap-2.5 p-4">
+            <Row icon={File01Icon} label={m.authside_pages()} status={m.authside_live()} tone="success" />
+            <Row icon={NewsIcon} label={m.authside_blog()} status={m.authside_scheduled()} tone="info" />
+            <Row icon={HelpCircleIcon} label={m.authside_faq()} status={m.authside_review()} tone="warning" />
+            <Row icon={ShoppingBag01Icon} label={m.authside_store()} status={m.authside_live()} tone="success" />
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed bg-background p-3 text-sm">
               <span className="flex items-center gap-2 font-medium">
-                <Icon icon={Clock01Icon} className="size-4 text-muted-foreground" />
-                {m.authside_jobs()}
+                <Icon icon={Globe02Icon} className="size-4 text-muted-foreground" />
+                {m.authside_languages()}
               </span>
-              <Badge size="sm" variant="success">
-                {m.authside_jobs_ok()}
-              </Badge>
+              <span className="flex gap-1.5">
+                {['EN', 'हि', 'ع'].map((code) => (
+                  <Badge key={code} size="sm" variant="outline" translate="no">
+                    {code}
+                  </Badge>
+                ))}
+              </span>
             </div>
           </div>
         </div>
         <figcaption className="text-muted-foreground text-xs">{m.authside_caption()}</figcaption>
       </figure>
-      <ul className="grid grid-cols-3 gap-4 text-sm">
+      <ul className="grid grid-cols-2 gap-4 text-sm">
         {[
           { icon: SecurityLockIcon, label: m.authside_trust_code() },
           { icon: FileSearchIcon, label: m.authside_trust_log() },
           { icon: UserShield01Icon, label: m.authside_trust_roles() },
+          { icon: LanguageSquareIcon, label: m.authside_trust_languages() },
         ].map(({ icon, label }) => (
-          <li key={label} className="flex flex-col items-start gap-2">
-            <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
+          <li key={label} className="flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
               <Icon icon={icon} className="size-5" />
             </span>
             <span className="font-medium">{label}</span>
