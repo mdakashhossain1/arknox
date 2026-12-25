@@ -145,14 +145,15 @@ pub const fn bucket(address: IpAddr) -> IpAddr {
     }
 }
 
-/// Applies the `settings.auth_rate_limit` config; without it the routes are unlimited.
+/// Applies the `settings.auth_rate_limit` config, answering a refusal as `too_many_attempts`;
+/// without the config the routes are unlimited.
 ///
 /// # Panics
 ///
 /// At startup, when the setting is present but malformed: running unprotected would be worse.
 #[must_use]
 pub fn apply(ctx: &AppContext, routes: Routes) -> Routes {
-    limit(ctx, routes, None)
+    limit(ctx, routes, refusal)
 }
 
 /// Like [`apply`], with its own counters, answering a refusal as `too_many_attempts`.
@@ -162,7 +163,7 @@ pub fn apply(ctx: &AppContext, routes: Routes) -> Routes {
 /// As [`apply`].
 #[must_use]
 pub fn apply_coded(ctx: &AppContext, routes: Routes) -> Routes {
-    limit(ctx, routes, Some(refusal))
+    limit(ctx, routes, refusal)
 }
 
 fn refusal(error: GovernorError) -> Response<Body> {
@@ -181,7 +182,7 @@ fn refusal(error: GovernorError) -> Response<Body> {
     response
 }
 
-fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Routes {
+fn limit(ctx: &AppContext, routes: Routes, on_refusal: Refusal) -> Routes {
     let Some(limit) = Settings::load(&ctx.config)
         .expect("settings are malformed")
         .auth_rate_limit
@@ -203,7 +204,7 @@ fn limit(ctx: &AppContext, routes: Routes, on_refusal: Option<Refusal>) -> Route
 fn layered<K>(
     routes: Routes,
     config: GovernorConfig<K, NoOpMiddleware>,
-    on_refusal: Option<Refusal>,
+    on_refusal: Refusal,
 ) -> Routes
 where
     K: KeyExtractor + Send + Sync + 'static,
@@ -223,10 +224,7 @@ where
         }
     });
     let layer = GovernorLayer::new(config);
-    match on_refusal {
-        Some(handler) => routes.layer(layer.error_handler(handler)),
-        None => routes.layer(layer),
-    }
+    routes.layer(layer.error_handler(on_refusal))
 }
 
 /// The limit on what a signed-in person can read; the `read_rate_limit` block of the settings.
@@ -358,11 +356,7 @@ pub fn apply_api_keys(ctx: &AppContext, routes: Routes) -> Routes {
         .key_extractor(ClientIp { header })
         .finish()
         .expect("read_rate_limit needs a positive ip_replenish_ms and ip_burst");
-    layered(
-        layered(routes, per_key, Some(refusal)),
-        per_address,
-        Some(refusal),
-    )
+    layered(layered(routes, per_key, refusal), per_address, refusal)
 }
 
 /// Counts a signed-in person by the session cookie, and anyone else by address.
@@ -438,8 +432,8 @@ pub fn apply_reads(ctx: &AppContext, routes: Routes) -> Routes {
         .key_extractor(ClientIp { header })
         .finish()
         .expect("read_rate_limit needs a positive ip_replenish_ms and ip_burst");
-    let routes = layered(routes, per_session, Some(refusal));
-    layered(routes, per_address, Some(refusal))
+    let routes = layered(routes, per_session, refusal);
+    layered(routes, per_address, refusal)
 }
 
 #[cfg(test)]

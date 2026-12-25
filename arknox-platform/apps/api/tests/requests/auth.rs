@@ -217,6 +217,7 @@ async fn cross_site_writes_are_refused() {
 async fn repeated_login_attempts_are_rate_limited() {
     request::<App, _, _>(|request, _ctx| async move {
         let mut statuses = Vec::new();
+        let mut last = None;
         for _ in 0..12 {
             let response = request
                 .post("/api/v1/auth/login")
@@ -224,9 +225,16 @@ async fn repeated_login_attempts_are_rate_limited() {
                 .json(&serde_json::json!({ "email": EMAIL, "password": "wrong-password-here" }))
                 .await;
             statuses.push(response.status_code().as_u16());
+            last = Some(response);
         }
         assert_eq!(statuses[..10], [401; 10]);
         assert_eq!(statuses[10..], [429; 2]);
+        let refused = last.unwrap();
+        assert!(refused.maybe_header("retry-after").is_some());
+        assert_eq!(
+            refused.json::<serde_json::Value>()["error"],
+            "too_many_attempts"
+        );
     })
     .await;
 }

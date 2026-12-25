@@ -68,6 +68,10 @@ test('a new quotation is created once and its draft is saved with the revision',
 test('PDF errors keep their reference and the API names map to the screens’ codes', async () => {
   serve(500, { error: 'pdf_failed', errors: { reference: 'ref-1' } })
   await expect(salesApi.issueQuotation('q1')).rejects.toEqual(new ApiError('build_failed', 'ref-1'))
+  serve(503, { error: 'pdf_unavailable', errors: { reference: 'ref-2' } })
+  await expect(salesApi.issueQuotation('q1')).rejects.toEqual(new ApiError('build_failed', 'ref-2'))
+  serve(429, 'Too Many Requests! Wait for 1s')
+  await expect(salesApi.issueQuotation('q1')).rejects.toEqual(new ApiError('too_many_attempts'))
   serve(409, { error: 'over_total' })
   await expect(salesApi.saveQuotation({ pid: 'q1', revision: 1, document: {} as never })).rejects.toEqual(new ApiError('over_schedule'))
   serve(409, { error: 'no_sender' })

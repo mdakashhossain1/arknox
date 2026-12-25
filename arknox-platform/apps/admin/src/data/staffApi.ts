@@ -14,13 +14,13 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 type Failure = { error?: string; errors?: { reference?: string; missing?: string[]; characters?: string[] } }
 
 /** The API's names for a few codes the screens know by another name. */
-const renamed: Record<string, string> = { pdf_failed: 'build_failed', pdf_busy: 'build_failed', over_total: 'over_schedule' }
+const renamed: Record<string, string> = { pdf_failed: 'build_failed', pdf_unavailable: 'build_failed', pdf_busy: 'build_failed', over_total: 'over_schedule' }
 
 /** The error of a failed answer. An expired session, step or role all answer not_found, so the session is read again. */
 export function failure(status: number, data: unknown): ApiError {
   const body = data as Failure | null | undefined
   const name = body?.error && (renamed[body.error] ?? body.error)
-  const code = errorCodes.find((known) => known === name) ?? (status === 413 ? 'file_too_large' : 'network')
+  const code = errorCodes.find((known) => known === name) ?? (status === 413 ? 'file_too_large' : status === 429 ? 'too_many_attempts' : 'network')
   if (code === 'not_found') sessionLost()
   return new ApiError(code, body?.errors?.reference ?? body?.errors?.characters?.join(' '), body?.errors?.missing)
 }

@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { api, apiForm, type ApiKey, type Organization, type User } from '../api'
+import { api, apiFile, apiForm, type ApiKey, type Organization, type User } from '../api'
 import ar from '../../messages/ar.json'
 import en from '../../messages/en.json'
 import hi from '../../messages/hi.json'
@@ -99,6 +99,18 @@ test('a failed create keeps what was typed, and a plain-text 429 is explained', 
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.keys_create() }))
   expect(await screen.findByText(m.error_rate_limit())).toBeTruthy()
   expect(name.value).toBe('Website')
+})
+
+test('a coded rate-limit answer is explained, and a missing PDF tool gets its own message', async () => {
+  serve({ 'POST /organizations/o1/api-keys': () => [429, { error: 'too_many_attempts' }] })
+  const user = open('/o/o1/keys')
+  await user.click(await screen.findByRole('button', { name: m.keys_create() }))
+  await user.type(await screen.findByLabelText<HTMLInputElement>(m.keys_name_label()), 'Website')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: m.keys_create() }))
+  expect(await screen.findByText(m.error_try_later())).toBeTruthy()
+
+  serve({ 'GET /o/receipt': () => [503, { error: 'pdf_unavailable' }] })
+  await expect(apiFile('/o/receipt')).rejects.toMatchObject({ status: 503, message: m.error_pdf_unavailable() })
 })
 
 test('a member cannot manage keys', async () => {
