@@ -1,0 +1,16 @@
+---
+import type { DocumentId } from '../data/documents';
+import { m } from '../paraglide/messages';
+import { getLocale } from '../paraglide/runtime';
+
+interface Props {
+  id: DocumentId;
+  /** The sources of this page in the order they are numbered. */
+  sources: readonly DocumentId[];
+}
+
+const { id, sources } = Astro.props;
+const number = new Intl.NumberFormat(getLocale()).format(sources.indexOf(id) + 1);
+---
+
+<sup class="ms-0.5"><a href={`#source-${id}`} aria-label={m.doc_cite({ number })} class="text-accent no-underline hover:underline">[{number}]</a></sup>

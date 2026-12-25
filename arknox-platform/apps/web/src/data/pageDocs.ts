@@ -1,17 +1,31 @@
 // Plain Markdown versions of the website's key pages, for readers and AI tools that do not
 // run a browser. They are built from the same messages and facts as the pages themselves.
 import { m } from '../paraglide/messages';
-import { company, monthYear, trademarkLine } from './company';
+import { company, monthYear } from './company';
+import { documentDate, documents, type DocumentId } from './documents';
 import { services } from './services';
 import { site } from './site';
 
 export const docPages = ['index', 'about', 'services', 'contact', 'certificate', 'ceo'] as const;
 export type DocPage = (typeof docPages)[number];
 
+const absolute = (path: string) => new URL(path, `${company.url}/`).href;
+const mark = (id: DocumentId, ids: readonly DocumentId[]) => `[^${ids.indexOf(id) + 1}]`;
+const footnotes = (ids: readonly DocumentId[], locale: string) =>
+  ids
+    .map((id, index) => {
+      const item = documents[id];
+      const options = { locale: locale as 'en' };
+      return `[^${index + 1}]: [${item.title({}, options)}](${absolute(item.file)}), ${m.doc_label_number({}, options)} ${item.number}, ${item.date.label({}, options)} ${documentDate(item.date.iso, locale)}. [${m.doc_verify({}, options)}](${item.verify})`;
+    })
+    .join('\n');
+
 export const docPath = (page: DocPage) => (page === 'index' ? '/index.md' : `/${page}.md`);
 
 export function pageDoc(page: DocPage, locale: string): string {
   const options = { locale: locale as 'en' };
+  const proofs = ['trademark', 'iso', 'udyam', 'gst'] as const;
+  const homeProofs = ['gst', 'udyam', 'iso'] as const;
   const list = (items: string[]) => items.map((item) => `- ${item}`).join('\n');
   switch (page) {
     case 'index':
@@ -21,7 +35,8 @@ export function pageDoc(page: DocPage, locale: string): string {
         `## ${m.home_build({}, options)}`,
         list(services.map((item) => `**${item.title({}, options)}**: ${item.summary({}, options)}`)),
         `## ${m.home_certified({}, options)}`,
-        m.home_certified_text({}, options),
+        `${m.home_certified_text({}, options)}${homeProofs.map((id) => mark(id, homeProofs)).join('')}`,
+        footnotes(homeProofs, locale),
       ].join('\n\n');
     case 'about':
       return [
@@ -36,14 +51,15 @@ export function pageDoc(page: DocPage, locale: string): string {
         `## ${m.about_facts({}, options)}`,
         list([
           `${m.fact_name({}, options)}: ${company.name}`,
-          `${m.fact_since({}, options)}: ${monthYear(company.foundingDate!, locale)}`,
+          `${m.fact_since({}, options)}: ${monthYear(company.foundingDate!, locale)}${mark('trademark', proofs)}`,
           `${m.fact_services({}, options)}: ${services.map((item) => item.title({}, options)).join(', ')}`,
           `${m.fact_location({}, options)}: ${site.address.join(', ')}`,
           `${m.fact_contact({}, options)}: ${site.email}, ${site.phone}`,
           `${m.fact_leader({}, options)}: ${company.founder.name}, ${m.ceo_role({}, options)}`,
         ]),
         `## ${m.about_trust({}, options)}`,
-        list([`${m.about_trademark({}, options)}: ${trademarkLine(locale)}`, m.certificate_iso({}, options), m.certificate_msme({}, options), m.certificate_gst({}, options)]),
+        list(proofs.map((id) => `${documents[id].title({}, options)}${mark(id, proofs)}`)),
+        footnotes(proofs, locale),
       ].join('\n\n');
     case 'services':
       return [
@@ -67,11 +83,18 @@ export function pageDoc(page: DocPage, locale: string): string {
       return [
         `# ${m.certificate_heading({}, options)}`,
         m.certificate_lead({}, options),
-        ...[
-          [m.certificate_iso, m.certificate_iso_text, 'ARKNOX_QMS_iso.pdf'],
-          [m.certificate_msme, m.certificate_msme_text, 'Print_Udyam_Registration_Certificate.pdf'],
-          [m.certificate_gst, m.certificate_gst_text, 'rc_gst.pdf'],
-        ].map(([title, text, file]) => `## ${(title as typeof m.certificate_iso)({}, options)}\n\n${(text as typeof m.certificate_iso)({}, options)}\n\n${company.url}/assets/certificates/${file as string}`),
+        ...proofs.map((id) => {
+          const item = documents[id];
+          const lines = [
+            `${m.doc_label_number({}, options)}: ${item.number}`,
+            `${item.date.label({}, options)}: ${documentDate(item.date.iso, locale)}`,
+            ...(item.validUntil ? [`${m.doc_label_valid_until({}, options)}: ${documentDate(item.validUntil, locale)}`] : []),
+            `${m.doc_label_issuer({}, options)}: ${item.issuer({}, options)}`,
+            `${m.doc_open({}, options)}: ${absolute(item.file)}`,
+            `${m.doc_verify({}, options)}: ${item.verify}`,
+          ];
+          return `## ${item.title({}, options)}\n\n${item.proves({}, options)}\n\n${list(lines)}`;
+        }),
       ].join('\n\n');
     case 'ceo':
       return [`# ${company.founder.name}`, m.ceo_role({}, options), `> ${m.ceo_quote({}, options)}`, m.ceo_text({}, options)].join('\n\n');

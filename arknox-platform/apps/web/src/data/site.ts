@@ -8,9 +8,8 @@ export const site = {
   whatsapp: '918787388949',
   playStore: 'https://play.google.com/store/apps/details?id=com.arknox.in',
   address: [
-    'Khatiyan No. 2785, Block Tepaniya RD Block, Near Pump House',
-    'Dhajanagar Guan, Khamar Bari, Udaipur',
-    'Gomati, Tripura 799114',
+    'Udaipur, Gomati',
+    'Tripura, India',
   ],
   social: [
     { label: 'Facebook', icon: 'facebook-logo', href: 'https://www.facebook.com/people/Arknox-Technology/61567105649997/' },

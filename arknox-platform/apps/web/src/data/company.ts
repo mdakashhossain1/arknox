@@ -9,7 +9,7 @@ export const origin = 'https://arknox.in';
 export const ids = { organization: `${origin}/#organization`, website: `${origin}/#website`, founder: `${origin}/ceo#person` };
 
 export const company = {
-  name: 'Arknox Technology',
+  name: 'Arknox',
   brand: 'Arknox',
   url: origin,
   email: site.email,
@@ -17,10 +17,8 @@ export const company = {
   logo: `${origin}/android-icon-192x192.png`,
   image: `${origin}/og-default.png`,
   address: {
-    streetAddress: 'Khatiyan No. 2785, Block Tepaniya RD Block, Near Pump House, Dhajanagar Guan, Khamar Bari',
     addressLocality: 'Udaipur',
     addressRegion: 'Tripura',
-    postalCode: '799114',
     addressCountry: 'IN',
   },
   founder: { name: 'Akash Hossain', jobTitle: 'Founder and Chief Executive Officer' },

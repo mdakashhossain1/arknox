@@ -30,7 +30,7 @@ const schema = {
   description: item.description || undefined,
   inLanguage: item.lang,
   dateModified: item.updatedAt,
-  creator: { '@type': 'Organization', name: 'Arknox Technology' },
+  creator: { '@type': 'Organization', name: 'Arknox' },
   image: item.images.map((image) => new URL(image.src, Astro.site).href),
   url: new URL(localePath(`/portfolio/${item.slug}`, english ? baseLocale : locale), Astro.site).href,
 };

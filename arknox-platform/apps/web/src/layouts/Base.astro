@@ -4,6 +4,7 @@ import karla from '@fontsource-variable/karla/files/karla-latin-wght-normal.woff
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import { company, englishServices, ids } from '../data/company';
+import { documentList } from '../data/documents';
 import { site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { localePath, pagePath } from '../i18n';
@@ -38,7 +39,6 @@ const graph = {
       '@type': ['Organization', 'ProfessionalService'],
       '@id': ids.organization,
       name: company.name,
-      alternateName: company.brand,
       url: `${company.url}/`,
       logo: { '@type': 'ImageObject', url: company.logo, width: 192, height: 192 },
       image: company.image,
@@ -48,6 +48,15 @@ const graph = {
       contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: company.email, telephone: company.telephone, url: abs('/contact') }],
       founder: { '@id': ids.founder },
       sameAs: (await socialLinks()).map((item) => item.href),
+      hasCredential: documentList.map((item) => ({
+        '@type': 'EducationalOccupationalCredential',
+        name: item.english.title,
+        identifier: item.number,
+        credentialCategory: item.english.category,
+        dateCreated: item.date.iso,
+        recognizedBy: { '@type': 'Organization', name: item.english.issuer },
+        url: abs(item.file),
+      })),
       knowsAbout: englishServices().map((item) => item.name),
       hasOfferCatalog: {
         '@type': 'OfferCatalog',

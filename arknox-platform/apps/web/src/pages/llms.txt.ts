@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { postPath } from '../data/blog';
-import { company, englishServices, monthYear, trademarkLine } from '../data/company';
+import { company, englishServices, monthYear } from '../data/company';
+import { documentDate, documentList } from '../data/documents';
 import { content } from '../data/content';
 import { docPages, docPath, type DocPage } from '../data/pageDocs';
 import { site } from '../data/site';
@@ -22,9 +23,9 @@ export const GET: APIRoute = async ({ site: origin }) => {
   const url = (path: string) => new URL(path, origin).href;
   const lines = [`# ${company.name}`, '', `> ${m.home_description({}, english)}`, ''];
   lines.push(
-    `${company.name} (${company.brand}) builds websites, mobile apps and desktop software for businesses. Contact: ${site.email}, ${site.phone}. Office: ${site.address.join(', ')}, India.`,
+    `${company.name} (${company.brand}) builds websites, mobile apps and desktop software for businesses. Contact: ${site.email}, ${site.phone}. Office: ${site.address.join(', ')}.`,
     '',
-    `Operating since ${monthYear(company.foundingDate!, 'en')}. Registered trademark: ${trademarkLine('en')}`,
+    `Operating since ${monthYear(company.foundingDate!, 'en')} (see the trademark document below).`,
     '',
     'The website is available in English (https://arknox.in), Hindi (/hi) and Arabic (/ar). English is the authoritative version of legal text.',
     '',
@@ -35,6 +36,10 @@ export const GET: APIRoute = async ({ site: origin }) => {
       const item = pages[page];
       lines.push(`- [${item.title}${locale === baseLocale ? '' : ` (${locale})`}](${url(localePath(docPath(page), locale))}): ${locale === baseLocale ? item.text : item.title}`);
     }
+  }
+  lines.push('', '## Verifiable documents (redacted copies, with the official place to check each)');
+  for (const item of documentList) {
+    lines.push(`- [${item.english.title}](${url(item.file)}): number ${item.number}, ${item.date.label({}, english)} ${documentDate(item.date.iso, 'en')}${item.validUntil ? `, valid until ${documentDate(item.validUntil, 'en')}` : ''}, issuer ${item.english.issuer}. Verify: ${item.verify}`);
   }
   lines.push('', '## Services');
   for (const service of englishServices()) lines.push(`- ${service.name}: ${service.text}`);

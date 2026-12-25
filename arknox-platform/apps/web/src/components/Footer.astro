@@ -17,7 +17,7 @@ const groups = footerLinks.map((group, index) =>
 <footer class="border-t border-line bg-surface">
   <div class="wrap grid gap-10 py-14 md:grid-cols-[2fr_1fr_1fr]">
     <div class="space-y-3">
-      <p class="text-lg font-bold">Arknox Technology</p>
+      <p class="text-lg font-bold">Arknox</p>
       <address class="text-muted not-italic">
         {site.address.map((line) => <span class="block"><bdi>{line}</bdi></span>)}
       </address>
@@ -39,5 +39,5 @@ const groups = footerLinks.map((group, index) =>
       </nav>
     ))}
   </div>
-  <p class="wrap pb-8 text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox Technology.</bdi> {m.footer_rights()}</p>
+  <p class="wrap pb-8 text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
 </footer>

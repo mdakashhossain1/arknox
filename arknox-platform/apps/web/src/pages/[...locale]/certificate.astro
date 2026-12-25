@@ -1,30 +1,44 @@
 ---
 import PageHeader from '../../components/PageHeader.astro';
+import { documentDate, documentList } from '../../data/documents';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
-const certificates = [
-  { title: m.certificate_iso(), text: m.certificate_iso_text(), file: 'ARKNOX_QMS_iso.pdf' },
-  { title: m.certificate_msme(), text: m.certificate_msme_text(), file: 'Print_Udyam_Registration_Certificate.pdf', image: 'msm.jpeg' },
-  { title: m.certificate_gst(), text: m.certificate_gst_text(), file: 'rc_gst.pdf', image: 'gs.jpeg' },
-];
+const locale = getLocale();
+const logos: Record<string, string> = { udyam: 'msm.jpeg', gst: 'gs.jpeg' };
 ---
 
 <Base title={m.certificate_title()} description={m.certificate_description()}>
   <PageHeader title={m.certificate_heading()} lead={m.certificate_lead()} />
-  <ul class="wrap max-w-3xl space-y-4 py-16">
-    {certificates.map((item) => (
-      <li class="reveal flex flex-wrap items-center justify-between gap-6 rounded-lg bg-surface p-7">
-        <div class="max-w-md">
-          <h2 class="text-xl font-bold">{item.title}</h2>
-          <p class="mt-2 text-muted">{item.text}</p>
-          <a href={`/assets/certificates/${item.file}`} class="btn-ghost mt-4">{m.certificate_view()}</a>
-        </div>
-        {item.image && <img src={`/assets/images/${item.image}`} alt={m.certificate_image_alt({ title: item.title })} width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />}
-      </li>
-    ))}
-  </ul>
+  <div class="wrap max-w-3xl py-16">
+    <ul class="space-y-4">
+      {documentList.map((item) => (
+        <li id={item.id} class="reveal rounded-lg bg-surface p-7">
+          <div class="flex flex-wrap items-start justify-between gap-6">
+            <div class="max-w-md">
+              <h2 class="text-xl font-bold">{item.title()}</h2>
+              <p class="mt-2 text-muted">{item.proves()}</p>
+            </div>
+            {logos[item.id] && <img src={`/assets/images/${logos[item.id]}`} alt="" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />}
+          </div>
+          <dl class="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+            <div><dt class="font-bold">{m.doc_label_number()}</dt><dd class="text-muted"><bdi dir="ltr">{item.number}</bdi></dd></div>
+            <div><dt class="font-bold">{item.date.label()}</dt><dd class="text-muted">{documentDate(item.date.iso, locale)}</dd></div>
+            {item.validUntil && <div><dt class="font-bold">{m.doc_label_valid_until()}</dt><dd class="text-muted">{documentDate(item.validUntil, locale)}</dd></div>}
+            <div><dt class="font-bold">{m.doc_label_issuer()}</dt><dd class="text-muted">{item.issuer()}</dd></div>
+            {item.detail && <div class="sm:col-span-2"><dt class="font-bold">{m.doc_label_detail()}</dt><dd class="text-muted">{item.detail()}</dd></div>}
+          </dl>
+          <p class="mt-5 flex flex-wrap gap-3">
+            <a href={item.file} target="_blank" rel="noopener" class="btn-ghost">{m.doc_open()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
+            <a href={item.verify} target="_blank" rel="noopener" class="btn-ghost">{m.doc_verify()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p class="mt-6 text-sm text-muted">{m.doc_registry_note()}</p>
+  </div>
 </Base>
