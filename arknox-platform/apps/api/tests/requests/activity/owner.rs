@@ -227,18 +227,16 @@ async fn the_list_filters_pages_and_ends_with_what_became_of_older_months() {
             page["months"],
             json!([{ "month": names[1], "mark": "archived" }])
         );
-        for wrong in [
-            "event=bill",
-            "actor=somebody",
-            "organization=1",
-            "from=yesterday",
-            "cursor=x",
-        ] {
+        for wrong in ["event=bill", "actor=somebody", "organization=1", "cursor=x"] {
             owner
                 .get(&server, &admin(&format!("activity?{wrong}")))
                 .await
                 .refused(400, "invalid_request");
         }
+        owner
+            .get(&server, &admin("activity?from=yesterday"))
+            .await
+            .refused(400, "invalid_range");
     })
     .await;
 }

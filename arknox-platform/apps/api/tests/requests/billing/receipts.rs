@@ -198,10 +198,21 @@ async fn the_payment_report_lists_payments_and_money_added() {
         assert_eq!(only[0]["currency"], json!("USD"));
         let today = day(&ctx, 0).await;
         let later = day(&ctx, 1).await;
-        let none = ok(client
+        client
             .get(
                 &server,
                 &org(&organization, &format!("payments?from={later}")),
+            )
+            .await
+            .refused(400, "range_in_future");
+        let yesterday = day(&ctx, -1).await;
+        let none = ok(client
+            .get(
+                &server,
+                &org(
+                    &organization,
+                    &format!("payments?from={yesterday}&to={yesterday}"),
+                ),
             )
             .await);
         assert_eq!(none, json!([]));
@@ -215,7 +226,7 @@ async fn the_payment_report_lists_payments_and_money_added() {
         client
             .get(&server, &org(&organization, "payments?from=yesterday"))
             .await
-            .refused(400, "invalid_request");
+            .refused(400, "invalid_range");
         let (mut stranger, _) = customer(&server, "stranger@example.org").await;
         stranger
             .get(

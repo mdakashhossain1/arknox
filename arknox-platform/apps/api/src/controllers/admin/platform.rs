@@ -84,9 +84,14 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
     let configured = platform::bot_check_configured(ctx).await?;
     let google_ready = crate::google_sign_in::client(ctx).await?.is_some();
     let settings = crate::settings::Settings::load(&ctx.config)?;
+    let billing = crate::models::billing_settings::Model::get(&ctx.db).await?;
     Ok(json!({
         "maintenance": { "on": row.maintenance_on, "texts": platform::texts(&row) },
         "links": links,
+        "billing": {
+            "fiscalYearStartMonth": billing.fiscal_year_start_month,
+            "timeZone": billing.time_zone,
+        },
         "botCheck": {
             "required": row.bot_check_required,
             "staffRequired": row.bot_check_staff_required,

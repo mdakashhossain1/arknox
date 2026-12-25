@@ -10,14 +10,14 @@ use crate::{
     controllers::contains_pattern,
     dtos::{
         billing::{
-            ApplicationResponse, AutoPay, BalanceLineResponse, BalanceSummaryResponse,
-            BankTransferResponse, BillingOverviewResponse, ChangeResponse, ChargedResponse,
-            ClientBalanceResponse, ClientResponse, CurrencyRevenueResponse, DueItemResponse,
-            DueTotalResponse, FromBalanceResponse, HistoryItemResponse, InstalmentResponse,
-            MessageResponse, MonthNetResponse, NotificationResponse, PaidResponse,
-            PanelChangeResponse, PanelInstalmentResponse, PanelProjectResponse, PaymentResponse,
-            ProjectPageResponse, ProjectResponse, ProjectSummaryResponse, RevenueResponse,
-            StatusCounts, WalletResponse,
+            ApplicationResponse, AutoPay, BalanceLineResponse, BalanceRangeResponse,
+            BalanceSummaryResponse, BankTransferResponse, BillingOverviewResponse,
+            BucketNetResponse, ChangeResponse, ChargedResponse, ClientBalanceResponse,
+            ClientResponse, CurrencyRevenueResponse, DueItemResponse, DueTotalResponse,
+            FromBalanceResponse, HistoryItemResponse, InstalmentResponse, MessageResponse,
+            MonthNetResponse, NotificationResponse, PaidResponse, PanelChangeResponse,
+            PanelInstalmentResponse, PanelProjectResponse, PaymentResponse, ProjectPageResponse,
+            ProjectResponse, ProjectSummaryResponse, RevenueResponse, StatusCounts, WalletResponse,
         },
         staff::{timestamp, MoneyResponse},
     },
@@ -27,6 +27,7 @@ use crate::{
         organizations, payment_allocations, payment_reminders, project_payments, projects,
         receipts,
     },
+    range::{Bounds, Bucket, Range},
     settings::Razorpay,
     store::orders::Paid,
 };
@@ -131,6 +132,67 @@ pub(crate) fn balances(history: &[balance_entries::Model]) -> Vec<MoneyResponse>
         .collect()
 }
 
+/// Per currency: the balance when the range began, the money in and out inside it, and the
+/// balance when it ended. A currency shows when it had an entry by the end of the range.
+fn balance_summary(
+    history: &[balance_entries::Model],
+    bounds: &Bounds,
+) -> Vec<BalanceRangeResponse> {
+    let mut by_currency: BTreeMap<&str, Vec<&balance_entries::Model>> = BTreeMap::new();
+    for entry in history.iter().filter(|entry| {
+        let created = entry.created_at.to_utc();
+        created < bounds.end
+    }) {
+        by_currency
+            .entry(entry.currency.as_str())
+            .or_default()
+            .push(entry);
+    }
+    by_currency
+        .into_iter()
+        .map(|(currency, mut entries)| {
+            entries.sort_by_key(|entry| entry.seq);
+            let before = |entry: &balance_entries::Model| {
+                bounds
+                    .start
+                    .is_some_and(|start| entry.created_at.to_utc() < start)
+            };
+            let opening = entries
+                .iter()
+                .rev()
+                .find(|entry| before(entry))
+                .map_or(0, |entry| entry.balance_after);
+            let inside = entries.iter().filter(|entry| !before(entry));
+            let (mut money_in, mut out) = (0, 0);
+            for entry in inside {
+                if entry.amount >= 0 {
+                    money_in += entry.amount;
+                } else {
+                    out -= entry.amount;
+                }
+            }
+            BalanceRangeResponse {
+                currency: currency.to_owned(),
+                opening,
+                money_in,
+                out,
+                closing: entries.last().map_or(0, |entry| entry.balance_after),
+            }
+        })
+        .collect()
+}
+
+/// The entries inside the range, newest first as read.
+fn entries_in(
+    history: Vec<balance_entries::Model>,
+    bounds: &Bounds,
+) -> Vec<balance_entries::Model> {
+    history
+        .into_iter()
+        .filter(|entry| bounds.holds(entry.created_at.to_utc()))
+        .collect()
+}
+
 /// The gateway that brought a deposit, read from its `source_key` (`razorpay:pay_X`).
 fn gateway_of(entry: &balance_entries::Model) -> Option<String> {
     let (gateway, _) = entry.source_key.as_deref()?.split_once(':')?;
@@ -223,14 +285,18 @@ async fn auto_pay<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<Au
 pub async fn client_balance<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
+    range: &Range,
+    bounds: &Bounds,
 ) -> Result<ClientBalanceResponse> {
     let history = balance_entries::Model::history(db, organization_id).await?;
     let paid_for = paid_for(db, organization_id).await?;
     Ok(ClientBalanceResponse {
         client: client_of(db, organization_id).await?,
         balances: balances(&history),
+        range: range.response("created_at", None),
+        summary: balance_summary(&history, bounds),
         auto_pay: auto_pay(db, organization_id).await?,
-        entries: history
+        entries: entries_in(history, bounds)
             .into_iter()
             .map(|entry| {
                 let reason = entry.reason.clone();
@@ -296,18 +362,22 @@ pub async fn wallet<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
     razorpay: Option<&Razorpay>,
+    range: &Range,
+    bounds: &Bounds,
 ) -> Result<WalletResponse> {
     let history = balance_entries::Model::history(db, organization_id).await?;
     let paid_for = paid_for(db, organization_id).await?;
     Ok(WalletResponse {
         balances: balances(&history),
+        range: range.response("created_at", None),
+        summary: balance_summary(&history, bounds),
         auto_pay: auto_pay(db, organization_id).await?,
         gateways: razorpay.map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
         gateway_currencies: razorpay.map_or_default(|settings| settings.currencies().collect()),
         international: false,
         deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
-        entries: history
+        entries: entries_in(history, bounds)
             .into_iter()
             .map(|entry| {
                 let method = entry
@@ -1037,74 +1107,115 @@ pub async fn client_projects<C: ConnectionTrait>(
 }
 
 #[derive(FromQueryResult)]
-struct MonthNet {
+struct DayNet {
     currency: String,
-    month: String,
+    day: NaiveDate,
     net: i64,
 }
 
-/// Payments received per currency and month for the last `months` months (6 or 12), and
+/// Payments received per currency over a range, in buckets of days, weeks or months, and
 /// what is still due per currency.
 ///
 /// Revenue is every project payment of any method, a balance payment included, before tax
-/// and less reversals, by the month of its payment day. Money put on a balance is not
-/// revenue until it pays a bill, so balance entries are not read. The current month is the
-/// billing day's, in the time zone payment days are in.
+/// and less reversals, by its payment day (`paid_on`, a billing-zone day). Money put on a
+/// balance is not revenue until it pays a bill, so balance entries are not read. The months
+/// shown are those of the range; "this month" and "last month" are the month of the range's
+/// last day and the one before it. Only currencies with a payment in the range are listed.
 ///
 /// # Errors
 ///
 /// On a database error.
-pub async fn revenue<C: ConnectionTrait>(db: &C, months: u32) -> Result<RevenueResponse> {
-    // Currencies are listed from a fixed 12 months, so the tabs stay the same at 6 or 12.
+pub async fn revenue<C: ConnectionTrait>(
+    db: &C,
+    range: &Range,
+    bucket: Bucket,
+) -> Result<RevenueResponse> {
     let today = billing_settings::Model::today(db).await?;
-    let this_month = services::period_of(today);
-    let window: Vec<NaiveDate> = (0..12)
-        .rev()
-        .filter_map(|back| this_month.checked_sub_months(Months::new(back)))
-        .collect();
-    let start = window.first().copied().unwrap_or(this_month);
-    let rows = MonthNet::find_by_statement(Statement::from_sql_and_values(
+    let from = range.from.unwrap_or(range.to);
+    let last_month_start = services::period_of(range.to)
+        .checked_sub_months(Months::new(1))
+        .unwrap_or(from);
+    let read_from = from.min(last_month_start);
+    let rows = DayNet::find_by_statement(Statement::from_sql_and_values(
         db.get_database_backend(),
-        "SELECT currency, to_char(paid_on, 'YYYY-MM') AS month, sum(amount)::bigint AS net \
-         FROM project_payments WHERE paid_on >= $1 GROUP BY currency, month",
-        [start.into()],
+        "SELECT currency, paid_on AS day, sum(amount)::bigint AS net \
+         FROM project_payments WHERE paid_on >= $1 AND paid_on <= $2 \
+         GROUP BY currency, paid_on",
+        [read_from.into(), range.to.into()],
     ))
     .all(db)
     .await?;
 
-    let key = |day: &NaiveDate| day.format("%Y-%m").to_string();
-    let mut by_currency: BTreeMap<String, HashMap<String, i64>> = BTreeMap::new();
+    let mut by_currency: BTreeMap<String, Vec<(NaiveDate, i64)>> = BTreeMap::new();
     for row in rows {
         by_currency
             .entry(row.currency)
             .or_default()
-            .insert(row.month, row.net);
+            .push((row.day, row.net));
     }
-    let shown = window.len().saturating_sub(months as usize);
+    let month_key = |day: NaiveDate| day.format("%Y-%m").to_string();
+    let this_month = services::period_of(range.to);
     let mut currencies: Vec<(i64, CurrencyRevenueResponse)> = by_currency
         .into_iter()
-        .map(|(currency, nets)| {
-            let net = |day: &NaiveDate| nets.get(&key(day)).copied().unwrap_or(0);
-            let year: i64 = nets.values().map(|value| value.abs()).sum();
-            let last = window.len().saturating_sub(2);
+        .filter_map(|(currency, days)| {
+            let inside: Vec<(NaiveDate, i64)> = days
+                .iter()
+                .copied()
+                .filter(|(day, _)| *day >= from)
+                .collect();
+            if inside.is_empty() {
+                return None;
+            }
+            let in_month = |start: NaiveDate| -> i64 {
+                days.iter()
+                    .filter(|(day, _)| services::period_of(*day) == start)
+                    .map(|(_, net)| net)
+                    .sum()
+            };
+            let series = |bucket: Bucket| {
+                let mut nets: BTreeMap<NaiveDate, i64> = BTreeMap::new();
+                let mut start = bucket.start(from);
+                while start <= range.to {
+                    nets.insert(start, 0);
+                    start = bucket.next(start);
+                }
+                for (day, net) in &inside {
+                    *nets.entry(bucket.start(*day)).or_insert(0) += net;
+                }
+                nets
+            };
+            let moved: i64 = inside.iter().map(|(_, net)| net.abs()).sum();
             let response = CurrencyRevenueResponse {
-                months: window[shown..]
-                    .iter()
-                    .map(|day| MonthNetResponse {
-                        month: key(day),
-                        net: net(day),
+                months: series(Bucket::Month)
+                    .into_iter()
+                    .map(|(start, net)| MonthNetResponse {
+                        month: month_key(start),
+                        net,
                     })
                     .collect(),
-                this_month: window.last().map_or(0, net),
-                last_month: window.get(last).map_or(0, net),
+                buckets: series(bucket)
+                    .into_iter()
+                    .map(|(start, net)| BucketNetResponse {
+                        start: start.to_string(),
+                        net,
+                    })
+                    .collect(),
+                total: inside.iter().map(|(_, net)| net).sum(),
+                this_month: in_month(this_month),
+                last_month: in_month(
+                    this_month
+                        .checked_sub_months(Months::new(1))
+                        .unwrap_or(this_month),
+                ),
                 currency,
             };
-            (year, response)
+            Some((moved, response))
         })
         .collect();
     currencies.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.currency.cmp(&b.1.currency)));
 
     Ok(RevenueResponse {
+        range: range.response("paid_on", Some(bucket)),
         currencies: currencies.into_iter().map(|(_, item)| item).collect(),
         due: due_totals(db, today).await?,
     })
@@ -1151,6 +1262,7 @@ async fn due_totals<C: ConnectionTrait>(db: &C, today: NaiveDate) -> Result<Vec<
 pub async fn overview<C: ConnectionTrait>(
     db: &C,
     full_bank: bool,
+    range: &Range,
 ) -> Result<BillingOverviewResponse> {
     let all = projects::Entity::find().all(db).await?;
     let records = Records::load(db, &all).await?;
@@ -1186,6 +1298,8 @@ pub async fn overview<C: ConnectionTrait>(
     let history = payments
         .into_iter()
         .rev()
+        .filter(|payment| range.from.is_none_or(|from| payment.paid_on >= from))
+        .filter(|payment| payment.paid_on <= range.to)
         .filter_map(|payment| {
             let project = projects.get(&payment.project_id)?;
             Some(HistoryItemResponse {
@@ -1200,6 +1314,7 @@ pub async fn overview<C: ConnectionTrait>(
         .collect();
     let bank = crate::company::bank_transfer(db).await?;
     Ok(BillingOverviewResponse {
+        range: range.response("paid_on", None),
         due,
         transfers: super::transfers::project_transfers(db).await?,
         history,
@@ -1362,4 +1477,87 @@ pub async fn notifications<C: ConnectionTrait>(
             })
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{DateTime, Utc};
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn entry(
+        currency: &str,
+        seq: i64,
+        at: &str,
+        amount: i64,
+        after: i64,
+    ) -> balance_entries::Model {
+        balance_entries::Model {
+            created_at: at.parse::<DateTime<Utc>>().unwrap().into(),
+            id: seq,
+            pid: Uuid::new_v4(),
+            organization_id: 1,
+            currency: currency.to_owned(),
+            seq,
+            amount,
+            balance_after: after,
+            kind: "adjustment".to_owned(),
+            payment_id: None,
+            subject: None,
+            reason: None,
+            by_pid: None,
+            by_name: String::new(),
+            request_key: None,
+            source_key: None,
+        }
+    }
+
+    fn bounds(start: Option<&str>, end: &str) -> Bounds {
+        Bounds {
+            start: start.map(|at| at.parse().unwrap()),
+            end: end.parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_range_shows_the_balance_before_it_and_after_it() {
+        let history = vec![
+            entry("INR", 4, "2027-03-20T10:00:00Z", -300, 1_700),
+            entry("INR", 3, "2027-03-10T10:00:00Z", 500, 2_000),
+            entry("INR", 2, "2027-02-10T10:00:00Z", 1_000, 1_500),
+            entry("INR", 1, "2027-01-10T10:00:00Z", 500, 500),
+            entry("USD", 1, "2027-03-11T10:00:00Z", 70, 70),
+            entry("EUR", 1, "2027-05-01T10:00:00Z", 10, 10),
+        ];
+        let march = bounds(Some("2027-03-01T00:00:00Z"), "2027-04-01T00:00:00Z");
+        let summary = balance_summary(&history, &march);
+        let line = |currency: &str| {
+            summary
+                .iter()
+                .find(|line| line.currency == currency)
+                .unwrap()
+        };
+        let inr = line("INR");
+        assert_eq!(
+            (inr.opening, inr.money_in, inr.out, inr.closing),
+            (1_500, 500, 300, 1_700)
+        );
+        let usd = line("USD");
+        assert_eq!((usd.opening, usd.money_in, usd.closing), (0, 70, 70));
+        assert!(summary.iter().all(|line| line.currency != "EUR"));
+        assert_eq!(entries_in(history.clone(), &march).len(), 3);
+
+        let february = bounds(Some("2027-02-01T00:00:00Z"), "2027-03-01T00:00:00Z");
+        let inr = &balance_summary(&history, &february)[0];
+        assert_eq!(
+            (inr.opening, inr.money_in, inr.closing),
+            (500, 1_000, 1_500)
+        );
+
+        let all = bounds(None, "2027-12-31T00:00:00Z");
+        let inr = balance_summary(&history, &all).remove(1);
+        assert_eq!((inr.opening, inr.closing), (0, 1_700));
+        assert_eq!(entries_in(history, &all).len(), 6);
+    }
 }

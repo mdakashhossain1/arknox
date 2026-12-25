@@ -430,8 +430,11 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
         .await?
         .map(|(site_key, _)| json!({ "site_key": site_key }));
     let google = crate::google_sign_in::client(ctx).await?.is_some();
+    let billing = crate::models::billing_settings::Model::get(&ctx.db).await?;
     Ok(json!({
         "maintenance": maintenance,
+        "fiscal_year_start_month": billing.fiscal_year_start_month,
+        "time_zone": billing.time_zone,
         "links": links,
         "bot_check": bot_check,
         "staff_bot_check": staff_bot_check,

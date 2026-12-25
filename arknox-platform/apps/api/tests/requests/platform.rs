@@ -43,8 +43,12 @@ async fn the_status_is_public_and_quiet_by_default() {
             response.header("cache-control").to_str().unwrap(),
             "public, max-age=30"
         );
+        let mut status = response.json::<Value>();
+        let object = status.as_object_mut().unwrap();
+        assert_eq!(object.remove("fiscal_year_start_month"), Some(json!(1)));
+        assert!(object.remove("time_zone").is_some_and(|zone| zone.is_string()));
         assert_eq!(
-            response.json::<Value>(),
+            status,
             json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "staff_bot_check": null, "google": false, "phone_verification": false })
         );
     })

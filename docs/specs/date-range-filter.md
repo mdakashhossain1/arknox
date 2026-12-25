@@ -571,3 +571,22 @@ proposals above where they differ.
 | 11 | One platform time zone, `billing_settings.time_zone`, sets the day boundaries for everyone. |
 | 12 | The choice lives in the URL (`range=<preset>` or `from` and `to` dates) and is remembered per screen for the session only, presets only. |
 | 13 | The optional extras of phase 4 (comparison chips, first-week hint) are not built now. |
+
+### API decisions, phase 0 to 2 (25 December 2026)
+
+Built in `apps/api/src/range.rs`; handlers call `Range::resolve` and never parse dates.
+
+| # | Decision |
+| :--- | :--- |
+| 14 | `fiscal_year_start_month` lives in `billing_settings`. Owner reads and saves it at `GET`/`PUT /api/v1/admin/settings/fiscal-year` (`{ month, code }`, the authenticator code like the other settings saves; `invalid_month` for a value outside 1 to 12; audit row `settings_updated`). It is also in the admin settings read (`billing.fiscalYearStartMonth`, `billing.timeZone`) and in the public platform status (`fiscal_year_start_month`, `time_zone`), which the pickers read. |
+| 15 | Two rule sets: flow numbers (Owner Home, revenue) default to `this_year` and refuse `all_time` with `range_preset_not_allowed`; lists (audit, activity, payments, balances, billing history) default to `all_time`. |
+| 16 | A range with `all_time` resolves to `from: null` in the response, not to the first record; list endpoints simply apply no lower bound. |
+| 17 | `to` after today is clamped to today. `from` after today is `range_in_future`. `from` after `to` is checked first and is `invalid_range`. The 1,830 day limit counts the clamped span. |
+| 18 | Every ranged JSON body carries `range { from, to, zone, preset, dateField, bucket? }`. Payments and the CSV export are bare arrays, so the same facts travel in the headers `x-range-from`, `x-range-to`, `x-range-zone`, `x-range-preset` beside `x-has-more`. |
+| 19 | Old parameters keep working. Audit and activity still take RFC 3339 `from`/`to` (a value with a `T`); then no `range` block is returned. Payments still take a lone `from` (to today, no 5 year limit) or a lone `to`. `months=6\|12` on revenue stays one more release as a custom range of whole months. Only `from=yesterday`-style garbage changed its code, from `invalid_request` to `invalid_range`. |
+| 20 | Owner Home: `lastDay` stays (rolling 24 hours); new `rangeTotals { signUps, keysCreated, keysRevoked }` and `signUps` bucketed by billing-zone day, week (Monday) or month; the bucket is `bucket=day\|week\|month`, default day up to 92 days and month above. Each point's `date` is the first day of its bucket. Without parameters the default is now this year in months, no longer the last 90 days, so the browser's 7-day math must move to the server numbers. |
+| 21 | Revenue: per currency `buckets`, `months`, `total`, `thisMonth` and `lastMonth`; "this month" is the month of the range's last day. Only currencies with a payment in the range are listed. `paid_on` is already a billing-zone day, so no instants are involved. |
+| 22 | Balances (`/admin/balances/{client}`, `/organizations/{pid}/balance`): `balances` stays the live balance; new `summary` per currency (`opening`, `moneyIn`, `out` as a positive number, `closing`) and `entries` limited to the range. A currency with no entry by the end of the range is left out. The list `GET /admin/balances` ("as of" per client) and paging of entries are not built yet. |
+| 23 | Billing history is the `history` list of `GET /admin/billing`; the range narrows it by `paid_on` and leaves `due` alone. |
+| 24 | Instants for event tables come from Postgres (`date AT TIME ZONE zone`), start included and end excluded, so 23 and 25 hour days are right; filters that include their end use the last microsecond. |
+| 25 | Indexes added in `m20261225_000501_range_filter`: `users(created_at)`, `api_keys(created_at)`, `api_keys(revoked_at)` where not null, `project_payments(paid_on)` and `(project_id, paid_on)`, `store_orders(created_at desc)`, `leads(created_at)`, `quotations(created_at)`, `jobs(created_at)`. `balance_entries` and `audit_logs` already have a usable index. Not yet checked with `EXPLAIN` on realistic row counts. |

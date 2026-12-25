@@ -47,8 +47,9 @@ async fn the_home_page_counts_accounts_keys_and_what_needs_attention() {
         assert_eq!(first["lastDay"]["keysCreated"], json!(1));
         assert!(first["totals"]["users"].as_i64().unwrap() >= 2);
         assert_eq!(first["lastDay"]["signUps"], first["totals"]["users"]);
-        assert_eq!(first["signUps"].as_array().unwrap().len(), 90);
-        let today = &first["signUps"][89];
+        let month = ok(owner.get(&server, &format!("{OVERVIEW}?range=last_30_days")).await);
+        assert_eq!(month["signUps"].as_array().unwrap().len(), 30);
+        let today = &month["signUps"][29];
         assert_eq!(today["count"], first["lastDay"]["signUps"]);
         assert_eq!(
             first["attention"],

@@ -6,6 +6,7 @@ mod mail;
 mod panel;
 mod payments;
 mod projects;
+mod range;
 mod rate_holds;
 mod razorpay;
 mod receipts;

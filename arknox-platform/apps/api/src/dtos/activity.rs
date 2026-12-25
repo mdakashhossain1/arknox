@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use super::staff::NamedResponse;
-use crate::activity::Device;
+use crate::{activity::Device, range::RangeResponse};
 
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +66,10 @@ pub struct ActivityPageResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub months: Option<Vec<ActivityMarkResponse>>,
+    /// What the range resolved to; left out when the request used RFC 3339 instants.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub range: Option<RangeResponse>,
 }
 
 #[derive(Debug, Serialize, TS)]

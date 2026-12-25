@@ -154,7 +154,11 @@ async fn an_owner_reads_staff_and_customer_events_under_contract_names() {
                 .len(),
             0
         );
-        for bad in ["from=yesterday", "cursor=abc", "actor=someone"] {
+        browser
+            .get(&server, &format!("{AUDIT}?from=yesterday"))
+            .await
+            .refused(400, "invalid_range");
+        for bad in ["cursor=abc", "actor=someone"] {
             browser
                 .get(&server, &format!("{AUDIT}?{bad}"))
                 .await

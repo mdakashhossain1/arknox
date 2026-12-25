@@ -16,7 +16,7 @@ use serde_json::json;
 
 use super::{
     actor,
-    audit::{cursor, filled, moment, read_cursor},
+    audit::{cursor, filled, read_cursor, window},
     invalid_request, path_pid, Body,
 };
 use crate::{
@@ -48,6 +48,7 @@ struct ListParams {
     event: Option<String>,
     actor: Option<String>,
     organization: Option<String>,
+    range: Option<String>,
     from: Option<String>,
     to: Option<String>,
     cursor: Option<String>,
@@ -138,6 +139,13 @@ async fn list(
     query: StdResult<Query<ListParams>, QueryRejection>,
 ) -> Result<Response> {
     let Query(params) = query.map_err(|_| invalid_request())?;
+    let (from, to, range) = window(
+        &ctx,
+        params.range.as_ref(),
+        params.from.as_ref(),
+        params.to.as_ref(),
+    )
+    .await?;
     let search = Search {
         event: filled(params.event.as_ref())
             .map(|event| Event::parse(event).ok_or_else(invalid_request))
@@ -146,13 +154,12 @@ async fn list(
         organization: filled(params.organization.as_ref())
             .map(|pid| Uuid::parse_str(pid).map_err(|_| invalid_request()))
             .transpose()?,
-        from: filled(params.from.as_ref()).map(moment).transpose()?,
-        to: filled(params.to.as_ref()).map(moment).transpose()?,
+        from,
+        to,
         after: filled(params.cursor.as_ref())
             .map(read_cursor)
             .transpose()?,
     };
-    let (from, to) = (search.from, search.to);
     let (rows, more) = activity::search(&ctx.db, search).await?;
     let next = rows
         .last()
@@ -176,6 +183,7 @@ async fn list(
         items: rows.into_iter().map(|row| names.response(row)).collect(),
         next,
         months,
+        range,
     })
 }
 

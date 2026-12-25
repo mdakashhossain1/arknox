@@ -30,6 +30,7 @@ pub mod pdf;
 pub mod phone;
 pub mod phone_verification;
 pub mod platform;
+pub mod range;
 pub mod razorpay;
 pub mod rich_text;
 pub mod sales;

@@ -1,9 +1,15 @@
+use std::result::Result as StdResult;
+
 use axum::{
-    extract::{multipart::MultipartRejection, DefaultBodyLimit, Multipart},
+    extract::{
+        multipart::MultipartRejection, rejection::QueryRejection, DefaultBodyLimit, Multipart,
+        Query,
+    },
     http::HeaderValue,
 };
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 use sea_orm::TransactionTrait;
+use serde::Deserialize;
 use serde_json::json;
 
 use super::{
@@ -28,6 +34,7 @@ use crate::{
     files::{self, Kind, UPLOAD_LIMIT},
     initializers::rate_limit::ClientAddress,
     models::{gateway_orders, instalments, organizations, payment_allocations, projects, users},
+    range::{Input, Range, RangeResponse, Rules},
     razorpay,
     settings::{Razorpay, Settings},
     staff_access::not_found,
@@ -61,11 +68,31 @@ async fn balance(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
     Path(pid): Path<String>,
+    query: StdResult<Query<RangeParams>, QueryRejection>,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
+    let Query(params) = query.map_err(|_| invalid_request())?;
+    let range = Range::resolve(
+        &ctx.db,
+        Input::new(
+            params.range.as_ref(),
+            params.from.as_ref(),
+            params.to.as_ref(),
+        ),
+        Rules::LIST,
+    )
+    .await?;
+    let bounds = range.bounds(&ctx.db).await?;
     let razorpay = Settings::load(&ctx.config)?;
     let razorpay = razorpay.razorpay(&ctx.environment);
-    format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
+    format::json(views::wallet(&ctx.db, organization.id, razorpay, &range, &bounds).await?)
+}
+
+#[derive(Deserialize)]
+struct RangeParams {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
 }
 
 /// The company's bank account, for a client who pays by transfer. Only while staff show
@@ -110,7 +137,9 @@ async fn auto_pay(
         txn.commit().await?;
         let razorpay = Settings::load(&ctx.config)?;
         let razorpay = razorpay.razorpay(&ctx.environment);
-        format::json(views::wallet(&ctx.db, organization.id, razorpay).await?)
+        let range = Range::resolve(&ctx.db, Input::default(), Rules::LIST).await?;
+        let bounds = range.bounds(&ctx.db).await?;
+        format::json(views::wallet(&ctx.db, organization.id, razorpay, &range, &bounds).await?)
     })
     .await
 }
@@ -454,17 +483,9 @@ async fn report_deposit_transfer(
     reported(&ctx, &user, ip.as_deref(), &report, form.file.clone()).await
 }
 
-fn report_day(value: Option<&str>) -> Result<Option<chrono::NaiveDate>> {
-    value
-        .filter(|text| !text.is_empty())
-        .map(|text| {
-            chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").map_err(|_| invalid_request())
-        })
-        .transpose()
-}
-
 /// Every payment of the organization's projects and the money added to its balance, newest
-/// first; `from` and `to` (days, both included) and `project` narrow it.
+/// first; `range` (or `from` and `to`, days in the billing zone, both included) and
+/// `project` narrow it. Without a range it is all time.
 #[debug_handler]
 async fn payments(
     CurrentUser(user): CurrentUser<users::Model>,
@@ -473,8 +494,8 @@ async fn payments(
     query: ReportParams,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    let (rows, more) = payment_report(&ctx, &organization, query).await?;
-    report_response(rows, more)
+    let (rows, more, range) = payment_report(&ctx, &organization, query).await?;
+    report_response(rows, more, &range)
 }
 
 /// The same report to be saved as a file: written in the activity log first, and refused when
@@ -488,11 +509,11 @@ async fn export_payments(
     query: ReportParams,
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
-    let (rows, more) = payment_report(&ctx, &organization, query).await?;
+    let (rows, more, range) = payment_report(&ctx, &organization, query).await?;
     let person = Person::customer(&user, &origin.place);
     let entry = Entry::new(Event::DataExported, person).of(Some(organization.pid));
     activity::record(&ctx, entry).await?;
-    report_response(rows, more)
+    report_response(rows, more, &range)
 }
 
 type ReportParams =
@@ -502,8 +523,17 @@ async fn payment_report(
     ctx: &AppContext,
     organization: &organizations::Model,
     query: ReportParams,
-) -> Result<(Vec<PaymentReportRow>, bool)> {
+) -> Result<(Vec<PaymentReportRow>, bool, RangeResponse)> {
     let axum::extract::Query(query) = query.map_err(|_| invalid_request())?;
+    let range = Range::resolve(
+        &ctx.db,
+        Input::new(query.range.as_ref(), query.from.as_ref(), query.to.as_ref()),
+        Rules {
+            one_sided: true,
+            ..Rules::LIST
+        },
+    )
+    .await?;
     let project = match query.project.as_deref().filter(|text| !text.is_empty()) {
         Some(pid) => Some(
             projects::Model::find_by_pid(&ctx.db, path_pid(pid)?)
@@ -520,8 +550,8 @@ async fn payment_report(
         .clamp(1, receipts::REPORT_PAGE_MAX);
     let page = query.page.unwrap_or(1).clamp(1, 100_000);
     let report = ReportQuery {
-        from: report_day(query.from.as_deref())?,
-        to: report_day(query.to.as_deref())?,
+        from: range.from,
+        to: Some(range.to),
         project,
         offset: (page - 1) * per_page,
         limit: per_page,
@@ -545,14 +575,32 @@ async fn payment_report(
             reversed: row.reversed,
         })
         .collect();
-    Ok((rows, more))
+    Ok((rows, more, range.response("paid_on", None)))
 }
 
-fn report_response(rows: Vec<PaymentReportRow>, more: bool) -> Result<Response> {
+/// The rows are a bare list, so the resolved range travels in headers.
+fn report_response(
+    rows: Vec<PaymentReportRow>,
+    more: bool,
+    range: &RangeResponse,
+) -> Result<Response> {
     let mut response = format::json(rows)?;
-    response.headers_mut().insert(
+    let headers = response.headers_mut();
+    headers.insert(
         "x-has-more",
         HeaderValue::from_static(if more { "true" } else { "false" }),
+    );
+    let mut put = |name: &'static str, value: &str| {
+        if let Ok(value) = HeaderValue::from_str(value) {
+            headers.insert(name, value);
+        }
+    };
+    put("x-range-from", range.from.as_deref().unwrap_or_default());
+    put("x-range-to", &range.to);
+    put("x-range-zone", &range.zone);
+    put(
+        "x-range-preset",
+        range.preset.as_deref().unwrap_or_default(),
     );
     Ok(response)
 }

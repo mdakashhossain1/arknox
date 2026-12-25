@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::staff::MoneyResponse;
+use crate::range::RangeResponse;
 
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -63,11 +64,31 @@ pub struct BalanceLineResponse {
     pub by: Option<String>,
 }
 
+/// One currency of a ledger over a range, in minor units: `opening + money_in - out = closing`.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceRangeResponse {
+    pub currency: String,
+    #[ts(type = "number")]
+    pub opening: i64,
+    #[ts(type = "number")]
+    pub money_in: i64,
+    /// Money taken out, as a positive number.
+    #[ts(type = "number")]
+    pub out: i64,
+    #[ts(type = "number")]
+    pub closing: i64,
+}
+
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientBalanceResponse {
     pub client: ClientResponse,
+    /// The balance now, whatever the range.
     pub balances: Vec<MoneyResponse>,
+    pub range: RangeResponse,
+    /// Opening, money in and out, and closing balance per currency over the range.
+    pub summary: Vec<BalanceRangeResponse>,
     pub auto_pay: AutoPay,
     pub entries: Vec<BalanceLineResponse>,
 }
@@ -83,7 +104,10 @@ pub struct BalanceSummaryResponse {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct WalletResponse {
+    /// The balance now, whatever the range.
     pub balances: Vec<MoneyResponse>,
+    pub range: RangeResponse,
+    pub summary: Vec<BalanceRangeResponse>,
     pub auto_pay: AutoPay,
     pub gateways: Vec<String>,
     /// The currencies money can be added in through `gateways`.
@@ -308,7 +332,8 @@ pub struct DueItemResponse {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RevenueResponse {
-    /// Currencies with a payment in the last 12 months, the one with most money moved first.
+    pub range: RangeResponse,
+    /// Currencies with a payment in the range, the one with most money moved first.
     pub currencies: Vec<CurrencyRevenueResponse>,
     /// Currencies with money still due on running projects.
     pub due: Vec<DueTotalResponse>,
@@ -318,12 +343,26 @@ pub struct RevenueResponse {
 #[serde(rename_all = "camelCase")]
 pub struct CurrencyRevenueResponse {
     pub currency: String,
-    /// One point per month of the billing time zone, oldest first; a month without payments is 0.
+    /// One point per month of the range, oldest first; a month without payments is 0.
     pub months: Vec<MonthNetResponse>,
+    /// One point per bucket of the range (`range.bucket`), oldest first, zero filled.
+    pub buckets: Vec<BucketNetResponse>,
+    /// The net of the whole range.
+    #[ts(type = "number")]
+    pub total: i64,
     #[ts(type = "number")]
     pub this_month: i64,
     #[ts(type = "number")]
     pub last_month: i64,
+}
+
+/// Payments received in one bucket before tax, less reversals, in minor units.
+#[derive(Serialize, TS)]
+pub struct BucketNetResponse {
+    /// The first day of the bucket, `YYYY-MM-DD`.
+    pub start: String,
+    #[ts(type = "number")]
+    pub net: i64,
 }
 
 /// Payments received in one month before tax, less reversals, in minor units.
@@ -378,6 +417,8 @@ pub struct BankTransferResponse {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BillingOverviewResponse {
+    /// What the range resolved to; it narrows `history` only.
+    pub range: RangeResponse,
     pub due: Vec<DueItemResponse>,
     pub transfers: Vec<TransferResponse>,
     pub history: Vec<HistoryItemResponse>,
@@ -618,6 +659,20 @@ pub struct BalanceChangeInput {
 #[derive(Deserialize)]
 pub struct TaxInput {
     pub rate: i64,
+}
+
+#[derive(Deserialize)]
+pub struct FiscalYearInput {
+    pub month: i64,
+    pub code: String,
+}
+
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FiscalYearResponse {
+    /// The month a financial year starts in, 1 to 12.
+    pub month: i16,
+    pub time_zone: String,
 }
 
 #[derive(Deserialize)]
@@ -1076,6 +1131,7 @@ pub struct PaymentReportRow {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentReportQuery {
+    pub range: Option<String>,
     pub from: Option<String>,
     pub to: Option<String>,
     pub project: Option<String>,

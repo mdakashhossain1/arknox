@@ -8,6 +8,7 @@ mod hardening;
 mod invite;
 mod operations;
 mod overview;
+mod range;
 mod revenue;
 mod sign_in;
 mod staff;

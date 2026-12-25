@@ -72,7 +72,10 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
         // Money put on the balance is not revenue while nothing is due.
         credit(&server, &ctx, &mut owner, &client, 1_180).await;
         let empty = ok(owner.get(&server, REVENUE).await);
-        assert_eq!(empty, json!({ "currencies": [], "due": [] }));
+        assert_eq!(
+            (empty["currencies"].clone(), empty["due"].clone()),
+            (json!([]), json!([]))
+        );
 
         // Once an instalment falls due, the balance pays it: 1,000 before tax is revenue.
         instalment(
@@ -153,7 +156,7 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
         .await;
         instalment(&server, &mut owner, &site, "Undated", 700, None).await;
 
-        let six = ok(finance.get(&server, REVENUE).await);
+        let six = ok(finance.get(&server, &format!("{REVENUE}?months=6")).await);
         let currencies = six["currencies"].as_array().unwrap();
         assert_eq!(currencies.len(), 2, "{six}");
         let (inr, usd) = (&currencies[0], &currencies[1]);
@@ -198,6 +201,90 @@ async fn revenue_is_net_before_tax_per_currency_and_month() {
         }
         // Support never sees money.
         help.get(&server, REVENUE).await.refused(404, "not_found");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn revenue_reads_the_shared_range_by_payment_day() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let mut finance = staff(&server, &ctx, "money@example.org", Role::Finance).await;
+        let mut help = staff(&server, &ctx, "help@example.org", Role::Support).await;
+        let (_, client) = customer(&server, "client@example.org").await;
+        let site = project(&server, &mut owner, &client, "Site", "INR", 100_000).await;
+        for (title, amount, date) in [
+            ("Before", 100, "2020-02-29"),
+            ("First", 200, "2020-03-01"),
+            ("Last", 400, "2020-03-31"),
+            ("After", 800, "2020-04-01"),
+        ] {
+            paid(&server, &mut owner, &site, (title, amount, "cash"), date).await;
+        }
+
+        let march = ok(finance
+            .get(&server, &format!("{REVENUE}?from=2020-03-01&to=2020-03-31"))
+            .await);
+        assert_eq!(march["range"]["dateField"], json!("paid_on"));
+        assert_eq!(march["range"]["bucket"], json!("day"));
+        let inr = &march["currencies"][0];
+        assert_eq!(inr["total"], json!(600));
+        let buckets = inr["buckets"].as_array().unwrap();
+        assert_eq!(buckets.len(), 31);
+        assert_eq!(buckets[0], json!({ "start": "2020-03-01", "net": 200 }));
+        assert_eq!(buckets[30], json!({ "start": "2020-03-31", "net": 400 }));
+        assert_eq!(nets(inr), vec![600]);
+        assert_eq!(inr["thisMonth"], json!(600));
+        assert_eq!(inr["lastMonth"], json!(100));
+
+        let one_day = ok(owner
+            .get(&server, &format!("{REVENUE}?from=2020-03-31&to=2020-03-31"))
+            .await);
+        assert_eq!(one_day["currencies"][0]["total"], json!(400));
+        let weekly = ok(owner
+            .get(
+                &server,
+                &format!("{REVENUE}?from=2020-03-01&to=2020-04-30&bucket=week"),
+            )
+            .await);
+        assert_eq!(weekly["currencies"][0]["total"], json!(1_400));
+        assert_eq!(
+            weekly["currencies"][0]["buckets"][0]["start"],
+            json!("2020-02-24")
+        );
+
+        let now = ok(owner.get(&server, REVENUE).await);
+        assert_eq!(now["range"]["preset"], json!("this_year"));
+        assert_eq!(now["currencies"], json!([]));
+        let last = ok(owner
+            .get(&server, &format!("{REVENUE}?range=last_year"))
+            .await);
+        assert_eq!(last["range"]["preset"], json!("last_year"));
+        assert_eq!(last["currencies"], json!([]));
+
+        let cases = [
+            ("range=last_4_months", "unknown_range_preset"),
+            ("range=all_time", "range_preset_not_allowed"),
+            ("from=2020-03-01", "invalid_range"),
+            ("range=today&months=6", "invalid_range"),
+            ("from=2010-01-01&to=2020-01-01", "range_too_long"),
+        ];
+        for (query, code) in cases {
+            owner
+                .get(&server, &format!("{REVENUE}?{query}"))
+                .await
+                .refused(400, code);
+        }
+        let later = day(&ctx, 1).await;
+        owner
+            .get(&server, &format!("{REVENUE}?from={later}&to={later}"))
+            .await
+            .refused(400, "range_in_future");
+        help.get(&server, &format!("{REVENUE}?range=today"))
+            .await
+            .refused(404, "not_found");
     })
     .await;
 }

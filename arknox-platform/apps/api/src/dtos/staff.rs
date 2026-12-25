@@ -8,6 +8,7 @@ use crate::models::{
     staff,
     staff_sessions::{self, Step},
 };
+use crate::range::RangeResponse;
 
 #[must_use]
 pub fn timestamp(at: DateTime<FixedOffset>) -> String {
@@ -159,6 +160,10 @@ pub struct AuditPageResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub next: Option<String>,
+    /// What the range resolved to; left out when the request used RFC 3339 instants.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub range: Option<RangeResponse>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -176,7 +181,10 @@ pub struct AccountResponse {
 pub struct OverviewResponse {
     pub totals: OverviewTotals,
     pub last_day: OverviewLastDay,
-    /// One point per UTC day, oldest first, for the last 90 days.
+    /// What the range resolved to, and the keys and sign-ups inside it.
+    pub range: RangeResponse,
+    pub range_totals: OverviewRangeTotals,
+    /// One point per bucket (`range.bucket`) of the range, oldest first, in billing-zone days.
     pub sign_ups: Vec<DayCount>,
     pub attention: OverviewAttention,
     /// The latest staff actions this staff member may see in the audit log.
@@ -207,8 +215,19 @@ pub struct OverviewLastDay {
 }
 
 #[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewRangeTotals {
+    #[ts(type = "number")]
+    pub sign_ups: i64,
+    #[ts(type = "number")]
+    pub keys_created: i64,
+    #[ts(type = "number")]
+    pub keys_revoked: i64,
+}
+
+#[derive(Debug, Serialize, TS)]
 pub struct DayCount {
-    /// `YYYY-MM-DD`.
+    /// The first day of the bucket, `YYYY-MM-DD`.
     pub date: String,
     #[ts(type = "number")]
     pub count: i64,

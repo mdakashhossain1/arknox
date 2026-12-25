@@ -21,6 +21,7 @@ use crate::{
         audit_logs::{self, contract_name, ActorFilter, Search},
         organizations,
     },
+    range::{Input, Range, RangeResponse, Rules},
     staff_access::{allows, gate, grant, CurrentStaff, Gate, Grant, Permission},
 };
 
@@ -29,6 +30,7 @@ struct AuditParams {
     actor: Option<String>,
     action: Option<String>,
     organization: Option<String>,
+    range: Option<String>,
     from: Option<String>,
     to: Option<String>,
     cursor: Option<String>,
@@ -42,6 +44,40 @@ pub(super) fn moment(value: &str) -> Result<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value)
         .map(|at| at.to_utc())
         .map_err(|_| invalid_request())
+}
+
+/// The window a list of events is read in: the first and last instant, and what the range
+/// resolved to. `from` and `to` as RFC 3339 instants, as they were before the shared range,
+/// still work and answer no range.
+pub(super) async fn window(
+    ctx: &AppContext,
+    range: Option<&String>,
+    from: Option<&String>,
+    to: Option<&String>,
+) -> Result<(
+    Option<DateTime<Utc>>,
+    Option<DateTime<Utc>>,
+    Option<RangeResponse>,
+)> {
+    let input = Input::new(range, from, to);
+    let instants = [input.from, input.to]
+        .into_iter()
+        .flatten()
+        .any(|value| value.contains('T'));
+    if instants && input.range.is_none() {
+        return Ok((
+            input.from.map(moment).transpose()?,
+            input.to.map(moment).transpose()?,
+            None,
+        ));
+    }
+    let range = Range::resolve(&ctx.db, input, Rules::LIST).await?;
+    let bounds = range.bounds(&ctx.db).await?;
+    Ok((
+        bounds.start,
+        Some(bounds.last()),
+        Some(range.response("created_at", None)),
+    ))
 }
 
 fn actor_filter(value: &str) -> Result<ActorFilter> {
@@ -205,6 +241,13 @@ async fn list(
         Some(part) => Some(organizations_named(&ctx, part.trim()).await?),
         None => None,
     };
+    let (from, to, range) = window(
+        &ctx,
+        params.range.as_ref(),
+        params.from.as_ref(),
+        params.to.as_ref(),
+    )
+    .await?;
     let search = Search {
         own: (!everyone).then_some(current.staff.id),
         without_billing: !sees_money(&current),
@@ -213,8 +256,8 @@ async fn list(
             .transpose()?,
         action: filled(params.action.as_ref()),
         organizations,
-        from: filled(params.from.as_ref()).map(moment).transpose()?,
-        to: filled(params.to.as_ref()).map(moment).transpose()?,
+        from,
+        to,
         after: filled(params.cursor.as_ref())
             .map(read_cursor)
             .transpose()?,
@@ -227,6 +270,7 @@ async fn list(
     format::json(AuditPageResponse {
         items: events(&ctx, rows).await?,
         next,
+        range,
     })
 }
 

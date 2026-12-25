@@ -14,6 +14,7 @@ pub struct Model {
     pub reminders_on: bool,
     pub reminder_every_days: i32,
     pub reminder_days_before: i32,
+    pub fiscal_year_start_month: i16,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

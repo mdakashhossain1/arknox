@@ -2,9 +2,10 @@
 //! latest staff actions. Money received and still to collect has its own route, for those who
 //! may see billing.
 
-use std::result::Result as StdResult;
+use std::{collections::HashMap, result::Result as StdResult};
 
 use axum::extract::{rejection::QueryRejection, Query};
+use chrono::Months;
 use loco_rs::prelude::*;
 use sea_orm::{FromQueryResult, Statement};
 use serde::Deserialize;
@@ -14,12 +15,17 @@ use super::{
     invalid_request,
 };
 use crate::{
+    billing::services,
     clients::{FAILING_MEMBER, UNVERIFIED_MEMBER},
-    dtos::staff::{DayCount, OverviewAttention, OverviewLastDay, OverviewResponse, OverviewTotals},
+    dtos::staff::{
+        DayCount, OverviewAttention, OverviewLastDay, OverviewRangeTotals, OverviewResponse,
+        OverviewTotals,
+    },
     models::{
         audit_logs::{self, ActorFilter, Search},
         gateway_reversals::WAS_ADDED,
     },
+    range::{Bounds, Bucket, Input, Range, RangeError, Rules},
     staff_access::{gate, grant, CurrentStaff, Gate, Grant, Permission},
     views::billing as billing_view,
 };
@@ -66,25 +72,95 @@ fn counts_sql() -> String {
     )
 }
 
-/// Each UTC day of the last 90; `d.day` has no zone, so it is read as UTC.
-const DAYS_SQL: &str = "SELECT to_char(d.day, 'YYYY-MM-DD') AS date, \
-    (SELECT count(*) FROM users u \
-     WHERE u.created_at >= d.day AT TIME ZONE 'UTC' \
-       AND u.created_at < (d.day + interval '1 day') AT TIME ZONE 'UTC') AS count \
-    FROM generate_series((now() AT TIME ZONE 'UTC')::date - 89, (now() AT TIME ZONE 'UTC')::date, \
-         interval '1 day') AS d(day) \
-    ORDER BY d.day";
+#[derive(FromQueryResult)]
+struct RangeCounts {
+    sign_ups: i64,
+    keys_created: i64,
+    keys_revoked: i64,
+}
+
+/// Sign-ups per bucket start, by the day in the billing zone.
+const SIGN_UPS_SQL: &str = "SELECT to_char(date_trunc($3, u.created_at AT TIME ZONE $4)::date, \
+    'YYYY-MM-DD') AS date, count(*) AS count FROM users u \
+    WHERE u.created_at >= $1 AND u.created_at < $2 GROUP BY 1";
+
+const RANGE_COUNTS_SQL: &str = "SELECT \
+    (SELECT count(*) FROM users WHERE created_at >= $1 AND created_at < $2) AS sign_ups, \
+    (SELECT count(*) FROM api_keys WHERE created_at >= $1 AND created_at < $2) AS keys_created, \
+    (SELECT count(*) FROM api_keys WHERE revoked_at >= $1 AND revoked_at < $2) AS keys_revoked";
+
+async fn sign_ups<C: ConnectionTrait>(
+    db: &C,
+    range: &Range,
+    bounds: &Bounds,
+    bucket: Bucket,
+) -> Result<Vec<DayCount>> {
+    let start = bounds
+        .start
+        .ok_or_else(|| Error::string("sign-ups need a start"))?;
+    let rows = Day::find_by_statement(Statement::from_sql_and_values(
+        db.get_database_backend(),
+        SIGN_UPS_SQL,
+        [
+            start.into(),
+            bounds.end.into(),
+            bucket.code().into(),
+            range.zone.clone().into(),
+        ],
+    ))
+    .all(db)
+    .await?;
+    let found: HashMap<String, i64> = rows.into_iter().map(|row| (row.date, row.count)).collect();
+    let mut series = Vec::new();
+    let mut at = bucket.start(range.from.unwrap_or(range.to));
+    while at <= range.to {
+        let date = at.to_string();
+        series.push(DayCount {
+            count: found.get(&date).copied().unwrap_or(0),
+            date,
+        });
+        at = bucket.next(at);
+    }
+    Ok(series)
+}
+
+#[derive(Deserialize)]
+struct OverviewParams {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    bucket: Option<String>,
+}
 
 #[debug_handler]
-async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+async fn show(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    query: StdResult<Query<OverviewParams>, QueryRejection>,
+) -> Result<Response> {
+    let Query(params) = query.map_err(|_| invalid_request())?;
+    let input = Input::new(
+        params.range.as_ref(),
+        params.from.as_ref(),
+        params.to.as_ref(),
+    );
+    let range = Range::resolve(&ctx.db, input, Rules::FLOW).await?;
+    let bucket = Bucket::choose(params.bucket.as_deref(), &range)?;
+    let bounds = range.bounds(&ctx.db).await?;
     let backend = ctx.db.get_database_backend();
     let counts = Counts::find_by_statement(Statement::from_string(backend, counts_sql()))
         .one(&ctx.db)
         .await?
         .ok_or_else(|| Error::string("no counts"))?;
-    let days = Day::find_by_statement(Statement::from_string(backend, DAYS_SQL))
-        .all(&ctx.db)
-        .await?;
+    let in_range = RangeCounts::find_by_statement(Statement::from_sql_and_values(
+        backend,
+        RANGE_COUNTS_SQL,
+        [bounds.start.into(), bounds.end.into()],
+    ))
+    .one(&ctx.db)
+    .await?
+    .ok_or_else(|| Error::string("no counts"))?;
+    let days = sign_ups(&ctx.db, &range, &bounds, bucket).await?;
 
     // The same scope as the audit log: an Owner sees everyone's actions, others their own.
     let everyone = current
@@ -114,13 +190,13 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
             keys_created: counts.keys_created,
             keys_revoked: counts.keys_revoked,
         },
-        sign_ups: days
-            .into_iter()
-            .map(|day| DayCount {
-                date: day.date,
-                count: day.count,
-            })
-            .collect(),
+        range: range.response("created_at", Some(bucket)),
+        range_totals: OverviewRangeTotals {
+            sign_ups: in_range.sign_ups,
+            keys_created: in_range.keys_created,
+            keys_revoked: in_range.keys_revoked,
+        },
+        sign_ups: days,
         attention: OverviewAttention {
             failed_sign_ins: counts.failed_sign_ins,
             unverified: counts.unverified,
@@ -134,10 +210,15 @@ async fn show(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Re
 
 #[derive(Deserialize)]
 struct RevenueParams {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
+    bucket: Option<String>,
+    /// The old way to ask for 6 or 12 months; the same as a custom range of whole months.
     months: Option<u32>,
 }
 
-/// Payments received per currency and month, and what is still due. Support never sees it.
+/// Payments received per currency and bucket, and what is still due. Support never sees it.
 #[debug_handler]
 async fn revenue(
     _current: CurrentStaff,
@@ -145,12 +226,35 @@ async fn revenue(
     query: StdResult<Query<RevenueParams>, QueryRejection>,
 ) -> Result<Response> {
     let Query(params) = query.map_err(|_| invalid_request())?;
-    let months = match params.months {
-        None => 6,
-        Some(months @ (6 | 12)) => months,
+    let input = Input::new(
+        params.range.as_ref(),
+        params.from.as_ref(),
+        params.to.as_ref(),
+    );
+    let (range, default_bucket) = match params.months {
+        None => (Range::resolve(&ctx.db, input, Rules::FLOW).await?, None),
+        Some(months @ (6 | 12)) => {
+            if input.range.is_some() || input.from.is_some() || input.to.is_some() {
+                return Err(RangeError::Invalid.into());
+            }
+            let today = Range::resolve(&ctx.db, input, Rules::FLOW).await?;
+            let first = services::period_of(today.to)
+                .checked_sub_months(Months::new(months - 1))
+                .ok_or_else(invalid_request)?;
+            let range = Range {
+                preset: None,
+                from: Some(first),
+                ..today
+            };
+            (range, Some(Bucket::Month))
+        }
         Some(_) => return Err(invalid_request()),
     };
-    format::json(billing_view::revenue(&ctx.db, months).await?)
+    let bucket = match default_bucket {
+        Some(bucket) if params.bucket.is_none() => bucket,
+        _ => Bucket::choose(params.bucket.as_deref(), &range)?,
+    };
+    format::json(billing_view::revenue(&ctx.db, &range, bucket).await?)
 }
 
 #[must_use]

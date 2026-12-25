@@ -1,26 +1,56 @@
+use std::result::Result as StdResult;
+
+use axum::extract::{rejection::QueryRejection, Query};
 use loco_rs::prelude::*;
 use sea_orm::TransactionTrait;
+use serde::Deserialize;
 use serde_json::json;
 
-use super::{actor, Body};
+use super::{actor, invalid_request, Body};
 use crate::{
     billing::{
         invalid,
         reminders::{self, ReminderSettings},
     },
-    dtos::billing::{ReminderSettingsDto, TaxInput, TaxResponse},
+    dtos::billing::{
+        FiscalYearInput, FiscalYearResponse, ReminderSettingsDto, TaxInput, TaxResponse,
+    },
     models::{audit_logs, billing_settings},
-    staff_access::{allows, gate, CurrentStaff, Gate, Permission},
+    platform,
+    range::{Input, Range, Rules},
+    staff_access::{allows, gate, step_up, CurrentStaff, Gate, Permission},
     views::billing as views,
 };
 
 #[debug_handler(state = AppContext)]
-async fn overview(current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+async fn overview(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    query: StdResult<Query<RangeParams>, QueryRejection>,
+) -> Result<Response> {
+    let Query(params) = query.map_err(|_| invalid_request())?;
+    let range = Range::resolve(
+        &ctx.db,
+        Input::new(
+            params.range.as_ref(),
+            params.from.as_ref(),
+            params.to.as_ref(),
+        ),
+        Rules::LIST,
+    )
+    .await?;
     let full_bank = current
         .staff
         .role()
         .is_some_and(|role| allows(role, Permission::ManageSettings));
-    format::json(views::overview(&ctx.db, full_bank).await?)
+    format::json(views::overview(&ctx.db, full_bank, &range).await?)
+}
+
+#[derive(Deserialize)]
+struct RangeParams {
+    range: Option<String>,
+    from: Option<String>,
+    to: Option<String>,
 }
 
 #[debug_handler(state = AppContext)]
@@ -50,6 +80,39 @@ async fn save_tax(
     event.target = Some(format!("tax {was}>{rate}"));
     audit_logs::Model::record_staff(&txn, event).await?;
     txn.commit().await?;
+    format::json(json!({}))
+}
+
+#[debug_handler(state = AppContext)]
+async fn fiscal_year(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<Response> {
+    let settings = billing_settings::Model::get(&ctx.db).await?;
+    format::json(FiscalYearResponse {
+        month: settings.fiscal_year_start_month,
+        time_zone: settings.time_zone,
+    })
+}
+
+#[debug_handler]
+async fn save_fiscal_year(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<FiscalYearInput>,
+) -> Result<Response> {
+    let month = i16::try_from(input.month)
+        .ok()
+        .filter(|month| (1..=12).contains(month))
+        .ok_or_else(|| invalid("invalid_month"))?;
+    step_up(&ctx, &current, &input.code).await?;
+    let txn = ctx.db.begin().await?;
+    let current = current.lock(&txn).await?;
+    let settings = billing_settings::Model::get(&txn).await?;
+    let was = settings.fiscal_year_start_month;
+    settings.set_fiscal_year_start_month(&txn, month).await?;
+    let mut event = actor(&current).event("settings_updated", None);
+    event.target = Some(format!("fiscal year start {was}>{month}"));
+    audit_logs::Model::record_staff(&txn, event).await?;
+    txn.commit().await?;
+    platform::forget_status();
     format::json(json!({}))
 }
 
@@ -96,4 +159,8 @@ pub fn routes(ctx: &AppContext) -> Routes {
             view(get(reminder_settings).put(save_reminder_settings)),
         )
         .add("/settings/tax", settings(get(tax).put(save_tax)))
+        .add(
+            "/settings/fiscal-year",
+            settings(get(fiscal_year).put(save_fiscal_year)),
+        )
 }

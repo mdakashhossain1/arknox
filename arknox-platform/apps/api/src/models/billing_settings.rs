@@ -78,6 +78,21 @@ impl Model {
     /// # Errors
     ///
     /// When the row cannot be written.
+    pub async fn set_fiscal_year_start_month<C: ConnectionTrait>(
+        self,
+        db: &C,
+        month: i16,
+    ) -> ModelResult<()> {
+        let mut settings = self.into_active_model();
+        settings.fiscal_year_start_month = Set(month);
+        settings.updated_at = Set(Utc::now().into());
+        settings.update(db).await?;
+        Ok(())
+    }
+
+    /// # Errors
+    ///
+    /// When the row cannot be written.
     pub async fn set_tax_rate<C: ConnectionTrait>(self, db: &C, rate_bp: i32) -> ModelResult<()> {
         let mut settings = self.into_active_model();
         settings.tax_rate_bp = Set(rate_bp);

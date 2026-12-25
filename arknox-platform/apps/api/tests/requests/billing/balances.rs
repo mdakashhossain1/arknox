@@ -167,11 +167,14 @@ async fn a_customer_sees_the_wallet_and_switches_auto_pay() {
         let (mut browser, client) = customer(&server, "client@example.org").await;
 
         let today = day(&ctx, 0).await;
-        let empty = ok(browser.get(&server, &org(&client, "balance")).await);
+        let mut empty = ok(browser.get(&server, &org(&client, "balance")).await);
+        let range = empty.as_object_mut().unwrap().remove("range").unwrap();
+        assert_eq!(range["preset"], json!("all_time"));
+        assert_eq!(range["to"], json!(today));
         assert_eq!(
             empty,
             json!({
-                "balances": [], "autoPay": { "hosting": true, "projects": true },
+                "balances": [], "summary": [], "autoPay": { "hosting": true, "projects": true },
                 "gateways": [], "gatewayCurrencies": [], "international": false, "deposits": [], "entries": [],
                 "billingDay": today,
             })

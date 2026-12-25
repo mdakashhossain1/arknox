@@ -48,6 +48,7 @@ mod m20261224_000204_gateway_reversals;
 mod m20261224_000301_activity_log;
 mod m20261224_000302_tour_and_attention;
 mod m20261225_000401_staff_bot_check;
+mod m20261225_000501_range_filter;
 
 pub struct Migrator;
 
@@ -102,6 +103,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000301_activity_log::Migration),
             Box::new(m20261224_000302_tour_and_attention::Migration),
             Box::new(m20261225_000401_staff_bot_check::Migration),
+            Box::new(m20261225_000501_range_filter::Migration),
             // inject-above (do not remove this comment)
         ]
     }
