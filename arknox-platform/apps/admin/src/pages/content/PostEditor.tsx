@@ -77,8 +77,7 @@ function draftOf(post: Post | undefined, author: string): Draft {
 
 function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
   const navigate = useNavigate()
-  const staff = useStaff()
-  const [saved, setSaved] = useState(() => draftOf(post, staff.name))
+  const [saved, setSaved] = useState(() => draftOf(post, 'Arknox Team'))
   const [draft, setDraft] = useState(saved)
   const leaving = useRef(false)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
