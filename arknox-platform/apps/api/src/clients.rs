@@ -48,6 +48,9 @@ pub fn is_country(value: &str) -> bool {
     value.len() == 2 && value.bytes().all(|byte| byte.is_ascii_uppercase())
 }
 
+/// The most characters an address may have.
+pub const ADDRESS_LIMIT: usize = 500;
+
 /// A free text field: trimmed, no control characters but newlines when allowed, and no
 /// longer than `limit` characters.
 ///
@@ -65,6 +68,18 @@ pub fn text(value: &str, limit: usize, lines: bool) -> Result<String> {
     } else {
         Err(invalid("invalid_request"))
     }
+}
+
+/// A postal address: free text up to [`ADDRESS_LIMIT`] characters, with lines.
+///
+/// # Errors
+///
+/// `address_too_long` past the limit, else `invalid_request`.
+pub fn address(value: &str) -> Result<String> {
+    if value.trim().chars().count() > ADDRESS_LIMIT {
+        return Err(invalid("address_too_long"));
+    }
+    text(value, ADDRESS_LIMIT, true)
 }
 
 /// An email that may be empty.
@@ -124,7 +139,7 @@ impl Profile {
             country,
             region,
             tax_id,
-            address: text(&input.address, 500, true)?,
+            address: address(&input.address)?,
         })
     }
 }

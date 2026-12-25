@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::{
     billing::{invalid, Actor},
-    clients::{is_country, optional_email, text},
+    clients::{address, is_country, optional_email, text},
     dtos::sales::{
         BankSummaryResponse, BankTransfer, CertificateResponse, ClientBankDetails,
         ClientBankResponse, CompanyDetails, CompanyResponse, SignatureResponse, StoredFileResponse,
@@ -188,7 +188,7 @@ pub fn clean_details(details: &CompanyDetails) -> Result<CompanyDetails> {
         website: website(&details.website)?,
         email: optional_email(&details.email)?,
         phone: text(&details.phone, 40, false)?,
-        address: text(&details.address, 500, true)?,
+        address: address(&details.address)?,
         city: text(&details.city, 100, false)?,
         state: text(&details.state, 100, false)?,
         postal_code: text(&details.postal_code, 20, false)?,

@@ -88,6 +88,13 @@ async fn staff_add_find_and_edit_clients() {
             .await
             .refused(400, "invalid_request");
 
+        let mut long = client("Meher Works", "meher@example.org");
+        long["address"] = json!("x".repeat(501));
+        owner
+            .put(&server, &admin(&format!("clients/{pid}")), long)
+            .await
+            .refused(400, "address_too_long");
+
         let mut edited = client("Meher Works Pvt Ltd", "billing@meher.example.org");
         edited["country"] = json!("AE");
         edited["state"] = json!("Dubai");

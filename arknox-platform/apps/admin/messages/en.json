@@ -1167,6 +1167,7 @@
   "error_over_schedule": "The payment stages are more than the total.",
   "error_email_unverified": "Someone signed up with this email but has not confirmed it yet. Ask them to confirm it, or use another email.",
   "error_invalid_tax_id": "Check the tax ID.",
+  "error_address_too_long": "The address can be at most 500 characters. Shorten it and save again.",
   "error_invalid_email": "Enter a valid email.",
   "error_file_type": "This file type is not accepted.",
   "error_file_too_large": "The file is too large.",

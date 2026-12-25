@@ -376,6 +376,7 @@ export const errorText: Record<ErrorCode, () => string> = {
   client_exists: m.error_email_in_use,
   email_unverified: m.error_email_unverified,
   invalid_tax_id: m.error_invalid_tax_id,
+  address_too_long: m.error_address_too_long,
   invalid_email: m.error_invalid_email,
   invalid_currency: m.error_invalid_currency,
   file_type: m.error_file_type,

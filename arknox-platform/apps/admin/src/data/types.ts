@@ -291,6 +291,7 @@ export const errorCodes = [
   'client_exists',
   'email_unverified',
   'invalid_tax_id',
+  'address_too_long',
   'invalid_email',
   'invalid_currency',
   'file_type',
