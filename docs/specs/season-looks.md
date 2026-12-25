@@ -86,3 +86,9 @@ Festivals that follow the moon (Eid, Diwali, Holi) need their dates entered for 
 
 - The other sampled looks: rain, summer, autumn, spring, Diwali, Holi, Eid, Christmas.
 - Choosing, dating and switching off looks from the admin, as banners already work.
+
+## Logo variants
+
+Logo variants: samples built 25 Dec, awaiting owner approval (winter snow cap, flakes and star; new-year confetti). Drawn as a small SVG overlay on the plain logo: `apps/web/src/components/LogoSeason.astro`, sample page `/dev/logo-seasons` (noindex).
+Not on any live page yet. To apply: wire `stage.setMoving` to set `<html data-motion="on|off">`, then use the component in the header, footer, panel and admin sidebar and the sign-in screens.
+Decide: keep both variants, the snow cap size, and whether the 24 px favicon-size use stays plain.

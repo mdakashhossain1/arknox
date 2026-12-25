@@ -1,0 +1,89 @@
+---
+// Developer sample of the seasonal logo. Not linked, not in the sitemap, llms files or search
+// index, and left out of the production build.
+import LogoSeason from '../../components/LogoSeason.astro';
+import { m } from '../../paraglide/messages';
+
+if (import.meta.env.PROD) return new Response(null, { status: 404 });
+
+const looks = [undefined, 'winter', 'new-year'] as const;
+const sizes = [320, 160, 48, 24];
+const themes = [
+  { key: 'light', bg: '#ffffff', fg: '#1b1b1f' },
+  { key: 'dark', bg: '#101216', fg: '#e8e8ec' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>logo-seasons</title>
+    <style>
+      body { margin: 0; font: 14px system-ui, sans-serif; }
+      section { padding: 20px 24px; background: var(--bg); color: var(--fg); }
+      h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+      .grid { display: grid; grid-template-columns: 90px repeat(3, auto); gap: 14px 40px; align-items: center; justify-content: start; }
+      .grid > b { font-weight: 500; opacity: .7; }
+      astro-dev-toolbar { display: none; }
+      body:has(:target) section:not(:target) { display: none; }
+      button { margin-inline-start: 12px; padding: 4px 10px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    {
+      themes.map((theme) => (
+        <section id={theme.key} style={`--bg:${theme.bg};--fg:${theme.fg}`}>
+          <h2>
+            {theme.key}
+            {theme.key === 'light' && (
+              <button type="button" data-pause data-pause-label={m.season_pause()} data-play-label={m.season_play()}>
+                {m.season_pause()}
+              </button>
+            )}
+          </h2>
+          <div class="grid">
+            <b />
+            {looks.map((look) => <b>{look ?? 'plain'}</b>)}
+            {sizes.map((size) => (
+              <>
+                <b>{size}</b>
+                {looks.map((look) => <LogoSeason look={look} size={size} name="Arknox" />)}
+              </>
+            ))}
+            <b>still</b>
+            {looks.map((look) => <LogoSeason look={look} size={160} name="Arknox" still />)}
+          </div>
+        </section>
+      ))
+    }
+  </body>
+  <script>
+    const KEY = 'arknox-season-motion';
+    const root = document.documentElement;
+    const button = document.querySelector<HTMLButtonElement>('[data-pause]')!;
+    let choice: string | null = null;
+    try {
+      choice = localStorage.getItem(KEY);
+    } catch {
+      choice = null;
+    }
+    let moving = choice ? choice === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = () => {
+      root.dataset.motion = moving ? 'on' : 'off';
+      button.textContent = moving ? button.dataset.pauseLabel! : button.dataset.playLabel!;
+    };
+    button.addEventListener('click', () => {
+      moving = !moving;
+      try {
+        localStorage.setItem(KEY, moving ? 'on' : 'off');
+      } catch {
+        // Storage is blocked: the choice lasts for this page only.
+      }
+      show();
+    });
+    show();
+  </script>
+</html>
