@@ -44,16 +44,44 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the payment report lists payments with their receipts and filters by date', async () => {
+const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(await screen.findByRole('button', { name: /^Range:/ }))
+  await user.click(await screen.findByRole('radio', { name }))
+}
+
+test('the payment report lists payments with their receipts and follows the chosen range', async () => {
   const { calls } = serve('owner', { answers: { 'GET /organizations/o1/payments': { status: 200, body: rows } } })
   window.history.pushState(null, '', '/o/o1/payments')
   const user = userEvent.setup()
   render(<App />)
   expect(await screen.findByRole('button', { name: m.payments_receipt_named({ number: 'RCT-00007' }) })).toBeTruthy()
   expect(screen.getByText(m.payments_added_to_balance())).toBeTruthy()
+  expect(calls.some((call) => call.path === '/organizations/o1/payments?range=all_time')).toBe(true)
+  expect(screen.getByText(/payments_all_\d{4}-\d{2}-\d{2}\.csv/)).toBeTruthy()
 
-  await user.type(screen.getByLabelText(m.payments_from()), '2026-12-01')
-  await waitFor(() => expect(calls.some((call) => call.path === '/organizations/o1/payments?from=2026-12-01')).toBe(true))
+  await pick(user, m.range_last_year())
+  await waitFor(() => expect(calls.some((call) => call.path === '/organizations/o1/payments?range=last_year')).toBe(true))
+  expect(window.location.search).toBe('?range=last_year')
+})
+
+test('a custom range from the address is sent as its two days', async () => {
+  const { calls } = serve('owner', { answers: { 'GET /organizations/o1/payments': { status: 200, body: rows } } })
+  window.history.pushState(null, '', '/o/o1/payments?from=2026-12-01&to=2026-12-20')
+  render(<App />)
+  expect(await screen.findByRole('button', { name: m.payments_receipt_named({ number: 'RCT-00007' }) })).toBeTruthy()
+  expect(calls.some((call) => call.path === '/organizations/o1/payments?from=2026-12-01&to=2026-12-20')).toBe(true)
+  expect(screen.getByText(/payments_2026-12-01_2026-12-20\.csv/)).toBeTruthy()
+})
+
+test('an empty range says which days were searched and offers a wider one', async () => {
+  const { calls } = serve('owner', { answers: { 'GET /organizations/o1/payments': { status: 200, body: [] } } })
+  window.history.pushState(null, '', '/o/o1/payments?range=this_year')
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByText(m.payments_empty_range())).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: m.range_show_all_time() }))
+  await waitFor(() => expect(calls.some((call) => call.path === '/organizations/o1/payments?range=all_time')).toBe(true))
+  expect(await screen.findByText(m.payments_empty())).toBeTruthy()
 })
 
 test('a receipt is saved as a file, and a refusal is said beside it', async () => {
@@ -84,14 +112,14 @@ test('the CSV waits until the chosen filter has loaded', async () => {
   let answer = (_: PaymentRow[]) => {}
   const later = new Promise<PaymentRow[]>((resolve) => (answer = resolve))
   serve('owner')
-  vi.spyOn(paymentsSource, 'report').mockImplementation((_, filter) => (filter?.from ? later : Promise.resolve(rows)))
+  vi.spyOn(paymentsSource, 'report').mockImplementation((_, filter) => (filter?.range === 'last_year' ? later : Promise.resolve(rows)))
   window.history.pushState(null, '', '/o/o1/payments')
   const user = userEvent.setup()
   render(<App />)
   const download = await screen.findByRole<HTMLButtonElement>('button', { name: m.payments_download() })
   await waitFor(() => expect(download.disabled).toBe(false))
-  await user.type(screen.getByLabelText(m.payments_from()), '2026-12-01')
-  expect(download.disabled).toBe(true)
+  await pick(user, m.range_last_year())
+  await waitFor(() => expect(download.disabled).toBe(true))
   answer(rows.slice(0, 1))
   await waitFor(() => expect(download.disabled).toBe(false))
 })
@@ -113,12 +141,11 @@ test('a reversal\'s negative amount stays a number in the CSV, while a formula a
   expect(csv).toBe('\uFEFF"Amount","Reference"\r\n"-1180.00","\'-2+3+cmd|calc"\r\n"-5","\'-"\r\n')
 })
 
-test('the report file is named by its dates, or by today when there is no date filter', () => {
-  expect(reportFileName({}, '2026-12-25')).toBe('payments-2026-12-25.csv')
-  expect(reportFileName({ project: 'p1' }, '2026-12-25')).toBe('payments-2026-12-25.csv')
-  expect(reportFileName({ from: '2026-12-01', to: '2026-12-20' }, '2026-12-25')).toBe('payments-2026-12-01-to-2026-12-20.csv')
-  expect(reportFileName({ from: '2026-12-01' }, '2026-12-25')).toBe('payments-2026-12-01-to-2026-12-25.csv')
+test('the report file is named by the days it covers', () => {
+  expect(reportFileName({ preset: 'all_time', from: null, to: '2026-12-25' })).toBe('payments_all_2026-12-25.csv')
+  expect(reportFileName({ preset: null, from: '2026-12-01', to: '2026-12-20' })).toBe('payments_2026-12-01_2026-12-20.csv')
 })
+
 test('the file takes every page from the export endpoint', async () => {
   const pages = [
     { rows: [{ pid: 'a' }], more: true },

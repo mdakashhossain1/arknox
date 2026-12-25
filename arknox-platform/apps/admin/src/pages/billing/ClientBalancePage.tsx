@@ -1,11 +1,10 @@
 import { useParams } from 'react-router'
-import { api } from '../../data'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
-import { useLoad } from '../../useLoad'
 import { usePageTitle } from '../../usePageTitle'
 import { BalanceView } from '../ClientBalance'
+import { useBalanceLoad } from '../useBalanceLoad'
 import { NotFound } from '../NotFound'
 
 export function ClientBalancePage() {
@@ -15,7 +14,7 @@ export function ClientBalancePage() {
 }
 
 function Page({ pid }: { pid: string }) {
-  const load = useLoad(() => api.clientBalance(pid), pid)
+  const { range, load } = useBalanceLoad(pid)
   usePageTitle(load.data?.client?.name ?? m.billing_balances())
-  return <BalanceView pid={pid} load={load} standalone />
+  return <BalanceView pid={pid} load={load} range={range} standalone />
 }

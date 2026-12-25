@@ -36,7 +36,8 @@ test.each(['abc', '2026-13-45', '2026-1-1'])('an audit link with the day %s open
   open(`/audit?from=${day}&to=${day}`)
   expect(await screen.findByRole('heading', { level: 1, name: m.nav_audit() })).toBeTruthy()
   await waitFor(() => expect(sent('GET', '/audit').length).toBeGreaterThan(0))
-  expect(sent('GET', '/audit')[0]!.query).toBe('')
+  expect(sent('GET', '/audit')[0]!.query).toBe('range=all_time')
+  expect(screen.getByText(m.range_fallback_notice())).toBeTruthy()
 })
 
 test('copying where the browser has no clipboard fails without throwing', async () => {

@@ -19,6 +19,8 @@ const days = Array.from({ length: 90 }, (_, i) => ({ date: new Date(Date.UTC(202
 const overview = (attention: Overview['attention']): Overview => ({
   totals: { users: 12, organizations: 9, activeKeys: 4 },
   lastDay: { signUps: 2, keysCreated: 1, keysRevoked: 0 },
+  range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' },
+  rangeTotals: { signUps: 40, keysCreated: 7, keysRevoked: 2 },
   signUps: days,
   attention,
   recent: [

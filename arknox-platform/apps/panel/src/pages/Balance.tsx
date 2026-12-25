@@ -1,17 +1,23 @@
 import { Add01Icon, ArrowDown01Icon, BankIcon, Wallet01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Skeleton } from '@/components/ui/skeleton'
 import { nextBill, shortfall, type Bill } from '../balance/forecast'
-import type { Entry, Wallet } from '../balance/types'
+import type { BalanceRange, Entry, Wallet } from '../balance/types'
 import { useForecast } from '../balance/useForecast'
 import { formatDay, formatMoney, formatMonth, isolate } from '../format'
 import { m } from '../paraglide/messages'
 import { projectsSource } from '../projects/source'
 import type { BankAccount } from '../projects/types'
 import { useSource } from '../projects/useSource'
+import { answers, rangeParams } from '../range/describeRange'
+import { RangeEmpty } from '../range/RangeEmpty'
+import { RangePicker } from '../range/RangePicker'
+import { RANGE_PRESETS } from '../range/resolveRange'
+import type { RangeState } from '../range/useRange'
+import { useScreenRange } from '../range/useScreenRange'
 import { EmptyState } from '../shell/EmptyState'
 import { LoadFailure, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
@@ -22,7 +28,9 @@ import { MethodName } from './MethodName'
 
 export function Balance() {
   const { current } = usePanel()
-  const { wallet, sites, projects, bills, reload, moneyMoved } = useForecast()
+  const range = useScreenRange({ screen: 'balance', defaultPreset: 'all_time', allowed: RANGE_PRESETS })
+  const params = useMemo(() => rangeParams(range.range), [range.range])
+  const { wallet, sites, projects, bills, reload, moneyMoved } = useForecast({ range: params })
   const bank = useSource(current?.pid, projectsSource.bankAccount)
   const [adding, setAdding] = useState(false)
   const [sent, setSent] = useState(false)
@@ -75,7 +83,7 @@ export function Balance() {
             sites={sites.data!}
             projects={projects.data!}
             onChange={(saved) => {
-              wallet.replace(saved)
+              wallet.replace({ ...saved, range: data.range, summary: data.summary, entries: data.entries })
               moneyMoved()
             }}
           />
@@ -92,7 +100,7 @@ export function Balance() {
         </p>
       )}
       {bank.data?.on === true && <BankCard {...bank} />}
-      <History wallet={data} onAdd={canAdd ? () => setAdding(true) : undefined} />
+      <History wallet={data} range={range} onAdd={canAdd ? () => setAdding(true) : undefined} />
       {canAdd && (
       <AddMoney
         open={adding}
@@ -205,7 +213,34 @@ function describe({ kind, subject: typed = '', period }: Entry) {
   return subject
 }
 
-function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
+function Figure({ label, amount, currency, strong }: { label: string; amount: number; currency: string; strong?: boolean }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className={`tabular-nums wrap-anywhere ${strong ? 'text-lg font-bold' : 'font-semibold'}`}>
+        <bdi>{formatMoney(amount, currency)}</bdi>
+      </dd>
+    </div>
+  )
+}
+
+function Summary({ items }: { items: BalanceRange[] }) {
+  return (
+    <div className="flex flex-col gap-4 rounded-lg bg-stage p-4">
+      {items.map((item) => (
+        <dl key={item.currency} className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+          <Figure label={m.balance_opening()} amount={item.opening} currency={item.currency} />
+          <Figure label={m.balance_money_in()} amount={item.moneyIn} currency={item.currency} />
+          <Figure label={m.balance_money_out()} amount={item.out} currency={item.currency} />
+          <Figure label={m.balance_closing()} amount={item.closing} currency={item.currency} strong />
+        </dl>
+      ))}
+    </div>
+  )
+}
+
+function History({ wallet, range, onAdd }: { wallet: Wallet; range: RangeState; onAdd?: () => void }) {
+  const settled = answers(wallet.range, range.range)
   // The server sends the entries newest first, each with the balance after it.
   const rows = wallet.entries
   const head = 'border-b py-2 text-sm font-semibold whitespace-nowrap text-muted-foreground'
@@ -213,6 +248,10 @@ function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
 
   return (
     <Section title={m.balance_history()}>
+      <div className="flex justify-end max-sm:justify-stretch">
+        <RangePicker state={range} />
+      </div>
+      {!!wallet.summary?.length && <Summary items={wallet.summary} />}
       {wallet.deposits.map((deposit) =>
         deposit.status === 'rejected' ? (
           <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-destructive-foreground wrap-anywhere">
@@ -232,7 +271,9 @@ function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
           </p>
         ),
       )}
-      {!rows.length && (
+      {!rows.length && !settled && <Skeleton className="h-24 rounded-xl motion-reduce:animate-none" />}
+      {!rows.length && settled && range.range.preset !== 'all_time' && <RangeEmpty state={range} what={m.balance_empty_range()} />}
+      {!rows.length && settled && range.range.preset === 'all_time' && (
         <EmptyState icon={Wallet01Icon} title={m.balance_empty()} description={m.balance_empty_text()}>
           {onAdd && (
             <Button onClick={onAdd}>
@@ -243,7 +284,7 @@ function History({ wallet, onAdd }: { wallet: Wallet; onAdd?: () => void }) {
         </EmptyState>
       )}
       {!!rows.length && (
-        <table className="w-full border-collapse tabular-nums">
+        <table aria-busy={!settled} className={`w-full border-collapse tabular-nums transition-opacity ${settled ? '' : 'opacity-60'}`}>
           <thead className="max-sm:sr-only">
             <tr>
               <th scope="col" className={`${head} pe-4 text-start`}>{m.balance_date()}</th>

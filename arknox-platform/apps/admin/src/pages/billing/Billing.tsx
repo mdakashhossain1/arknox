@@ -8,6 +8,10 @@ import { api } from '../../data'
 import { formatNumber } from '../../format'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
+import { rangeKey, rangeParams } from '../../range/describeRange'
+import { RangePicker } from '../../range/RangePicker'
+import { RANGE_PRESETS } from '../../range/resolveRange'
+import { useScreenRange } from '../../range/useScreenRange'
 import { useStaff } from '../../session'
 import { useLoad } from '../../useLoad'
 import { useTabInView } from '../../useTabInView'
@@ -33,6 +37,16 @@ const tabLabel = {
   settings: m.billing_settings,
 }
 
+/** The query of a tab, with the range of the address so it survives a change of tab. */
+function tabQuery(tab: string, current: URLSearchParams) {
+  const next = new URLSearchParams({ tab })
+  for (const key of ['range', 'from', 'to']) {
+    const value = current.get(key)
+    if (value) next.set(key, value)
+  }
+  return next.toString()
+}
+
 export function Billing() {
   const staff = useStaff()
   return can(staff.role, 'billing') ? <Page /> : <NotFound />
@@ -45,7 +59,8 @@ function Page() {
   const shown = tabs
   const tab = shown.find((value) => value === params.get('tab')) ?? 'due'
   const tabBar = useTabInView(tab)
-  const billing = useLoad(api.billing, 'billing')
+  const range = useScreenRange({ screen: 'billing-history', defaultPreset: 'all_time', allowed: RANGE_PRESETS })
+  const billing = useLoad(() => api.billing(rangeParams(range.range)), `billing:${rangeKey(range.range)}`)
   const deposits = useLoad(api.balanceDeposits, 'balance-deposits')
   const holds = useLoad(api.rateHolds, 'rate-holds')
   const uncredited = useLoad(api.uncreditedPayments, 'uncredited-payments')
@@ -75,8 +90,10 @@ function Page() {
 
   return (
     <>
-      <PageHeader title={m.nav_billing()} description={m.billing_description()} />
-      <Tabs value={tab} onValueChange={(value) => void navigate(`/billing?tab=${value as string}`, { replace: true })} className="gap-4">
+      <PageHeader title={m.nav_billing()} description={m.billing_description()}>
+        {range.ready && tab === 'history' && <RangePicker state={range} />}
+      </PageHeader>
+      <Tabs value={tab} onValueChange={(value) => void navigate(`/billing?${tabQuery(value as string, params)}`, { replace: true })} className="gap-4">
         <div ref={tabBar} className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="underline">
             {shown.map((value) => (
@@ -141,7 +158,7 @@ function Page() {
                 <ReminderSettings />
               </div>
             ) : (
-              <History items={data.history} />
+              <History items={data.history} range={range} busy={billing.loading} />
             )}
           </TabsPanel>
         ))}

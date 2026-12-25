@@ -81,6 +81,10 @@ export async function request<T>(method: Method, path: string, body?: object, ke
   throw failure(response.status, data)
 }
 
+/** The `range` or `from` and `to` of a request, as a query string. */
+export const rangeQuery = (range: Record<string, string | undefined>) =>
+  new URLSearchParams(Object.entries(range).filter((entry): entry is [string, string] => !!entry[1]))
+
 const get = <T>(path: string) => request<T>('GET', path)
 const post = <T>(path: string, body?: object) => request<T>('POST', path, body)
 const done = async (call: Promise<unknown>) => void (await call)
@@ -111,8 +115,8 @@ export const staffApi: StaffApi = {
   checkOwnCode: (code) => done(post('/account/check-code', { code })),
   replaceBackupCodes: (code) => post('/account/backup-codes', { code }),
 
-  overview: () => get<Overview>('/overview'),
-  revenue: (months) => get<Revenue>(`/overview/revenue?months=${months}`),
+  overview: (range) => get<Overview>(`/overview?${rangeQuery(range)}`),
+  revenue: (range) => get<Revenue>(`/overview/revenue?${rangeQuery(range)}`),
 
   staff: () => get<Staff[]>('/staff'),
   inviteStaff: (email, role, code) => done(post('/staff/invites', { email, role, code })),

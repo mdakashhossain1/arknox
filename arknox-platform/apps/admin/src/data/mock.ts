@@ -203,6 +203,7 @@ const settings: Settings = {
   google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/google/callback' },
   botCheck: { required: true, staffRequired: false, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
   taxRate: 1800,
+  billing: { fiscalYearStartMonth: 1, timeZone: 'Asia/Kolkata' },
 }
 
 const replaced = (current: Secret, value?: string): Secret => (value ? { set: true, updatedAt: new Date().toISOString() } : current)
@@ -334,6 +335,12 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof Acco
     reply(() => {
       settings.links = settings.links.filter((item) => item.pid !== pid)
       changed('social links')
+    }),
+  saveFiscalYear: (month, code) =>
+    reply(() => {
+      needCode(code)
+      settings.billing = { ...settings.billing, fiscalYearStartMonth: month }
+      changed('fiscal year')
     }),
   saveGoogle: ({ clientSecret, ...input }, code) =>
     reply(() => {

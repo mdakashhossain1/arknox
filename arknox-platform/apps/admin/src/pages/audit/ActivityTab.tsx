@@ -27,6 +27,9 @@ import {
 import { formatDate, formatDateTime, formatNumber } from '../../format'
 import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
+import { rangeKey, rangeParams } from '../../range/describeRange'
+import { RangeEmpty } from '../../range/RangeEmpty'
+import type { RangeState } from '../../range/useRange'
 import { errorCode, useLoad } from '../../useLoad'
 import { useMediaQuery } from '../../useMediaQuery'
 import { ActivityDetail } from './ActivityDetail'
@@ -39,21 +42,15 @@ import { deviceText, eventIcon, eventLabel, markIcon, markLabel, monthLabel, ris
 const loadStaff = () => api.staff().catch((): Staff[] => [])
 const loadClients = () => api.clients().catch((): Client[] => [])
 
-/** A day from the address; anything else is left out. */
-const dayOf = (value: string | null) =>
-  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`)) ? value : ''
-
 const none = <span className="text-muted-foreground">-</span>
 
-export function ActivityTab() {
+export function ActivityTab({ range }: { range: RangeState }) {
   const [params, setParams] = useSearchParams()
   const { months } = useAuditData()
   const filters: ActivityFilterValues = {
     event: activityEvents.find((value) => value === params.get('event')) ?? '',
     actor: params.get('who') ?? '',
     organization: params.get('organization') ?? '',
-    from: dayOf(params.get('from')),
-    to: dayOf(params.get('to')),
   }
   const active = Object.values(filters).filter(Boolean).length
 
@@ -61,10 +58,9 @@ export function ActivityTab() {
     event: filters.event ? (filters.event as ActivityEventName) : undefined,
     actor: filters.actor || undefined,
     organization: filters.organization || undefined,
-    from: filters.from ? new Date(`${filters.from}T00:00:00`).toISOString() : undefined,
-    to: filters.from ? new Date(`${filters.to || filters.from}T23:59:59.999`).toISOString() : undefined,
+    ...rangeParams(range.range),
   }
-  const key = JSON.stringify(query)
+  const key = `${JSON.stringify(query)}:${rangeKey(range.range)}`
   const first = useLoad(() => activityApi.list(query), key)
   const staff = useLoad(loadStaff, 'staff')
   const clients = useLoad(loadClients, 'clients')
@@ -104,7 +100,7 @@ export function ActivityTab() {
     )
   }
 
-  const clear = () => change({ event: '', actor: '', organization: '', from: '', to: '' })
+  const clear = () => change({ event: '', actor: '', organization: '' })
   const props = { filters, staff: staff.data ?? [], clients: clients.data ?? [], onChange: change }
 
   function show(event: ActivityEvent, element: HTMLElement) {
@@ -114,7 +110,7 @@ export function ActivityTab() {
 
   const failure = first.error && <LoadFailure error={first.error} onRetry={first.reload} />
   const emptyList = events?.length === 0
-  const beforeWindow = emptyList && !!filters.from && !!marks?.length
+  const beforeWindow = emptyList && !!range.range.from && !!marks?.length
 
   return (
     <>
@@ -164,8 +160,10 @@ export function ActivityTab() {
                     {m.clear_filters()}
                   </Button>
                 </EmptyState>
-              ) : (
+              ) : range.range.preset === 'all_time' ? (
                 <EmptyState icon={Audit01Icon} title={m.log_empty()} description={m.log_empty_hint()} />
+              ) : (
+                <RangeEmpty state={range} what={m.log_empty_range()} />
               )}
             </div>
           ) : (

@@ -407,7 +407,7 @@ wide('the rules say what a shorter time will do before asking for a code, then s
 wide('Home gives an Owner one line for months in trouble and none when there are none', async () => {
   const overview = {
     totals: { users: 1, organizations: 1, activeKeys: 0 },
-    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 },
+    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
     signUps: [],
     attention: { failedSignIns: 0, unverified: 0, suspended: 0 },
     recent: [],
@@ -426,7 +426,7 @@ wide('Home gives an Owner one line for months in trouble and none when there are
 wide('Home says the archives could not be checked when the call fails, and hides the line at zero', async () => {
   const overview = {
     totals: { users: 1, organizations: 1, activeKeys: 0 },
-    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 },
+    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
     signUps: [],
     attention: { failedSignIns: 0, unverified: 0, suspended: 0 },
     recent: [],
@@ -440,7 +440,7 @@ wide('Home says the archives could not be checked when the call fails, and hides
 wide('Home shows Support nothing about the archives and never asks for them', async () => {
   const overview = {
     totals: { users: 1, organizations: 1, activeKeys: 0 },
-    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 },
+    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
     signUps: [],
     attention: { failedSignIns: 0, unverified: 0, suspended: 0 },
     recent: [],

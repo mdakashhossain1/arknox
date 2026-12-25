@@ -12,6 +12,26 @@ export const formatDate = (value: string) => new Intl.DateTimeFormat(getLocale()
 export const formatDay = (value: string) =>
   new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(value))
 
+export const monthName = (month: number) =>
+  new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, month - 1, 1))
+
+export const formatMonthDay = (month: number) =>
+  new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, month - 1, 1))
+
+type Bucket = 'day' | 'week' | 'month'
+
+/** The first day of a chart bucket, short for an axis; `withYear` when the range spans more than one year. */
+export const formatBucket = (value: string, bucket: Bucket = 'day', withYear = false) =>
+  new Intl.DateTimeFormat(getLocale(), {
+    month: 'short',
+    day: bucket === 'month' ? undefined : 'numeric',
+    year: withYear ? '2-digit' : undefined,
+    timeZone: 'UTC',
+  }).format(new Date(value))
+
+export const formatBucketLong = (value: string, bucket: Bucket = 'day') =>
+  new Intl.DateTimeFormat(getLocale(), bucket === 'month' ? { month: 'long', year: 'numeric', timeZone: 'UTC' } : { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))
+
 export const formatMonth = (year: number, month: number) =>
   new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(year, month - 1, 1))
 

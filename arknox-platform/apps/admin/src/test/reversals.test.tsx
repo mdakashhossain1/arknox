@@ -187,7 +187,7 @@ test('Finance sees the cards and that an Owner decides', async () => {
 test('Home counts what can be decided', async () => {
   const home = {
     totals: { users: 1, organizations: 1, activeKeys: 0 },
-    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
+    lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
     signUps: [],
     attention: { failedSignIns: 0, unverified: 0, suspended: 0, uncredited: 0, reversals: 3 },
     recent: [],

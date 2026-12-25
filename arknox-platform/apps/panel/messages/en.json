@@ -783,9 +783,6 @@
   "menu_payments": "Payments",
   "payments_description": "Every payment for your projects and the money you added to your balance.",
   "payments_download": "Download CSV",
-  "payments_filters": "Show",
-  "payments_from": "From",
-  "payments_to": "To",
   "payments_project": "Project",
   "payments_all_projects": "All projects and the balance",
   "payments_list": "Payments",
@@ -962,5 +959,16 @@
   "range_error_range_too_long": "The range can be 5 years at most.",
   "range_error_range_in_future": "The start date cannot be in the future.",
   "range_fallback_notice": "The range in the link was not valid, so the default is shown.",
-  "range_dismiss": "Dismiss"
+  "range_dismiss": "Dismiss",
+  "payments_empty_range": "No payments in this range",
+  "payments_showing": "Payments shown: {count}.",
+  "payments_file_note": "The file covers the same days: {name}",
+  "balance_empty_range": "No balance changes in this range",
+  "balance_opening": "Opening",
+  "balance_money_in": "Money in",
+  "balance_money_out": "Money out",
+  "balance_closing": "Closing",
+  "range_empty_text": "Nothing was recorded for {dates}.",
+  "range_show_last_year": "Show last year",
+  "range_show_all_time": "Show all time"
 }

@@ -1,5 +1,6 @@
 import type { Period } from '../hosting/types'
 import type { PaymentMethod } from '../projects/types'
+import type { RangeParams } from '../range/describeRange'
 
 export type EntryKind = 'deposit' | 'hosting' | 'project' | 'extra' | 'refund' | 'adjustment' | 'reversal' | 'gateway_refund' | 'dispute'
 
@@ -35,9 +36,17 @@ export type Deposit = {
 
 export type Money = { currency: string; amount: number }
 
-/** One balance per currency. Entries are newest first. */
+/** One currency over a range: `opening + moneyIn - out = closing`. */
+/** What the server resolved a range to; `from` is null for All time. */
+export type RangeBlock = { from: string | null; to: string; preset: string | null }
+
+export type BalanceRange = { currency: string; opening: number; moneyIn: number; out: number; closing: number }
+
+/** One balance per currency. Entries are newest first; they and `summary` follow the range, `balances` is the balance now. */
 export type Wallet = {
   balances: Money[]
+  range?: RangeBlock
+  summary?: BalanceRange[]
   localPerUsd?: number
   gateways: string[]
   /** The currencies money can be added in through `gateways`. */
@@ -65,7 +74,7 @@ export type GatewayOrder = {
 export type NewGatewayOrder = { gateway: string; amount: number; currency: string }
 
 export interface BalanceSource {
-  wallet: (orgPid: string) => Promise<Wallet>
+  wallet: (orgPid: string, range?: RangeParams) => Promise<Wallet>
   /** Answers the wallet with the switches as saved. */
   setAutoPay: (orgPid: string, autoPay: AutoPay) => Promise<Wallet>
   /** `key` is the same for a repeat of one request, so it opens one order. */

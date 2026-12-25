@@ -18,16 +18,15 @@ import { calendarLocales } from './calendarLocales'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useMediaQuery } from '../useMediaQuery'
+import { describeRange } from './describeRange'
 import {
   fromLocalDate,
   monthRange,
   RANGE_PRESETS,
   type RangeErrorCode,
   type RangePreset,
-  type ResolvedRange,
   resolveCustom,
   toLocalDate,
-  toUtcDate,
 } from './resolveRange'
 import type { RangeState } from './useRange'
 
@@ -63,12 +62,6 @@ function Icon({ icon, className }: { icon: IconSvgElement; className?: string })
 
 const presetName = (preset: RangePreset, fiscalStartMonth: number) =>
   (fiscalStartMonth === 1 ? undefined : financialNames[preset])?.() ?? presetNames[preset]()
-
-function describeDates(range: ResolvedRange) {
-  const format = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' })
-  if (!range.from) return m.range_until({ date: format.format(toUtcDate(range.to)) })
-  return format.formatRange(toUtcDate(range.from), toUtcDate(range.to))
-}
 
 type PanelProps = {
   state: RangeState
@@ -270,7 +263,7 @@ export function RangePicker({ state, className }: { state: RangeState; className
   const first = useRef(true)
   const { range } = state
   const name = range.preset ? presetName(range.preset, state.fiscalStartMonth) : m.range_custom_short()
-  const dates = describeDates(range)
+  const dates = describeRange(range)
 
   useEffect(() => {
     if (first.current) {

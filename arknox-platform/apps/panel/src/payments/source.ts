@@ -1,6 +1,8 @@
 import { ApiError, api, apiFile, apiPage } from '../api'
 import { m } from '../paraglide/messages'
 import { projectTitle } from '../format'
+import type { RangeParams } from '../range/describeRange'
+import type { ResolvedRange } from '../range/resolveRange'
 
 /** One row of the payment report; `amount` includes tax and is negative for a reversal. */
 export type PaymentRow = {
@@ -20,10 +22,10 @@ export type PaymentRow = {
   reversed: boolean
 }
 
-export type ReportFilter = { from?: string; to?: string; project?: string }
+export type ReportFilter = RangeParams & { project?: string }
 
-export const reportFileName = (filter: ReportFilter, today: string) =>
-  filter.from || filter.to ? `payments-${filter.from ?? 'start'}-to-${filter.to ?? today}.csv` : `payments-${today}.csv`
+/** The file carries the days it covers, as the screen shows them. */
+export const reportFileName = (range: ResolvedRange) => `payments_${range.from ?? 'all'}_${range.to}.csv`
 
 const base = (orgPid: string) => `/organizations/${encodeURIComponent(orgPid)}`
 

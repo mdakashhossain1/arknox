@@ -166,7 +166,7 @@ test('Home shows failed background jobs to an Owner', async () => {
     'GET /overview': {
       body: {
         totals: { users: 1, organizations: 1, activeKeys: 0 },
-        lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 },
+        lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0, failedSignIns: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
         signUps: [],
         attention: { failedSignIns: 0, unverified: 0, suspended: 0 },
         recent: [],

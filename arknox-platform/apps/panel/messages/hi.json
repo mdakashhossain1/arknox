@@ -783,9 +783,6 @@
   "menu_payments": "भुगतान",
   "payments_description": "आपके प्रोजेक्ट के सभी भुगतान और बैलेंस में जोड़ी गई रकम।",
   "payments_download": "CSV डाउनलोड करें",
-  "payments_filters": "दिखाएँ",
-  "payments_from": "कब से",
-  "payments_to": "कब तक",
   "payments_project": "प्रोजेक्ट",
   "payments_all_projects": "सभी प्रोजेक्ट और बैलेंस",
   "payments_list": "भुगतान",
@@ -962,5 +959,16 @@
   "range_error_range_too_long": "अवधि अधिकतम 5 साल की हो सकती है।",
   "range_error_range_in_future": "शुरू की तारीख आने वाले समय की नहीं हो सकती।",
   "range_fallback_notice": "लिंक की अवधि सही नहीं थी, इसलिए डिफ़ॉल्ट अवधि दिखाई गई है।",
-  "range_dismiss": "बंद करें"
+  "range_dismiss": "बंद करें",
+  "payments_empty_range": "इस अवधि में कोई भुगतान नहीं",
+  "payments_showing": "दिखाए गए भुगतान: {count}।",
+  "payments_file_note": "फ़ाइल में वही दिन हैं: {name}",
+  "balance_empty_range": "इस अवधि में बैलेंस में कोई बदलाव नहीं",
+  "balance_opening": "शुरुआती बैलेंस",
+  "balance_money_in": "आया पैसा",
+  "balance_money_out": "गया पैसा",
+  "balance_closing": "अंतिम बैलेंस",
+  "range_empty_text": "{dates} के लिए कुछ दर्ज नहीं हुआ।",
+  "range_show_last_year": "पिछला साल दिखाएँ",
+  "range_show_all_time": "पूरा समय दिखाएँ"
 }

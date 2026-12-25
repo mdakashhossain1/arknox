@@ -14,7 +14,7 @@ import { projects as sampleProjects, serve, shop, wallet as sampleWallet } from 
 
 const path = '/o/o1/balance'
 
-function open(at: string, role = 'owner', data: { wallet?: Wallet; projects?: Project[] } = {}) {
+function open(at: string, role = 'owner', data: { wallet?: Wallet; projects?: Project[]; answers?: Record<string, { status: number; body: unknown }> } = {}) {
   const served = serve(role, data)
   window.history.pushState(null, '', at)
   const user = userEvent.setup()
@@ -321,4 +321,27 @@ test('an empty balance never shows a number without a currency', async () => {
   const amount = within(list).getAllByRole('definition')[0]
   expect(amount.textContent).not.toBe('0')
   expect([formatMoney(0, 'INR'), m.balance_none()]).toContain(amount.textContent)
+})
+
+test('the ledger follows the chosen range with opening, money in, money out and closing, while the balance stays live', async () => {
+  const wallet: Wallet = {
+    ...sampleWallet(),
+    range: { from: null, to: '2026-12-13', preset: 'all_time' },
+    summary: [{ currency: 'INR', opening: 0, moneyIn: 7_500_000, out: 6_490_000, closing: 1_010_000 }],
+  }
+  const answers = {
+    'GET /organizations/o1/balance?range=last_year': {
+      status: 200,
+      body: { ...wallet, entries: [], summary: [], range: { from: '2025-01-01', to: '2025-12-31', preset: 'last_year' } },
+    },
+  }
+  const { user, calls } = open(path, 'owner', { wallet, answers })
+  expect(await screen.findByText(m.balance_closing())).toBeTruthy()
+  expect(screen.getByText(formatMoney(6_490_000, 'INR'))).toBeTruthy()
+  expect(calls.some((call) => call.path === '/organizations/o1/balance?range=all_time')).toBe(true)
+
+  await user.click(await screen.findByRole('button', { name: /^Range:/ }))
+  await user.click(await screen.findByRole('radio', { name: m.range_last_year() }))
+  expect(await screen.findByText(m.balance_empty_range(), {}, { timeout: 3000 })).toBeTruthy()
+  expect(calls.some((call) => call.path === '/organizations/o1/balance?range=last_year')).toBe(true)
 })

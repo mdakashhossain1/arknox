@@ -5,6 +5,9 @@ import { PageHeader } from '../components/PageHeader'
 import { activityApi, api } from '../data'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
+import { RangePicker } from '../range/RangePicker'
+import { RANGE_PRESETS } from '../range/resolveRange'
+import { useScreenRange } from '../range/useScreenRange'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
 import { useNow } from '../useNow'
@@ -29,6 +32,17 @@ const tabLabel: Record<Tab, () => string> = {
 
 const tabPath: Record<Tab, string> = { security: '/audit', activity: '/audit/activity', retention: '/audit/retention' }
 
+/** The range of the address, so the other tab shows the same days. */
+function carriedRange(search: string) {
+  const current = new URLSearchParams(search)
+  const carried = new URLSearchParams()
+  for (const key of ['range', 'from', 'to']) {
+    const value = current.get(key)
+    if (value) carried.set(key, value)
+  }
+  return carried.toString()
+}
+
 /** How often a running archive or deletion is looked at again. */
 const POLL_MS = 5000
 
@@ -41,6 +55,7 @@ export function Audit() {
   const segment = location.pathname.replace(/^\/audit\/?/, '').replace(/\/$/, '')
   const tab: Tab | undefined = segment === '' ? 'security' : tabs.find((value) => value === segment && value !== 'security')
   const tabBar = useTabInView(tab ?? '')
+  const range = useScreenRange({ screen: 'audit', defaultPreset: 'all_time', allowed: RANGE_PRESETS })
 
   const months = useLoad(owner ? activityApi.months : async () => [], `activity-months:${owner}`)
   const health = useLoad(owner ? () => api.jobsSummary().then((summary) => summary.activity ?? null, () => null) : async () => null, `activity-health:${owner}`)
@@ -60,9 +75,11 @@ export function Audit() {
 
   return (
     <AuditDataContext.Provider value={{ months, health: health.loading && !health.data ? undefined : (health.data ?? null), now }}>
-      <PageHeader title={m.nav_audit()} description={owner ? m.audit_description() : m.audit_description_own()} />
+      <PageHeader title={m.nav_audit()} description={owner ? m.audit_description() : m.audit_description_own()}>
+        {range.ready && tab !== 'retention' && <RangePicker state={range} />}
+      </PageHeader>
       {owner && (
-        <Tabs value={tab} onValueChange={(value) => void navigate(tabPath[value as Tab])} className="gap-4">
+        <Tabs value={tab} onValueChange={(value) => void navigate({ pathname: tabPath[value as Tab], search: carriedRange(location.search) })} className="gap-4">
           <div ref={tabBar} className="overflow-x-auto overflow-y-hidden border-b">
             <TabsList variant="underline" aria-label={m.audit_tabs_label()}>
               {tabs.map((value) => (
@@ -80,8 +97,8 @@ export function Audit() {
           </div>
         </Tabs>
       )}
-      {tab === 'security' && <SecurityTab banners={owner && <Banners only="not_recording" />} />}
-      {tab === 'activity' && <ActivityTab />}
+      {tab === 'security' && <SecurityTab banners={owner && <Banners only="not_recording" />} range={range} />}
+      {tab === 'activity' && <ActivityTab range={range} />}
       {tab === 'retention' && <RetentionTab />}
     </AuditDataContext.Provider>
   )

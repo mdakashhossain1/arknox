@@ -16,7 +16,10 @@ const named = (wallet: Wallet): Wallet => ({
 })
 
 export const balanceSource: BalanceSource = {
-  wallet: async (orgPid) => named(await api<Wallet>(base(orgPid))),
+  wallet: async (orgPid, range) => {
+    const query = new URLSearchParams(range as Record<string, string> | undefined)
+    return named(await api<Wallet>(query.size ? `${base(orgPid)}?${query}` : base(orgPid)))
+  },
   // The server pays what is due as soon as a switch is turned on.
   setAutoPay: async (orgPid, autoPay) => named(await api<Wallet>(`${base(orgPid)}/auto-pay`, 'PUT', autoPay)),
   openGatewayOrder: (orgPid, order, key) =>

@@ -116,7 +116,7 @@ test('audit notes are written out with formatted money, dates and rates', () => 
 })
 
 test('a support person sent to the staff page lands home without asking for the staff list', { timeout: 15000 }, async () => {
-  const paths = serve('support', { 'GET /overview': { totals: { users: 0, organizations: 0, activeKeys: 0 }, lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0 }, signUps: [], attention: { failedSignIns: 0, unverified: 0, suspended: 0 }, recent: [] } })
+  const paths = serve('support', { 'GET /overview': { totals: { users: 0, organizations: 0, activeKeys: 0 }, lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0 }, range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' }, rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 }, signUps: [], attention: { failedSignIns: 0, unverified: 0, suspended: 0 }, recent: [] } })
   window.history.pushState(null, '', '/staff')
   render(<App />)
   expect(await screen.findByText(m.attention_title(), undefined, { timeout: 5000 })).toBeTruthy()

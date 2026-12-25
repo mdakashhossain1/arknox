@@ -10,6 +10,10 @@ export type PlatformStatus = {
   google?: boolean
   /** True while an SMS provider can check phone numbers. */
   phone_verification?: boolean
+  /** The month a financial year starts in, 1 to 12; "This year" and "Last year" follow it. */
+  fiscal_year_start_month?: number
+  /** The company's billing time zone, whose midnight ends a day on every range. */
+  time_zone?: string
 }
 
 export const PlatformContext = createContext<PlatformStatus | null>(null)

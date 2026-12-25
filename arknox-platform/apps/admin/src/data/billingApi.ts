@@ -1,6 +1,6 @@
 import type { BalanceApi, BalanceDeposit, BalanceSummary, ClientBalance } from './balance'
 import type { SalesApi } from './sales'
-import { objectUrl, request } from './staffApi'
+import { objectUrl, rangeQuery, request } from './staffApi'
 import {
   ApiError,
   type BillingOverview,
@@ -36,7 +36,7 @@ function decide(pid: string, decision: 'approved' | 'rejected', reason?: string,
 }
 
 export const billingApi: ProjectApi & BalanceApi & RateHoldApi & GatewayPaymentApi & Pick<SalesApi, 'clientProjects'> = {
-  billing: () => request<BillingOverview>('GET', '/billing'),
+  billing: (range) => request<BillingOverview>('GET', `/billing?${rangeQuery(range ?? {})}`),
   projects: (query) => {
     const params = new URLSearchParams({
       status: query.status,
@@ -79,7 +79,7 @@ export const billingApi: ProjectApi & BalanceApi & RateHoldApi & GatewayPaymentA
   transferFile: (pid) => objectUrl(`${transfer(pid)}/file`),
 
   balances: () => request<BalanceSummary[]>('GET', '/balances'),
-  clientBalance: (clientPid) => request<ClientBalance>('GET', `/balances/${enc(clientPid)}`),
+  clientBalance: (clientPid, range) => request<ClientBalance>('GET', `/balances/${enc(clientPid)}?${rangeQuery(range ?? {})}`),
   balanceDeposits: () => request<BalanceDeposit[]>('GET', '/bank-transfers/deposits'),
   decideDeposit: decide,
   changeBalance: (clientPid, change, key) => done(request('POST', `/balances/${enc(clientPid)}/changes`, change, key)),

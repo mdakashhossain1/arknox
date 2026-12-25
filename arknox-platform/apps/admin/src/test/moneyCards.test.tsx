@@ -18,17 +18,21 @@ const staff = (role: Staff['role']): Staff => ({
 const overview: Overview = {
   totals: { users: 1, organizations: 1, activeKeys: 0 },
   lastDay: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
+  range: { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'created_at', bucket: 'month' },
+  rangeTotals: { signUps: 0, keysCreated: 0, keysRevoked: 0 },
   signUps: [],
   attention: { failedSignIns: 0, unverified: 0, suspended: 0 },
   recent: [],
 }
 
-const months = (nets: number[]) => nets.map((net, i) => ({ month: `2026-${String(i + 1).padStart(2, '0')}`, net }))
+const buckets = (nets: number[]) => nets.map((net, i) => ({ start: `2026-${String(i + 1).padStart(2, '0')}-01`, net }))
+const revenueRange = { from: '2026-01-01', to: '2026-12-25', zone: 'UTC', preset: 'this_year', dateField: 'paid_on', bucket: 'month' as const }
 
 const revenue: Revenue = {
+  range: revenueRange,
   currencies: [
-    { currency: 'INR', months: months([0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 31_000_000, 42_000_000]), thisMonth: 42_000_000, lastMonth: 31_000_000 },
-    { currency: 'USD', months: months([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120_000]), thisMonth: 120_000, lastMonth: 0 },
+    { currency: 'INR', buckets: buckets([0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 31_000_000, 42_000_000]), total: 73_000_100 },
+    { currency: 'USD', buckets: buckets([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 120_000]), total: 120_000 },
   ],
   due: [
     { currency: 'INR', due: 8_000_000, overdue: 2_000_000 },
@@ -91,23 +95,23 @@ test('finance sees payments per currency and what is left to collect', { timeout
   window.history.pushState(null, '', '/')
   render(<App />)
   const received = await card(m.revenue_title())
-  expect(paths).toContain('/overview/revenue?months=12')
+  expect(paths).toContain('/overview/revenue?range=this_year')
 
-  const thisMonth = m.revenue_this_month({ amount: `\u2068${formatMoney(42_000_000, 'INR')}\u2069` })
-  expect(await within(received).findByText(thisMonth)).toBeTruthy()
+  const total = m.revenue_total({ amount: `\u2068${formatMoney(73_000_100, 'INR')}\u2069` })
+  expect(await within(received).findByText(total)).toBeTruthy()
   // Never one total across currencies: each currency is its own tab.
   const currencies = within(received).getByRole('tablist', { name: m.revenue_currency() })
   expect(within(currencies).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['INR', 'USD'])
   fireEvent.click(within(currencies).getByRole('tab', { name: 'USD' }))
-  expect(await within(received).findByText(m.revenue_this_month({ amount: `\u2068${formatMoney(120_000, 'USD')}\u2069` }))).toBeTruthy()
-  expect(within(received).queryByText(thisMonth)).toBeNull()
+  expect(await within(received).findByText(m.revenue_total({ amount: `\u2068${formatMoney(120_000, 'USD')}\u2069` }))).toBeTruthy()
+  expect(within(received).queryByText(total)).toBeNull()
 
-  const range = within(received).getByRole('tablist', { name: m.chart_range() })
-  expect(within(range).getAllByRole('tab')).toHaveLength(2)
-  fireEvent.click(within(range).getAllByRole('tab')[1]!)
-  // Twelve months were loaded once; switching the range asks for nothing new.
-  expect(paths.filter((path) => path.startsWith('/overview/revenue'))).toHaveLength(1)
-  expect(within(received).getByRole('link', { name: m.revenue_history_link() }).getAttribute('href')).toBe('/billing?tab=history')
+  expect(within(received).getByRole('link', { name: m.revenue_history_link() }).getAttribute('href')).toBe('/billing?tab=history&range=this_year')
+
+  // One page-level range replaces the card's own tabs: a new range asks the server again.
+  fireEvent.click(await screen.findByRole('button', { name: /^Range:/ }))
+  fireEvent.click(await screen.findByRole('radio', { name: m.range_last_year() }))
+  await vi.waitFor(() => expect(paths).toContain('/overview/revenue?range=last_year'))
 
   const collect = await card(m.collect_title())
   expect(within(collect).getByText(m.collect_due({ amount: `\u2068${formatMoney(8_000_000, 'INR')}\u2069` }))).toBeTruthy()
@@ -118,11 +122,12 @@ test('finance sees payments per currency and what is left to collect', { timeout
 })
 
 test('with no payments both cards say so', { timeout: 15000 }, async () => {
-  serve('owner', { 'GET /overview': overview, 'GET /overview/revenue': { currencies: [], due: [] } })
+  serve('owner', { 'GET /overview': overview, 'GET /overview/revenue': { range: revenueRange, currencies: [], due: [] } })
   window.history.pushState(null, '', '/')
   render(<App />)
   expect(await screen.findByText(m.revenue_empty(), {}, { timeout: 5000 })).toBeTruthy()
   expect(screen.getByText(m.collect_empty())).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: m.range_show_last_year() }).length).toBeGreaterThan(0)
   const received = await card(m.revenue_title())
   expect(within(received).queryByRole('tablist')).toBeNull()
 })

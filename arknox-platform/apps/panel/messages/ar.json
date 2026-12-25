@@ -803,9 +803,6 @@
   "menu_payments": "المدفوعات",
   "payments_description": "كل المدفوعات لمشاريعك والمبالغ التي أضفتها إلى رصيدك.",
   "payments_download": "تنزيل CSV",
-  "payments_filters": "عرض",
-  "payments_from": "من",
-  "payments_to": "إلى",
   "payments_project": "المشروع",
   "payments_all_projects": "كل المشاريع والرصيد",
   "payments_list": "المدفوعات",
@@ -982,5 +979,16 @@
   "range_error_range_too_long": "أقصى مدة للنطاق هي 5 سنوات.",
   "range_error_range_in_future": "لا يمكن أن يكون تاريخ البداية في المستقبل.",
   "range_fallback_notice": "النطاق في الرابط غير صالح، لذلك عُرض النطاق الافتراضي.",
-  "range_dismiss": "إغلاق"
+  "range_dismiss": "إغلاق",
+  "payments_empty_range": "لا توجد مدفوعات في هذه الفترة",
+  "payments_showing": "المدفوعات المعروضة: {count}.",
+  "payments_file_note": "يغطي الملف الأيام نفسها: {name}",
+  "balance_empty_range": "لا توجد تغييرات في الرصيد خلال هذه الفترة",
+  "balance_opening": "الرصيد الافتتاحي",
+  "balance_money_in": "الأموال الواردة",
+  "balance_money_out": "الأموال الصادرة",
+  "balance_closing": "الرصيد الختامي",
+  "range_empty_text": "لم يُسجَّل شيء للفترة {dates}.",
+  "range_show_last_year": "اعرض السنة الماضية",
+  "range_show_all_time": "اعرض كل الوقت"
 }

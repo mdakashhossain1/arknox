@@ -194,9 +194,20 @@ export type OrganizationQuery = {
 
 export type Page<T> = { items: T[]; total: number; totalUnfiltered: number }
 
+export type RangeBucket = 'day' | 'week' | 'month'
+
+/** What the server resolved a range to; `from` is null for All time. */
+export type RangeBlock = { from: string | null; to: string; zone: string; preset: string | null; dateField: string; bucket?: RangeBucket }
+
+/** `range` is a preset, or `from` and `to` are the two days of a custom range. */
+export type RangeParams = Partial<Record<'range' | 'from' | 'to', string>>
+
 export type Overview = {
   totals: { users: number; organizations: number; activeKeys: number }
   lastDay: { signUps: number; keysCreated: number; keysRevoked: number }
+  range: RangeBlock
+  rangeTotals: { signUps: number; keysCreated: number; keysRevoked: number }
+  /** One point per bucket of the range; `date` is the bucket's first day. */
   signUps: { date: string; count: number }[]
   /** `uncredited` and `reversals` are missing for staff who may not see billing. */
   attention: { failedSignIns: number; unverified: number; suspended: number; uncredited?: number; reversals?: number }
@@ -205,7 +216,9 @@ export type Overview = {
 
 /** Money in integer minor units. One series per currency: never added across currencies. */
 export type Revenue = {
-  currencies: { currency: string; months: { month: string; net: number }[]; thisMonth: number; lastMonth: number }[]
+  range: RangeBlock
+  /** Only currencies with a payment in the range. */
+  currencies: { currency: string; buckets: { start: string; net: number }[]; total: number }[]
   due: { currency: string; due: number; overdue: number }[]
 }
 
@@ -213,6 +226,7 @@ export type AuditQuery = {
   actor?: string
   action?: AuditAction
   organization?: string
+  range?: string
   from?: string
   to?: string
   cursor?: string
@@ -271,6 +285,8 @@ export const errorCodes = [
   'over_pending',
   'over_unscheduled',
   'invalid_amount',
+  'invalid_month',
+  'invalid_range',
   'not_pending',
   'not_payable',
   'rate_unavailable',
@@ -364,6 +380,7 @@ export type Settings = {
   google: GoogleSignIn
   botCheck: BotCheck
   taxRate: number
+  billing: { fiscalYearStartMonth: number; timeZone: string }
 }
 
 export type Account = { backupCodesLeft: number; passwordChangedAt: string; authenticatorSince: string }
@@ -510,7 +527,7 @@ export type HistoryItem = ProjectRef & { payment: Payment }
 export const bankAccountFields = ['holder', 'bankName', 'accountNumber', 'ifsc', 'upiId', 'swift'] as const
 export type BankAccountField = (typeof bankAccountFields)[number]
 export type BankTransfer = { on: boolean; instructions: string } & Record<BankAccountField, string>
-export type BillingOverview = { due: DueItem[]; transfers: Transfer[]; history: HistoryItem[]; bankTransfer: BankTransfer }
+export type BillingOverview = { range?: RangeBlock; due: DueItem[]; transfers: Transfer[]; history: HistoryItem[]; bankTransfer: BankTransfer }
 
 /** Settings › Payments: what the API host has set for Razorpay, read only. No secret is ever sent; the key id comes
  * as its last four characters. `maxAmount` is in minor units of any currency. */
@@ -574,7 +591,8 @@ export const referencedMethods: readonly PaymentMethod[] = ['bank_transfer', 'up
  * form: sending the same form twice then records it once.
  */
 export interface ProjectApi {
-  billing(): Promise<BillingOverview>
+  /** `range` narrows the payment history by the day it was paid; what is due is not touched. */
+  billing(range?: RangeParams): Promise<BillingOverview>
   decideTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
   saveBankTransfer(input: BankTransfer, code: string): Promise<void>
   /** Lets clients report bank transfers for approval, or stops new reports. Owner only, with a code. */
@@ -711,6 +729,8 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
   removeSocialLink(pid: string): Promise<void>
   saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
+  /** Owner only, with the authenticator code: the month, 1 to 12, that "This year" starts in. */
+  saveFiscalYear(month: number, code: string): Promise<void>
   saveBotCheck(input: { required: boolean; staffRequired: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>
   account(): Promise<Account>
   updateProfile(name: string): Promise<Session>
@@ -730,9 +750,9 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   extendSession(): Promise<Session>
   signOut(): Promise<void>
 
-  overview(): Promise<Overview>
-  /** Owner and Finance only; `months` is 6 or 12. */
-  revenue(months: 6 | 12): Promise<Revenue>
+  overview(range: RangeParams): Promise<Overview>
+  /** Owner and Finance only. */
+  revenue(range: RangeParams): Promise<Revenue>
   organizations(query: OrganizationQuery): Promise<Page<OrganizationSummary>>
   organization(pid: string): Promise<OrganizationDetail>
   organizationActivity(pid: string, scope: 'organization' | 'sign_ins'): Promise<AuditEvent[]>

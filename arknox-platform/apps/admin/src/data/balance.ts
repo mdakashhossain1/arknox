@@ -1,5 +1,5 @@
 import type { Period } from './hosting'
-import type { Client } from './types'
+import type { Client, RangeBlock, RangeParams } from './types'
 
 export type BalanceKind = 'deposit' | 'extra' | 'hosting' | 'project' | 'refund' | 'adjustment' | 'reversal' | 'gateway_refund' | 'dispute'
 export type Money = { currency: string; amount: number }
@@ -19,7 +19,10 @@ export type BalanceEntry = Money & {
   by?: string
 }
 export type BalanceLine = BalanceEntry & { after: number }
-export type ClientBalance = { client?: Client; balances: Money[]; autoPay: AutoPay; entries: BalanceLine[] }
+/** One currency over a range: `opening + moneyIn - out = closing`, all in minor units. */
+export type BalanceRange = { currency: string; opening: number; moneyIn: number; out: number; closing: number }
+/** `balances` is the balance now; `summary` and `entries` follow the range. */
+export type ClientBalance = { client?: Client; balances: Money[]; range?: RangeBlock; summary?: BalanceRange[]; autoPay: AutoPay; entries: BalanceLine[] }
 export type BalanceSummary = { client: Client; balances: Money[]; lastAt: string }
 
 export type BalanceDeposit = Money & {
@@ -43,7 +46,7 @@ export const balanceHref = (client: Client) => `/clients/${client.pid}?tab=balan
 
 export interface BalanceApi {
   balances(): Promise<BalanceSummary[]>
-  clientBalance(clientPid: string): Promise<ClientBalance>
+  clientBalance(clientPid: string, range?: RangeParams): Promise<ClientBalance>
   balanceDeposits(): Promise<BalanceDeposit[]>
   decideDeposit(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
   changeBalance(clientPid: string, change: BalanceChange, key: string): Promise<void>

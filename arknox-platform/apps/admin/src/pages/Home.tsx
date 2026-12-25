@@ -31,6 +31,9 @@ import { formatDateTime, formatNumber, formatRelative } from '../format'
 import { actionLabel, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
+import { rangeKey, rangeParams, rangeSearch } from '../range/describeRange'
+import { RangePicker } from '../range/RangePicker'
+import { useScreenRange } from '../range/useScreenRange'
 import { useStaff } from '../session'
 import { useLoad } from '../useLoad'
 import { useNow } from '../useNow'
@@ -41,7 +44,9 @@ import { SignUpsChart } from './SignUpsChart'
 export function Home() {
   usePageTitle(m.nav_home())
   const staff = useStaff()
-  const { data, error, reload } = useLoad(api.overview, 'overview')
+  const state = useScreenRange({ screen: 'home' })
+  const { data, error, loading, reload } = useLoad(() => api.overview(rangeParams(state.range)), `overview:${rangeKey(state.range)}`)
+  const busy = loading && !!data
   // Owners also see failed background jobs; a failure to read them only leaves the line out.
   const owner = can(staff.role, 'manage_settings')
   const failedJobs = useLoad(owner ? () => api.jobsSummary().then((summary) => summary.counts.failed, () => 0) : async () => 0, `failed-jobs:${owner}`)
@@ -54,55 +59,63 @@ export function Home() {
 
   return (
     <>
-      <PageHeader title={m.home_greeting({ name: staff.name.split(' ')[0]! })} description={m.home_description()} />
+      <PageHeader title={m.home_greeting({ name: staff.name.split(' ')[0]! })} description={m.home_description()}>
+        {state.ready && <RangePicker state={state} />}
+      </PageHeader>
       {error ? (
         <Card>
           <LoadFailure error={error} onRetry={reload} />
         </Card>
-      ) : !data ? (
+      ) : !data || !state.ready ? (
         <HomeSkeleton />
       ) : (
         <>
-          <Stats overview={data} />
+          <Stats overview={data} busy={busy} />
           <div className="grid gap-6 xl:grid-cols-3">
-            <SignUpsChart data={data.signUps} className="min-w-0 max-xl:order-2 xl:col-span-2" />
+            <SignUpsChart overview={data} state={state} busy={busy} className="min-w-0 max-xl:order-2 xl:col-span-2" />
             <Attention attention={data.attention} failedJobs={failedJobs.data ?? 0} archive={archive.data} />
           </div>
-          {can(staff.role, 'billing') && <MoneyCards />}
-          <Recent events={data.recent} />
+          {can(staff.role, 'billing') && <MoneyCards state={state} />}
+          <Recent events={data.recent} search={rangeSearch(state.range)} />
         </>
       )}
     </>
   )
 }
 
-function Stats({ overview: { totals, lastDay, signUps, attention } }: { overview: Overview }) {
-  const sum = (from: number, to?: number) => signUps.slice(from, to).reduce((total, point) => total + point.count, 0)
-  const week = sum(-7)
-  const previous = sum(-14, -7)
-  const change = previous ? (week - previous) / previous : 0
-  const percent = new Intl.NumberFormat(document.documentElement.lang || undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 })
-
+function Stats({ overview: { totals, lastDay, rangeTotals, attention }, busy }: { overview: Overview; busy: boolean }) {
   return (
-    <Card className="overflow-hidden">
-      <dl className="grid grid-cols-2 gap-px bg-border xl:grid-cols-4">
-        <Stat icon={UserGroupIcon} label={m.stat_users()} value={totals.users} note={m.stat_users_note({ count: formatNumber(lastDay.signUps) })} />
+    <Card className="overflow-hidden" aria-busy={busy}>
+      <dl className="grid grid-cols-2 gap-px bg-border xl:grid-cols-5">
+        <Stat icon={UserGroupIcon} label={m.stat_users()} value={totals.users} note={m.stat_now()} />
         <Stat icon={Building06Icon} label={m.stat_organizations()} value={totals.organizations} note={m.stat_organizations_note({ count: formatNumber(attention.suspended) })} />
+        <Stat icon={Key01Icon} label={m.stat_keys()} value={totals.activeKeys} note={m.stat_now()} className="max-xl:col-span-2" />
+        <Stat
+          icon={UserAdd01Icon}
+          label={m.stat_sign_ups()}
+          value={rangeTotals.signUps}
+          note={m.stat_sign_ups_note({ count: formatNumber(lastDay.signUps) })}
+          flow
+          busy={busy}
+        />
         <Stat
           icon={Key01Icon}
-          label={m.stat_keys()}
-          value={totals.activeKeys}
-          note={m.stat_keys_note({ created: formatNumber(lastDay.keysCreated), revoked: formatNumber(lastDay.keysRevoked) })}
+          label={m.stat_keys_created()}
+          value={rangeTotals.keysCreated}
+          note={m.stat_keys_created_note({ revoked: formatNumber(rangeTotals.keysRevoked) })}
+          flow
+          busy={busy}
         />
-        <Stat icon={UserAdd01Icon} label={m.stat_week()} value={week} note={m.stat_week_note({ change: percent.format(change) })} />
       </dl>
     </Card>
   )
 }
 
-function Stat({ icon, label, value, note }: { icon: IconSvgElement; label: string; value: number; note: string }) {
+type StatProps = { icon: IconSvgElement; label: string; value: number; note: string; flow?: boolean; busy?: boolean; className?: string }
+
+function Stat({ icon, label, value, note, flow, busy, className }: StatProps) {
   return (
-    <div className="flex flex-col gap-2 bg-card p-4 sm:p-5">
+    <div className={cn('flex flex-col gap-2 bg-card p-4 transition-opacity sm:p-5', flow && busy && 'opacity-60', className)}>
       <dt className="flex items-start justify-between gap-2 text-muted-foreground text-sm">
         {label}
         <Icon icon={icon} className="size-4.5 shrink-0" />
@@ -164,7 +177,7 @@ function Attention({ attention, failedJobs, archive }: { attention: Overview['at
   )
 }
 
-function Recent({ events }: { events: AuditEvent[] }) {
+function Recent({ events, search }: { events: AuditEvent[]; search: string }) {
   return (
     <Card>
       <CardHeader>
@@ -173,7 +186,7 @@ function Recent({ events }: { events: AuditEvent[] }) {
         </CardTitle>
         <CardDescription>{m.recent_description()}</CardDescription>
         <CardAction>
-          <Button variant="outline" size="sm" render={<Link to="/audit" />}>
+          <Button variant="outline" size="sm" render={<Link to={`/audit?${search}`} />}>
             {m.nav_audit()}
             <Icon icon={ArrowRight01Icon} className="rtl:rotate-180" />
           </Button>

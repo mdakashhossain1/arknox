@@ -341,6 +341,8 @@ export const errorText: Record<ErrorCode, () => string> = {
   over_pending: m.error_over_pending,
   over_unscheduled: m.error_over_unscheduled,
   invalid_amount: m.error_invalid_amount,
+  invalid_month: m.error_invalid_month,
+  invalid_range: m.range_error_invalid_range,
   not_pending: m.error_not_pending,
   keys_missing: m.error_keys_missing,
   invalid_credentials: m.error_invalid_credentials,

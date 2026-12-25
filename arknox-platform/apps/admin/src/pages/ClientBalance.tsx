@@ -7,18 +7,21 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Button } from '@/components/ui/button'
 import { Card, CardPanel } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
-import { api, type ErrorCode } from '../data'
-import type { BalanceChange, BalanceLine, ClientBalance } from '../data/balance'
+import type { ErrorCode } from '../data'
+import type { BalanceChange, BalanceLine, BalanceRange, ClientBalance } from '../data/balance'
 import { formatDate, formatMoney } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
+import { RangeEmpty } from '../range/RangeEmpty'
+import { RangePicker } from '../range/RangePicker'
 import { useStaff } from '../session'
-import { useLoad } from '../useLoad'
 import { BalanceChangeDialog } from './BalanceChangeDialog'
 import { describeLine } from './balanceLine'
+import { useBalanceLoad } from './useBalanceLoad'
 
 function Description({ line }: { line: BalanceLine }) {
   return (
@@ -52,13 +55,52 @@ const columns: ColumnDef<BalanceLine>[] = [
 ]
 
 export function ClientBalancePanel({ pid }: { pid: string }) {
-  const load = useLoad(() => api.clientBalance(pid), pid)
-  return <BalanceView pid={pid} load={load} />
+  const { range, load } = useBalanceLoad(pid)
+  return <BalanceView pid={pid} load={load} range={range} />
 }
 
-type Loaded = { data?: ClientBalance; error?: ErrorCode; reload: () => void }
+type Loaded = { data?: ClientBalance; error?: ErrorCode; loading: boolean; reload: () => void }
+type RangeProps = ReturnType<typeof useBalanceLoad>['range']
 
-export function BalanceView({ pid, load: { data, error, reload }, standalone }: { pid: string; load: Loaded; standalone?: boolean }) {
+function Figure({ label, value, currency, strong }: { label: string; value: number; currency: string; strong?: boolean }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd>
+        <bdi className={cn('tabular-nums', strong ? 'font-semibold text-base' : 'text-sm')}>{formatMoney(value, currency)}</bdi>
+      </dd>
+    </div>
+  )
+}
+
+function Summary({ items }: { items: BalanceRange[] }) {
+  return (
+    <Card>
+      <CardPanel className="flex flex-col gap-4">
+        {items.map((item) => (
+          <dl key={item.currency} className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            <Figure label={m.balance_opening()} value={item.opening} currency={item.currency} />
+            <Figure label={m.balance_money_in()} value={item.moneyIn} currency={item.currency} />
+            <Figure label={m.balance_money_out()} value={item.out} currency={item.currency} />
+            <Figure label={m.balance_closing()} value={item.closing} currency={item.currency} strong />
+          </dl>
+        ))}
+      </CardPanel>
+    </Card>
+  )
+}
+
+export function BalanceView({
+  pid,
+  load: { data, error, loading, reload },
+  range,
+  standalone,
+}: {
+  pid: string
+  load: Loaded
+  range: RangeProps
+  standalone?: boolean
+}) {
   const { role } = useStaff()
   const [change, setChange] = useState<BalanceChange['kind']>()
 
@@ -130,30 +172,40 @@ export function BalanceView({ pid, load: { data, error, reload }, standalone }: 
           </CardPanel>
         </Card>
       </div>
-      <h2 className="font-semibold text-base">{m.balance_history()}</h2>
-      <DataTable
-        label={m.balance_history()}
-        columns={columns}
-        rows={data.entries}
-        rowId={(line) => line.pid}
-        empty={
-          <Card>
-            <EmptyState icon={Wallet01Icon} title={m.balance_none()} description={m.balance_none_hint()} />
-          </Card>
-        }
-        renderCard={(line) => (
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex items-baseline justify-between gap-3">
-              <Signed line={line} />
-              <span className="text-muted-foreground text-xs">{formatDate(line.at)}</span>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-semibold text-base">{m.balance_history()}</h2>
+        {range.ready && <RangePicker state={range} />}
+      </div>
+      {!!data.summary?.length && <Summary items={data.summary} />}
+      <div className={cn('transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+        <DataTable
+          label={m.balance_history()}
+          columns={columns}
+          rows={data.entries}
+          rowId={(line) => line.pid}
+          empty={
+            <Card>
+              {range.range.preset === 'all_time' ? (
+                <EmptyState icon={Wallet01Icon} title={m.balance_none()} description={m.balance_none_hint()} />
+              ) : (
+                <RangeEmpty state={range} what={m.balance_none_range()} />
+              )}
+            </Card>
+          }
+          renderCard={(line) => (
+            <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <Signed line={line} />
+                <span className="text-muted-foreground text-xs">{formatDate(line.at)}</span>
+              </div>
+              <Description line={line} />
+              <span className="text-muted-foreground text-xs">
+                {m.column_balance_after()}: {after(line)}
+              </span>
             </div>
-            <Description line={line} />
-            <span className="text-muted-foreground text-xs">
-              {m.column_balance_after()}: {after(line)}
-            </span>
-          </div>
-        )}
-      />
+          )}
+        />
+      </div>
       {change && <BalanceChangeDialog clientPid={pid} kind={change} balances={data.balances} onClose={() => setChange(undefined)} onDone={reload} />}
     </div>
   )

@@ -23,6 +23,7 @@ import { m } from '../../paraglide/messages'
 import { useDraft } from '../../useDraft'
 import { useInvalidTab } from '../../useInvalidTab'
 import { errorCode } from '../../useLoad'
+import { FiscalYear } from './FiscalYear'
 import { LinkDialog } from './LinkDialog'
 import { platformName } from './platforms'
 
@@ -194,6 +195,8 @@ export function General({ settings, reload }: Props) {
           )}
         </CardPanel>
       </Section>
+
+      <FiscalYear settings={settings} reload={reload} />
 
       <LinkDialog link={editing} onClose={() => setEditing(undefined)} onSaved={reload} />
       <ActionDialog action={action} onClose={() => setAction(undefined)} onDone={() => {}} />

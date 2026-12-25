@@ -24,16 +24,15 @@ import { errorText } from '../../labels'
 import { m } from '../../paraglide/messages'
 import { can, permissions } from '../../permissions'
 import { useStaff } from '../../session'
+import { rangeKey, rangeParams } from '../../range/describeRange'
+import { RangeEmpty } from '../../range/RangeEmpty'
+import type { RangeState } from '../../range/useRange'
 import { errorCode, useLoad } from '../../useLoad'
 import { AuditFilters, type Filters } from './AuditFilters'
 
 const loadStaff = () => api.staff().catch((): Staff[] => [])
 
-/** A day from the address; anything else is left out. */
-const dayOf = (value: string | null) =>
-  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00`)) ? value : ''
-
-export function SecurityTab({ banners }: { banners?: ReactNode }) {
+export function SecurityTab({ banners, range }: { banners?: ReactNode; range: RangeState }) {
   const me = useStaff()
   const everyone = permissions.find((permission) => permission.id === 'audit')!.roles[me.role] === 'all'
   const [params, setParams] = useSearchParams()
@@ -41,8 +40,6 @@ export function SecurityTab({ banners }: { banners?: ReactNode }) {
     actor: params.get('who') ?? '',
     action: params.get('action') ?? '',
     organization: params.get('organization') ?? '',
-    from: dayOf(params.get('from')),
-    to: dayOf(params.get('to')),
   }
   const active = Object.values(filters).filter(Boolean).length
 
@@ -50,10 +47,9 @@ export function SecurityTab({ banners }: { banners?: ReactNode }) {
     actor: everyone ? filters.actor || undefined : me.pid,
     action: auditActions.find((value) => value === filters.action),
     organization: filters.organization || undefined,
-    from: filters.from ? new Date(`${filters.from}T00:00:00`).toISOString() : undefined,
-    to: filters.from ? new Date(`${filters.to || filters.from}T23:59:59.999`).toISOString() : undefined,
+    ...rangeParams(range.range),
   }
-  const key = JSON.stringify(query)
+  const key = `${JSON.stringify(query)}:${rangeKey(range.range)}`
   const first = useLoad(() => api.audit(query), key)
   const staff = useLoad(can(me.role, 'manage_staff') ? loadStaff : async () => [], 'staff')
   const [more, setMore] = useState<{ key: string; items: AuditEvent[]; next?: string }>()
@@ -89,7 +85,7 @@ export function SecurityTab({ banners }: { banners?: ReactNode }) {
     )
   }
 
-  const clear = () => change({ actor: '', action: '', organization: '', from: '', to: '' })
+  const clear = () => change({ actor: '', action: '', organization: '' })
   const props = { filters, staff: staff.data ?? [], everyone, onChange: change }
 
   return (
@@ -140,8 +136,10 @@ export function SecurityTab({ banners }: { banners?: ReactNode }) {
                   {m.clear_filters()}
                 </Button>
               </EmptyState>
-            ) : (
+            ) : range.range.preset === 'all_time' ? (
               <EmptyState icon={Audit01Icon} title={m.audit_empty()} />
+            ) : (
+              <RangeEmpty state={range} what={m.audit_empty_range()} />
             )
           }
           footer={
