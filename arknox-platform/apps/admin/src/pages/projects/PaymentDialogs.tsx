@@ -95,7 +95,6 @@ function RecordPayment({ project, line, onClose, onDone }: Props & { line?: Inst
             method,
             reference: reference.trim() || undefined,
             instalmentPid: chosen?.pid,
-            title: m.payment_unscheduled(),
             charged: foreign ? { amount: charged!, currency: chargedCurrency } : undefined,
             code: credits ? code : undefined,
           },

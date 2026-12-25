@@ -351,7 +351,7 @@ export function projectsApi(context: Context): ProjectApi & ProjectBook {
     return withTax(project, amount + 1) <= received ? amount + 1 : amount
   }
 
-  function apply(project: Project, line: Instalment | undefined, owed: number, received: number, { title = '', ...input }: Omit<PaymentInput, 'instalmentPid'>, by: string) {
+  function apply(project: Project, line: Instalment | undefined, owed: number, received: number, { title = 'unscheduled', ...input }: Omit<PaymentInput, 'instalmentPid'>, by: string) {
     const covered = Math.min(received, withTax(project, owed))
     const amount = covered === withTax(project, owed) ? owed : preTax(project, covered)
     if (amount <= 0) return { extra: received, payment: undefined }

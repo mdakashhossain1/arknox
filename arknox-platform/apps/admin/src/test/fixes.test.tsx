@@ -212,6 +212,8 @@ test('money in Arabic keeps its currency sign whole and the amount isolated', ()
 test('a monthly service bill names its month in the staff language, other titles stay', () => {
   expect(billTitle('Monthly SEO 2026-12', '2026-12')).toBe('Monthly SEO December 2026')
   expect(billTitle('Monthly SEO 2026-12')).toBe('Monthly SEO 2026-12')
+  expect(billTitle('unscheduled')).toBe(m.payment_unscheduled())
+  expect(billTitle('Not yet scheduled')).toBe(m.payment_unscheduled())
   expect(billTitle('Renamed by staff', '2026-12')).toBe('Renamed by staff')
   const before = getLocale
   overwriteGetLocale(() => 'ar')

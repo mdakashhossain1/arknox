@@ -21,6 +21,7 @@ export const formatMonth = (year: number, month: number) =>
  * Any other title, or one staff renamed, is kept as it is. Edit forms keep the stored title.
  */
 export function billTitle(title: string, period?: string) {
+  if (title === 'unscheduled' || title === 'Not yet scheduled') return m.payment_unscheduled()
   const suffix = period ? ` ${period}` : ''
   const [year, month] = (period ?? '').split('-').map(Number)
   if (!suffix || !title.endsWith(suffix) || !year || !month) return title
