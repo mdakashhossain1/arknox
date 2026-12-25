@@ -210,6 +210,24 @@ test('the month shortcuts fill both dates', async () => {
   expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('2027-01-31')
 })
 
+test('the first calendar click always starts a new range, and the second ends it', async () => {
+  const user = userEvent.setup()
+  mount()
+  await user.click(trigger())
+  await user.click(await screen.findByRole('radio', { name: 'Custom range' }))
+  const from = screen.getByLabelText('From') as HTMLInputElement
+  const to = screen.getByLabelText('To') as HTMLInputElement
+  expect(from.value).not.toBe('')
+  await user.click(await screen.findByRole('button', { name: /January 12th, 2027/ }))
+  expect([from.value, to.value]).toEqual(['2027-01-12', ''])
+  await user.click(screen.getByRole('button', { name: /January 20th, 2027/ }))
+  expect([from.value, to.value]).toEqual(['2027-01-12', '2027-01-20'])
+  await user.click(screen.getByRole('button', { name: /January 5th, 2027/ }))
+  expect([from.value, to.value]).toEqual(['2027-01-05', ''])
+  await user.click(screen.getByRole('button', { name: /January 2nd, 2027/ }))
+  expect([from.value, to.value]).toEqual(['2027-01-02', '2027-01-05'])
+})
+
 test('back returns from the custom view to the presets', async () => {
   const user = userEvent.setup()
   mount()

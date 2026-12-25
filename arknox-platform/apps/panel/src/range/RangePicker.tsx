@@ -149,12 +149,19 @@ function CustomView({ state, phone, setView, close }: Omit<PanelProps, 'view'>) 
   const code = checked && !checked.ok ? checked.code : null
   const canApply = checked?.ok === true
   const dateLike = /^\d{4}-\d{2}-\d{2}$/
-  const selected: DateRange | undefined =
-    dateLike.test(from) && dateLike.test(to) ? { from: toLocalDate(from), to: toLocalDate(to) } : undefined
+  const selected: DateRange | undefined = dateLike.test(from)
+    ? { from: toLocalDate(from), to: dateLike.test(to) ? toLocalDate(to) : undefined }
+    : undefined
 
   function pick(next: { from: string; to: string }) {
     setFrom(next.from)
     setTo(next.to)
+  }
+
+  function clickDay(day: Date) {
+    const picked = fromLocalDate(day)
+    if (!dateLike.test(from) || to) return pick({ from: picked, to: '' })
+    pick(picked < from ? { from: picked, to: from } : { from, to: picked })
   }
 
   function apply() {
@@ -221,7 +228,7 @@ function CustomView({ state, phone, setView, close }: Omit<PanelProps, 'view'>) 
             selected={selected}
             defaultMonth={selected?.to ? new Date(selected.to.getFullYear(), selected.to.getMonth() - 1) : undefined}
             disabled={{ after: toLocalDate(state.today) }}
-            onSelect={(next) => pick({ from: next?.from ? fromLocalDate(next.from) : '', to: next?.to ? fromLocalDate(next.to) : '' })}
+            onDayClick={clickDay}
           />
         </div>
       )}
