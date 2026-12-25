@@ -140,7 +140,6 @@
   "language": "भाषा",
   "auth_login": "साइन इन करें",
   "auth_register": "खाता बनाएँ",
-  "auth_registered": "अगर यह ईमेल नया है, तो खाता तैयार है। अब आप साइन इन कर सकते हैं।",
   "auth_reset_sent": "अगर इस ईमेल का खाता है, तो रीसेट लिंक भेजा जा रहा है।",
   "field_name": "नाम",
   "field_email": "ईमेल",
@@ -922,5 +921,12 @@
   "signins_show_more": "और दिखाएँ",
   "signins_change_password": "पासवर्ड अपडेट करें",
   "last_sign_in": "पिछला साइन-इन: {when}, {details}",
-  "last_sign_in_link": "सभी हाल के साइन-इन देखें"
+  "last_sign_in_link": "सभी हाल के साइन-इन देखें",
+  "check_email_sent": "हमने पुष्टि वाले लिंक के साथ एक ईमेल यहाँ भेजा है:",
+  "check_email_step_open": "Arknox की ईमेल खोलें",
+  "check_email_step_confirm": "उसके अंदर पुष्टि वाले लिंक पर टैप करें। यह {hours} घंटे तक चलता है।",
+  "check_email_step_sign_in": "यहाँ लौटकर साइन इन करें",
+  "check_email_change": "दूसरा ईमेल इस्तेमाल करें",
+  "check_email_spam": "अभी तक नहीं आई? अपना स्पैम फ़ोल्डर देखें, या दूसरा ईमेल इस्तेमाल करें।",
+  "check_email_warning": "आपका ईमेल अभी वेरिफ़ाई नहीं हुआ है। खाता पूरा बनाने के लिए इसे पक्का करें।"
 }

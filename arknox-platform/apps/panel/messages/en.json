@@ -140,7 +140,6 @@
   "language": "Language",
   "auth_login": "Sign in",
   "auth_register": "Create account",
-  "auth_registered": "If that email is new, the account is ready. You can sign in now.",
   "auth_reset_sent": "If that email has an account, a reset link is on its way.",
   "field_name": "Name",
   "field_email": "Email",
@@ -922,5 +921,12 @@
   "signins_show_more": "Show more",
   "signins_change_password": "Update password",
   "last_sign_in": "Last sign-in: {when}, {details}",
-  "last_sign_in_link": "See all recent sign-ins"
+  "last_sign_in_link": "See all recent sign-ins",
+  "check_email_sent": "We sent an email with a confirmation link to:",
+  "check_email_step_open": "Open the email from Arknox",
+  "check_email_step_confirm": "Tap the confirm link inside. It works for {hours} hours.",
+  "check_email_step_sign_in": "Come back here and sign in",
+  "check_email_change": "Use a different email",
+  "check_email_spam": "Nothing yet? Look in your spam folder, or use a different email.",
+  "check_email_warning": "Your email is not verified yet. Confirm it to finish creating your account."
 }

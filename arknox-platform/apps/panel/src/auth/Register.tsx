@@ -1,4 +1,3 @@
-import { MailValidation01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
@@ -8,12 +7,13 @@ import { api } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
+import { CheckEmail } from './CheckEmail'
 import { GoogleButton, GoogleNotice } from './Google'
 import { EmailField, PasswordField, TextInput } from './fields'
-import { Agreement, AuthLink, FormError, Screen, Status, SubmitButton } from './parts'
+import { Agreement, AuthLink, FormError, Screen, SubmitButton } from './parts'
 
 export function Register() {
-  const [done, setDone] = useState(false)
+  const [sentTo, setSentTo] = useState('')
   const [round, setRound] = useState(0)
   const { busy, error, onSubmit } = useSubmit(async (fields) => {
     const [body, headers] = withBotCheck(fields)
@@ -23,16 +23,10 @@ export function Register() {
     } finally {
       setRound((last) => last + 1)
     }
-    setDone(true)
+    setSentTo(fields.email)
   })
 
-  if (done) {
-    return (
-      <Status icon={MailValidation01Icon} title={m.check_email_title()} description={m.auth_registered()}>
-        <AuthLink to="/login">{m.auth_login()}</AuthLink>
-      </Status>
-    )
-  }
+  if (sentTo) return <CheckEmail email={sentTo} onChange={() => setSentTo('')} />
 
   return (
     <Screen title={m.auth_register_title()}>
