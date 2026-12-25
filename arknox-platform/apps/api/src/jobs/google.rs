@@ -248,7 +248,7 @@ pub fn task_body(tasks: &CloudTasks, job: Uuid, send: i32) -> Value {
                 "httpMethod": "POST",
                 "url": format!("{}/internal/jobs/{job}", tasks.api_url),
                 "oidcToken": {
-                    "serviceAccountEmail": tasks.service_account,
+                    "serviceAccountEmail": tasks.signing_account(),
                     "audience": Endpoint::Jobs.audience(tasks),
                 },
             },
@@ -315,13 +315,9 @@ async fn fetch_keys(url: &str) -> Result<Vec<Jwk>> {
     Ok(jwks.keys)
 }
 
-/// Google's keys, fetched again when old or when `kid` is unknown (rate limited). The
-/// lock is never held during the fetch: other callers keep using the keys they have.
-async fn keys_for(kid: &str) -> Result<Vec<Jwk>> {
-    keys_from(CERTS_URL, kid).await
-}
-
-/// The signing keys published at `url`, cached per address as [`keys_for`] describes.
+/// The signing keys published at `url`, fetched again when old or when `kid` is unknown
+/// (rate limited). The lock is never held during the fetch: other callers keep using the
+/// keys they have.
 ///
 /// # Errors
 ///
@@ -364,7 +360,7 @@ pub async fn keys_from(url: &str, kid: &str) -> Result<Vec<Jwk>> {
     }
 }
 
-/// Why a token was refused. Logged only; callers answer 404 whatever the reason.
+/// Why a token was refused. Logged only; callers answer 403 whatever the reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rejected {
     Malformed,
@@ -464,7 +460,7 @@ pub fn is_google_issuer(issuer: &str) -> bool {
 pub const CLOCK_LEEWAY: i64 = LEEWAY_SECONDS;
 
 /// Checks a Google ID token: its RS256 signature by one of `keys`, Google as issuer,
-/// our audience, our service account with a verified email, and its time window.
+/// our audience, one of our service accounts (comma separated) with a verified email, and its time window.
 ///
 /// # Errors
 ///
@@ -473,7 +469,7 @@ pub fn verify(
     token: &str,
     keys: &[Jwk],
     audience: &str,
-    account: &str,
+    accounts: &str,
     now: i64,
 ) -> Result<(), Rejected> {
     let payload = signed_payload(token, keys)?;
@@ -484,9 +480,12 @@ pub fn verify(
     if claims.aud != audience {
         return Err(Rejected::Audience);
     }
-    let ours = claims
-        .email
-        .is_some_and(|email| email.eq_ignore_ascii_case(account));
+    let ours = claims.email.is_some_and(|email| {
+        accounts
+            .split(',')
+            .map(str::trim)
+            .any(|account| !account.is_empty() && email.eq_ignore_ascii_case(account))
+    });
     if !ours || claims.email_verified != Some(true) {
         return Err(Rejected::Account);
     }
@@ -522,7 +521,12 @@ impl Endpoint {
 
 /// Whether a bearer token was signed by Google for our service account and the
 /// endpoint's audience.
-pub async fn is_signed_by_google(tasks: &CloudTasks, endpoint: Endpoint, token: &str) -> bool {
+pub async fn is_signed_by_google(
+    tasks: &CloudTasks,
+    endpoint: Endpoint,
+    token: &str,
+    certs_url: Option<&str>,
+) -> bool {
     let kid = match key_id(token) {
         Ok(kid) => kid,
         Err(reason) => {
@@ -530,7 +534,7 @@ pub async fn is_signed_by_google(tasks: &CloudTasks, endpoint: Endpoint, token: 
             return false;
         }
     };
-    let keys = match keys_for(&kid).await {
+    let keys = match keys_from(certs_url.unwrap_or(CERTS_URL), &kid).await {
         Ok(keys) => keys,
         Err(err) => {
             tracing::error!(error = %err, "could not fetch Google signing keys");

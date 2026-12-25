@@ -252,6 +252,10 @@ pub struct JobSettings {
     #[serde(default)]
     pub delivery: Delivery,
     pub cloud_tasks: Option<CloudTasks>,
+    /// Lets `/internal/*` through without a Google token. Development and tests only: it is
+    /// ignored in production.
+    #[serde(default)]
+    pub dev_bypass: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -273,7 +277,8 @@ pub struct CloudTasks {
     pub location: String,
     #[serde(default)]
     pub queue: String,
-    /// The service account whose Google-signed token the internal endpoints accept.
+    /// The service accounts whose Google-signed token the internal endpoints accept,
+    /// separated by commas. The first one signs the tasks this API creates.
     #[serde(default)]
     pub service_account: String,
     /// The audience of that token.
@@ -282,6 +287,10 @@ pub struct CloudTasks {
     /// The public https URL of this API, without a trailing slash.
     #[serde(default)]
     pub api_url: String,
+    /// Where Google's signing keys are fetched from; empty means Google's own address.
+    /// Ignored in production.
+    #[serde(default)]
+    pub certs_url: String,
 }
 
 impl JobSettings {
@@ -298,6 +307,26 @@ impl JobSettings {
 }
 
 impl CloudTasks {
+    /// The service accounts whose tokens are accepted.
+    pub fn accounts(&self) -> impl Iterator<Item = &str> {
+        self.service_account
+            .split(',')
+            .map(str::trim)
+            .filter(|account| !account.is_empty())
+    }
+
+    /// The service account that signs the tasks this API creates.
+    #[must_use]
+    pub fn signing_account(&self) -> &str {
+        self.accounts().next().unwrap_or_default()
+    }
+
+    /// The signing keys address to use, when one was set.
+    #[must_use]
+    pub fn certs_url(&self) -> Option<&str> {
+        Some(self.certs_url.trim()).filter(|url| !url.is_empty())
+    }
+
     fn problem(&self) -> Option<&'static str> {
         let blank = [
             &self.project,

@@ -29,8 +29,8 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   unique per bill.
 - Retries with backoff come from Cloud Tasks. After the last attempt the job is marked failed
   and staff can see and retry it.
-- Internal endpoints accept only a Google-signed token for our service account and audience.
-  Anything else is answered 404.
+- Internal endpoints accept only a Google-signed token for one of our service accounts and the
+  route's audience. Anything else is answered 403 `internal_forbidden`.
 - Few schedules: one daily run and one monthly run start the smaller jobs, plus the sweep. The
   sweep runs rarely enough for the database to sleep in between.
 
@@ -46,7 +46,7 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   `jobs::dispatch` hands it over after commit. A `unique_key` makes a repeated run write
   nothing new (the daily run uses `billing.autopay:<date>`).
 - Delivery is chosen by `settings.jobs.delivery`: `loco` (default, all environments) or
-  `cloud_tasks`. With `loco` the internal endpoints always answer 404.
+  `cloud_tasks`. With `loco` the internal endpoints answer 403 unless `jobs.dev_bypass` is on.
 - Each delivery runs through `jobs::run`: it takes the row (`queued`, or `running` and
   silent for 15 minutes), runs the handler, and marks it `done`, `queued` again with the
   error, or `failed` after 5 attempts. A finished job does nothing when called again.
@@ -56,7 +56,8 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   the clean-up; monthly starts the due archives of the activity log as a stand-by; the sweep resends queued
   jobs not sent for an hour and running jobs silent for 15 minutes.
 - Tokens are checked against Google's published keys: RS256 signature, issuer Google,
-  our service account with a verified email, the time window, and the endpoint's own
+  one of our service accounts (`CLOUD_TASKS_SERVICE_ACCOUNT`, comma separated; the first signs
+  the tasks we create) with a verified email, the time window, and the endpoint's own
   audience: `CLOUD_TASKS_AUDIENCE` + `/jobs` for tasks, + `/schedules` for Cloud Scheduler.
   A token for one cannot open the other.
 - Only the delivery that holds a job's claim can finish it. A delivery that died without an
@@ -95,6 +96,26 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
 Production settings for `cloud_tasks`: `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`,
 `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`, `CLOUD_TASKS_SERVICE_ACCOUNT`,
 `CLOUD_TASKS_AUDIENCE`, `API_URL`. The app refuses to start when one is missing.
+
+## Route table (25 Dec 2026)
+All routes are under `/internal`, need `Authorization: Bearer <Google ID token>` and answer 403
+`internal_forbidden` otherwise; the Cloudflare origin check lets them through. Audience is
+`CLOUD_TASKS_AUDIENCE` plus the suffix. Razorpay and other webhooks keep their own signature checks.
+
+| Job | Route | Schedule | Audience suffix | Answer |
+| :--- | :--- | :--- | :--- | :--- |
+| Every queued job (mail, receipts, auto-pay, reminders, archives, ...) | `POST /internal/jobs/{pid}` | Cloud Tasks, on enqueue | `/jobs` | 204 done, 503 `job_retry` to retry |
+| Daily run (billing services, auto-pay, clean-up, reminders, birthdays, activity due) | `POST /internal/schedules/daily` | once a day | `/schedules` | 204 |
+| Monthly run (activity archives stand-by) | `POST /internal/schedules/monthly` | 1st of the month | `/schedules` | 204 |
+| Sweep (resend lost jobs) | `POST /internal/schedules/sweep` | hourly | `/schedules` | 204 |
+| Keep-alive: `select` on the database, reports its size | `GET /internal/keepalive` | as often as the database may sleep, for example every 10 minutes | `/schedules` | 200 `{ok, dbSizeMb}` |
+
+- Every route is safe to call twice: jobs and timed runs use unique keys and claims, and the
+  keep-alive only reads. An unknown schedule name or a malformed job pid with a good token is 404.
+- `jobs.dev_bypass` (`INTERNAL_DEV_BYPASS=true`) skips the token for local work and tests. It is
+  ignored when the environment is production, and `production.yaml` does not read it.
+  `CLOUD_TASKS_CERTS_URL` points the key fetch at a local stand-in for tests; production ignores it.
+- Several service accounts may be listed, for example one for Cloud Tasks and one for Cloud Scheduler.
 
 ## Not built yet
 

@@ -14,15 +14,15 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 const TEST_ONLY_KEY: &[u8] = include_bytes!("../fixtures/test-only-google-signer.der");
-const AUDIENCE: &str = "https://api.example.org/internal";
-const ACCOUNT: &str = "jobs@arknox-test.iam.gserviceaccount.com";
-const NOW: i64 = 1_800_000_000;
+pub const AUDIENCE: &str = "https://api.example.org/internal";
+pub const ACCOUNT: &str = "jobs@arknox-test.iam.gserviceaccount.com";
+pub const NOW: i64 = 1_800_000_000;
 
 fn signer() -> RsaKeyPair {
     RsaKeyPair::from_der(TEST_ONLY_KEY).unwrap()
 }
 
-fn jwk(kid: &str) -> Jwk {
+pub fn jwk(kid: &str) -> Jwk {
     let public = signer().public().clone();
     let components: ring::rsa::PublicKeyComponents<Vec<u8>> = (&public).into();
     Jwk {
@@ -33,7 +33,7 @@ fn jwk(kid: &str) -> Jwk {
     }
 }
 
-fn claims() -> Value {
+pub fn claims() -> Value {
     json!({
         "iss": "https://accounts.google.com",
         "aud": AUDIENCE,
@@ -45,7 +45,7 @@ fn claims() -> Value {
     })
 }
 
-fn token_with(header: &Value, claims: &Value) -> String {
+pub fn token_with(header: &Value, claims: &Value) -> String {
     let signed = format!(
         "{}.{}",
         URL_SAFE_NO_PAD.encode(header.to_string()),
@@ -63,7 +63,7 @@ fn token_with(header: &Value, claims: &Value) -> String {
     format!("{signed}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
-fn token(claims: &Value) -> String {
+pub fn token(claims: &Value) -> String {
     token_with(
         &json!({ "alg": "RS256", "kid": "k1", "typ": "JWT" }),
         claims,
@@ -168,6 +168,7 @@ fn jobs_and_timed_runs_have_their_own_audience() {
         service_account: ACCOUNT.to_owned(),
         audience: "https://api.example.org/internal/".to_owned(),
         api_url: "https://api.example.org".to_owned(),
+        certs_url: String::new(),
     };
     assert_eq!(
         Endpoint::Jobs.audience(&tasks),
@@ -196,5 +197,29 @@ fn jobs_and_timed_runs_have_their_own_audience() {
         task["httpRequest"].get("body"),
         None,
         "the task carries the pid only"
+    );
+}
+
+#[test]
+fn any_listed_service_account_passes() {
+    let keys = [jwk("k1")];
+    let list = format!("other@example.org, {ACCOUNT}");
+    assert_eq!(
+        verify(&token(&claims()), &keys, AUDIENCE, &list, NOW),
+        Ok(())
+    );
+    assert_eq!(
+        verify(
+            &token(&claims()),
+            &keys,
+            AUDIENCE,
+            "other@example.org,",
+            NOW
+        ),
+        Err(Rejected::Account)
+    );
+    assert_eq!(
+        verify(&token(&claims()), &keys, AUDIENCE, "", NOW),
+        Err(Rejected::Account)
     );
 }

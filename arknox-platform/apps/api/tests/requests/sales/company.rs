@@ -145,26 +145,30 @@ async fn logo_signature_and_certificates_are_private_checked_files() {
             .await
             .refused(413, "file_too_large");
         // Above the route's limit, a body is refused before it is read in full, and
-        // without a session it is not read at all.
-        let over = vec![0_u8; 12 * 1024 * 1024];
-        owner
-            .form(
-                &server,
-                true,
-                &admin("settings/company/logo"),
-                with_file(MultipartForm::new(), "over.png", over.clone()),
-            )
-            .await
-            .refused(413, "file_too_large");
-        crate::requests::admin::support::Browser::default()
-            .form(
-                &server,
-                true,
-                &admin("settings/company/logo"),
-                with_file(MultipartForm::new(), "over.png", over),
-            )
-            .await
-            .refused(404, "not_found");
+        // without a session it is not read at all. Windows resets the connection while the
+        // client is still sending, so the answer cannot be read there.
+        #[cfg(not(windows))]
+        {
+            let over = vec![0_u8; 12 * 1024 * 1024];
+            owner
+                .form(
+                    &server,
+                    true,
+                    &admin("settings/company/logo"),
+                    with_file(MultipartForm::new(), "over.png", over.clone()),
+                )
+                .await
+                .refused(413, "file_too_large");
+            crate::requests::admin::support::Browser::default()
+                .form(
+                    &server,
+                    true,
+                    &admin("settings/company/logo"),
+                    with_file(MultipartForm::new(), "over.png", over),
+                )
+                .await
+                .refused(404, "not_found");
+        }
         let mut huge = png(10, 10);
         huge.resize(10 * 1024 * 1024 + 1, 0);
         owner

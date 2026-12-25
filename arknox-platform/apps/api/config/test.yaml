@@ -111,6 +111,17 @@ settings:
   admin_url: http://admin.example.org
   admin_proxy_secret: "<%= get_env(name="ADMIN_PROXY_SECRET", default="") %>"
   origin_secret: "<%= get_env(name="ORIGIN_SECRET", default="") %>"
+  jobs:
+    delivery: <%= get_env(name="JOBS_DELIVERY", default="loco") %>
+    dev_bypass: <%= get_env(name="INTERNAL_DEV_BYPASS", default="false") %>
+    cloud_tasks:
+      project: "<%= get_env(name="CLOUD_TASKS_PROJECT", default="") %>"
+      location: "<%= get_env(name="CLOUD_TASKS_LOCATION", default="") %>"
+      queue: "<%= get_env(name="CLOUD_TASKS_QUEUE", default="") %>"
+      service_account: "<%= get_env(name="CLOUD_TASKS_SERVICE_ACCOUNT", default="") %>"
+      audience: "<%= get_env(name="CLOUD_TASKS_AUDIENCE", default="") %>"
+      api_url: "<%= get_env(name="API_URL", default="") %>"
+      certs_url: "<%= get_env(name="CLOUD_TASKS_CERTS_URL", default="") %>"
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"
