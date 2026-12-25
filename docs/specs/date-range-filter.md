@@ -557,3 +557,17 @@ the project's "one finished module at a time".
 | 5 | URL is the source of truth, session-only memory of presets | Proposed |
 | 6 | Page-level control replaces the card-level tabs | Proposed |
 | 7 | Comparison chips in a later phase | Proposed |
+
+### Owner decisions, 25 December 2026
+
+The owner approved building the range filter with these decisions. They replace the
+proposals above where they differ.
+
+| # | Decision |
+| :--- | :--- |
+| 8 | The default is the calendar year to date. The Owner setting `fiscal_year_start_month` (default 1) changes what "This year" and "Last year" mean. |
+| 9 | Presets: Today, Last 7 days, Last 30 days, Last 3 months, Last 6 months, This year, Last year, All time (only where a screen allows it) and Custom. No Last 4 months. |
+| 10 | Work lists default to All time. Flow numbers and summary tiles default to This year. |
+| 11 | One platform time zone, `billing_settings.time_zone`, sets the day boundaries for everyone. |
+| 12 | The choice lives in the URL (`range=<preset>` or `from` and `to` dates) and is remembered per screen for the session only, presets only. |
+| 13 | The optional extras of phase 4 (comparison chips, first-week hint) are not built now. |
