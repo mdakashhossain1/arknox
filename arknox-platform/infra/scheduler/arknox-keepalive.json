@@ -1,0 +1,17 @@
+{
+  "name": "arknox-keepalive",
+  "description": "Hourly keep-alive: runs select 1 so the free Supabase project is never paused",
+  "schedule": "45 * * * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "path": "/internal/schedules/keepalive",
+  "audienceSuffix": "/schedules",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 3,
+    "minBackoff": "30s",
+    "maxBackoff": "600s",
+    "maxDoublings": 3,
+    "maxRetryDuration": "3600s"
+  }
+}

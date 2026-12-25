@@ -1,0 +1,17 @@
+{
+  "name": "arknox-sweep",
+  "description": "Hourly sweep: resend queued jobs not delivered and running jobs gone silent",
+  "schedule": "15 * * * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "path": "/internal/schedules/sweep",
+  "audienceSuffix": "/schedules",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 3,
+    "minBackoff": "30s",
+    "maxBackoff": "600s",
+    "maxDoublings": 3,
+    "maxRetryDuration": "3600s"
+  }
+}

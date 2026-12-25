@@ -1,0 +1,17 @@
+{
+  "name": "arknox-daily",
+  "description": "Daily run: auto-pay, payment reminders, clean-up, activity-log archives due",
+  "schedule": "30 2 * * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "path": "/internal/schedules/daily",
+  "audienceSuffix": "/schedules",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 3,
+    "minBackoff": "30s",
+    "maxBackoff": "600s",
+    "maxDoublings": 3,
+    "maxRetryDuration": "3600s"
+  }
+}

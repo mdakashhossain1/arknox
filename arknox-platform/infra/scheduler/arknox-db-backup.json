@@ -1,0 +1,18 @@
+{
+  "name": "arknox-db-backup",
+  "description": "Daily start of the Cloud Run Job arknox-db-dump, which writes the dump to the backup bucket",
+  "schedule": "30 3 * * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "target": "cloud-run-job",
+  "runJob": "arknox-db-dump",
+  "auth": "oauth",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 2,
+    "minBackoff": "60s",
+    "maxBackoff": "900s",
+    "maxDoublings": 2,
+    "maxRetryDuration": "3600s"
+  }
+}

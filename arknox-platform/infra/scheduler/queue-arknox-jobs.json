@@ -1,0 +1,10 @@
+{
+  "name": "arknox-jobs",
+  "maxAttempts": 5,
+  "minBackoff": "10s",
+  "maxBackoff": "3600s",
+  "maxDoublings": 4,
+  "maxRetryDuration": "86400s",
+  "maxDispatchesPerSecond": 5,
+  "maxConcurrentDispatches": 5
+}

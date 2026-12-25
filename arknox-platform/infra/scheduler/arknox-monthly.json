@@ -1,0 +1,17 @@
+{
+  "name": "arknox-monthly",
+  "description": "Monthly run: activity-log archives as a stand-by",
+  "schedule": "0 3 1 * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "path": "/internal/schedules/monthly",
+  "audienceSuffix": "/schedules",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 3,
+    "minBackoff": "30s",
+    "maxBackoff": "600s",
+    "maxDoublings": 3,
+    "maxRetryDuration": "3600s"
+  }
+}

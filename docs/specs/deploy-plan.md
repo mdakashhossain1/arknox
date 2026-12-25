@@ -351,17 +351,27 @@ back, and move the dump job to the new URL.
 ## 10. Risks, tasks and questions
 
 **Code and config tasks this plan needs (not done):**
-- T1 Built: origin-secret middleware (`ORIGIN_SECRET`, header `x-origin-secret`, 403
-  `origin_not_allowed`, `/internal/*` and the health routes exempt). Still to do: the Worker
-  that sets the header.
-- T2 Built: Dockerfile `CMD` is `start --server`; `production.yaml` has `workers` and `queue`
+- [x] T1 Built: origin-secret middleware (`ORIGIN_SECRET`, header `x-origin-secret`, 403
+  `origin_not_allowed`, `/internal/*` and the health routes exempt). The Worker that sets the
+  header is built too (code ready, not deployed): `arknox-platform/apps/edge`, 20 unit tests,
+  runbook in its README. Owner still runs `wrangler secret put ORIGIN_SECRET` and deploys.
+- [x] T2 Built: Dockerfile `CMD` is `start --server`; `production.yaml` has `workers` and `queue`
   only when `QUEUE_URL` is set, so `JOBS_DELIVERY=cloud_tasks` starts with no queue.
-- T3 `apps/api/cloudbuild.yaml`, the migrate job, panel and admin `wrangler.jsonc` and
+- [ ] T3 `apps/api/cloudbuild.yaml`, the migrate job, panel and admin `wrangler.jsonc` and
   `worker.ts`.
-- T4 Backup image and dump script.
-- T5 Confirm Loco's `/_health` and `/_ping`, or add a plain health route that does not touch
+- [~] T4 Backup: `scripts/db/dump-to-gcs.sh`, `restore-drill.sh`, `size-monitor.sql` and
+  `infra/backup/lifecycle.json` are written and the drill is tested locally
+  (`db-operations.md`). Still to do: the small image for the Cloud Run Job `arknox-db-dump`.
+- [x] T6 Scheduler and queue definitions (`infra/scheduler`, `jobs-schedule.md`, `apply.sh`
+  prints the commands): code ready, nothing created. Needs the `keepalive` route from the
+  backend agent before `arknox-keepalive` is applied.
+- [ ] T5 Confirm Loco's `/_health` and `/_ping`, or add a plain health route that does not touch
   the database (so a paused Supabase does not mark the service unhealthy).
 
+**Left for the owner (nothing below is created yet):** edit the host and `ORIGIN_URL` in
+`apps/edge/wrangler.jsonc`; `wrangler secret put ORIGIN_SECRET`; `wrangler deploy`; create the
+backup bucket and apply `lifecycle.json`; create the service accounts `arknox-scheduler` and
+`arknox-backup`; run `apply.sh --apply`; run the restore drill and record its date here.
 **Risks.**
 1. Single points: one free database with no automatic backups; our daily dump is everything.
 2. Cold starts of 2 to 5 s on the scale-to-zero setting; sign-in feels slow first thing.
