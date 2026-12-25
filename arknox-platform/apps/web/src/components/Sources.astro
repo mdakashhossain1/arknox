@@ -21,7 +21,7 @@ const format = new Intl.NumberFormat(locale);
         <li id={`source-${id}`} value={index + 1}>
           <span class="me-1 text-muted">[{format.format(index + 1)}]</span>
           <a href={item.file} target="_blank" rel="noopener" class="font-semibold text-accent hover:underline">{item.title()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-          <span class="text-muted"> &middot; <bdi dir="ltr">{item.number}</bdi> &middot; {item.date.label()} {documentDate(item.date.iso, locale)}</span>
+          <span class="text-muted">{item.number && <> &middot; <bdi dir="ltr">{item.number}</bdi></>} &middot; {item.date.label()} {documentDate(item.date.iso, locale)}</span>
           <span class="text-muted"> &middot; </span>
           <a href={item.verify} target="_blank" rel="noopener" class="hover:text-accent">{m.doc_verify()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
         </li>

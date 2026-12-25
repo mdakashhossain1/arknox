@@ -16,7 +16,7 @@ const footnotes = (ids: readonly DocumentId[], locale: string) =>
     .map((id, index) => {
       const item = documents[id];
       const options = { locale: locale as 'en' };
-      return `[^${index + 1}]: [${item.title({}, options)}](${absolute(item.file)}), ${m.doc_label_number({}, options)} ${item.number}, ${item.date.label({}, options)} ${documentDate(item.date.iso, locale)}. [${m.doc_verify({}, options)}](${item.verify})`;
+      return `[^${index + 1}]: [${item.title({}, options)}](${absolute(item.file)})${item.number ? `, ${m.doc_label_number({}, options)} ${item.number}` : ''}, ${item.date.label({}, options)} ${documentDate(item.date.iso, locale)}. [${m.doc_verify({}, options)}](${item.verify})`;
     })
     .join('\n');
 
@@ -86,7 +86,7 @@ export function pageDoc(page: DocPage, locale: string): string {
         ...proofs.map((id) => {
           const item = documents[id];
           const lines = [
-            `${m.doc_label_number({}, options)}: ${item.number}`,
+            ...(item.number ? [`${m.doc_label_number({}, options)}: ${item.number}`] : []),
             `${item.date.label({}, options)}: ${documentDate(item.date.iso, locale)}`,
             ...(item.validUntil ? [`${m.doc_label_valid_until({}, options)}: ${documentDate(item.validUntil, locale)}`] : []),
             `${m.doc_label_issuer({}, options)}: ${item.issuer({}, options)}`,

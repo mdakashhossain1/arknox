@@ -13,7 +13,7 @@ export type SiteDocument = {
   proves: Text;
   detail?: Text;
   issuer: Text;
-  number: string;
+  number?: string;
   date: { label: Text; iso: string };
   validUntil?: string;
   file: string;
@@ -64,7 +64,6 @@ export const documents: Record<DocumentId, SiteDocument> = {
     title: m.certificate_gst,
     proves: m.certificate_gst_text,
     issuer: m.doc_issuer_gst,
-    number: '16BIHPH4252H1ZE',
     date: { label: m.doc_label_valid_from, iso: '2024-08-05' },
     file: '/assets/certificates/rc_gst.pdf',
     verify: 'https://services.gst.gov.in/services/searchtp',

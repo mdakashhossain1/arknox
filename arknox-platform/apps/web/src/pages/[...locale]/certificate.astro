@@ -26,7 +26,7 @@ const logos: Record<string, string> = { udyam: 'msm.jpeg', gst: 'gs.jpeg' };
             {logos[item.id] && <img src={`/assets/images/${logos[item.id]}`} alt="" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />}
           </div>
           <dl class="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-            <div><dt class="font-bold">{m.doc_label_number()}</dt><dd class="text-muted"><bdi dir="ltr">{item.number}</bdi></dd></div>
+            {item.number && <div><dt class="font-bold">{m.doc_label_number()}</dt><dd class="text-muted"><bdi dir="ltr">{item.number}</bdi></dd></div>}
             <div><dt class="font-bold">{item.date.label()}</dt><dd class="text-muted">{documentDate(item.date.iso, locale)}</dd></div>
             {item.validUntil && <div><dt class="font-bold">{m.doc_label_valid_until()}</dt><dd class="text-muted">{documentDate(item.validUntil, locale)}</dd></div>}
             <div><dt class="font-bold">{m.doc_label_issuer()}</dt><dd class="text-muted">{item.issuer()}</dd></div>

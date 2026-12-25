@@ -51,7 +51,7 @@ const graph = {
       hasCredential: documentList.map((item) => ({
         '@type': 'EducationalOccupationalCredential',
         name: item.english.title,
-        identifier: item.number,
+        ...(item.number ? { identifier: item.number } : {}),
         credentialCategory: item.english.category,
         dateCreated: item.date.iso,
         recognizedBy: { '@type': 'Organization', name: item.english.issuer },

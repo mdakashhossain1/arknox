@@ -39,7 +39,7 @@ export const GET: APIRoute = async ({ site: origin }) => {
   }
   lines.push('', '## Verifiable documents (redacted copies, with the official place to check each)');
   for (const item of documentList) {
-    lines.push(`- [${item.english.title}](${url(item.file)}): number ${item.number}, ${item.date.label({}, english)} ${documentDate(item.date.iso, 'en')}${item.validUntil ? `, valid until ${documentDate(item.validUntil, 'en')}` : ''}, issuer ${item.english.issuer}. Verify: ${item.verify}`);
+    lines.push(`- [${item.english.title}](${url(item.file)})${item.number ? `: number ${item.number}` : ''}, ${item.date.label({}, english)} ${documentDate(item.date.iso, 'en')}${item.validUntil ? `, valid until ${documentDate(item.validUntil, 'en')}` : ''}, issuer ${item.english.issuer}. Verify: ${item.verify}`);
   }
   lines.push('', '## Services');
   for (const service of englishServices()) lines.push(`- ${service.name}: ${service.text}`);
