@@ -1,4 +1,4 @@
-import { GoogleIcon, Link01Icon } from '@hugeicons/core-free-icons'
+import { Link01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { usePlatform } from '../platform/status'
 import { PasswordField } from './fields'
+import { GoogleLogo } from './GoogleLogo'
 import { BackLink, FormError, primaryButton, Screen, SubmitButton } from './parts'
 
 /** "Continue with Google", shown while the platform offers it. A full page visit, not a fetch. */
@@ -22,7 +23,7 @@ export function GoogleButton({ intent }: { intent: 'sign_in' | 'sign_up' }) {
   return (
     <div className="flex flex-col gap-5">
       <a href={href} className={buttonVariants({ variant: 'outline', className: primaryButton })}>
-        <HugeiconsIcon icon={GoogleIcon} aria-hidden="true" />
+        <GoogleLogo className="size-5" />
         {m.google_continue()}
       </a>
       <p className="flex items-center gap-3 text-sm text-muted-foreground" role="separator">
