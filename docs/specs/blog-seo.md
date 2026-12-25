@@ -150,3 +150,18 @@ Check `/llms.txt` after each publish. Ask an AI assistant about Arknox once a mo
 development database. Delete it in the admin under Content, Posts, "Sample: How to plan...",
 and delete the "Guides" category if unused. Its quote is from the CEO page; its video is
 a public Google Search Central video, linked and embedded without a transcript or upload date.
+
+## 9. Citations and documents
+
+Every verifiable claim carries a numbered citation (`Cite.astro`) and the page ends with a
+Sources list (`Sources.astro`) naming the redacted PDF, its number and date, and an official
+verification link. The registry is `apps/web/src/data/documents.ts`: trademark 6590479,
+ISO 9001:2015 E20240913795 (valid until 25 Sep 2027), Udyam UDYAM-TR-02-0007126, GST
+16BIHPH4252H1ZE. Used on About, the certificates page and the home trust strip; Markdown twins and
+llms files use footnotes with absolute links; the Organization carries `hasCredential`.
+Only the redacted copies in `public/assets/certificates` are published. The business name is
+"Arknox" everywhere; the street address, postcode and personal email were removed from the
+site and legal text (only Udaipur, Gomati, Tripura, India remains).
+Verification links: IAF CertSearch, udyamregistration.gov.in (home page; the verify page has no
+stable deep link), services.gst.gov.in search, tmrsearch.ipindia.gov.in. The GST site blocks
+automated fetches, so that link was not machine-checked.
