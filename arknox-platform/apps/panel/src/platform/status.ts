@@ -11,6 +11,8 @@ export type PlatformStatus = {
   github?: boolean
   claude?: boolean
   chatgpt?: boolean
+  /** Present while Google sign-in is on: the public client id One Tap starts with. */
+  google_one_tap?: { client_id: string } | null
   /** True while an SMS provider can check phone numbers. */
   phone_verification?: boolean
   /** The month a financial year starts in, 1 to 12; "This year" and "Last year" follow it. */

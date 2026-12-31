@@ -23,7 +23,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   return (
     <Screen title={m.auth_login_title()}>
       <ProviderNotice />
-      <ProviderButtons intent="sign_in" />
+      <ProviderButtons intent="sign_in" onSignedIn={onSignedIn} />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <EmailField busy={busy} />
         <PasswordField

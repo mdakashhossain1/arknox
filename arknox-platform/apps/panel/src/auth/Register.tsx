@@ -3,7 +3,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Form } from '@/components/ui/form'
 import { BotCheck } from '../platform/BotCheck'
 import { withBotCheck } from '../platform/botCheckField'
-import { api } from '../api'
+import { api, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
@@ -12,7 +12,7 @@ import { ProviderButtons, ProviderNotice } from './OAuth'
 import { EmailField, PasswordField, TextInput } from './fields'
 import { Agreement, AuthLink, FormError, Screen, SubmitButton } from './parts'
 
-export function Register() {
+export function Register({ onSignedIn }: { onSignedIn: (user: User) => void }) {
   const [sentTo, setSentTo] = useState('')
   const [round, setRound] = useState(0)
   const { busy, error, onSubmit } = useSubmit(async (fields) => {
@@ -31,7 +31,7 @@ export function Register() {
   return (
     <Screen title={m.auth_register_title()}>
       <ProviderNotice />
-      <ProviderButtons intent="sign_up" />
+      <ProviderButtons intent="sign_up" onSignedIn={onSignedIn} />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <Field name="name">
           <FieldLabel>{m.field_name()}</FieldLabel>

@@ -197,7 +197,7 @@ function Screens() {
       >
         <Route path="/login" element={guest(<SignIn onSignedIn={setUser} />)} />
         <Route path="/login/:provider" element={guest(<ProviderLink onSignedIn={setUser} />)} />
-        <Route path="/register" element={guest(<Register />)} />
+        <Route path="/register" element={guest(<Register onSignedIn={setUser} />)} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />

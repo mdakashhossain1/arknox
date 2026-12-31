@@ -10,19 +10,28 @@ import { api, ApiError, errorText, type User } from '../api'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { usePlatform } from '../platform/status'
+import { GoogleOneTap } from './GoogleOneTap'
 import { PasswordField } from './fields'
+import { problemText } from './problems'
 import { isProviderId, providerIds, providerNames, type ProviderId } from './providers'
 import { ProviderLogo } from './ProviderLogo'
 import { BackLink, FormError, primaryButton, Screen, SubmitButton } from './parts'
 
 /** "Continue with <provider>" for each provider the platform offers. Full page visits, not fetches. */
-export function ProviderButtons({ intent }: { intent: 'sign_in' | 'sign_up' }) {
+export function ProviderButtons({
+  intent,
+  onSignedIn,
+}: {
+  intent: 'sign_in' | 'sign_up'
+  onSignedIn: (user: User) => void
+}) {
   const status = usePlatform()
   const offered = providerIds.filter((id) => status?.[id])
   if (offered.length === 0) return null
 
   return (
     <div className="flex flex-col gap-5">
+      <GoogleOneTap intent={intent} onSignedIn={onSignedIn} />
       <ul className="flex flex-col gap-3">
         {offered.map((id) => (
           <li key={id}>
@@ -45,14 +54,6 @@ export function ProviderButtons({ intent }: { intent: 'sign_in' | 'sign_up' }) {
   )
 }
 
-const problems: Record<string, (inputs: { provider: string }) => string> = {
-  unavailable: m.oauth_error_unavailable,
-  cancelled: m.oauth_error_cancelled,
-  unverified_email: m.oauth_error_unverified,
-  account_unverified: m.oauth_error_account_unverified,
-  failed: m.oauth_error_failed,
-}
-
 /** What a provider sign-in left in the address after a problem, said in words. */
 export function ProviderNotice() {
   const location = useLocation()
@@ -60,8 +61,7 @@ export function ProviderNotice() {
   for (const id of providerIds) {
     const provider = providerNames[id]
     const error = params.get(`${id}_error`)
-    // Own keys only, so an address such as `?google_error=constructor` cannot reach the object's prototype.
-    if (error) return <FormError error={(Object.hasOwn(problems, error) ? problems[error] : m.oauth_error_failed)({ provider })} />
+    if (error) return <FormError error={problemText(id, error)} />
     if (params.get(id) === 'no_account') {
       return (
         <Alert variant="info">
