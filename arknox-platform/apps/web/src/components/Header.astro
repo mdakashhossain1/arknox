@@ -1,6 +1,6 @@
 ---
 import { content } from '../data/content';
-import { nav, site } from '../data/site';
+import { nav, panelUrl, site } from '../data/site';
 import { localePath, pagePath } from '../i18n';
 import { m } from '../paraglide/messages';
 import { getLocale, locales } from '../paraglide/runtime';
@@ -29,6 +29,10 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
         </a>
       ))}
     </nav>
+    <div class="hidden items-center gap-2 md:flex">
+      <a href={panelUrl('/login')} class="rounded-lg px-3 py-2 font-medium text-muted hover:text-ink">{m.nav_sign_in()}</a>
+      <a href={panelUrl('/register')} class="btn-primary px-4 py-2">{m.nav_get_started()}</a>
+    </div>
     <a href={localePath('/search')} aria-label={m.search_open()} aria-current={current === '/search' ? 'page' : undefined} class="ms-auto flex p-2 text-muted hover:text-ink aria-[current=page]:text-accent md:ms-0"><Icon name="search" class="size-6" /></a>
     <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex cursor-pointer p-2 text-muted hover:text-ink"><Icon name="moon" class="theme-moon size-6" /><Icon name="sun" class="theme-sun size-6" /></button>
     <details class="relative" name="header-menu">
@@ -45,8 +49,10 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
     </details>
     <details class="relative md:hidden" name="header-menu">
       <summary class="flex cursor-pointer list-none p-2" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
-      <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid w-48 rounded-lg border border-line bg-page p-2 shadow-lg">
+      <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid w-56 rounded-lg border border-line bg-page p-2 shadow-lg">
         {links.map((item) => <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
+        <a href={panelUrl('/login')} class="mt-1 rounded-lg border-t border-line px-3 py-2 hover:bg-surface">{m.nav_sign_in()}</a>
+        <a href={panelUrl('/register')} class="btn-primary mt-1">{m.nav_get_started()}</a>
       </nav>
     </details>
   </div>

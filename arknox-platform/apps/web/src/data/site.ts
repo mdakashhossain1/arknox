@@ -6,6 +6,7 @@ export const site = {
   phone: '+91-8787388949',
   tel: '+918787388949',
   whatsapp: '918787388949',
+  panel: 'https://app.arknox.in',
   playStore: 'https://play.google.com/store/apps/details?id=com.arknox.in',
   address: [
     'Udaipur, Gomati',
@@ -22,6 +23,8 @@ export const site = {
 // A plain hyphen: a non-breaking hyphen (U+2011) is missing from the Latin font, so the browser
 // fell back to the Arabic font and downloaded it on every page.
 export const isolatedPhone = `\u2066${site.phone}\u2069`;
+
+export const panelUrl = (path: '/login' | '/register') => `${site.panel}${path}`;
 
 export const nav = [
   { href: '/about', label: m.nav_about },

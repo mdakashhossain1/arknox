@@ -376,5 +376,8 @@
   "contact_invalid_message": "Please write a message of up to 1000 characters, without hidden or control characters.",
   "contact_invalid": "Please check the form and try again.",
   "contact_bot_failed": "The security check did not pass. Please complete it and send again.",
-  "contact_try_again": "Something went wrong. Please try again, or continue on WhatsApp."
+  "contact_try_again": "Something went wrong. Please try again, or continue on WhatsApp.",
+  "nav_sign_in": "Sign in",
+  "nav_get_started": "Get started",
+  "footer_client_login": "Client login"
 }

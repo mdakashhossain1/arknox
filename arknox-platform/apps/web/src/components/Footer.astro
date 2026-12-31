@@ -1,6 +1,6 @@
 ---
 import { content } from '../data/content';
-import { footerLinks, site } from '../data/site';
+import { footerLinks, panelUrl, site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { dotMatrix } from '../data/wordmark';
 import { localePath } from '../i18n';
@@ -32,11 +32,12 @@ const groups = footerLinks.map((group, index) =>
       </ul>
       <a href={site.playStore} rel="noopener" class="btn-ghost mt-2"><Icon name="google-play-logo" />{m.footer_android()}</a>
     </div>
-    {groups.map((group) => (
+    {groups.map((group, index) => (
       <nav aria-label={group.title()}>
         <p class="mb-3 font-bold">{group.title()}</p>
         <ul class="space-y-2 text-muted">
           {group.links.map((link) => <li><a href={localePath(link.href)} class="hover:text-accent">{link.label()}</a></li>)}
+          {index === 0 && <li><a href={panelUrl('/login')} class="hover:text-accent">{m.footer_client_login()}</a></li>}
         </ul>
       </nav>
     ))}
