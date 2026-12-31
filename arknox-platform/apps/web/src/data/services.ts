@@ -31,7 +31,7 @@ export const services = [
     stack: ['Java Spring', 'C++', 'C#', 'Python', 'Swift', 'Rust', 'React'],
     uses: [m.use_utilities, m.use_productivity, m.use_security, m.use_media, m.use_custom],
   },
-  { icon: 'pen-nib', slug: 'design', title: m.service_design, summary: m.service_design_text },
-  { icon: 'cloud', slug: 'cloud', photo: 'service-cloud', title: m.service_cloud, summary: m.service_cloud_text },
-  { icon: 'brain', slug: 'ai', title: m.service_ai, summary: m.service_ai_text },
+  { icon: 'pen-nib', slug: 'design', photo: 'portfolio-b', title: m.service_design, summary: m.service_design_text },
+  { icon: 'cloud', slug: 'cloud', photo: 'service-hosting', title: m.service_cloud, summary: m.service_cloud_text },
+  { icon: 'brain', slug: 'ai', photo: 'service-cloud', title: m.service_ai, summary: m.service_ai_text },
 ];
