@@ -6,7 +6,9 @@
 //! PDF_FONTS_DIR=/usr/share/fonts/truetype/noto TECTONIC=tectonic \
 //!   cargo run --example quotation_sample -- quotation-sample.pdf en
 //! ```
-//! The second argument is the document language: `en` (the default), `hi` or `ar`.
+//! The second argument is the document language: `en` (the default), `hi` or `ar`. A third
+//! argument writes a sample receipt instead: `receipt` for a client in India, `receipt-export`
+//! for one abroad, paid in US dollars.
 //! `TECTONIC_BUNDLE` picks another bundle, such as a local folder of TeX files;
 //! `TECTONIC_OFFLINE` forbids downloads once the cache is warm.
 //!
@@ -22,7 +24,8 @@ use arknox_api::{
         labels::Language,
         places,
         quotation::{Due, Line, Party, Quotation, Section, Signature, Stage, Tax, TaxKind, Unit},
-        Image, PdfSettings, DEFAULT_LOGO,
+        receipt::{self, Kind, Receipt, Supply, TaxMode},
+        Image, PdfSettings, DEFAULT_LOGO, DEFAULT_SIGNATURE,
     },
 };
 use chrono::NaiveDate;
@@ -187,6 +190,65 @@ fn sample(language: Language) -> Quotation {
     }
 }
 
+fn receipt_sample(language: Language, export: bool) -> Receipt {
+    let (company, mut client) = parties(language);
+    let (currency, rate_bp, tax_mode, supply) = if export {
+        "Sample Trading LLC (Dubai)".clone_into(&mut client.name);
+        client.lines = vec![
+            "Office 12, Sample Tower, Sheikh Zayed Road".to_owned(),
+            places::joined(language, &["Dubai", places::country(language, "AE")]),
+        ];
+        client.tax_id = None;
+        ("USD", 0, TaxMode::None, None)
+    } else {
+        let supply = Supply {
+            place: places::state(language, "16")
+                .unwrap_or("Tripura")
+                .to_owned(),
+            code: "16".to_owned(),
+        };
+        ("INR", 1800, TaxMode::CgstSgst, Some(supply))
+    };
+    let amounts = [
+        (12_000_000, "Design and build, first stage"),
+        (4_505_050, "Hosting for 12 months (पहला वर्ष / السنة الأولى)"),
+    ];
+    Receipt {
+        kind: Kind::Receipt,
+        language,
+        number: "RCT-00042".to_owned(),
+        date: NaiveDate::from_ymd_opt(2026, 12, 19).expect("date"),
+        due: None,
+        currency: currency.to_owned(),
+        logo: Some("logo.png"),
+        signature: Some("signature.png"),
+        company,
+        client,
+        supply,
+        project: "Website and Arabic mobile app (नमूना / نموذجي)".to_owned(),
+        lines: amounts
+            .iter()
+            .map(|(amount, title)| receipt::Line {
+                title: (*title).to_owned(),
+                sac: "998314".to_owned(),
+                amount: *amount,
+                tax: money::tax(*amount, rate_bp),
+            })
+            .collect(),
+        tax_rate_bp: rate_bp,
+        tax_mode,
+        method: "Bank transfer".to_owned(),
+        reference: Some("pay_SAMPLE0000000001".to_owned()),
+        extra: None,
+        charged: None,
+        reversed_on: None,
+        verify_url: Some(
+            "https://panel.example.org/verify/receipt/3f2b8c1e-5a47-4d7e-9c36-2b1f0a8d6e54"
+                .to_owned(),
+        ),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().init();
@@ -216,13 +278,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The first run downloads Tectonic's bundle; set TECTONIC_OFFLINE once it is cached.
     settings.only_cached = std::env::var_os("TECTONIC_OFFLINE").is_some();
     let logo = Image::new("logo.png", "logo.jpg", DEFAULT_LOGO.to_vec());
-    let document = sample(language).document();
+    let signature = Image::new("signature.png", "signature.jpg", DEFAULT_SIGNATURE.to_vec());
+    let document = match arguments.get(2).map(String::as_str) {
+        Some("receipt") => receipt_sample(language, false).document(),
+        Some("receipt-export") => receipt_sample(language, true).document(),
+        _ => sample(language).document(),
+    };
+    let logo = vec![logo, signature];
     if source {
-        pdf::write_source(&settings.fonts_dir, &PathBuf::from(out), document, &[logo])?;
+        pdf::write_source(&settings.fonts_dir, &PathBuf::from(out), document, &logo)?;
         return Ok(());
     }
     let started = std::time::Instant::now();
-    let pdf = pdf::compile(&settings, document, vec![logo]).await?;
+    let pdf = pdf::compile(&settings, document, logo).await?;
     std::fs::write(&out, &pdf)?;
     println!(
         "{out}: {} bytes in {} ms",

@@ -24,17 +24,21 @@ use crate::{
     clients, company,
     mailers::billing::method_label,
     models::{
-        balance_entries, billing_settings, instalments, organizations, payment_allocations,
-        project_payments, projects, receipts,
+        balance_entries, billing_settings, company_profile, instalments, organizations,
+        payment_allocations, project_payments, projects, receipts,
     },
     pdf::{
         self,
         labels::Language,
+        places,
         quotation::Party,
-        receipt::{Line, Receipt},
-        Image,
+        receipt::{Kind, Line, Receipt, Supply, TaxMode},
+        Image, DEFAULT_SIGNATURE,
     },
-    sales::render::{client_party, company_party, images},
+    sales::{
+        content::TaxKind,
+        render::{client_party, company_party, images},
+    },
     settings::Settings,
     staff_access::not_found,
     views::billing::store_order_numbers,
@@ -46,6 +50,49 @@ fn party(snapshot: &crate::sales::render::SnapshotParty) -> Party {
         lines: snapshot.lines.clone(),
         tax_id: Some(snapshot.tax_id.clone()).filter(|id| !id.is_empty()),
     }
+}
+
+fn tax_mode(
+    rate_bp: i32,
+    company: &company_profile::Model,
+    client: &crate::sales::render::SnapshotParty,
+) -> TaxMode {
+    if rate_bp == 0 {
+        TaxMode::None
+    } else if TaxKind::between(
+        (&company.country, &company.region),
+        (&client.country, &client.region),
+    ) == TaxKind::CgstSgst
+    {
+        TaxMode::CgstSgst
+    } else {
+        TaxMode::Igst
+    }
+}
+
+fn supply(language: Language, client: &crate::sales::render::SnapshotParty) -> Option<Supply> {
+    (client.country == "IN").then(|| Supply {
+        place: places::state(language, &client.region)
+            .unwrap_or(&client.region)
+            .to_owned(),
+        code: client.region.clone(),
+    })
+}
+
+/// Adds the company signature to the pictures and returns its name.
+fn add_signature(images: &mut Vec<Image>) -> &'static str {
+    let signature = Image::new("signature.png", "signature.jpg", DEFAULT_SIGNATURE.to_vec());
+    let name = signature.name;
+    images.push(signature);
+    name
+}
+
+/// The public page that confirms a receipt, by the payment's public id.
+fn verify_url(panel_url: &str, payment: Uuid) -> String {
+    format!(
+        "{}/verify/receipt/{payment}",
+        panel_url.trim_end_matches('/')
+    )
 }
 
 /// A payment of the project by its public id, with its receipt. A reversal has no receipt.
@@ -111,6 +158,7 @@ pub async fn pdf(
                 .get(&row.instalment_id)
                 .cloned()
                 .unwrap_or_default(),
+            sac: String::new(),
             amount: row.amount,
             tax: row.tax,
         })
@@ -122,15 +170,30 @@ pub async fn pdf(
     let reversed_on = project_payments::Model::reversal_of(db, payment.id)
         .await?
         .map(|reversal| reversal.paid_on);
-    let images = images(ctx, db, false).await?;
+    let mut images = images(ctx, db, false).await?;
+    let logo = images.first().map(|image| image.name);
+    let signature = add_signature(&mut images);
+    let client_snapshot = client_party(&client, language);
+    let tax_mode = tax_mode(payment.tax_rate_bp, &company, &client_snapshot);
+    let supply = supply(language, &client_snapshot);
+    let verify_url = Some(verify_url(
+        &Settings::load(&ctx.config)?.panel_url,
+        payment.pid,
+    ));
     let document = Receipt {
+        kind: Kind::Receipt,
         language,
         number: receipt.label(),
         date: payment.paid_on,
+        due: None,
         currency: project.currency.clone(),
-        logo: images.first().map(|image| image.name),
+        logo,
+        signature: Some(signature),
         company: party(&company_party(&company, language)),
-        client: party(&client_party(&client, language)),
+        client: party(&client_snapshot),
+        supply,
+        tax_mode,
+        verify_url,
         project: super::projects::shown_name(db, project, language).await?,
         lines,
         tax_rate_bp: payment.tax_rate_bp,
@@ -371,6 +434,58 @@ async fn deposit_rows<C: ConnectionTrait>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_verify_address_is_the_public_id_and_never_a_row_number() {
+        let payment = Uuid::nil();
+        assert_eq!(
+            verify_url("https://panel.example.org/", payment),
+            format!("https://panel.example.org/verify/receipt/{payment}")
+        );
+    }
+
+    #[test]
+    fn the_tax_is_named_by_the_states_of_both_sides() {
+        let company = company_profile::Model {
+            id: 1,
+            updated_at: chrono::Utc::now().into(),
+            legal_name: String::new(),
+            trade_name: String::new(),
+            business_type: String::new(),
+            address: String::new(),
+            city: String::new(),
+            region: "16".to_owned(),
+            postal_code: String::new(),
+            country: "IN".to_owned(),
+            website: String::new(),
+            email: String::new(),
+            phone: String::new(),
+            logo_file_id: None,
+            signature_file_id: None,
+            signer_name: String::new(),
+            signer_role: String::new(),
+            signature_on: false,
+            default_terms: String::new(),
+        };
+        let client = |country: &str, region: &str| crate::sales::render::SnapshotParty {
+            country: country.to_owned(),
+            region: region.to_owned(),
+            ..Default::default()
+        };
+        assert_eq!(
+            tax_mode(1800, &company, &client("IN", "16")),
+            TaxMode::CgstSgst
+        );
+        assert_eq!(tax_mode(1800, &company, &client("IN", "27")), TaxMode::Igst);
+        assert_eq!(tax_mode(1800, &company, &client("AE", "")), TaxMode::Igst);
+        assert_eq!(tax_mode(0, &company, &client("AE", "")), TaxMode::None);
+        assert!(supply(Language::En, &client("AE", "")).is_none());
+        let india = supply(Language::En, &client("IN", "16")).unwrap();
+        assert_eq!(
+            (india.place.as_str(), india.code.as_str()),
+            ("Tripura", "16")
+        );
+    }
 
     #[test]
     fn a_kept_pdf_is_named_for_the_payment_language_and_what_it_prints() {

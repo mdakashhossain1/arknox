@@ -28,6 +28,8 @@
 \newcommand\ArknoxBreak{\penalty500\relax}
 % Ragged columns: L for the start side, R for numbers.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand\ArknoxEnd{\raggedleft}
+\newcolumntype{R}[1]{>{\ArknoxEnd\arraybackslash}p{#1}}
 
 \definecolor{ArknoxInk}{HTML}{1F2937}
 \definecolor{ArknoxBrand}{HTML}{1F3A5F}

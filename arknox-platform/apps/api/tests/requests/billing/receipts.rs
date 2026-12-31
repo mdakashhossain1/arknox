@@ -108,6 +108,12 @@ async fn a_receipt_is_a_pdf_for_the_client_and_for_staff() {
             "Cash",
             "not a tax invoice",
             "sample",
+            "Eleven Thousand Eight Hundred Rupees Only",
+            "Authorized Signatory",
+            "signature.png",
+            "support@arknox.in",
+            "Scan to verify this document",
+            "\\begin{picture}",
         ] {
             assert!(text.contains(printed), "{printed} in {text}");
         }

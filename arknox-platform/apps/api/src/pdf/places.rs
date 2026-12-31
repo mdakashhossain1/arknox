@@ -41,6 +41,12 @@ pub fn country(language: Language, code: &str) -> &str {
         .map_or(code, String::as_str)
 }
 
+/// An Indian state's name by its GST code, without the code.
+#[must_use]
+pub fn state(language: Language, code: &str) -> Option<&str> {
+    places(language).states.get(code).map(String::as_str)
+}
+
 /// An Indian state as `Tripura (16)`; elsewhere the region as staff entered it.
 #[must_use]
 pub fn region(language: Language, country: &str, region: &str) -> String {

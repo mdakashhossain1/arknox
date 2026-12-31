@@ -240,6 +240,12 @@ impl Document {
         self
     }
 
+    /// Markup the program drew from numbers, such as a QR code. Never a value.
+    pub(super) fn drawn(&mut self, markup: &str) -> &mut Self {
+        self.out.push_str(markup);
+        self
+    }
+
     /// A link target, for `\\href{...}`. Everything outside a short safe set is
     /// percent-encoded, so it can neither end the argument nor run a command; `%` and `#`
     /// keep their meaning.

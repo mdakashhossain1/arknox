@@ -44,6 +44,9 @@ RUN set -eu; \
         mkdir "/tmp/${language}"; \
         quotation_sample --source "/tmp/${language}" "${language}"; \
         (cd "/tmp/${language}" && tectonic -X compile --untrusted main.tex); \
+        mkdir "/tmp/${language}-receipt"; \
+        quotation_sample --source "/tmp/${language}-receipt" "${language}" receipt; \
+        (cd "/tmp/${language}-receipt" && tectonic -X compile --untrusted main.tex); \
     done; \
     mkdir /opt/fonts; \
     cp /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf \
@@ -79,6 +82,8 @@ RUN --network=none --mount=type=bind,from=builder,source=/usr/src/target/release
     set -eu; \
     for language in en hi ar; do \
         TECTONIC_OFFLINE=1 /tmp/quotation_sample "/tmp/${language}.pdf" "${language}"; \
+        TECTONIC_OFFLINE=1 /tmp/quotation_sample "/tmp/${language}-receipt.pdf" "${language}" receipt; \
+        rm "/tmp/${language}-receipt.pdf"; \
         rm "/tmp/${language}.pdf"; \
     done
 ENTRYPOINT ["/usr/app/arknox_api-cli"]

@@ -9,9 +9,11 @@
 pub mod labels;
 pub mod latex;
 pub mod places;
+pub mod qr;
 pub mod quotation;
 pub mod receipt;
 pub mod rich;
+pub mod words;
 
 use std::{
     path::{Path, PathBuf},
@@ -49,6 +51,10 @@ pub const FONTS: [(&str, &str); 8] = [
 /// The logo printed when Settings > Company has none: the `ArKnox` invoice logo of the
 /// legacy app (`assets/images/invoice-logo.png` on the `arknox-legacy` branch).
 pub const DEFAULT_LOGO: &[u8] = include_bytes!("../templates/pdf/default-logo.png");
+
+/// The signature printed on receipts, invoices and credit notes: the owner's, with no name or
+/// role under it.
+pub const DEFAULT_SIGNATURE: &[u8] = include_bytes!("../templates/pdf/default-signature.png");
 
 /// A picture the document places by its fixed name, such as `logo.png`. The name is the
 /// program's, never a user's file name.
