@@ -15,7 +15,7 @@ import { gateways } from '../../gateways'
 import { m } from '../../paraglide/messages'
 import { useLoad } from '../../useLoad'
 
-const gateway = (id: 'cashfree' | 'razorpay') => gateways.find((entry) => entry.id === id)!
+const gatewayOf = (id: 'cashfree' | 'razorpay') => gateways.find((entry) => entry.id === id)!
 
 const localDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -33,45 +33,44 @@ export function Payments() {
   const { data, error, reload } = useLoad(api.paymentSettings, 'payment-settings')
   if (error) return <LoadFailure error={error} onRetry={reload} />
   if (!data) return <Skeleton className="h-96 rounded-2xl" />
-  const { cashfree: first, razorpay: second } = data
-  const razorpay = second
+  const { cashfree, razorpay } = data
   return (
     <div className="flex flex-col gap-4">
       <GatewayCard
-        gateway={gateway('cashfree')}
+        gateway={gatewayOf('cashfree')}
         view={{
-          on: first.on,
-          live: first.mode === 'production',
+          on: cashfree.on,
+          live: cashfree.mode === 'production',
           idLabel: m.payments_app_id(),
-          idEnd: first.appIdEnd,
+          idEnd: cashfree.appIdEnd,
           secretLabel: m.payments_secret_key(),
-          secretSet: first.secretKeySet,
-          webhookUrl: first.webhookUrl,
-          webhookPath: first.webhookPath,
-          events: first.events,
-          currencies: first.currencies,
-          maxAmount: first.maxAmount,
-          lastCredited: first.lastCredited,
+          secretSet: cashfree.secretKeySet,
+          webhookUrl: cashfree.webhookUrl,
+          webhookPath: cashfree.webhookPath,
+          events: cashfree.events,
+          currencies: cashfree.currencies,
+          maxAmount: cashfree.maxAmount,
+          lastCredited: cashfree.lastCredited,
           hint: m.payments_cashfree_hint(),
           eventsHint: m.payments_cashfree_events_hint(),
           offTitle: m.payments_cashfree_off_title(),
         }}
       />
       <GatewayCard
-        gateway={gateway('razorpay')}
+        gateway={gatewayOf('razorpay')}
         view={{
-          on: second.on,
-          live: second.mode === 'live',
+          on: razorpay.on,
+          live: razorpay.mode === 'live',
           idLabel: m.payments_key_id(),
-          idEnd: second.keyIdEnd,
+          idEnd: razorpay.keyIdEnd,
           secretLabel: m.payments_webhook_secret(),
-          secretSet: second.webhookSecretSet,
-          webhookUrl: second.webhookUrl,
-          webhookPath: second.webhookPath,
-          events: second.events,
-          currencies: second.currencies,
-          maxAmount: second.maxAmount,
-          lastCredited: second.lastCredited,
+          secretSet: razorpay.webhookSecretSet,
+          webhookUrl: razorpay.webhookUrl,
+          webhookPath: razorpay.webhookPath,
+          events: razorpay.events,
+          currencies: razorpay.currencies,
+          maxAmount: razorpay.maxAmount,
+          lastCredited: razorpay.lastCredited,
           hint: m.payments_razorpay_hint(),
           eventsHint: m.payments_events_hint(),
           offTitle: m.payments_off_title(),
@@ -82,7 +81,7 @@ export function Payments() {
       <Alert variant="info">
         <Icon icon={InformationCircleIcon} />
         <AlertTitle>{m.payments_keys_note()}</AlertTitle>
-        <AlertDescription>{first.mode === 'sandbox' && !first.liveAllowed || razorpay.on && razorpay.mode === 'test' && !razorpay.liveAllowed ? m.payments_live_blocked() : m.payments_keys_note_body()}</AlertDescription>
+        <AlertDescription>{cashfree.mode === 'sandbox' && !cashfree.liveAllowed || razorpay.on && razorpay.mode === 'test' && !razorpay.liveAllowed ? m.payments_live_blocked() : m.payments_keys_note_body()}</AlertDescription>
       </Alert>
     </div>
   )
@@ -165,29 +164,29 @@ function Warning({ count, text, to, link }: { count: number; text: (count: numbe
   )
 }
 
-function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: string; logo: string }; view: CardView }) {
-  const webhook = status.webhookUrl ?? status.webhookPath
+function GatewayCard({ gateway, view }: { gateway: { name: string; logo: string }; view: CardView }) {
+  const webhook = view.webhookUrl ?? view.webhookPath
   return (
     <>
       <Card className="@container min-w-0">
         <CardHeader className="flex flex-row flex-wrap items-center gap-3">
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 ring-1 ring-border">
-            <img src={gateway_.logo} alt="" className="size-full object-contain" />
+            <img src={gateway.logo} alt="" className="size-full object-contain" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h2 className="font-semibold text-base">{gateway_.name}</h2>
-            <p className="text-muted-foreground text-sm">{status.hint}</p>
+            <h2 className="font-semibold text-base">{gateway.name}</h2>
+            <p className="text-muted-foreground text-sm">{view.hint}</p>
           </div>
-          <StatusBadge on={status.on} live={status.live} />
+          <StatusBadge on={view.on} live={view.live} />
         </CardHeader>
         <CardPanel className="pt-0">
-          {status.on ? (
+          {view.on ? (
             <dl className="divide-y border-t">
-              <Row label={status.idLabel} hint={m.payments_from_server()}>
-                {status.idEnd ? <Code>{`…${status.idEnd}`}</Code> : '—'}
+              <Row label={view.idLabel} hint={m.payments_from_server()}>
+                {view.idEnd ? <Code>{`…${view.idEnd}`}</Code> : '—'}
               </Row>
-              <Row label={status.secretLabel}>
-                {status.secretSet ? (
+              <Row label={view.secretLabel}>
+                {view.secretSet ? (
                   <span className="inline-flex items-center gap-1.5 text-success-foreground">
                     <Icon icon={CheckmarkCircle02Icon} className="size-4" />
                     {m.payments_secret_set()}
@@ -199,7 +198,7 @@ function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: str
                   </span>
                 )}
               </Row>
-              <Row label={m.payments_webhook_address()} hint={status.webhookUrl ? undefined : m.payments_webhook_path_hint()}>
+              <Row label={m.payments_webhook_address()} hint={view.webhookUrl ? undefined : m.payments_webhook_path_hint()}>
                 <span className="flex flex-wrap items-center gap-2">
                   <Code>{webhook}</Code>
                   <Button variant="outline" size="xs" onClick={() => void copyText(webhook)}>
@@ -208,22 +207,22 @@ function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: str
                   </Button>
                 </span>
               </Row>
-              <Row label={m.payments_events()} hint={status.eventsHint}>
+              <Row label={m.payments_events()} hint={view.eventsHint}>
                 <ul className="flex flex-wrap gap-1.5">
-                  {status.events.map((event) => (
+                  {view.events.map((event) => (
                     <li key={event}>
                       <Code>{event}</Code>
                     </li>
                   ))}
                 </ul>
               </Row>
-              <Row label={m.payments_currencies()}>{status.currencies.length ? formatList(status.currencies) : '—'}</Row>
+              <Row label={m.payments_currencies()}>{view.currencies.length ? formatList(view.currencies) : '—'}</Row>
               <Row label={m.payments_largest()} hint={m.payments_largest_hint()}>
-                {status.maxAmount !== undefined && status.currencies.length ? (
+                {view.maxAmount !== undefined && view.currencies.length ? (
                   <span className="flex flex-wrap gap-x-3 gap-y-1">
-                    {status.currencies.map((currency) => (
+                    {view.currencies.map((currency) => (
                       <bdi key={currency} className="tabular-nums">
-                        {formatMoney(status.maxAmount!, currency)}
+                        {formatMoney(view.maxAmount!, currency)}
                       </bdi>
                     ))}
                   </span>
@@ -232,9 +231,9 @@ function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: str
                 )}
               </Row>
               <Row label={m.payments_last_credited()}>
-                {status.lastCredited ? (
-                  <time dateTime={status.lastCredited} title={formatDateTime(status.lastCredited)}>
-                    {formatRelative(status.lastCredited)}
+                {view.lastCredited ? (
+                  <time dateTime={view.lastCredited} title={formatDateTime(view.lastCredited)}>
+                    {formatRelative(view.lastCredited)}
                   </time>
                 ) : (
                   <span className="text-muted-foreground">{m.payments_none_yet()}</span>
@@ -243,7 +242,7 @@ function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: str
             </dl>
           ) : (
             <div className="flex flex-col gap-1 border-t pt-4">
-              <p className="font-medium text-sm">{status.offTitle}</p>
+              <p className="font-medium text-sm">{view.offTitle}</p>
               <p className="text-muted-foreground text-sm">{m.payments_off_body()}</p>
             </div>
           )}
