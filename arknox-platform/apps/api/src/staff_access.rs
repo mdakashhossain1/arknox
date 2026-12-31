@@ -512,9 +512,10 @@ async fn proxy(State(secret): State<Option<String>>, request: Request, next: Nex
     } else {
         not_found().into_response()
     };
-    response
-        .headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
     response
 }
 

@@ -40,7 +40,7 @@ async fn the_password_step_opens_a_pending_session() {
 
         let mut browser = Browser::default();
         let anonymous = browser.get(&server, SESSION).await;
-        assert_eq!(anonymous.headers["cache-control"], "no-store");
+        assert_eq!(anonymous.headers["cache-control"], "private, no-store");
         assert_eq!(anonymous.ok(), json!({ "step": "anonymous" }));
 
         let body = browser
