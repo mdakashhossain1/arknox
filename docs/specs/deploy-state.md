@@ -43,6 +43,16 @@ Rollback: `npx wrangler rollback` in the app folder (`apps/edge` with `--env adm
 
 Checked on 19c1c168 and again on 0b631d9d (revision 00005: `/_health` 200, platform lists the four sign-in booleans all false, `/api/v1/auth/current` 401 `private, no-store`, 27 users rows): `/_health` 200, contact-purge with an OIDC token 204 (the handler's success code), keep-alive 200, API errors carry `Cache-Control: private, no-store`. The per-address contact cap (429) was not exercised on purpose: a valid post stores a message and queues a real support email.
 
+## Fast API build
+
+`apps/api/Dockerfile` uses cargo-chef (dependencies compile in their own layer, reused until `Cargo.toml` or `Cargo.lock` change) and `apps/api/cloudbuild.yaml` uses BuildKit `buildx` with a registry cache at `asia-south1-docker.pkg.dev/arknox-prod/arknox/api-cache:buildcache`. Run from `apps/api` on a clean copy of the source:
+
+```
+gcloud builds submit . --project arknox-prod --region asia-south1 --config cloudbuild.yaml --machine-type=e2-highcpu-32 --substitutions _TAG=<git-sha>
+```
+
+Drop `--machine-type` for the default machine (slower, cheaper). A test build uses `_TAG=cache-test,_EXTRA_TAG=cache-test`; `_EXTRA_TAG` defaults to `latest`. Rollback: deploy the previous tag; or delete `api-cache:buildcache` to force a cold build.
+
 ## Still missing (owner)
 
 - Private file storage: `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are placeholders (`unset`), so uploads and stored documents will fail until an R2 bucket and token exist (Secret Manager `arknox-r2-*`).
@@ -71,3 +81,7 @@ Frontend redeploy (31 Dec 2026, from a clean git archive of f68ff619, apps/web o
 Frontend redeploy (31 Dec 2026, from a clean git archive of a7b3ed8b, apps/web only): redesigned home page with the inline styles removed so the strict `style-src 'self'` CSP no longer blocks the orbit hero (version 1cfd00d0-7fa3-4305-b63c-49226fac7db6, built against https://api.arknox.in with `ARKNOX_PANEL_URL=https://app.arknox.in`; `npm test` 20/20). Verified live at 1440 and 390 in en and ar: orbit icons visible, no CSP violation except Cloudflare's analytics beacon. Mobile Lighthouse on `/`: Performance 98, Accessibility 100, Best practices 92, SEO 100. Roll back with `npx wrangler rollback c5605dfe-48fd-4640-9737-2e5bee954638 --name arknox-web` (the earlier 2bc00560 deploy is the one with the broken hero; do not return to it).
 
 Correction (31 Dec 2026): version 1cfd00d0 was rolled back at the owner's request; the live website is again c5605dfe-48fd-4640-9737-2e5bee954638. The redesigned home page ships only after the owner approves the design.
+
+Release of 22ac536e (31 Dec 2026, API, panel, admin; web and edge untouched): image `api:22ac536e` built by Cloud Build from a clean `git archive`; pre-release dump at `C:\Users\ARKNOX\Documents\arknox-backups` (outside git). Migrate job `arknox-migrate` ran first (migrations m20261231_000801/000802, succeeded). Live API revision `arknox-api-00011-6db` (image 22ac536e plus `CASHFREE_ENABLED=true`, `CASHFREE_ENVIRONMENT=sandbox`, `CASHFREE_CURRENCIES=INR`, `CASHFREE_ALLOW_TEST_IN_PRODUCTION=true`, `CASHFREE_APP_ID` and `CASHFREE_SECRET_KEY` from Secret Manager `arknox-cashfree-app-id` / `arknox-cashfree-secret-key`, TEST keys). `arknox-api-00011-suy` is the same image without Cashfree. Previous revision `arknox-api-00009-z6w` kept. Panel version d7b128e6-b585-4b43-a4c1-87a83c4ff3ff (was 641e6b45), admin version 624f68b4-94b4-4939-bbe4-f30c9f9ff24b (was 3f073705). Cashfree webhook (TEST dashboard, version 2025-01-01) `https://app.arknox.in/api/v1/webhooks/cashfree` for success, failed and user-dropped payment, refund, dispute created, updated and closed; it uses the Cashfree secret key as signing secret.
+Roll back API: `gcloud run services update-traffic arknox-api --region asia-south1 --project arknox-prod --to-revisions=arknox-api-00009-z6w=100`. Roll back panel/admin: `npx wrangler rollback 641e6b45 --name arknox-panel` and `npx wrangler rollback 3f073705 --name arknox-admin` (use the full version ids from `npx wrangler deployments list`). Cashfree off: set `CASHFREE_ENABLED=false` on the service.
+Not yet tested: a sandbox payment end to end and admin Settings > Payments (needs a staff and a client sign-in).
