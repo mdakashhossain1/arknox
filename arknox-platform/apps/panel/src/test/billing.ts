@@ -166,6 +166,7 @@ export const wallet = (): Wallet => ({
   autoPay: { hosting: false, projects: true },
   gateways: [],
   gatewayCurrencies: [],
+  gatewayOffers: [],
   international: false,
   deposits: [],
   billingDay: '2026-12-13',

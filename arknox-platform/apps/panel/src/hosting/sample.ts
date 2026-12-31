@@ -99,7 +99,7 @@ const terms = {
   currency: 'INR',
   localPerUsd: 95,
   taxBasisPoints: 1800,
-  gateways: ['razorpay', 'cashfree'],
+  gateways: ['cashfree', 'razorpay'],
   international: false,
   transfers: [],
 }

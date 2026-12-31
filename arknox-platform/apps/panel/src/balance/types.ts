@@ -51,6 +51,8 @@ export type Wallet = {
   gateways: string[]
   /** The currencies money can be added in through `gateways`. */
   gatewayCurrencies: string[]
+  /** Each gateway that is on, in the order to offer them, with the currencies it takes. */
+  gatewayOffers: { gateway: string; currencies: string[] }[]
   international: boolean
   autoPay: AutoPay
   entries: Entry[]
@@ -69,6 +71,10 @@ export type GatewayOrder = {
   currency: string
   paid: boolean
   paidAt?: string
+  /** Cashfree's checkout session; only on an unpaid order just opened. */
+  session?: string
+  /** `sandbox` or `production`, for a Cashfree order. */
+  mode?: string
 }
 
 export type NewGatewayOrder = { gateway: string; amount: number; currency: string }

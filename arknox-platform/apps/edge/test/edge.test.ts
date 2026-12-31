@@ -93,6 +93,27 @@ describe("edge worker", () => {
     expect(seen[0].method).toBe("POST");
   });
 
+  it("passes Cashfree's timestamp and signature through with the raw body", async () => {
+    const { seen, fetcher } = recorder();
+    const raw = '{"type":"PAYMENT_SUCCESS",  "data":{"payment":{"payment_amount":500.00}}}\n';
+    await handle(
+      new Request("https://api.test/api/v1/webhooks/cashfree", {
+        method: "POST",
+        headers: {
+          "x-webhook-timestamp": "1780000000000",
+          "x-webhook-signature": "c2lnbmF0dXJl",
+          "content-type": "application/json",
+        },
+        body: raw,
+      }),
+      env,
+      fetcher,
+    );
+    expect(await seen[0].text()).toBe(raw);
+    expect(seen[0].headers.get("x-webhook-timestamp")).toBe("1780000000000");
+    expect(seen[0].headers.get("x-webhook-signature")).toBe("c2lnbmF0dXJl");
+  });
+
   it("limits webhook bodies more tightly than other routes", async () => {
     const { seen, fetcher } = recorder();
     const big = "x".repeat(300);

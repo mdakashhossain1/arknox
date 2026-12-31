@@ -16,7 +16,8 @@ What it does on every request:
 - refuses bodies over `MAX_BODY_BYTES` (12 MiB, above the API's 11 MiB upload limit) with
   `413 {"code":"payload_too_large"}`, and over `WEBHOOK_MAX_BODY_BYTES` (64 KiB, the API's own
   limit) on `/api/v1/webhooks/*`;
-- sends the Razorpay webhook body and `x-razorpay-signature` on unchanged.
+- sends the Razorpay and Cashfree webhook bodies, `x-razorpay-signature`, `x-webhook-timestamp`
+  and `x-webhook-signature` on unchanged.
 
 `/internal/*` is exempt from the origin secret on the API side (`apps/api/src/origin.rs`)
 because Cloud Scheduler and Cloud Tasks call the Cloud Run URL directly with a Google OIDC

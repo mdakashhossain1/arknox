@@ -672,7 +672,7 @@
   "balance_entry_hosting": "الاستضافة: {name}، {month}",
   "balance_entry_extra": "زيادة من دفعة: {name}، {month}",
   "balance_entry_refund": "استرداد من Arknox",
-  "balance_entry_gateway_refund": "استرداد عبر Razorpay",
+  "balance_entry_gateway_refund": "استرداد عبر بوابة الدفع",
   "balance_entry_dispute": "نزاع على دفعة",
   "balance_entry_adjustment": "تسوية من Arknox",
   "balance_entry_reversal": "أُلغي: {name}",

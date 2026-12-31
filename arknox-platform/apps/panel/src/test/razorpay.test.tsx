@@ -20,7 +20,8 @@ import { projectsSource } from '../projects/source'
 import { projects as sampleProjects, serve, shop, wallet as sampleWallet } from './billing'
 
 const path = '/o/o1/balance'
-const offered = (): Wallet => ({ ...sampleWallet(), gateways: ['razorpay'], gatewayCurrencies: ['INR'] })
+const offers = (gateway: string, currencies: string[]) => ({ gateways: [gateway], gatewayCurrencies: currencies, gatewayOffers: [{ gateway, currencies }] })
+const offered = (): Wallet => ({ ...sampleWallet(), ...offers('razorpay', ['INR']) })
 const order = (paid = false): GatewayOrder => ({
   pid: '5b1c0e7a-6d2f-4c8b-9e31-0a4f7d2c8b66',
   gateway: 'razorpay',
@@ -156,7 +157,7 @@ test('too many open Razorpay orders says so instead of the generic message', asy
 })
 
 test('Razorpay is offered only in the currencies the server takes', async () => {
-  serve('owner', { wallet: { ...offered(), gatewayCurrencies: ['USD'] } })
+  serve('owner', { wallet: { ...offered(), ...offers('razorpay', ['USD']) } })
   window.history.pushState(null, '', path)
   render(<App />)
   expect(await screen.findByText(m.balance_history())).toBeTruthy()
@@ -376,8 +377,8 @@ test('an amount typed in Arabic digits is read as the same amount', async () => 
 
 test('a gateway the panel has no checkout for opens no order', async () => {
   const open = vi.fn()
-  await expect(payThroughGateway('cashfree', open, vi.fn(), 'Arknox', { confirming: vi.fn() })).rejects.toThrow(
-    'no checkout for cashfree',
+  await expect(payThroughGateway('paypal', open, vi.fn(), 'Arknox', { confirming: vi.fn() })).rejects.toThrow(
+    'no checkout for paypal',
   )
   expect(open).not.toHaveBeenCalled()
 })

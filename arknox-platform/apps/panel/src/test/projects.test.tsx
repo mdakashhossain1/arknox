@@ -19,7 +19,7 @@ function open(path: string, role = 'owner', projects?: Project[]) {
 }
 
 /** The same projects with an online gateway on, so the pay screens can be checked. */
-const payable = () => sampleProjects().map((project) => ({ ...project, gateways: ['razorpay', 'cashfree'] }))
+const payable = () => sampleProjects().map((project) => ({ ...project, gateways: ['cashfree', 'razorpay'] }))
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -98,18 +98,20 @@ test('paying shows tax, offers both gateways and never claims success', async ()
   const { user } = open(`/o/o1/projects/${shop}`, 'owner', payable())
   await user.click(await screen.findByRole('button', { name: m.pay_named({ name: 'Development' }) }))
   const dialog = within(await screen.findByRole('dialog'))
-  expect(dialog.getByRole('radio', { name: new RegExp('Razorpay') }).getAttribute('aria-checked')).toBe('true')
-  expect(dialog.getByText(m.pay_gateway_opens({ gateway: 'Razorpay' }))).toBeTruthy()
+  // With both on, Cashfree is listed first and chosen.
+  expect(dialog.getByRole('radio', { name: new RegExp('Cashfree') }).getAttribute('aria-checked')).toBe('true')
+  expect(dialog.getByText(m.pay_gateway_opens({ gateway: 'Cashfree' }))).toBeTruthy()
   expect(dialog.getByText(m.pay_project_gateway_note())).toBeTruthy()
-  // A gateway the panel has no checkout for is only coming soon.
-  await user.click(dialog.getByRole('radio', { name: 'Cashfree' }))
-  expect(dialog.getByText(m.pay_coming())).toBeTruthy()
+  await user.click(dialog.getByRole('radio', { name: new RegExp('Razorpay') }))
+  expect(dialog.getByText(m.pay_gateway_opens({ gateway: 'Razorpay' }))).toBeTruthy()
 
   await user.click(dialog.getByRole('radio', { name: m.pay_part() }))
   await user.type(dialog.getByLabelText(m.pay_part_label({ currency: 'INR' })), '5000.50')
   expect(dialog.getByText(m.pay_remaining({ amount: formatMoney(1_499_950, 'INR') }))).toBeTruthy()
-  const pay = dialog.getByRole('button', { name: m.pay_amount({ amount: formatMoney(590_059, 'INR') }) })
-  expect((pay as HTMLButtonElement).disabled).toBe(true)
+  const pay = dialog.getByRole('button', {
+    name: m.pay_with_gateway({ amount: formatMoney(590_059, 'INR'), gateway: 'Razorpay' }),
+  })
+  expect((pay as HTMLButtonElement).disabled).toBe(false)
 
   await user.keyboard('{Escape}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -169,7 +171,7 @@ test('paying the balance shows the split before anything is charged', async () =
   expect(split()).toBe(
     `${m.pay_split_full({ title: isolate('Development') })}${formatMoney(2_000_000, 'INR')}${m.pay_split_balance()}${formatMoney(1_180_000, 'INR')}`,
   )
-  expect(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(3_540_000, 'INR'), gateway: 'Razorpay' }) })).toBeTruthy()
+  expect(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(3_540_000, 'INR'), gateway: 'Cashfree' }) })).toBeTruthy()
 
   await user.clear(amount)
   await user.type(amount, '500')

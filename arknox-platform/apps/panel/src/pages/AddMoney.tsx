@@ -48,7 +48,9 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
     return report.current.key
   }
   // Gateways are offered only in the currencies the server takes through them.
-  const gateways = wallet.gatewayCurrencies.includes(currency) ? wallet.gateways : []
+  const gateways = wallet.gatewayOffers
+    .filter((offer) => offer.currencies.includes(currency))
+    .map((offer) => offer.gateway)
 
   function keyFor(value: number) {
     if (request.current?.amount !== value) request.current = { amount: value, key: crypto.randomUUID() }
