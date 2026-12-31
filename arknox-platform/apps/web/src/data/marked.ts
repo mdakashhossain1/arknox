@@ -5,3 +5,5 @@ export function marked(text: string): { text: string; mark: boolean }[] {
     .map((part, index) => ({ text: part, mark: index % 2 === 1 }))
     .filter((part) => part.text !== '');
 }
+
+export const plain = (text: string) => text.replaceAll('*', '');

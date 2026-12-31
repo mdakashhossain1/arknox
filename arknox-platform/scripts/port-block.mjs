@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const root = process.argv[2] ?? 'src/components';
+const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['src/components'];
 const iconNames = new Set(readdirSync('node_modules/@hugeicons/core-free-icons/dist/esm').filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)));
 
 const iconMap = {
@@ -48,7 +48,7 @@ const classRules = [
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.tsx') ? [join(dir, e.name)] : []));
 
 const report = [];
-for (const file of process.argv[3] ? process.argv.slice(3) : walk(root)) {
+for (const file of targets.flatMap((t) => (statSync(t).isDirectory() ? walk(t) : [t]))) {
   if (!existsSync(file)) continue;
   let src = readFileSync(file, 'utf8');
   const original = src;

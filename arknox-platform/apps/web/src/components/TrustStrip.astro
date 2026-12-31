@@ -1,42 +1,25 @@
 ---
-import { localePath } from '../i18n';
+import { Feature276 } from './feature276';
+import { plain } from '../data/marked';
+import { hi } from '../data/hi';
 import { m } from '../paraglide/messages';
-import Icon from './Icon.astro';
-import SecHead from './SecHead.astro';
 
 interface Props {
-  night?: boolean;
-  link?: boolean;
   title?: string;
   lead?: string;
+  night?: boolean;
+  link?: boolean;
 }
 
-const { night = false, link = true, title = m.trust_h(), lead = m.trust_lead() } = Astro.props;
-const items = [
+const { title = m.trust_h(), lead = m.trust_lead() } = Astro.props;
+const features = [
   ['lock', m.trust_2fa()],
   ['activity', m.trust_audit()],
   ['backup', m.trust_backup()],
   ['server', m.trust_india()],
   ['shield', m.trust_tls()],
-];
+].map(([icon, text]) => ({ icon: hi(icon), title: text, description: '' }));
 ---
 
-<section aria-labelledby="trust-heading" class:list={['section', night && 'band-navy']}>
-  <div class="wrap">
-    <SecHead id="trust-heading" eyebrow={m.registered_eyebrow()} title={title} lead={lead} night={night} />
-    <ul class="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      {items.map(([icon, text]) => (
-        <li class:list={['reveal flex items-start gap-3 rounded-2xl p-4', night ? 'bg-night-card/70 ring-1 ring-on-night/10' : 'card']}>
-          <span class:list={['flex size-10 shrink-0 items-center justify-center rounded-xl', night ? 'bg-on-night/10 text-bright ring-1 ring-on-night/15' : 'icon-tile']}><Icon name={icon} class="size-5" /></span>
-          <span class="text-sm font-medium">{text}</span>
-        </li>
-      ))}
-    </ul>
-    <slot />
-    {link && (
-    <p class="mt-6 text-sm">
-      <a href={localePath('/enterprise-and-government')} class:list={['inline-flex items-center gap-1.5 font-semibold hover:underline', night ? 'text-bright' : 'text-accent']}>{m.nav_government()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
-    </p>
-    )}
-  </div>
-</section>
+<Feature276 heading={plain(title)} description={lead} label={m.registered_eyebrow()} features={features} />
+<slot />

@@ -1,31 +1,14 @@
 ---
+import { Feature203 } from './feature203';
+import { plain } from '../data/marked';
+import { hi } from '../data/hi';
 import { audiences } from '../data/site';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
-import Icon from './Icon.astro';
-import SecHead from './SecHead.astro';
 
-interface Props {
-  id?: string;
-}
-
-const { id = 'who-heading' } = Astro.props;
+const cards = audiences.map((item) => ({ title: item.title(), description: item.text(), icon: hi(item.icon), href: localePath(item.href), cta: m.who_more() }));
 ---
 
-<section id="who" aria-labelledby={id} class="section">
-  <div class="wrap">
-    <SecHead id={id} eyebrow={m.nav_who()} title={m.who_h()} lead={m.who_lead()} />
-    <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {audiences.map((item) => (
-        <li class="reveal">
-          <a href={localePath(item.href)} class="card-hover shine group flex h-full flex-col p-6">
-            <span class="icon-tile size-12 rounded-xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"><Icon name={item.icon} class="size-6" /></span>
-            <h3 class="mt-5 font-display text-xl">{item.title()}</h3>
-            <p class="mt-2 flex-1 text-muted">{item.text()}</p>
-            <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">{m.who_more()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </div>
-</section>
+<div id="who">
+  <Feature203 eyebrow={m.nav_who()} heading={plain(m.who_h())} description={m.who_lead()} cards={cards} />
+</div>
