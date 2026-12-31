@@ -114,6 +114,7 @@ test('adding money stays hidden while no gateway or bank transfer is offered', a
   open(path)
   expect(await screen.findByText(m.balance_history())).toBeTruthy()
   expect(screen.queryByRole('button', { name: m.balance_add() })).toBeNull()
+  expect(await screen.findByText(m.balance_add_unavailable())).toBeTruthy()
 })
 
 test('the bank account card stays folded until asked for, and only while staff show it', async () => {

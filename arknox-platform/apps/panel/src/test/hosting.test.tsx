@@ -255,3 +255,11 @@ test('a member sees no hosting on Home', async () => {
   expect(await screen.findByText('Booking')).toBeTruthy()
   expect(screen.queryByText(m.menu_hosting())).toBeNull()
 })
+
+test('a production build lists no sample sites unless the demo switch is on', async () => {
+  vi.stubEnv('PROD', true)
+  expect(await hostingSource.sites('o1')).toEqual([])
+  vi.stubEnv('VITE_SAMPLE_DATA', 'true')
+  expect((await hostingSource.sites('o1')).length).toBeGreaterThan(0)
+  vi.unstubAllEnvs()
+})

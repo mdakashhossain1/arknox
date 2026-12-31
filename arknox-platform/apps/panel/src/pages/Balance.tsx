@@ -99,6 +99,9 @@ export function Balance() {
           {m.pay_transfer_sent()}
         </p>
       )}
+      {!canAdd && data.gateways.length === 0 && (bank.data !== undefined || bank.failed) && (
+        <p role="note" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{m.balance_add_unavailable()}</p>
+      )}
       {bank.data?.on === true && <BankCard {...bank} />}
       <History wallet={data} range={range} onAdd={canAdd ? () => setAdding(true) : undefined} />
       {canAdd && (

@@ -159,8 +159,11 @@ export function recordPayment(sitePid: string, payment: HostingPayment) {
   sites = sites.map((site) => (site.pid === sitePid ? { ...site, payments: [...site.payments, payment] } : site))
 }
 
+/** The sample sites exist in development and demo builds only (`VITE_SAMPLE_DATA=true` keeps them in a production build). */
+export const showSamples = () => !import.meta.env.PROD || import.meta.env.VITE_SAMPLE_DATA === 'true'
+
 export const hostingSource: HostingSource = {
-  sites: async () => sites,
+  sites: async () => (showSamples() ? sites : []),
   invoice: async (_orgPid, sitePid, { year, month }) => {
     const found = bills[sitePid]?.find((item) => item.period.year === year && item.period.month === month)
     if (!found) throw new Error('unknown_invoice')

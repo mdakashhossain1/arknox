@@ -164,7 +164,7 @@ function Steps({ busy, setBusy, onDeleted }: StepsProps) {
         <DialogTitle>{m.delete_account_title()}</DialogTitle>
         <DialogDescription>{m.delete_account_warning()}</DialogDescription>
       </DialogHeader>
-      <DialogPanel className="flex flex-col gap-4">
+      <DialogPanel className="flex min-w-0 flex-col gap-4 overflow-x-clip">
         <FormError error={error} />
         {stage.kind === 'loading' && (
           <div className="grid place-items-center py-6">

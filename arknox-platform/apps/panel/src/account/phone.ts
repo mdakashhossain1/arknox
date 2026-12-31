@@ -36,8 +36,49 @@ export function countryOptions(locale: string): CountryOption[] {
     .sort((a, b) => collator.compare(a.label, b.label))
 }
 
-/** The country of the browser's language, such as `IN` for `hi-IN`, when the table has it. */
-export function browserCountry(languages: readonly string[] = navigator.languages ?? []): string | undefined {
+/** Time zones whose country is clear from the zone name; the visitor's place beats a language tag such as `en-GB`. */
+const zoneCountries: Record<string, string> = {
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'Asia/Dhaka': 'BD',
+  'Asia/Karachi': 'PK',
+  'Asia/Colombo': 'LK',
+  'Asia/Kathmandu': 'NP',
+  'Asia/Dubai': 'AE',
+  'Asia/Riyadh': 'SA',
+  'Asia/Qatar': 'QA',
+  'Asia/Kuwait': 'KW',
+  'Asia/Singapore': 'SG',
+  'Asia/Jakarta': 'ID',
+  'Asia/Manila': 'PH',
+  'Asia/Bangkok': 'TH',
+  'Asia/Tokyo': 'JP',
+  'Asia/Seoul': 'KR',
+  'Africa/Cairo': 'EG',
+  'Africa/Lagos': 'NG',
+  'Africa/Nairobi': 'KE',
+  'Africa/Johannesburg': 'ZA',
+  'Europe/London': 'GB',
+  'Europe/Berlin': 'DE',
+  'Europe/Paris': 'FR',
+  'Australia/Sydney': 'AU',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Toronto': 'CA',
+}
+
+/**
+ * The country to start the phone field with: the browser's time zone when it names one, else
+ * the region of the browser's language (`IN` for `hi-IN`), else nothing, so no country is
+ * assumed for everyone.
+ */
+export function browserCountry(
+  languages: readonly string[] = navigator.languages ?? [],
+  zone: string = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): string | undefined {
+  const fromZone = zoneCountries[zone]
+  if (fromZone && byCountry.has(fromZone)) return fromZone
   for (const language of languages) {
     try {
       const region = new Intl.Locale(language).region

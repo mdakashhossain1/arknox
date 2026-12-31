@@ -12,6 +12,6 @@ export const getStaticPaths = localePaths;
 const { posts, categories } = await content(getLocale());
 ---
 
-<Base title={m.blog_title()} description={m.blog_description()} noindex={posts.length === 0} feed={posts.length > 0}>
+<Base title={m.blog_title()} description={m.blog_description()} noindex={posts.length === 0} feed>
   <BlogList heading={m.blog_heading()} lead={m.blog_lead()} posts={pageOf(posts, 1)} page={1} pages={pageCount(posts)} path={blogPath} categories={categories} />
 </Base>

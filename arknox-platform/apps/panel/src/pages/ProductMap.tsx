@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { balanceSource } from '../balance/source'
 import { formatMoney, formatNumber, formatList } from '../format'
 import { m } from '../paraglide/messages'
-import { hostingSource } from '../hosting/sample'
+import { hostingSource, showSamples } from '../hosting/sample'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
 import { servicesSource } from '../services/source'
@@ -137,7 +137,7 @@ function StorePlace({ product }: { product: Product }) {
 function HostingPlace({ product }: { product: Product }) {
   const { current } = usePanel()
   const { data, failed } = useSource(current?.pid, hostingSource.sites)
-  if (!current) return <Planned product={product} />
+  if (!current || !showSamples()) return <Planned product={product} />
 
   let state = failed ? m.load_failed() : m.loading()
   if (data) state = m.hosting_sites_sample({ count: formatNumber(data.length) })
