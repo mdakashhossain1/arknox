@@ -798,6 +798,7 @@
   "pay_transfer_file_remove": "إزالة الملف",
   "pay_transfer_pending": "هناك تحويل لهذا ينتظر الموافقة بالفعل. يمكنك الإبلاغ عن آخر بعد أن نتحقق منه.",
   "pay_transfer_off": "لا يمكن الإبلاغ عن التحويلات المصرفية الآن. يُرجى المحاولة لاحقًا.",
+  "pay_transfer_unavailable": "التحويل المصرفي غير متاح الآن. يُرجى اختيار طريقة دفع أخرى.",
   "pay_transfer_amount": "هذا المبلغ أكبر من المتبقي للدفع. أعد تحميل الصفحة وحاول مرة أخرى.",
   "pay_transfer_reference": "أدخل الرقم المرجعي للتحويل.",
   "notification_transfer_rejected": "لم يُقبل تحويلك المصرفي بمبلغ {amount} مقابل {project} (المرجع {reference}): {reason}",

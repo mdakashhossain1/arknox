@@ -152,9 +152,15 @@ async fn a_filled_in_account_still_waits_for_the_switch() {
             .put(&server, &admin("settings/bank-transfer"), bank)
             .await);
 
-        report(&server, &mut client, &organization, &pid, form(100_000, "UTR 1"))
-            .await
-            .refused(409, "bank_transfer_unavailable");
+        report(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            form(100_000, "UTR 1"),
+        )
+        .await
+        .refused(409, "bank_transfer_unavailable");
 
         ok(owner
             .patch(
@@ -163,9 +169,15 @@ async fn a_filled_in_account_still_waits_for_the_switch() {
                 json!({ "show": true, "code": fresh_code(&ctx).await }),
             )
             .await);
-        report(&server, &mut client, &organization, &pid, form(100_000, "UTR 1"))
-            .await
-            .refused(409, "transfers_off");
+        report(
+            &server,
+            &mut client,
+            &organization,
+            &pid,
+            form(100_000, "UTR 1"),
+        )
+        .await
+        .refused(409, "transfers_off");
         assert_eq!(count(&ctx, "bank_transfers").await, 0);
     })
     .await;

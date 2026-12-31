@@ -118,6 +118,8 @@ function transferProblem(cause: unknown) {
       return m.pay_transfer_pending()
     case 'transfers_off':
       return m.pay_transfer_off()
+    case 'bank_transfer_unavailable':
+      return m.pay_transfer_unavailable()
     case 'project_closed':
       return m.pay_transfer_closed()
     case 'file_type':

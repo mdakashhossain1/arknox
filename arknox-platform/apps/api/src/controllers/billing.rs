@@ -386,7 +386,11 @@ async fn reported(
             pid: row.pid.to_string(),
         });
     }
-    if !crate::company::transfers_open(&ctx.db).await? {
+    let bank = crate::company::bank_for_client(&ctx.db).await?;
+    if !bank.on {
+        return Err(billing::conflict("bank_transfer_unavailable"));
+    }
+    if !bank.transfers {
         return Err(billing::conflict("transfers_off"));
     }
     let checked = file
