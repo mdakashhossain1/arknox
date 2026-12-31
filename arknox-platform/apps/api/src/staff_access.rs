@@ -512,10 +512,12 @@ async fn proxy(State(secret): State<Option<String>>, request: Request, next: Nex
     } else {
         not_found().into_response()
     };
-    response.headers_mut().insert(
+    let headers = response.headers_mut();
+    headers.insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("private, no-store"),
     );
+    headers.append(header::VARY, HeaderValue::from_static("Cookie"));
     response
 }
 
