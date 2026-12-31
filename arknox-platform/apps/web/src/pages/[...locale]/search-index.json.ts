@@ -36,10 +36,14 @@ export const GET: APIRoute = async ({ props }) => {
   for (const [label, target] of [
     [m.footer_privacy, '/privacy'],
     [m.footer_terms, '/terms'],
+    [m.legal_payment, '/payment-billing-terms'],
     [m.footer_project_terms, '/project-terms'],
     [m.footer_refund, '/refund-cancellation-policy'],
     [m.footer_return, '/return'],
     [m.footer_shipping, '/shipping'],
+    [m.legal_acceptable_use, '/acceptable-use'],
+    [m.legal_cookies, '/cookies'],
+    [m.legal_data_deletion, '/data-deletion'],
   ] as const) {
     add('page', label({}, options), path(target), '');
   }

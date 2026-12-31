@@ -7,7 +7,7 @@ import { seriesIn, seriesPath } from '../data/series';
 import { localePath } from '../i18n';
 import { baseLocale, locales } from '../paraglide/runtime';
 
-const translated = ['/', '/about', '/services', '/contact', '/portfolio', '/certificate', '/faq'];
+const translated = ['/', '/about', '/services', '/contact', '/portfolio', '/certificate', '/faq', '/payment-billing-terms', '/acceptable-use', '/cookies', '/data-deletion'];
 const englishOnly = ['/terms', '/privacy', '/project-terms', '/refund-cancellation-policy', '/return', '/shipping', '/assets/certificates/ARKNOX_QMS_iso.pdf'];
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

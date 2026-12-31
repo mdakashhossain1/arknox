@@ -48,10 +48,14 @@ export const footerLinks = [
     links: [
       { href: '/privacy', label: m.footer_privacy },
       { href: '/terms', label: m.footer_terms },
+      { href: '/payment-billing-terms', label: m.legal_payment },
       { href: '/project-terms', label: m.footer_project_terms },
       { href: '/refund-cancellation-policy', label: m.footer_refund },
       { href: '/return', label: m.footer_return },
       { href: '/shipping', label: m.footer_shipping },
+      { href: '/acceptable-use', label: m.legal_acceptable_use },
+      { href: '/cookies', label: m.legal_cookies },
+      { href: '/data-deletion', label: m.legal_data_deletion },
     ],
   },
 ];
