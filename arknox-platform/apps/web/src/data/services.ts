@@ -4,7 +4,7 @@ export const services = [
   {
     icon: 'device-mobile',
     slug: 'mobile',
-    photo: 'service-mobile',
+    photo: 'portfolio-c',
     title: m.service_mobile,
     summary: m.service_mobile_text,
     platforms: ['Android', 'iOS'],
@@ -24,7 +24,7 @@ export const services = [
   {
     icon: 'desktop',
     slug: 'desktop',
-    photo: 'service-desktop',
+    photo: 'portfolio-a',
     title: m.service_desktop,
     summary: m.service_desktop_text,
     platforms: ['Windows', 'macOS', 'Linux', 'Raspberry Pi'],
