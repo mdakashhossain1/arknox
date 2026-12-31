@@ -1,0 +1,183 @@
+---
+import { brandIcon, orbiting } from '../../data/technologies';
+---
+
+<div class="stage relative mx-auto w-full max-w-5xl" dir="ltr" data-hero-stage>
+  <div aria-hidden="true" class="stage-grid pointer-events-none absolute inset-0 rounded-[2rem]"></div>
+  <div aria-hidden="true" class="rig pointer-events-none absolute inset-0">
+    <div class="globe-fallback transition-opacity duration-700 absolute top-1/2 left-1/2 aspect-square rounded-full"></div>
+    <div class="globe absolute top-1/2 left-1/2 aspect-square opacity-0 transition-opacity duration-700" data-globe-box><canvas data-globe class="size-full"></canvas></div>
+    <div class="tilt">
+      <div class="ring">
+        {orbiting.map((name) => (
+          <span class="slot">
+            <span class="chip">
+              <svg viewBox="0 0 24 24" fill="currentColor" class="size-1/2" set:html={brandIcon(name)} />
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .stage {
+    --ring: 8.5rem;
+    --chip: 2.75rem;
+    --globe: 12rem;
+    height: 21rem;
+    perspective: 1100px;
+    contain: layout paint;
+  }
+  @media (min-width: 640px) {
+    .stage {
+      --ring: 15rem;
+      --chip: 3.75rem;
+      --globe: 19rem;
+      height: 28rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .stage {
+      --ring: 19rem;
+      --chip: 4.25rem;
+      --globe: 22rem;
+      height: 31rem;
+    }
+  }
+  .stage-grid {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(60% 70% at 50% 50%, #000, transparent);
+  }
+  .rig {
+    transform-style: preserve-3d;
+  }
+  .globe,
+  .globe-fallback {
+    width: var(--globe);
+    transform: translate(-50%, -50%) translateZ(1px);
+  }
+  .globe-fallback {
+    background:
+      radial-gradient(circle, color-mix(in srgb, var(--accent) 55%, transparent) 1.2px, transparent 1.6px) 0 0 / 14px 14px,
+      radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--bright) 24%, transparent), transparent 70%);
+    mask-image: radial-gradient(circle, #000 62%, transparent 63%);
+  }
+  .tilt {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transform: rotateX(-16deg);
+  }
+  .ring {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+  }
+  .slot {
+    position: absolute;
+    width: var(--chip);
+    height: var(--chip);
+    margin: calc(var(--chip) / -2) 0 0 calc(var(--chip) / -2);
+    transform-style: preserve-3d;
+    transform: rotateY(var(--a)) translateZ(var(--ring));
+  }
+  .chip {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 28%;
+    background: color-mix(in srgb, var(--page) 92%, transparent);
+    color: var(--muted);
+    box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.35);
+    transform: rotateY(calc(var(--a) * -1));
+  }
+  .slot:nth-child(1) { --a: 0deg; }
+  .slot:nth-child(2) { --a: 40deg; }
+  .slot:nth-child(3) { --a: 80deg; }
+  .slot:nth-child(4) { --a: 120deg; }
+  .slot:nth-child(5) { --a: 160deg; }
+  .slot:nth-child(6) { --a: 200deg; }
+  .slot:nth-child(7) { --a: 240deg; }
+  .slot:nth-child(8) { --a: 280deg; }
+  .slot:nth-child(9) { --a: 320deg; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ring {
+      animation: ring-turn 48s linear infinite;
+    }
+    .chip {
+      animation: chip-face 48s linear infinite;
+    }
+    [data-paused] .ring,
+    [data-paused] .chip {
+      animation-play-state: paused;
+    }
+  }
+  @keyframes ring-turn {
+    to {
+      transform: rotateY(360deg);
+    }
+  }
+  @keyframes chip-face {
+    from {
+      transform: rotateY(calc(var(--a) * -1));
+    }
+    to {
+      transform: rotateY(calc(var(--a) * -1 - 360deg));
+    }
+  }
+</style>
+
+<script>
+  const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
+  const canvas = stage?.querySelector<HTMLCanvasElement>('[data-globe]');
+
+  const capable = () => {
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    if (nav.connection?.saveData) return false;
+    if ((nav.deviceMemory ?? 8) < 4 || (nav.hardwareConcurrency ?? 8) < 4) return false;
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl'));
+  };
+
+  if (stage && canvas && capable()) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let globe: { play(): void; pause(): void } | undefined;
+    let visible = false;
+
+    const watch = new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+      if (visible) {
+        stage.removeAttribute('data-paused');
+        globe?.play();
+      } else {
+        stage.setAttribute('data-paused', '');
+        globe?.pause();
+      }
+    });
+    watch.observe(stage);
+
+    const open = async () => {
+      const { openGlobe } = await import('../../scene/globe');
+      globe = openGlobe(canvas, { still });
+      canvas.parentElement?.classList.remove('opacity-0');
+      stage.querySelector('.globe-fallback')?.classList.add('opacity-0');
+      if (visible) globe.play();
+    };
+    const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(() => void open(), { timeout: 3000 }) : setTimeout(() => void open(), 1500));
+    const ready = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      ready.disconnect();
+      idle();
+    }, { rootMargin: '200px' });
+    ready.observe(stage);
+  }
+</script>
