@@ -6,7 +6,7 @@ import { services } from './services';
 import { site } from './site';
 
 export const origin = 'https://arknox.in';
-export const ids = { organization: `${origin}/#organization`, website: `${origin}/#website`, founder: `${origin}/ceo#person` };
+export const ids = { organization: `${origin}/#organization`, website: `${origin}/#website`, founder: `${origin}/#founder` };
 
 export const company = {
   name: 'Arknox',
@@ -37,7 +37,7 @@ export const company = {
 // Old reviews are not shown until the owner has a verified way to collect them.
 export const showTestimonials = false;
 
-export const sections = ['/', '/about', '/services', '/portfolio', '/store', '/ceo', '/certificate', '/contact', '/faq', '/blog'];
+export const sections = ['/', '/about', '/services', '/portfolio', '/store', '/certificate', '/contact', '/faq', '/blog'];
 
 /** The services in English, for structured data and the files made for AI tools. */
 export const englishServices = () => services.map((item) => ({ name: item.title({}, { locale: 'en' }), text: item.summary({}, { locale: 'en' }) }));

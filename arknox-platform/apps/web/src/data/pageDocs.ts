@@ -6,7 +6,7 @@ import { documentDate, documents, type DocumentId } from './documents';
 import { services } from './services';
 import { site } from './site';
 
-export const docPages = ['index', 'about', 'services', 'contact', 'certificate', 'ceo'] as const;
+export const docPages = ['index', 'about', 'services', 'contact', 'certificate'] as const;
 export type DocPage = (typeof docPages)[number];
 
 const absolute = (path: string) => new URL(path, `${company.url}/`).href;
@@ -96,7 +96,5 @@ export function pageDoc(page: DocPage, locale: string): string {
           return `## ${item.title({}, options)}\n\n${item.proves({}, options)}\n\n${list(lines)}`;
         }),
       ].join('\n\n');
-    case 'ceo':
-      return [`# ${company.founder.name}`, m.ceo_role({}, options), `> ${m.ceo_quote({}, options)}`, m.ceo_text({}, options)].join('\n\n');
   }
 }

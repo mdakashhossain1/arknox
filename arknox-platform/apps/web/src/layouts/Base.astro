@@ -66,7 +66,7 @@ const graph = {
       ...(company.foundingDate ? { foundingDate: company.foundingDate } : {}),
       ...(company.legalName ? { legalName: company.legalName } : {}),
     },
-    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, jobTitle: company.founder.jobTitle, url: abs('/ceo'), worksFor: { '@id': ids.organization } },
+    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, jobTitle: company.founder.jobTitle, worksFor: { '@id': ids.organization } },
     {
       '@type': 'WebSite',
       '@id': ids.website,

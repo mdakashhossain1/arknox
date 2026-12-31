@@ -27,7 +27,6 @@ export const nav = [
   { href: '/about', label: m.nav_about },
   { href: '/services', label: m.nav_services },
   { href: '/portfolio', label: m.nav_portfolio },
-  { href: '/ceo', label: m.nav_ceo },
   { href: '/contact', label: m.nav_contact },
 ];
 

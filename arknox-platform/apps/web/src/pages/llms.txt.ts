@@ -16,7 +16,6 @@ const pages: Record<DocPage, { path: string; title: string; text: string }> = {
   services: { path: '/services', title: 'Services', text: m.services_lead({}, english) },
   contact: { path: '/contact', title: 'Contact', text: `Phone ${site.phone}, email ${site.email}, WhatsApp, office address.` },
   certificate: { path: '/certificate', title: 'Certificates', text: m.certificate_description({}, english) },
-  ceo: { path: '/ceo', title: 'Founder', text: m.ceo_description({}, english) },
 };
 
 export const GET: APIRoute = async ({ site: origin }) => {
