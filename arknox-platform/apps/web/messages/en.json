@@ -374,5 +374,13 @@
   "contact_saved": "Thank you. Your message has reached us and we will reply soon.",
   "contact_continue_whatsapp": "Continue on WhatsApp",
   "contact_failed": "We could not save your message. Opening WhatsApp so you can send it there.",
-  "contact_limited": "Too many messages from this address. Opening WhatsApp so you can send it there."
+  "contact_limited": "Too many messages from this address. Please try again in {wait}.",
+  "contact_invalid_name": "Please enter your name.",
+  "contact_invalid_email": "Please enter a valid email address.",
+  "contact_invalid_phone": "Please enter a phone number with country code, using 7 to 15 digits.",
+  "contact_invalid_service": "Please choose a service.",
+  "contact_invalid_message": "Please write a message of up to 1000 characters, without hidden or control characters.",
+  "contact_invalid": "Please check the form and try again.",
+  "contact_bot_failed": "The security check did not pass. Please complete it and send again.",
+  "contact_try_again": "Something went wrong. Please try again, or continue on WhatsApp."
 }

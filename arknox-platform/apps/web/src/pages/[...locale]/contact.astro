@@ -16,12 +16,23 @@ const services = [
   ['Consultation', m.option_consultation()],
   ['Other', m.option_other()],
 ];
+const errors = JSON.stringify({
+  invalid_name: m.contact_invalid_name(),
+  invalid_email: m.contact_invalid_email(),
+  invalid_phone: m.contact_invalid_phone(),
+  invalid_service: m.contact_invalid_service(),
+  invalid_message: m.contact_invalid_message(),
+  bot_check_failed: m.contact_bot_failed(),
+  invalid: m.contact_invalid(),
+  rejected: m.contact_try_again(),
+});
+const limited = m.contact_limited({ wait: '{wait}' });
 ---
 
 <Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
   <PageHeader title={m.contact_heading()} lead={m.contact_lead()} />
   <div class="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr]">
-    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={m.contact_limited()} data-sending={m.contact_sending()} data-send={m.contact_send()}>
+    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()}>
       <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
       <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
       <div class="grid gap-5 sm:grid-cols-2">
@@ -35,6 +46,7 @@ const services = [
         </select>
       </label>
       <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
+      <div id="contact-botcheck" hidden></div>
       <button type="submit" class="btn-primary justify-self-start"><Icon name="envelope-simple" /><span data-label>{m.contact_send()}</span></button>
       <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
         <p id="contact-status-text" class="rounded-lg bg-surface p-4 font-medium"></p>
@@ -58,6 +70,12 @@ const services = [
     </div>
   </div>
   <script>
+    import { BOT_CHECK_FIELD, fieldOfCode, formatWait, outcomeOf, retryAfterSeconds } from '../../contact/outcome';
+
+    type Turnstile = {
+      render: (element: HTMLElement, options: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+    };
     const form = document.querySelector<HTMLFormElement>('#contact-form');
     const REDIRECT_DELAY = 3000;
     if (form) {
@@ -66,37 +84,109 @@ const services = [
       const link = form.querySelector<HTMLAnchorElement>('#contact-whatsapp')!;
       const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
       const label = button.querySelector<HTMLElement>('[data-label]')!;
+      const box = form.querySelector<HTMLElement>('#contact-botcheck')!;
       const fields = ['name', 'email', 'phone', 'service', 'message'];
+      const messages: Record<string, string> = JSON.parse(form.dataset.errors ?? '{}');
+      const locale = document.documentElement.lang || 'en';
+      let widget: string | undefined;
+
+      const ready = () => {
+        button.disabled = false;
+        label.textContent = form.dataset.send ?? '';
+      };
+      window.addEventListener('pageshow', ready);
+
+      const resetCheck = () => {
+        if (widget) (window as unknown as { turnstile?: Turnstile }).turnstile?.reset(widget);
+      };
+
+      const mountCheck = async () => {
+        try {
+          const platform = await fetch('/api/v1/platform', { headers: { accept: 'application/json' } });
+          const siteKey = ((await platform.json()) as { bot_check?: { site_key?: string } | null }).bot_check?.site_key;
+          if (!siteKey) return;
+          await new Promise<void>((resolve, reject) => {
+            if ((window as unknown as { turnstile?: Turnstile }).turnstile) return resolve();
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('turnstile'));
+            document.head.append(script);
+          });
+          box.hidden = false;
+          widget = (window as unknown as { turnstile: Turnstile }).turnstile.render(box, {
+            sitekey: siteKey,
+            language: locale,
+            theme: 'auto',
+            size: 'flexible',
+            appearance: 'interaction-only',
+            'response-field-name': BOT_CHECK_FIELD,
+          });
+        } catch {
+          box.hidden = true;
+        }
+      };
+      void mountCheck();
+
+      const show = (message: string) => {
+        text.textContent = message;
+        status.hidden = false;
+      };
+
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        for (const input of form.elements) input.removeAttribute('aria-invalid');
         const data = new FormData(form);
         const whatsapp = `https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(
           fields.map((key) => `${key[0].toUpperCase()}${key.slice(1)}: ${data.get(key)}`).join('\n'),
         )}`;
+        const token = String(data.get(BOT_CHECK_FIELD) ?? '');
+        if (widget && !token) {
+          show(messages.bot_check_failed);
+          return;
+        }
         button.disabled = true;
         label.textContent = form.dataset.sending ?? '';
-        let result = 'failed';
+        let status0 = 0;
+        let code: string | undefined;
+        let retry: number | undefined;
         try {
           const response = await fetch('/api/v1/public/contact', {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', ...(token ? { [BOT_CHECK_FIELD]: token } : {}) },
             body: JSON.stringify(Object.fromEntries([...fields, 'website'].map((key) => [key, String(data.get(key) ?? '')]))),
           });
-          result = response.status === 201 ? 'saved' : response.status === 429 ? 'limited' : 'failed';
+          status0 = response.status;
+          retry = retryAfterSeconds(response.headers.get('retry-after'));
+          code = ((await response.json().catch(() => ({}))) as { error?: string }).error;
         } catch {
-          result = 'failed';
+          status0 = 0;
         }
-        text.textContent = form.dataset[result] ?? '';
-        status.hidden = false;
-        label.textContent = form.dataset.send ?? '';
+        const result = outcomeOf(status0);
+        ready();
+        resetCheck();
+        link.hidden = true;
         if (result === 'saved') {
           form.reset();
-          button.disabled = false;
+          show(form.dataset.saved ?? '');
           link.href = whatsapp;
           link.hidden = false;
-        } else {
-          link.hidden = true;
+        } else if (result === 'failed') {
+          show(form.dataset.failed ?? '');
           setTimeout(() => location.assign(whatsapp), REDIRECT_DELAY);
+        } else if (result === 'limited') {
+          show((form.dataset.limited ?? '').replace('{wait}', formatWait(retry ?? 3600, locale)));
+        } else {
+          show(messages[code ?? ''] ?? messages[result] ?? '');
+          const field = fieldOfCode(code);
+          const input = field ? form.elements.namedItem(field) : null;
+          if (input instanceof HTMLElement) {
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+          }
+          link.href = whatsapp;
+          link.hidden = result !== 'rejected';
         }
       });
     }
