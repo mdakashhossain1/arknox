@@ -8,6 +8,12 @@ and approved adding the first two, winter and New Year.
 
 - Own small canvas code, no library (24 Dec 2026). The site has no React, so react-snowfall
   would bring it in (72 KB); tsParticles is 50 KB; the small ones draw one effect only.
+- Ready-made effects instead of hand-written scenes (31 Dec 2026, owner). No React or Preact is
+  added to `apps/web`. The hero looks are fired through `canvas-confetti` (ISC licence, catdad),
+  and rain and the sun rings are plain-DOM ports of Magic UI Meteors and Ripple (MIT,
+  magicuidesign/magicui) on the Web Animations API, so no stylesheet or inline style is needed.
+  `stage.ts`, `drift.ts`, `draw.ts` and the per-look files are gone; `scenes.ts` and `effects.ts`
+  replace them. The whole thing loads by dynamic import only when a look is active (about 6 KB gzip).
 - Home page only, down to the "What we build" heading (24 Dec 2026). Superseded on 25 Dec
   2026: see "In the client panel and the staff admin" below.
 - Defaults the owner can change: the dates and countries below, and no winter for the Gulf,
@@ -75,8 +81,8 @@ Still later: an admin switch to choose and date the looks, per app, and the othe
 
 ## Adding a look
 
-1. Write `src/season/<name>.ts` with a function that returns a `Scene` (`stage.ts`).
-2. Add its name and dates in `looks.ts`, with a test, and its import in `SeasonLook.astro`.
+1. Add a scene for it in `scenes.ts` (a function that returns a `Scene`).
+2. Add its name and dates in `looks.ts`, with a test.
 3. For a festival, add the greeting to `messages/*.json` and to the home page with
    `data-greeting="<name>"`.
 
@@ -115,23 +121,22 @@ national-day (India only, 25 and 26 January and 14 and 15 August). Not dated yet
 monsoon, autumn, spring. Owner to confirm countries and dates before any of them is dated.
 `?look=` shows any look anywhere, for checking.
 
-| Look | Hero motion (canvas behind the content, `src/season/<look>.ts`) |
+| Look | Hero motion (`src/season/scenes.ts`, `effects.ts`) |
 | :--- | :--- |
-| new-year | rockets and bursts, falling confetti, click bursts; the old town strip is gone |
-| winter | snow that the pointer pushes, settles on buttons |
-| diwali | falling gold sparks, two diyas with flicker and glow, warm corners, click sparks |
-| holi | drifting powder, colour bursts now and then and on click |
-| eid | twinkling stars, rocking crescent, swinging lantern |
-| summer | slow sun rays from the top corner, warm specks floating up |
-| monsoon | slanted rain, ripples at the edge and on click |
-| autumn | leaves swaying down |
-| spring | petals falling, a butterfly looping through |
-| national-day | thin tricolour edge, a few soft tricolour pieces, confetti on click |
+| new-year | fireworks bursts and side confetti, burst on click |
+| winter | falling snow |
+| diwali | rising gold sparks and a pulsing glow |
+| holi | colour powder bursts now and then and on click |
+| eid | twinkling stars, a glowing crescent |
+| summer | turning sun rays and pulsing rings from the top corner |
+| monsoon | slanted rain |
+| autumn | leaves falling and tumbling |
+| spring | petals falling and tumbling |
+| national-day | soft tricolour pieces falling |
 
-Shared code: `drift.ts` (pre-drawn sprites, one loop for falling or rising pieces), `stage.ts`
-(pauses off screen and in a hidden tab, adapts to slow frames, DPR capped at 2), `motion.ts`
-(pause button, saved choice, reduced motion = still picture). Pieces live in the first 900 px of
-the look only, as the hero is long. Each look loads by dynamic import; the largest is about 2 KB
-gzip on top of `stage` and `drift` (about 2 KB).
+Each look also has a still tint behind it. `SeasonLook.astro` runs the loop: it pauses off screen,
+in a hidden tab and on the pause button, and reduced motion starts paused (tint only). Click
+bursts are sent to the scene as fractions of the hero box. Falling pieces are capped by timers,
+fewer on a narrow screen.
 
 Later: greetings for the festivals, other languages' wording checked by a person, dates.

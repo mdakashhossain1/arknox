@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { logoLookFor, lookFor, looks } from './looks.ts';
 
 const on = (month: number, day: number, zone: string) => lookFor(new Date(2027, month - 1, day), zone);
@@ -60,13 +60,12 @@ test('the logo look: a forced look wins, else today\'s look', () => {
 
 test('every look has a scene, a logo picture in both formats and sizes, and nothing else', () => {
   const root = new URL('../../', import.meta.url);
-  const page = readFileSync(new URL('src/components/SeasonLook.astro', root), 'utf8');
+  const scenes = readFileSync(new URL('src/season/scenes.ts', root), 'utf8');
   const assets = readdirSync(new URL('src/assets/seasons/', root)).sort();
   const expected = looks.flatMap((look) => [128, 256].flatMap((width) => ['avif', 'webp'].map((type) => `${look}-logo-${width}.${type}`))).sort();
   assert.deepEqual(assets, expected);
   for (const look of looks) {
-    assert.match(page, new RegExp(`'?${look}'?: async`), `${look} has no loader`);
-    assert.ok(existsSync(new URL(`src/season/${look}.ts`, root)), `${look}.ts is missing`);
+    assert.match(scenes, new RegExp(`'?${look}'?: \\(ctx\\)`), `${look} has no scene`);
   }
 });
 

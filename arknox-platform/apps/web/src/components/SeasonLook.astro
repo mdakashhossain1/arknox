@@ -26,7 +26,6 @@ const { class: className } = Astro.props;
 <script>
   import { lookFor, looks, type Look } from '../season/looks';
   import { isMoving, setMoving, showMotion } from '../season/motion';
-  import type { Scene, Stage } from '../season/stage';
 
   /** Today's look, or the one asked for in the address (`/?look=winter`), for checking a look early. */
   const today = (): Look | undefined => {
@@ -34,41 +33,75 @@ const { class: className } = Astro.props;
     return looks.find((look) => look === asked) ?? lookFor(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   };
 
-  const loaders: Record<Look, () => Promise<(stage: Stage) => Scene>> = {
-    'new-year': async () => (await import('../season/new-year')).newYear,
-    winter: async () => (await import('../season/winter')).winter,
-    diwali: async () => (await import('../season/diwali')).diwali,
-    holi: async () => (await import('../season/holi')).holi,
-    eid: async () => (await import('../season/eid')).eid,
-    summer: async () => (await import('../season/summer')).summer,
-    monsoon: async () => (await import('../season/monsoon')).monsoon,
-    autumn: async () => (await import('../season/autumn')).autumn,
-    spring: async () => (await import('../season/spring')).spring,
-    'national-day': async () => (await import('../season/national-day')).nationalDay,
-  };
-  const load = (look: Look) => loaders[look]();
-
   async function dress(host: HTMLElement, look: Look) {
     const box = host.querySelector<HTMLElement>('[data-season-box]')!;
     const button = host.querySelector<HTMLButtonElement>('[data-season-pause]')!;
-    const [scene, { openStage }] = await Promise.all([load(look), import('../season/stage')]);
-    const stage = openStage(host, box, scene);
+    const { scenes } = await import('../season/scenes');
+    const layer = document.createElement('div');
+    layer.className = 'absolute inset-0 -z-10 opacity-0 transition-opacity duration-700 motion-reduce:transition-none';
+    box.append(layer);
+
+    const theme = matchMedia('(prefers-color-scheme: dark)');
+    const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : theme.matches);
+    let scene: ReturnType<(typeof scenes)[Look]>;
+    let moving = isMoving();
+    let visible = true;
+    let running = false;
+
+    const sync = () => {
+      const go = moving && visible && !document.hidden;
+      if (go === running) return;
+      running = go;
+      if (go) scene.start();
+      else scene.stop();
+    };
+    const build = () => {
+      scene?.stop();
+      layer.replaceChildren();
+      running = false;
+      scene = scenes[look]({ layer, dark: isDark(), compact: box.clientWidth < 640 });
+      scene.stop();
+      sync();
+      requestAnimationFrame(() => layer.classList.remove('opacity-0'));
+    };
+    build();
+
     const pause = button.querySelector<HTMLElement>('[data-icon="pause"]')!;
     const play = button.querySelector<HTMLElement>('[data-icon="play"]')!;
-
-    let moving = isMoving();
     const show = () => {
-      stage.setMoving(moving);
       showMotion(moving);
       button.setAttribute('aria-label', (moving ? button.dataset.pause : button.dataset.play)!);
       pause.hidden = !moving;
       play.hidden = moving;
+      sync();
     };
     button.addEventListener('click', () => {
       moving = !moving;
       setMoving(moving);
       show();
     });
+    // A click, not a press: a press also begins every scroll on a phone. `detail` is 0 for the keyboard.
+    host.addEventListener('click', (event) => {
+      if (!moving || !event.detail || (event.target as Element).closest('[data-season-pause]')) return;
+      const area = box.getBoundingClientRect();
+      scene.tap((event.clientX - area.left) / area.width, (event.clientY - area.top) / area.height);
+    });
+    document.addEventListener('visibilitychange', sync);
+    theme.addEventListener('change', build);
+    new MutationObserver(build).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    new IntersectionObserver((entries) => {
+      visible = entries.at(-1)!.isIntersecting;
+      sync();
+    }).observe(box);
+    let size = `${box.offsetWidth}`;
+    let later = 0;
+    new ResizeObserver(() => {
+      if (`${box.offsetWidth}` === size) return;
+      size = `${box.offsetWidth}`;
+      clearTimeout(later);
+      later = window.setTimeout(build, 250);
+    }).observe(box);
+
     show();
     button.hidden = false;
     host.querySelector(`[data-greeting="${look}"]`)?.removeAttribute('hidden');
