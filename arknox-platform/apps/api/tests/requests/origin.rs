@@ -27,7 +27,7 @@ async fn seen(headers: HeaderMap, request: Request) -> String {
     let peer = request
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
-        .cloned();
+        .copied();
     let mut extensions = axum::http::Extensions::new();
     if let Some(peer) = peer {
         extensions.insert(peer);

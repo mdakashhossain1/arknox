@@ -505,6 +505,7 @@ async fn a_backup_code_deletes_and_downloads_nothing() {
 
 #[tokio::test]
 #[serial]
+#[allow(clippy::large_futures)]
 async fn a_deletion_that_fails_is_written_down_and_can_be_asked_again() {
     environment();
     request::<App, _, _>(|server, ctx| async move {

@@ -6,7 +6,7 @@ use arknox_api::{
     staff_access::Role,
 };
 use axum_test::TestResponse;
-use loco_rs::{prelude::*, testing::prelude::*, TestServer};
+use loco_rs::{prelude::*, TestServer};
 use sea_orm::ConnectionTrait;
 use serde_json::{json, Value};
 use serial_test::serial;
@@ -117,7 +117,7 @@ async fn bad_input_is_refused_with_a_code_and_nothing_is_stored() {
             answer.assert_status(axum::http::StatusCode::BAD_REQUEST);
             assert_eq!(answer.json::<Value>()["error"], code, "{field}");
         }
-        assert!(stored(&ctx).await.is_empty());
+        assert_eq!(stored(&ctx).await.len(), 0);
     })
     .await;
 }
@@ -134,7 +134,7 @@ async fn the_honeypot_looks_like_success_but_stores_and_mails_nothing() {
         let answer = post(&server, &next_ip(), &body).await;
         answer.assert_status(axum::http::StatusCode::CREATED);
         assert_eq!(answer.json::<Value>(), json!({ "ok": true }));
-        assert!(stored(&ctx).await.is_empty());
+        assert_eq!(stored(&ctx).await.len(), 0);
         assert_eq!(sent(&ctx), before);
     })
     .await;
@@ -177,7 +177,7 @@ async fn one_client_is_limited_by_its_address() {
         refused.assert_status(axum::http::StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(refused.json::<Value>()["error"], "too_many_attempts");
         assert!(!refused.header("retry-after").is_empty());
-        assert!(stored(&ctx).await.is_empty());
+        assert_eq!(stored(&ctx).await.len(), 0);
     })
     .await;
 }

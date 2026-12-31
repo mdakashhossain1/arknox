@@ -85,7 +85,7 @@ async fn clients_report_transfers_only_while_staff_allow_it() {
             form(100_000, "UTR 1"),
         )
         .await
-        .refused(409, "transfers_off");
+        .refused(409, "bank_transfer_unavailable");
         let bank = ok(client
             .get(&server, &org(&organization, "bank-account"))
             .await);
@@ -125,6 +125,48 @@ async fn clients_report_transfers_only_while_staff_allow_it() {
         )
         .await);
         assert_eq!(count(&ctx, "bank_transfers").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_filled_in_account_still_waits_for_the_switch() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        let mut owner = owner(&server, &ctx).await;
+        let (mut client, organization) = customer(&server, CLIENT).await;
+        let pid = project(&server, &mut owner, &organization, "Site", "INR", 1_000_000).await;
+        let bank = json!({
+            "on": false,
+            "holder": "Sample Company",
+            "bankName": "State Bank of India",
+            "accountNumber": "392100004821",
+            "ifsc": "SBIN0001234",
+            "upiId": "",
+            "swift": "",
+            "instructions": "",
+            "code": fresh_code(&ctx).await,
+        });
+        ok(owner
+            .put(&server, &admin("settings/bank-transfer"), bank)
+            .await);
+
+        report(&server, &mut client, &organization, &pid, form(100_000, "UTR 1"))
+            .await
+            .refused(409, "bank_transfer_unavailable");
+
+        ok(owner
+            .patch(
+                &server,
+                &admin("settings/bank-transfer/clients"),
+                json!({ "show": true, "code": fresh_code(&ctx).await }),
+            )
+            .await);
+        report(&server, &mut client, &organization, &pid, form(100_000, "UTR 1"))
+            .await
+            .refused(409, "transfers_off");
+        assert_eq!(count(&ctx, "bank_transfers").await, 0);
     })
     .await;
 }

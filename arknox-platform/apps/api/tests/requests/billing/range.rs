@@ -82,7 +82,7 @@ async fn the_client_payment_report_and_export_read_the_shared_range() {
             assert!(all
                 .headers
                 .get("x-range-from")
-                .is_some_and(|from| from.is_empty()));
+                .is_some_and(axum::http::HeaderValue::is_empty));
             let all = ok(all);
             assert_eq!(amounts(&all), vec![100, 200, 400, 800]);
             assert!(!row_ids(&all));
