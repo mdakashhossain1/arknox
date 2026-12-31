@@ -43,6 +43,10 @@ const WEBHOOK: &str = "/api/v1/webhooks/razorpay";
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Mode {
     Answers,
+    /// Orders open as usual, and every order has a captured payment of 50 000.
+    Captures,
+    /// Orders open as usual, and every order has a payment only authorized.
+    Authorizes,
     Fails,
     WrongAmount,
 }
@@ -90,11 +94,31 @@ async fn orders(
     )
 }
 
+async fn payments(
+    State((mode, seen)): State<(Mode, Seen)>,
+    axum::extract::Path(order): axum::extract::Path<String>,
+) -> Json<Value> {
+    seen.0
+        .lock()
+        .unwrap()
+        .push(("payments".to_owned(), json!(order)));
+    let status = match mode {
+        Mode::Captures => "captured",
+        Mode::Authorizes => "authorized",
+        _ => return Json(json!({ "entity": "collection", "count": 0, "items": [] })),
+    };
+    Json(json!({ "entity": "collection", "count": 1, "items": [{
+        "id": "pay_Polled1", "entity": "payment", "amount": 50_000, "currency": "INR",
+        "status": status, "order_id": order,
+    }] }))
+}
+
 /// A local Orders API; answers its base URL and what it was sent.
 pub(super) async fn stand_in(mode: Mode) -> (String, Seen) {
     let seen = Seen::default();
     let app = Router::new()
         .route("/v1/orders", post(orders))
+        .route("/v1/orders/{order}/payments", axum::routing::get(payments))
         .with_state((mode, seen.clone()));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -1501,4 +1525,60 @@ async fn an_organization_can_only_leave_so_many_orders_open() {
         assert_eq!(repeated["order"], "order_Fake1");
     })
     .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_poll_credits_a_captured_payment_whose_webhook_never_came() {
+    let (url, seen) = stand_in(Mode::Captures).await;
+    with_razorpay(&url, |server, ctx| async move {
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let order = ok(open(&server, &mut client, &organization, Uuid::new_v4(), 50_000).await);
+        let status = org(
+            &organization,
+            &format!("balance/gateway-orders/{}", order["pid"].as_str().unwrap()),
+        );
+        let first = ok(client.get(&server, &status).await);
+        assert_eq!(first["paid"], true);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
+
+        // Another poll or the late webhook credits nothing more.
+        let again = ok(client.get(&server, &status).await);
+        assert_eq!(again["paid"], true);
+        let late = captured(
+            "payment.captured",
+            "pay_Polled1",
+            "order_Fake1",
+            50_000,
+            "INR",
+        );
+        assert_eq!(webhook(&server, &late, &sign(&late)).await, 200);
+        assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
+        let reads = seen
+            .calls()
+            .iter()
+            .filter(|call| call.0 == "payments")
+            .count();
+        assert_eq!(reads, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_poll_credits_nothing_for_a_payment_only_authorized_or_not_made() {
+    for mode in [Mode::Authorizes, Mode::Answers] {
+        let (url, _) = stand_in(mode).await;
+        with_razorpay(&url, |server, ctx| async move {
+            let (mut client, organization) = customer(&server, "client@example.org").await;
+            let order = ok(open(&server, &mut client, &organization, Uuid::new_v4(), 50_000).await);
+            let status = org(
+                &organization,
+                &format!("balance/gateway-orders/{}", order["pid"].as_str().unwrap()),
+            );
+            assert_eq!(ok(client.get(&server, &status).await)["paid"], false);
+            assert_eq!(balance(&ctx, &organization, "INR").await, 0);
+        })
+        .await;
+    }
 }

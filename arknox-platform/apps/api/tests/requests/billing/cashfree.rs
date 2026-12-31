@@ -268,7 +268,7 @@ async fn a_signed_webhook_credits_the_balance_once() {
         assert_eq!(calls[0].1["order_id"], gateway_order.as_str());
         assert_eq!(
             calls[0].1["customer_details"]["customer_phone"],
-            "0000000000"
+            "9999999999"
         );
 
         // The same request again opens nothing new and answers the same session.
@@ -360,7 +360,7 @@ async fn a_signed_webhook_credits_the_balance_once() {
         assert_eq!(wallet["gatewayCurrencies"], json!(["INR"]));
         assert_eq!(
             wallet["gatewayOffers"],
-            json!([{ "gateway": "cashfree", "currencies": ["INR"] }])
+            json!([{ "gateway": "cashfree", "currencies": ["INR"], "maxAmount": 50_000_000 }])
         );
 
         for sql in [

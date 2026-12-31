@@ -211,13 +211,21 @@ impl<'a> Gateways<'a> {
         }
     }
 
-    fn each(&self) -> Vec<(&'static str, Vec<String>)> {
+    fn each(&self) -> Vec<(&'static str, Vec<String>, i64)> {
         let mut on = Vec::new();
         if let Some(settings) = self.cashfree {
-            on.push((deposits::CASHFREE, settings.currencies().collect()));
+            on.push((
+                deposits::CASHFREE,
+                settings.currencies().collect(),
+                settings.max_amount,
+            ));
         }
         if let Some(settings) = self.razorpay {
-            on.push((deposits::RAZORPAY, settings.currencies().collect()));
+            on.push((
+                deposits::RAZORPAY,
+                settings.currencies().collect(),
+                settings.max_amount,
+            ));
         }
         on
     }
@@ -225,14 +233,14 @@ impl<'a> Gateways<'a> {
     fn names(&self) -> Vec<String> {
         self.each()
             .into_iter()
-            .map(|(name, _)| name.to_owned())
+            .map(|(name, ..)| name.to_owned())
             .collect()
     }
 
     /// Every currency some gateway takes, once.
     fn currencies(&self) -> Vec<String> {
         let mut all: Vec<String> = Vec::new();
-        for (_, currencies) in self.each() {
+        for (_, currencies, _) in self.each() {
             for currency in currencies {
                 if !all.contains(&currency) {
                     all.push(currency);
@@ -245,9 +253,10 @@ impl<'a> Gateways<'a> {
     fn offers(&self) -> Vec<GatewayOffer> {
         self.each()
             .into_iter()
-            .map(|(gateway, currencies)| GatewayOffer {
+            .map(|(gateway, currencies, max_amount)| GatewayOffer {
                 gateway: gateway.to_owned(),
                 currencies,
+                max_amount,
             })
             .collect()
     }
@@ -256,8 +265,8 @@ impl<'a> Gateways<'a> {
     fn taking(&self, currency: &str) -> Vec<String> {
         self.each()
             .into_iter()
-            .filter(|(_, currencies)| currencies.iter().any(|code| code == currency))
-            .map(|(name, _)| name.to_owned())
+            .filter(|(_, currencies, _)| currencies.iter().any(|code| code == currency))
+            .map(|(name, ..)| name.to_owned())
             .collect()
     }
 }

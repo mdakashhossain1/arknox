@@ -113,6 +113,9 @@ fn minor(number: &Number, currency: &str) -> Option<i64> {
 /// Opens an order under our own `order_id`; nothing about the client is sent, only the
 /// configured placeholder phone Cashfree insists on.
 ///
+/// The placeholder is ten non-zero-leading digits because the checkout shows an all-zero number
+/// as a short one.
+///
 /// # Errors
 ///
 /// `gateway_unavailable` when Cashfree cannot be reached, answers an error, or answers an

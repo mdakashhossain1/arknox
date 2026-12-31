@@ -265,6 +265,70 @@ fn order_of(body: &[u8], payment: &str) -> Option<(String, bool)> {
         .then_some((order, entity.captured == Some(false)))
 }
 
+#[derive(Deserialize)]
+struct PaymentList {
+    items: Vec<Payment>,
+}
+
+/// The captured payment of `order` in Razorpay's answer to its payments list, or `None`.
+#[must_use]
+pub fn captured_in(body: &[u8], order: &str) -> Option<Captured> {
+    let list: PaymentList = serde_json::from_slice(body).ok()?;
+    list.items.into_iter().find_map(|payment| {
+        let valid = payment.status == "captured"
+            && payment.order_id.as_deref() == Some(order)
+            && is_id(&payment.id, "pay_")
+            && payment.amount > 0;
+        valid.then(|| Captured {
+            payment: payment.id,
+            order: order.to_owned(),
+            amount: payment.amount,
+            currency: payment.currency,
+        })
+    })
+}
+
+/// Asks Razorpay itself whether `order` has a captured payment: the fallback for a webhook
+/// that never came. Only what Razorpay answers to our own keys counts.
+///
+/// # Errors
+///
+/// `gateway_unavailable` when Razorpay cannot be reached or answers an error.
+pub async fn captured_payment(settings: &Razorpay, order: &str) -> Result<Option<Captured>> {
+    if !is_id(order, "order_") {
+        return Ok(None);
+    }
+    let failed = |why: &str| {
+        tracing::warn!(why, "razorpay payments not read");
+        unavailable()
+    };
+    let client = reqwest::Client::builder()
+        .timeout(TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("arknox-api")
+        .build()
+        .map_err(|_| failed("client"))?;
+    let mut response = client
+        .get(format!("{}/v1/orders/{order}/payments", settings.api_url))
+        .basic_auth(&settings.key_id, Some(settings.key_secret()))
+        .send()
+        .await
+        .map_err(|_| failed("unreachable"))?;
+    if !response.status().is_success() {
+        let status = response.status().as_u16();
+        tracing::warn!(status, "razorpay answered an error to a payments read");
+        return Err(unavailable());
+    }
+    let mut answer = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| failed("read"))? {
+        if answer.len() + chunk.len() > BODY_LIMIT {
+            return Err(failed("too large"));
+        }
+        answer.extend_from_slice(&chunk);
+    }
+    Ok(captured_in(&answer, order))
+}
+
 /// The refund or dispute a webhook reports, or `None` for any other event or body.
 #[must_use]
 pub fn reversal(body: &[u8]) -> Option<Reversal> {
@@ -483,6 +547,37 @@ mod tests {
                 "amount": 20000, "currency": "INR" } } } });
         assert_eq!(reversal(odd.to_string().as_bytes()), None);
         assert_eq!(reversal(&event("payment.captured", "captured")), None);
+    }
+
+    #[test]
+    fn only_a_captured_payment_of_the_order_is_read_from_a_payments_list() {
+        let list = |status: &str, order: &str| {
+            json!({ "entity": "collection", "count": 1, "items": [{
+                "id": "pay_Test123", "amount": 100, "currency": "INR",
+                "status": status, "order_id": order,
+            }] })
+            .to_string()
+        };
+        let found = captured_in(
+            list("captured", "order_Test456").as_bytes(),
+            "order_Test456",
+        );
+        assert_eq!(
+            found.map(|c| (c.payment, c.amount)),
+            Some(("pay_Test123".to_owned(), 100))
+        );
+        assert_eq!(
+            captured_in(
+                list("authorized", "order_Test456").as_bytes(),
+                "order_Test456"
+            ),
+            None
+        );
+        assert_eq!(
+            captured_in(list("captured", "order_Other").as_bytes(), "order_Test456"),
+            None
+        );
+        assert_eq!(captured_in(b"{}", "order_Test456"), None);
     }
 
     #[test]

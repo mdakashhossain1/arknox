@@ -114,7 +114,7 @@ async fn cashfree_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> 
 
 /// What a signed event does: a refund or dispute is only recorded for staff, a captured
 /// payment is credited once, and anything else is acknowledged.
-async fn handled(
+pub(super) async fn handled(
     ctx: &AppContext,
     gateway: &str,
     reversal: Option<Reversal>,

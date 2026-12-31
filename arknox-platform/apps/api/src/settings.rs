@@ -416,7 +416,7 @@ impl Cashfree {
     pub fn customer_phone(&self) -> &str {
         let phone = self.customer_phone.trim();
         if phone.is_empty() {
-            "0000000000"
+            "9999999999"
         } else {
             phone
         }

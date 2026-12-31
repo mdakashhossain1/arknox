@@ -129,6 +129,8 @@ pub struct WalletResponse {
 pub struct GatewayOffer {
     pub gateway: String,
     pub currencies: Vec<String>,
+    /// The most one order may be, in minor units of its currency.
+    pub max_amount: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
