@@ -54,7 +54,6 @@ export function pageDoc(page: DocPage, locale: string): string {
           `${m.fact_since({}, options)}: ${monthYear(company.foundingDate!, locale)}${mark('trademark', proofs)}`,
           `${m.fact_services({}, options)}: ${services.map((item) => item.title({}, options)).join(', ')}`,
           `${m.fact_contact({}, options)}: ${site.email}, ${site.phone}`,
-          `${m.fact_leader({}, options)}: ${company.founder.name}, ${m.ceo_role({}, options)}`,
         ]),
         `## ${m.about_trust({}, options)}`,
         list(proofs.map((id) => `${documents[id].title({}, options)}${mark(id, proofs)}`)),

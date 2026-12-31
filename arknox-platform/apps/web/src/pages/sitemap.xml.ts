@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { capabilityReady } from '../data/capability';
 import { categoryPath, postPath } from '../data/blog';
 import { content, inlineImage } from '../data/content';
 import { imageIds } from '../data/postBody';
@@ -7,7 +8,7 @@ import { seriesIn, seriesPath } from '../data/series';
 import { localePath } from '../i18n';
 import { baseLocale, locales } from '../paraglide/runtime';
 
-const translated = ['/', '/about', '/services', '/contact', '/portfolio', '/certificate', '/faq', '/payment-billing-terms', '/acceptable-use', '/cookies', '/data-deletion'];
+const translated = ['/', '/about', '/services', '/contact', '/portfolio', '/certificate', '/leadership', '/enterprise-and-government', '/faq', '/payment-billing-terms', '/acceptable-use', '/cookies', '/data-deletion'];
 const englishOnly = ['/terms', '/privacy', '/project-terms', '/refund-cancellation-policy', '/return', '/shipping', '/assets/certificates/ARKNOX_QMS_iso.pdf'];
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -27,7 +28,7 @@ export const GET: APIRoute = async ({ site }) => {
       })
       .join('');
   const { posts, portfolio, categories } = await content(baseLocale);
-  const pages = [...translated, ...(landingLive ? landingPages : []), ...(posts.length ? ['/blog'] : [])];
+  const pages = [...translated, ...(capabilityReady ? ['/capability-statement'] : []), ...(landingLive ? landingPages : []), ...(posts.length ? ['/blog'] : [])];
   const postPictures = async (post: (typeof posts)[number]) => [
     ...(post.cover ? [post.cover.src] : []),
     ...(await Promise.all(imageIds(post.body).map(inlineImage))).flatMap((found) => (found ? [found.src] : [])),

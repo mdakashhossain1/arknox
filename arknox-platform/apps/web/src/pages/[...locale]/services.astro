@@ -4,6 +4,7 @@ import ContactBand from '../../components/ContactBand.astro';
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import Photo from '../../components/Photo.astro';
+import WhoWeServe from '../../components/WhoWeServe.astro';
 import SecHead from '../../components/SecHead.astro';
 import { services } from '../../data/services';
 import { brandIcon, technologies } from '../../data/technologies';
@@ -38,6 +39,8 @@ const schema = {
     { '@type': 'FAQPage', mainEntity: questions.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) },
   ],
 };
+const scopeDo = [m.scope_do_1(), m.scope_do_2(), m.scope_do_3(), m.scope_do_4(), m.scope_do_5(), m.scope_do_6(), m.scope_do_7(), m.scope_do_8()];
+const scopeDont = [m.scope_dont_1(), m.scope_dont_2(), m.scope_dont_3()];
 ---
 
 <Base title={m.services_title()} description={m.services_description()}>
@@ -102,6 +105,24 @@ const schema = {
         ))}
       </ul>
 
+      <section aria-labelledby="scope-title" class="space-y-8">
+        <SecHead id="scope-title" title={m.scope_h()} lead={m.scope_lead()} />
+        <div class="grid gap-6 md:grid-cols-[1.6fr_1fr]">
+          <div class="card p-6">
+            <h3 class="font-display text-xl">{m.scope_do_h()}</h3>
+            <ul class="mt-4 grid gap-3">
+              {scopeDo.map((text) => <li class="flex items-start gap-3"><span class="icon-tile mt-0.5 size-7 rounded-lg"><Icon name="check" class="size-4" /></span>{text}</li>)}
+            </ul>
+          </div>
+          <div class="card p-6">
+            <h3 class="font-display text-xl">{m.scope_dont_h()}</h3>
+            <ul class="mt-4 grid gap-3 text-muted">
+              {scopeDont.map((text) => <li class="flex items-start gap-3"><span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface"><Icon name="minus" class="size-4" /></span>{text}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="services-faq" class="grid gap-10 lg:grid-cols-[1fr_1.5fr]">
         <SecHead id="services-faq" title={m.services_faq_heading()} eyebrow={m.footer_faqs()} />
         <div class="flex flex-col gap-2">
@@ -113,5 +134,6 @@ const schema = {
     </div>
   </div>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <WhoWeServe id="services-who" />
   <ContactBand />
 </Base>

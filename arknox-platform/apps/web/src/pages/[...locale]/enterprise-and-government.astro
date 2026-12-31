@@ -1,0 +1,127 @@
+---
+import Icon from '../../components/Icon.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import SecHead from '../../components/SecHead.astro';
+import TrustStrip from '../../components/TrustStrip.astro';
+import Marked from '../../components/Marked.astro';
+import { company, longDate } from '../../data/company';
+import { documents } from '../../data/documents';
+import { localePath, localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const locale = getLocale();
+const { iso, udyam, gst, trademark } = documents;
+const year = new Intl.NumberFormat(locale, { useGrouping: false }).format(Number(company.foundingDate?.slice(0, 4)));
+
+const facts = [
+  { label: m.gov_fact_name(), value: company.name },
+  { label: m.gov_fact_category(), value: m.gov_fact_category_v() },
+  { label: m.gov_fact_established(), value: year },
+  { label: m.gov_fact_udyam(), value: udyam.number, ltr: true, verify: udyam.verify },
+  { label: m.gov_fact_gst(), value: m.gov_fact_gst_v({ date: longDate(gst.date.iso, locale) }), verify: gst.verify },
+  { label: m.gov_fact_iso(), value: m.gov_fact_iso_v({ number: iso.number!, date: longDate(iso.validUntil!, locale) }), verify: iso.verify },
+  { label: m.gov_fact_tm(), value: m.gov_fact_tm_v({ number: trademark.number!, class: company.trademark.class }), verify: trademark.verify },
+  { label: m.gov_fact_hosting(), value: m.gov_fact_hosting_v() },
+  { label: m.gov_fact_billing(), value: m.gov_fact_billing_v() },
+];
+
+const how = [
+  ['lock', m.gov_how_nda(), m.gov_how_nda_text()],
+  ['tasks', m.gov_how_written(), m.gov_how_written_text()],
+  ['shield', m.gov_how_policy(), m.gov_how_policy_text()],
+  ['check-circle', m.gov_how_verify(), m.gov_how_verify_text()],
+  ['headset', m.gov_how_support(), m.gov_how_support_text()],
+  ['handshake', m.gov_how_white(), m.gov_how_white_text()],
+];
+
+const delivered = [m.gov_sec_auth(), m.gov_sec_roles(), m.gov_sec_input(), m.gov_sec_csrf(), m.gov_sec_headers(), m.gov_sec_secrets(), m.gov_sec_audit()];
+
+const international = [
+  ['translate', m.gov_intl_lang(), m.gov_intl_lang_text()],
+  ['money', m.gov_intl_money(), m.gov_intl_money_text()],
+  ['globe', m.gov_intl_contact(), m.gov_intl_contact_text()],
+];
+const tender = `${localePath('/contact')}?topic=tender`;
+---
+
+<Base title={m.gov_title()} description={m.gov_description()}>
+  <PageHeader title={m.gov_heading()} lead={m.gov_lead()} eyebrow={m.nav_government()}>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a href={tender} class="tk-btn-primary h-12 px-6 text-base">{m.gov_cta_tender()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+      <a href={localePath('/capability-statement')} class="tk-btn-card h-12 px-6 text-base"><Icon name="download" class="size-4" />{m.gov_cta_capability()}</a>
+    </div>
+  </PageHeader>
+
+  <section aria-labelledby="facts-heading" class="section">
+    <div class="wrap">
+      <SecHead id="facts-heading" eyebrow={m.registered_eyebrow()} title={m.gov_facts_h()} lead={m.gov_facts_lead()} />
+      <dl class="card shine mt-10 grid overflow-hidden shadow-lift md:grid-cols-2">
+        {facts.map((fact) => (
+          <div class="grid gap-1 border-t border-dashed border-line px-6 py-4 first:border-t-0 md:nth-[-n+2]:border-t-0 md:odd:border-e md:odd:border-line">
+            <dt class="text-xs font-semibold tracking-[0.1em] text-muted uppercase rtl:tracking-normal rtl:normal-case">{fact.label}</dt>
+            <dd class="font-medium break-words">
+              {fact.ltr ? <bdi dir="ltr" class="tabular-nums">{fact.value}</bdi> : fact.value}
+              {fact.verify && <a href={fact.verify} rel="noopener" class="ms-3 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">{m.verify()}<Icon name="external" class="size-4" /></a>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section id="enterprise" aria-labelledby="how-heading" class="border-y border-line bg-surface/60 paper section scroll-mt-24">
+    <div class="wrap">
+      <SecHead id="how-heading" eyebrow={m.who_enterprise()} title={m.gov_how_h()} lead={m.gov_how_lead()} />
+      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {how.map(([icon, title, text]) => (
+          <li class="reveal card-hover group p-6">
+            <span class="icon-tile size-11 rounded-xl transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"><Icon name={icon} class="size-6" /></span>
+            <h3 class="mt-5 font-display text-xl">{title}</h3>
+            <p class="mt-2 text-muted">{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <TrustStrip night link={false} title={m.gov_sec_h()} lead={m.gov_sec_lead()}>
+    <h3 class="mt-10 text-sm font-semibold tracking-[0.1em] text-on-night/70 uppercase rtl:tracking-normal rtl:normal-case">{m.gov_sec_delivered()}</h3>
+    <ul class="mt-4 flex flex-wrap gap-2">
+      {delivered.map((text) => <li class="inline-flex items-center gap-1.5 rounded-full bg-on-night/10 px-3 py-1.5 text-sm ring-1 ring-on-night/15"><Icon name="check" class="size-4 text-bright" />{text}</li>)}
+    </ul>
+  </TrustStrip>
+
+  <section id="international" aria-labelledby="intl-heading" class="section scroll-mt-24">
+    <div class="wrap">
+      <SecHead id="intl-heading" eyebrow={m.who_international()} title={m.gov_intl_h()} lead={m.gov_intl_lead()} />
+      <ul class="mt-12 grid gap-4 md:grid-cols-3">
+        {international.map(([icon, title, text]) => (
+          <li class="reveal card-hover group p-6">
+            <span class="icon-tile size-11 rounded-xl"><Icon name={icon} class="size-6" /></span>
+            <h3 class="mt-5 font-display text-xl">{title}</h3>
+            <p class="mt-2 text-muted">{text}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="end-heading" class="wrap pb-20 lg:pb-28">
+    <div class="beam reveal relative grid items-center gap-8 overflow-hidden rounded-3xl border border-line bg-tint p-8 shadow-card md:p-12 lg:grid-cols-[1fr_auto]">
+      <div aria-hidden="true" class="dots absolute inset-0 opacity-40 mask-l-from-0% mask-l-to-70% rtl:mask-l-from-100% rtl:mask-r-from-0% rtl:mask-r-to-70%"></div>
+      <div class="relative">
+        <h2 id="end-heading" class="section-title words"><Marked text={m.gov_end_h()} split /></h2>
+        <p class="mt-4 max-w-2xl text-lg text-muted">{m.gov_end_text()}</p>
+      </div>
+      <div class="relative flex flex-wrap gap-3">
+        <a href={tender} class="tk-btn-primary h-11 px-6">{m.gov_cta_tender()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+        <a href={localePath('/capability-statement')} class="tk-btn-card h-11 px-5">{m.gov_cta_capability()}</a>
+        <a href={localePath('/certificate')} class="tk-btn-card h-11 px-5">{m.footer_certificates()}</a>
+      </div>
+    </div>
+  </section>
+</Base>

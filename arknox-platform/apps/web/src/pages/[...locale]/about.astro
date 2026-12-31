@@ -1,6 +1,5 @@
 ---
 import CertCard from '../../components/CertCard.astro';
-import FounderCard from '../../components/FounderCard.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
 import Icon from '../../components/Icon.astro';
@@ -40,7 +39,6 @@ const facts = [
   ['layers', m.fact_services(), services.map((item) => item.title()).join(', ')],
   ['envelope-simple', m.fact_contact(), `${site.email}, ${site.phone}`],
   ['globe', m.fact_languages(), locales.map((code) => language.of(code)).join(', ')],
-  ['user', m.fact_leader(), `${company.founder.name}, ${m.ceo_role()}`],
 ];
 
 const story = [
@@ -122,13 +120,6 @@ const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.
     </div>
   </section>
 
-  <section aria-labelledby="leader-title" class="border-y border-line bg-surface/60 paper section">
-    <div class="wrap">
-      <h2 id="leader-title" class="sr-only">{m.fact_leader()}</h2>
-      <FounderCard heading={false} detail />
-    </div>
-  </section>
-
   <section aria-labelledby="trust-title" class="section">
     <div class="wrap">
       <div class="flex flex-wrap items-end justify-between gap-6">
@@ -139,6 +130,17 @@ const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.
         {sources.map((id) => <li class="reveal"><CertCard id={id} /></li>)}
       </ul>
     </div>
+  </section>
+
+  <section class="wrap pb-16 lg:pb-24">
+    <a href={localePath('/leadership')} class="card-hover group flex flex-wrap items-center gap-4 p-5">
+      <span class="icon-tile size-12 rounded-xl"><Icon name="user" class="size-6" /></span>
+      <span class="min-w-0 flex-1">
+        <span class="block font-display text-xl">{m.about_leadership_link()}</span>
+        <span class="mt-0.5 block text-sm text-muted">{m.about_leadership_text()}</span>
+      </span>
+      <Icon name="arrow-right" class="size-5 text-muted transition-colors group-hover:text-accent rtl:-scale-x-100" />
+    </a>
   </section>
 
   <Sources sources={sources} />

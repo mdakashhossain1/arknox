@@ -1,6 +1,7 @@
 ---
 import { content } from '../data/content';
-import { footerLinks, panelUrl, site } from '../data/site';
+import { services } from '../data/services';
+import { audiences, companyLinks, footerLinks, panelUrl, resourceLinks, site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
@@ -9,17 +10,21 @@ import Icon from './Icon.astro';
 
 const social = await socialLinks();
 const hasBlog = (await content(getLocale())).posts.length > 0;
-const groups = footerLinks.map((group, index) =>
-  index === 0 && hasBlog ? { ...group, links: [...group.links.slice(0, 3), { href: '/blog', label: m.nav_blog }, ...group.links.slice(3)] } : group,
-);
+const policies = footerLinks[0];
+const columns = [
+  { title: m.nav_solutions(), links: services.map((item) => ({ href: `/services#${item.slug}`, label: item.title })) },
+  { title: m.nav_who(), links: audiences.map((item) => ({ href: item.href, label: item.title })) },
+  { title: m.nav_resources(), links: resourceLinks.filter((item) => !('needsBlog' in item) || hasBlog) },
+  { title: m.nav_company(), links: [...companyLinks, { href: '/contact', label: m.nav_contact }, { href: '/enterprise-and-government', label: m.nav_government }] },
+];
 const proofs = [m.certificate_iso(), m.certificate_msme(), m.certificate_gst()];
 const link = 'foot-link rounded-sm py-1 text-sm text-on-night/70 transition-colors duration-150 hover:text-on-night focus-visible:text-on-night';
 ---
 
-<footer class="band-navy">
+<footer class="band-navy print:hidden">
   <div aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-bright to-transparent"></div>
   <div class="wrap pt-16 pb-8">
-    <div class="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+    <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] lg:gap-8">
       <div>
         <a href={localePath('/')} aria-label={site.name} class="inline-flex items-center gap-2.5 font-display text-2xl">
           <span data-logo class="relative inline-flex size-9 shrink-0"><img src="/assets/images/log.svg" alt="" width="36" height="36" class="size-full" /></span>
@@ -37,14 +42,16 @@ const link = 'foot-link rounded-sm py-1 text-sm text-on-night/70 transition-colo
           ))}
         </ul>
       </div>
-      {groups.map((group) => (
-        <nav aria-label={group.title()}>
-          <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{group.title()}</h2>
+      {columns.map((group) => (
+        <nav aria-label={group.title}>
+          <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{group.title}</h2>
           <ul class="mt-4">
             {group.links.map((item) => <li><a href={localePath(item.href)} class={`${link} inline-block`}>{item.label()}</a></li>)}
           </ul>
         </nav>
       ))}
+    </div>
+    <div class="mt-12 grid gap-10 border-t border-on-night/10 pt-10 lg:grid-cols-[1.5fr_4fr] lg:gap-8">
       <div>
         <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{m.contact_us()}</h2>
         <ul class="mt-4 space-y-1">
@@ -55,6 +62,12 @@ const link = 'foot-link rounded-sm py-1 text-sm text-on-night/70 transition-colo
         </ul>
         <a href={site.playStore} rel="noopener" class="mt-5 inline-flex items-center gap-2 rounded-full bg-on-night/10 py-1.5 ps-3 pe-4 text-sm ring-1 ring-on-night/15 transition-colors hover:bg-on-night/20"><Icon name="google-play-logo" class="size-4" />{m.footer_android()}</a>
       </div>
+      <nav aria-label={policies.title()}>
+        <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{policies.title()}</h2>
+        <ul class="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          {policies.links.map((item) => <li><a href={localePath(item.href)} class={`${link} inline-block`}>{item.label()}</a></li>)}
+        </ul>
+      </nav>
     </div>
     <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-on-night/10 pt-6">
       <p class="text-sm text-on-night/60"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>

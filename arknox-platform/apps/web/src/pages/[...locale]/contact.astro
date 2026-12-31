@@ -2,14 +2,15 @@
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import Photo from '../../components/Photo.astro';
-import { site } from '../../data/site';
-import { localePaths } from '../../i18n';
+import { governmentPath, site } from '../../data/site';
+import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
+const TENDER = 'Tender / RFQ';
 const channels = [
   ['phone', m.contact_phone_heading(), site.phone, `tel:${site.tel}`, true],
   ['whatsapp-logo', m.cta_whatsapp(), site.phone, `https://wa.me/${site.whatsapp}`, true],
@@ -27,6 +28,7 @@ const services = [
   ['Web Development', m.option_web()],
   ['Source Code Purchase', m.option_source()],
   ['Consultation', m.option_consultation()],
+  [TENDER, m.option_tender()],
   ['Other', m.option_other()],
 ];
 const errors = JSON.stringify({
@@ -61,12 +63,16 @@ const limited = m.contact_limited({ wait: '{wait}' });
           </li>
         ))}
       </ul>
+      <a href={localePath(governmentPath)} class="shine group mt-6 block rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-colors hover:bg-on-night/10">
+        <span class="flex items-center gap-2 font-semibold"><Icon name="bank" class="size-5 text-bright" />{m.contact_gov_h()}</span>
+        <span class="mt-1 block text-sm text-on-night/70">{m.contact_gov_text()}</span>
+      </a>
       <Photo name="support-desk" alt={m.photo_support_alt()} shape="arch" ratio="4/3" class="mt-8" sizes="(min-width: 1024px) 400px, 100vw" />
     </aside>
     <div class="space-y-8">
       <div class="beam card p-6 md:p-8">
         <h2 class="mb-6 font-display text-2xl">{m.contact_send()}</h2>
-        <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()}>
+        <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()} data-tender={TENDER}>
           <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
           <div class="grid gap-5 sm:grid-cols-2">
@@ -114,6 +120,8 @@ const limited = m.contact_limited({ wait: '{wait}' });
     const form = document.querySelector<HTMLFormElement>('#contact-form');
     const REDIRECT_DELAY = 3000;
     if (form) {
+      const tender = form.dataset.tender ?? '';
+      if (new URLSearchParams(location.search).get('topic') === 'tender') form.querySelector<HTMLSelectElement>('select[name="service"]')!.value = tender;
       const status = form.querySelector<HTMLElement>('#contact-status')!;
       const text = form.querySelector<HTMLElement>('#contact-status-text')!;
       const link = form.querySelector<HTMLAnchorElement>('#contact-whatsapp')!;
@@ -181,6 +189,11 @@ const limited = m.contact_limited({ wait: '{wait}' });
           show(messages.bot_check_failed);
           return;
         }
+        const payload = Object.fromEntries([...fields, 'website'].map((key) => [key, String(data.get(key) ?? '')]));
+        if (payload.service === tender) {
+          payload.service = 'Other';
+          payload.message = `[${tender}] ${payload.message}`.slice(0, 1000);
+        }
         button.disabled = true;
         label.textContent = form.dataset.sending ?? '';
         let status0 = 0;
@@ -190,7 +203,7 @@ const limited = m.contact_limited({ wait: '{wait}' });
           const response = await fetch('/api/v1/public/contact', {
             method: 'POST',
             headers: { 'content-type': 'application/json', ...(token ? { [BOT_CHECK_FIELD]: token } : {}) },
-            body: JSON.stringify(Object.fromEntries([...fields, 'website'].map((key) => [key, String(data.get(key) ?? '')]))),
+            body: JSON.stringify(payload),
           });
           status0 = response.status;
           retry = retryAfterSeconds(response.headers.get('retry-after'));

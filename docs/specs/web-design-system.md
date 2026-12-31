@@ -38,8 +38,8 @@ JS: fx at most 2 KB gzipped. CSS: one shared sheet, cap raised from about 20 KB 
 - The home H1 only slides up (transform), it never starts at opacity 0, so the text stays in the first paint and the LCP is not delayed.
 - No pointer-tracked tilt or parallax; the tilt is a fixed angle that flattens on hover.
 - One font family per script for Hindi and Arabic instead of a serif plus a sans, to stay under 110 KB per locale.
-- Photos are AI generated. They are illustrative and are never presented as real people: there is no quote. The founder portrait is the owner's real photo, used with his explicit approval on About, the home founder card and Person JSON-LD (`founder-portrait` 3:4 and `founder-square`, AVIF and WebP at 480 and 583 px, all under 12 KB). The signature image is not used on the site.
-- Founder facts (name, Founder and Proprietor, education, M.Tech topic, story) come from the owner's ARKnox Company Profile PDF. His home address, personal phone, personal email and GST number are not published. The role changed from Chief Executive Officer to Founder and Proprietor to match the profile.
+- Photos are AI generated. They are illustrative and are never presented as real people: there is no quote. The founder portrait is the owner's real photo, used with his explicit approval on the Leadership page only (owner direction, 1 Jan 2027: no founder details on home or About) and in the Person JSON-LD of that page (`founder-portrait` 3:4 and `founder-square`, AVIF and WebP at 480 and 583 px, all under 12 KB). The signature image is not used on the site.
+- Founder facts (name, Founder and Proprietor, education, M.Tech topic, story) come from the owner's ARKnox Company Profile PDF. His home address, personal phone, personal email and GST number are not published. The role is shown as Founder and Project Lead. Marketing pages do not say "proprietorship"; the legal pages stay accurate.
 - Privacy: no street address anywhere on the site except inside the legal text. The footer, contact page, About facts, JSON-LD (country only), llms.txt and the Markdown pages no longer print the town or district; the home description, home lead and the services FAQ answer say "India". The legal pages (privacy, terms) still contain the old address text; they need the lawyer's wording and were not changed.
 - The About page keeps the mission, vision and journey texts, the five values and the dated registrations. The sustainability, expertise, why-us and teamwork essays were cut as generic filler (their message keys remain).
 - Portfolio shows the six services as a card grid while there are no real projects, instead of an empty page.
@@ -48,3 +48,24 @@ JS: fx at most 2 KB gzipped. CSS: one shared sheet, cap raised from about 20 KB 
 ## Photos expected in `src/assets/photos`
 
 hero-team (4:5), service-mobile, service-web, service-cloud, service-desktop (4:3 or 4:5), process-meeting (3:2), about-panorama (21:9), support-desk (3:5 and 4:3). Names are matched by file name without extension.
+
+## Positioning, Leadership and Government (1 Jan 2027)
+
+- Audiences: startups and SMEs, enterprises, government and public sector, international clients (`WhoWeServe`, data in `audiences` in `src/data/site.ts`). Only capabilities from the Company Profile and the specs are claimed. No turnover, client counts, logos, awards or testimonials.
+- Navigation: Solutions (services mega menu), Who we serve, Resources, Company, Contact (`NavMenu`). Leadership is not in the header; it is linked from the footer Company column and a small card on About. The footer is a mega footer: Solutions, Who we serve, Resources, Company, then Contact and Policies.
+- `/leadership`: portrait, name, Founder and Project Lead, education from the profile, next to the four certificate cards with Verify links. The Person node and `founder` on Organization are only emitted there (`founder` prop on `Base`). `/ceo` redirects to it.
+- `/enterprise-and-government` (sections `#enterprise`, `#international`): procurement facts with verify links (no GST number), how an engagement runs (profile section 8), security practices (mandatory staff 2FA, audit log, daily backups, Mumbai hosting, HTTPS, from `deploy-state.md` and `admin.md`), international notes, tender call to action.
+- `/capability-statement`: printable A4 page ("Print or save as PDF" button). Owner data lives in `src/data/capability.ts`: `gstin`, `gemSellerId`, `supportResponse`, `pastPerformance`. Empty values print no row; the page is `noindex` and out of the sitemap until `capabilityReady` is true.
+- Contact: topic "Tender / RFQ" (`/contact?topic=tender` preselects it). The API accepts a fixed list of services, so the form sends `Other` with the message prefixed `[Tender / RFQ]`; add the value to `SERVICES` in `apps/api/src/contact.rs` to send it as a topic.
+- Open facts to confirm: GST invoicing wording (tax rules wait for the CA), "hosted in Mumbai" (matches `deploy-state.md`), support response times (none published).
+
+## Benchmarks
+
+Looked at on 1 Jan 2027, one line per decision.
+
+- Who we serve as four audience cards, size-based rather than industry-based (we have no industry case studies): Zoho splits by company size (small business, mid-market, enterprise); Infosys public sector pages.
+- A dedicated government page with registrations and a contact route instead of price lists: AWS "how to buy" and Public Sector Contract Center; Infosys public sector overview.
+- Trust strip and verifiable certifications with a link to each issuer: Cloudflare Trust Hub and compliance resources.
+- Capability statement as a plain printable document, with GeM seller profile fields (MSME verification, registration certificates, financial and technical details) as the checklist of what buyers ask for: gem.gov.in vendor validation policy and seller guide. GeM publishes no capability statement template.
+- Leadership on one page, away from the main navigation, beside company proof: Infosys, TCS and Cloudflare keep leadership under a Company group.
+- Mega footer with Solutions, Who we serve, Resources, Company and policies: AWS, Zoho and Infosys footers.

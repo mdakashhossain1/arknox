@@ -28,9 +28,11 @@ interface Props {
   image?: string;
   /** Adds the blog's RSS feed in this language. */
   feed?: boolean;
+  /** Adds the founder to the structured data; only the Leadership page does. */
+  founder?: boolean;
 }
 
-const { title, description, noindex = false, englishContent = false, alternates = locales, type = 'website', image, feed = false } = Astro.props;
+const { title, description, noindex = false, englishContent = false, alternates = locales, type = 'website', image, feed = false, founder = false } = Astro.props;
 const locale = getLocale();
 const path = pagePath(Astro.url.pathname);
 const urlFor = (target: string) => new URL(localePath(path, target), Astro.site).href;
@@ -50,7 +52,7 @@ const graph = {
       telephone: company.telephone,
       address: { '@type': 'PostalAddress', ...company.address },
       contactPoint: [{ '@type': 'ContactPoint', contactType: 'customer support', email: company.email, telephone: company.telephone, url: abs('/contact') }],
-      founder: { '@id': ids.founder },
+      ...(founder ? { founder: { '@id': ids.founder } } : {}),
       sameAs: (await socialLinks()).map((item) => item.href),
       hasCredential: documentList.map((item) => ({
         '@type': 'EducationalOccupationalCredential',
@@ -70,7 +72,7 @@ const graph = {
       ...(company.foundingDate ? { foundingDate: company.foundingDate } : {}),
       ...(company.legalName ? { legalName: company.legalName } : {}),
     },
-    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, image: `${company.url}${founderPortrait.src}`, jobTitle: company.founder.jobTitle, url: `${company.url}/about`, alumniOf: ['Tripura University', 'Techno College of Engineering, Agartala', 'Gomati District Polytechnic'].map((name) => ({ '@type': 'CollegeOrUniversity', name })), worksFor: { '@id': ids.organization } },
+    ...(founder ? [{ '@type': 'Person', '@id': ids.founder, name: company.founder.name, image: `${company.url}${founderPortrait.src}`, jobTitle: company.founder.jobTitle, url: `${company.url}/leadership`, alumniOf: ['Tripura University', 'Techno College of Engineering, Agartala', 'Gomati District Polytechnic'].map((name) => ({ '@type': 'CollegeOrUniversity', name })), worksFor: { '@id': ids.organization } }] : []),
     {
       '@type': 'WebSite',
       '@id': ids.website,

@@ -29,14 +29,13 @@ const Title = heading ? 'h2' : 'p';
   </div>
   <div class="relative">
     <p class="eyebrow">{m.fact_leader()}</p>
-    <Title class="mt-3 font-display text-3xl lg:text-4xl">{company.founder.name}</Title>
-    <p class="mt-2 text-lg text-muted">{m.ceo_role()}</p>
+    <Title id="leader-name" class="mt-3 font-display text-3xl lg:text-4xl">{company.founder.name}</Title>
+    <p class="mt-2 text-lg text-muted">{m.leadership_role()}</p>
     <p class="mt-4 max-w-xl text-pretty">{m.founder_story()}</p>
     <ul class="mt-5 flex flex-wrap gap-2">
       <li class="inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-accent"><Icon name="calendar" class="size-4" />{m.hero_chip_since({ year: new Intl.NumberFormat(getLocale(), { useGrouping: false }).format(Number(company.foundingDate?.slice(0, 4))) })}</li>
     </ul>
     <div class="mt-6 flex flex-wrap gap-3">
-      <a href={localePath('/about')} class="tk-btn-card h-11 px-5">{m.nav_about()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       <a href={localePath('/contact')} class="tk-btn-primary h-11 px-5">{m.nav_contact()}</a>
     </div>
   </div>

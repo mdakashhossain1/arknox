@@ -19,7 +19,7 @@ export const company = {
   address: {
     addressCountry: 'IN',
   },
-  founder: { name: 'Akash Hossain', jobTitle: 'Founder and Proprietor' },
+  founder: { name: 'Akash Hossain', jobTitle: 'Founder and Project Lead' },
   languages: ['en', 'hi', 'ar'],
   // The founding date is the trademark registration date. The legal name stays empty: the owner has not given one.
   foundingDate: '2024-08-24' as string | undefined,
@@ -35,7 +35,7 @@ export const company = {
 // Old reviews are not shown until the owner has a verified way to collect them.
 export const showTestimonials = false;
 
-export const sections = ['/', '/about', '/services', '/portfolio', '/store', '/certificate', '/contact', '/faq', '/blog'];
+export const sections = ['/', '/about', '/services', '/portfolio', '/store', '/certificate', '/contact', '/faq', '/blog', '/leadership', '/enterprise-and-government'];
 
 /** The services in English, for structured data and the files made for AI tools. */
 export const englishServices = () => services.map((item) => ({ name: item.title({}, { locale: 'en' }), text: item.summary({}, { locale: 'en' }) }));

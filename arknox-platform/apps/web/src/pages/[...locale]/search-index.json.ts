@@ -1,4 +1,5 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
+import { capabilityReady } from '../../data/capability';
 import { postPath } from '../../data/blog';
 import { content, plainText } from '../../data/content';
 import { faqs } from '../../data/faqs';
@@ -30,6 +31,9 @@ export const GET: APIRoute = async ({ props }) => {
   add('page', m.portfolio_heading({}, options), path('/portfolio'), m.portfolio_description({}, options));
   add('page', m.certificate_heading({}, options), path('/certificate'), m.certificate_description({}, options));
   add('page', m.contact_heading({}, options), path('/contact'), m.contact_description({ phone: '', email: '' }, options));
+  add('page', m.leadership_heading({}, options), path('/leadership'), m.leadership_description({}, options));
+  add('page', m.nav_government({}, options), path('/enterprise-and-government'), m.gov_description({}, options));
+  if (capabilityReady) add('page', m.cap_heading({}, options), path('/capability-statement'), m.cap_description({}, options));
   add('page', m.faq_heading({}, options), path('/faq'), m.faq_description({}, options));
   add('page', m.store_heading({}, options), path('/store'), m.store_description({}, options));
   if (data.posts.length) add('page', m.blog_heading({}, options), path('/blog'), m.blog_description({}, options));

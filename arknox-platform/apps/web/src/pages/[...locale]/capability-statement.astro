@@ -1,0 +1,109 @@
+---
+import Icon from '../../components/Icon.astro';
+import { capability, capabilityReady, stack } from '../../data/capability';
+import { company, longDate } from '../../data/company';
+import { documents } from '../../data/documents';
+import { site } from '../../data/site';
+import { localePath, localePaths } from '../../i18n';
+import Base from '../../layouts/Base.astro';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+
+export const getStaticPaths = localePaths;
+
+const locale = getLocale();
+const { iso, udyam, trademark, gst } = documents;
+const year = new Intl.NumberFormat(locale, { useGrouping: false }).format(Number(company.foundingDate?.slice(0, 4)));
+
+const identifiers = [
+  [m.gov_fact_category(), m.gov_fact_category_v(), false],
+  [m.gov_fact_udyam(), udyam.number, true],
+  [m.gov_fact_gst(), m.gov_fact_gst_v({ date: longDate(gst.date.iso, locale) }), false],
+  ...(capability.gstin ? [[m.cap_gstin(), capability.gstin, true]] : []),
+  [m.gov_fact_iso(), m.gov_fact_iso_v({ number: iso.number!, date: longDate(iso.validUntil!, locale) }), false],
+  [m.gov_fact_tm(), m.gov_fact_tm_v({ number: trademark.number!, class: company.trademark.class }), false],
+  ...(capability.gemSellerId ? [[m.cap_gem(), capability.gemSellerId, true]] : []),
+] as [string, string, boolean][];
+
+const core = [m.scope_do_1(), m.scope_do_2(), m.scope_do_3(), m.scope_do_4(), m.scope_do_5(), m.scope_do_6(), m.scope_do_7(), m.scope_do_8()];
+const how = [m.gov_how_nda_text(), m.gov_how_written_text(), m.gov_how_policy_text(), m.gov_how_verify_text()];
+const security = [m.trust_2fa(), m.trust_audit(), m.trust_backup(), m.trust_india(), m.trust_tls()];
+const heading = 'font-display text-xl border-b border-line pb-2 print:text-lg';
+---
+
+<Base title={m.cap_title()} description={m.cap_description()} noindex={!capabilityReady}>
+  <div class="wrap py-12 lg:py-16">
+    <div class="mx-auto mb-6 flex max-w-3xl flex-wrap items-center justify-between gap-3 print:hidden">
+      <a href={localePath('/enterprise-and-government')} class="inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-accent hover:underline"><Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.nav_government()}</a>
+      <button type="button" data-print class="tk-btn-primary h-11 px-5"><Icon name="printer" class="size-4" />{m.cap_print()}</button>
+    </div>
+
+    <article class="card mx-auto max-w-3xl space-y-8 p-8 md:p-12 print:max-w-none print:space-y-5 print:border-0 print:p-0 print:shadow-none">
+      <header class="flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink pb-5">
+        <div>
+          <p class="eyebrow">{m.cap_heading()}</p>
+          <h1 class="mt-3 font-display text-4xl print:text-3xl">{company.name}</h1>
+          <p class="mt-2 text-muted">{m.cap_lead()}</p>
+        </div>
+        <dl class="text-sm">
+          <div class="flex gap-2"><dt class="text-muted">{m.gov_fact_established()}</dt><dd class="font-semibold">{year}</dd></div>
+          <div><dd><bdi dir="ltr">{company.url.replace('https://', '')}</bdi></dd></div>
+          <div><dd><bdi dir="ltr">{site.email}</bdi></dd></div>
+          <div><dd><bdi dir="ltr">{site.phone}</bdi></dd></div>
+        </dl>
+      </header>
+
+      <section aria-labelledby="cap-ids">
+        <h2 id="cap-ids" class={heading}>{m.cap_identifiers()}</h2>
+        <dl class="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          {identifiers.map(([label, value, ltr]) => (
+            <div><dt class="text-muted">{label}</dt><dd class="font-medium">{ltr ? <bdi dir="ltr" class="tabular-nums">{value}</bdi> : value}</dd></div>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="cap-core">
+        <h2 id="cap-core" class={heading}>{m.cap_core()}</h2>
+        <ul class="mt-3 list-disc space-y-1 ps-5">{core.map((text) => <li>{text}</li>)}</ul>
+      </section>
+
+      <section aria-labelledby="cap-tech">
+        <h2 id="cap-tech" class={heading}>{m.cap_tech()}</h2>
+        <ul class="mt-3 flex flex-wrap gap-2 text-sm">{stack.map((item) => <li class="rounded-full border border-line px-3 py-1"><bdi>{item}</bdi></li>)}</ul>
+      </section>
+
+      <section aria-labelledby="cap-how">
+        <h2 id="cap-how" class={heading}>{m.cap_how()}</h2>
+        <ul class="mt-3 list-disc space-y-1 ps-5">{how.map((text) => <li>{text}</li>)}</ul>
+      </section>
+
+      <section aria-labelledby="cap-sec">
+        <h2 id="cap-sec" class={heading}>{m.cap_security()}</h2>
+        <ul class="mt-3 list-disc space-y-1 ps-5">{security.map((text) => <li>{text}</li>)}</ul>
+      </section>
+
+      <section aria-labelledby="cap-support">
+        <h2 id="cap-support" class={heading}>{m.cap_support()}</h2>
+        <p class="mt-3">{m.gov_how_support_text()}</p>
+        {capability.supportResponse && <p class="mt-2"><span class="text-muted">{m.cap_support_hours()}:</span> {capability.supportResponse}</p>}
+      </section>
+
+      <section aria-labelledby="cap-past">
+        <h2 id="cap-past" class={heading}>{m.cap_performance()}</h2>
+        {capability.pastPerformance.length > 0 ? (
+          <ul class="mt-3 space-y-1">{capability.pastPerformance.map((item) => <li><bdi>{item.client}</bdi>, {item.work}, <bdi>{item.year}</bdi></li>)}</ul>
+        ) : (
+          <p class="mt-3">{m.cap_performance_default()}</p>
+        )}
+      </section>
+
+      <section aria-labelledby="cap-contact">
+        <h2 id="cap-contact" class={heading}>{m.cap_contact()}</h2>
+        <p class="mt-3"><bdi dir="ltr">{site.email}</bdi>, <bdi dir="ltr">{site.phone}</bdi></p>
+      </section>
+    </article>
+  </div>
+  <script>
+    document.querySelector('[data-print]')?.addEventListener('click', () => print());
+  </script>
+</Base>

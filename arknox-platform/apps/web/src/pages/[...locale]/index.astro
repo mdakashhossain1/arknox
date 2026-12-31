@@ -5,7 +5,6 @@ import CertCard from '../../components/CertCard.astro';
 import Cite from '../../components/Cite.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import FaqItem from '../../components/FaqItem.astro';
-import FounderCard from '../../components/FounderCard.astro';
 import Icon from '../../components/Icon.astro';
 import Marked from '../../components/Marked.astro';
 import Marquee from '../../components/Marquee.astro';
@@ -14,6 +13,8 @@ import SecHead from '../../components/SecHead.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import ServiceTile from '../../components/ServiceTile.astro';
 import Sources from '../../components/Sources.astro';
+import TrustStrip from '../../components/TrustStrip.astro';
+import WhoWeServe from '../../components/WhoWeServe.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
 import TestimonialCard from '../../components/content/TestimonialCard.astro';
@@ -126,7 +127,9 @@ const thumbs = { gst, udyam: msme } as const;
     </section>
   </SeasonLook>
 
-  <section id="services" aria-labelledby="services-heading" class="section">
+  <WhoWeServe />
+
+  <section id="services" aria-labelledby="services-heading" class="section border-t border-line">
     <div class="wrap">
       <div class="flex flex-wrap items-end justify-between gap-6">
         <SecHead id="services-heading" eyebrow={m.home_build()} title={m.home_services_h()} lead={m.home_services_lead()} />
@@ -212,10 +215,18 @@ const thumbs = { gst, udyam: msme } as const;
     </div>
   </section>
 
-  <section aria-labelledby="founder-heading" class="wrap pb-20 lg:pb-28">
-    <div class="reveal">
-      <p class="eyebrow mb-5"><span id="founder-heading">{m.home_founder_h()}</span></p>
-      <FounderCard heading={false} />
+  <TrustStrip />
+  <section aria-labelledby="gov-heading" class="wrap pb-20 lg:pb-28">
+    <div class="beam reveal relative grid items-center gap-8 overflow-hidden rounded-3xl border border-line bg-tint p-8 shadow-card md:p-12 lg:grid-cols-[1fr_auto]">
+      <div aria-hidden="true" class="dots absolute inset-0 opacity-40 mask-l-from-0% mask-l-to-70% rtl:mask-l-from-100% rtl:mask-r-from-0% rtl:mask-r-to-70%"></div>
+      <div class="relative">
+        <h2 id="gov-heading" class="section-title words"><Marked text={m.home_gov_h()} split /></h2>
+        <p class="mt-4 max-w-2xl text-lg text-muted">{m.home_gov_text()}</p>
+      </div>
+      <div class="relative flex flex-wrap gap-3">
+        <a href={localePath('/enterprise-and-government')} class="tk-btn-primary h-11 px-6">{m.nav_government()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+        <a href={`${localePath('/contact')}?topic=tender`} class="tk-btn-card h-11 px-5">{m.home_gov_tender()}</a>
+      </div>
     </div>
   </section>
   <Sources sources={proofs} compact />

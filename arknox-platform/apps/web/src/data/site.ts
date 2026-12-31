@@ -31,18 +31,30 @@ export const nav = [
   { href: '/contact', label: m.nav_contact },
 ];
 
+export const governmentPath = '/enterprise-and-government';
+
+export const audiences = [
+  { id: 'startups', icon: 'rocket', title: m.who_startups, text: m.who_startups_text, href: '/services' },
+  { id: 'enterprise', icon: 'office', title: m.who_enterprise, text: m.who_enterprise_text, href: `${governmentPath}#enterprise` },
+  { id: 'government', icon: 'bank', title: m.who_government, text: m.who_government_text, href: governmentPath },
+  { id: 'international', icon: 'globe', title: m.who_international, text: m.who_international_text, href: `${governmentPath}#international` },
+] as const;
+
+export const resourceLinks = [
+  { href: '/portfolio', label: m.nav_portfolio, icon: 'folder' },
+  { href: '/blog', label: m.nav_blog, icon: 'news', needsBlog: true },
+  { href: '/store', label: m.nav_store, icon: 'tag' },
+  { href: '/faq', label: m.footer_faqs, icon: 'chat' },
+  { href: '/search', label: m.search_open, icon: 'search' },
+] as const;
+
+export const companyLinks = [
+  { href: '/about', label: m.footer_about, icon: 'office' },
+  { href: '/certificate', label: m.footer_certificates, icon: 'certificate' },
+  { href: '/leadership', label: m.nav_leadership, icon: 'user', footerOnly: true },
+] as const;
+
 export const footerLinks = [
-  {
-    title: m.footer_company,
-    links: [
-      { href: '/about', label: m.footer_about },
-      { href: '/services', label: m.nav_services },
-      { href: '/portfolio', label: m.nav_portfolio },
-      { href: '/store', label: m.nav_store },
-      { href: '/certificate', label: m.footer_certificates },
-      { href: '/faq', label: m.footer_faqs },
-    ],
-  },
   {
     title: m.footer_policies,
     links: [
