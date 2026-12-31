@@ -57,7 +57,7 @@ const section = 'py-16 md:py-24';
   <link slot="head" rel="preload" href={momo} as="font" type="font/woff2" crossorigin />
   <SeasonLook>
     <Banners banners={banners} />
-    <section class="relative overflow-hidden bg-gradient-to-b from-tint to-page pt-12 pb-6 sm:pt-16">
+    <section class="relative overflow-hidden bg-gradient-to-b from-tint to-page pt-12 pb-8 sm:pt-16 sm:pb-10">
       <div class="wrap text-center">
         <div class="relative mx-auto max-w-4xl">
           <p data-greeting="new-year" hidden class="absolute inset-x-0 bottom-full mb-2 text-lg font-bold text-accent">{m.season_new_year()}</p>
@@ -80,7 +80,7 @@ const section = 'py-16 md:py-24';
     </section>
   </SeasonLook>
 
-  <section aria-labelledby="certified" class="wrap py-8">
+  <section aria-labelledby="certified" class="wrap pt-10 pb-3 md:pt-14">
     <div class="grid items-center gap-6 rounded-3xl bg-tint p-6 md:grid-cols-[1fr_auto] md:p-8">
       <div>
         <h2 id="certified" class="font-display text-2xl">{m.home_certified()}</h2>
@@ -88,12 +88,12 @@ const section = 'py-16 md:py-24';
         <a href={localePath('/certificate')} class="mt-3 inline-flex items-center gap-2 font-bold text-accent hover:underline">{m.view_certificates()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
       </div>
       <div class="flex flex-wrap gap-4">
-        <Image src={gst} alt="GST" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-20 w-40 rounded-xl bg-white object-contain" />
-        <Image src={msme} alt="MSME" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-20 w-40 rounded-xl bg-white object-contain" />
+        <Image src={gst} alt="GST" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain sm:h-20 sm:w-40" />
+        <Image src={msme} alt="MSME" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain sm:h-20 sm:w-40" />
       </div>
     </div>
   </section>
-  <Sources sources={proofs} />
+  <Sources sources={proofs} compact />
 
   <section id="services" aria-labelledby="services-heading" class:list={['wrap', section]}>
     <div class="rounded-[2rem] bg-tint p-6 sm:rounded-[2.5rem] sm:p-10 lg:p-14">
@@ -115,7 +115,7 @@ const section = 'py-16 md:py-24';
       </div>
       <ul class="mt-12 grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-5 lg:pb-0">
         {reasons.map(([icon, title, text]) => (
-          <li class="reveal lg:[&:nth-child(2)]:mt-8 lg:[&:nth-child(3)]:mt-16 lg:[&:nth-child(4)]:mt-24 lg:[&:nth-child(5)]:mt-32">
+          <li class="reveal sm:max-lg:[&:last-child]:col-span-2 sm:max-lg:[&:last-child]:mx-auto sm:max-lg:[&:last-child]:w-[calc(50%-0.625rem)] lg:[&:nth-child(2)]:mt-8 lg:[&:nth-child(3)]:mt-16 lg:[&:nth-child(4)]:mt-24 lg:[&:nth-child(5)]:mt-32">
             <div class="h-full rounded-[1.6rem] border-2 border-accent bg-page p-6 text-center shadow-[0_0_1.1rem_-0.2rem] shadow-accent/40">
               <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={icon} class="size-9" /></span>
               <h3 class="mt-5 font-display text-xl leading-snug">{title}</h3>

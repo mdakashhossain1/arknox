@@ -10,7 +10,7 @@ const rings = [
 ];
 ---
 
-<div class="orbit-stage relative mx-auto flex items-center justify-center overflow-hidden" dir="ltr">
+<div class="orbit-stage relative mx-auto flex items-center justify-center overflow-x-clip" dir="ltr">
   <div aria-hidden="true" class="pointer-events-none absolute inset-0">
     {rings.map((ring, ringIndex) => (
       <div class:list={['orbit-ring', ringIndex === 0 ? 'orbit-ring-inner' : 'orbit-ring-outer']}>
@@ -29,7 +29,7 @@ const rings = [
   <a
     href={panelUrl('/register')}
     data-ledge
-    class="btn-primary relative z-10 gap-3 rounded-xl px-8 py-4 font-display text-xl font-normal tracking-wide shadow-[0_10px_44px_-6px] shadow-accent/60 sm:px-12 sm:py-5 sm:text-3xl"
+    class="btn-primary relative z-10 gap-3 rounded-xl px-6 py-3 font-display text-lg font-normal tracking-wide shadow-[0_10px_44px_-6px] shadow-accent/60 sm:px-12 sm:py-5 sm:text-3xl"
   >
     {m.nav_get_started()}<Icon name="arrow-right" class="size-6 rtl:-scale-x-100 sm:size-8" />
   </a>
@@ -37,11 +37,11 @@ const rings = [
 
 <style>
   .orbit-stage {
-    --r1: 4.75rem;
-    --r2: 8.25rem;
+    --r1: 5.25rem;
+    --r2: 8.75rem;
     --chip: 2.5rem;
-    --squash: 0.62;
-    height: calc(var(--r2) * 2 * var(--squash) + var(--chip) + 1rem);
+    --squash: 0.8;
+    height: calc(var(--r2) * 2 * var(--squash) + var(--chip) + 2rem);
   }
   @media (min-width: 640px) {
     .orbit-stage {
