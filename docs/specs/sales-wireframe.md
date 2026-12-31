@@ -307,7 +307,7 @@ Settings   [General] [Company] [Email] [Sign in] [Payments] [Tax]
 | Logo [preview] [Replace]                                                |
 +-- Registrations and certificates ------------------------------- [Add] -+
 | Name          Number             From     Until     File   On documents |
-| GST           16BIHPH4252H1ZE    Aug 24   -         view   (on)   [..]  |
+| GST           (GSTIN, private)    Aug 24   -         view   (on)   [..]  |
 | Udyam         UDYAM-TR-02-...    -        -         view   (on)   [..]  |
 | ISO 9001:2015 E20240913795       Sep 24   Sep 27    view   (on)   [..]  |
 | Trade mark    6590479            -        -         view   (off)  [..]  |

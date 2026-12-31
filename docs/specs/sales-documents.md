@@ -14,7 +14,7 @@ Status:
 | Fact | Value |
 | :--- | :--- |
 | Legal name, trade name | Akash Hossain, ARKnox (proprietorship) |
-| GSTIN | 16BIHPH4252H1ZE (Tripura, state code 16), regular, from 2024-08-05 |
+| GSTIN | (GSTIN, private) (Tripura, state code 16), regular, from 2024-08-05 |
 | Udyam | UDYAM-TR-02-0007126, micro, services, NIC 62099 |
 | ISO 9001:2015 | E20240913795, 2024-09-26 to 2027-09-25, subject to surveillance audits due 2025-09-25 and 2026-09-25 |
 

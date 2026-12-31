@@ -157,7 +157,7 @@ Every verifiable claim carries a numbered citation (`Cite.astro`) and the page e
 Sources list (`Sources.astro`) naming the redacted PDF, its number and date, and an official
 verification link. The registry is `apps/web/src/data/documents.ts`: trademark 6590479,
 ISO 9001:2015 E20240913795 (valid until 25 Sep 2027), Udyam UDYAM-TR-02-0007126, GST
-16BIHPH4252H1ZE. Used on About, the certificates page and the home trust strip; Markdown twins and
+(GSTIN, private). Used on About, the certificates page and the home trust strip; Markdown twins and
 llms files use footnotes with absolute links; the Organization carries `hasCredential`.
 Only the redacted copies in `public/assets/certificates` are published. The business name is
 "Arknox" everywhere; the street address, postcode and personal email were removed from the
