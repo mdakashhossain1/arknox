@@ -175,7 +175,7 @@ async fn a_customer_sees_the_wallet_and_switches_auto_pay() {
             empty,
             json!({
                 "balances": [], "summary": [], "autoPay": { "hosting": true, "projects": true },
-                "gateways": [], "gatewayCurrencies": [], "international": false, "deposits": [], "entries": [],
+                "gateways": [], "gatewayCurrencies": [], "gatewayOffers": [], "international": false, "deposits": [], "entries": [],
                 "billingDay": today,
             })
         );

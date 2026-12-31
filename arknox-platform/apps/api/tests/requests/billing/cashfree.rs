@@ -321,7 +321,10 @@ async fn a_signed_webhook_credits_the_balance_once() {
         .to_string();
         assert_eq!(webhook(&server, &refund).await, 200);
         assert_eq!(webhook(&server, &refund).await, 200);
-        let stranger = refund.replace("9001", "7777").replace("11325632", "11325633");
+        let stranger = refund
+            .replace("9001", "7777")
+            .replace("11325632", "11325633")
+            .replace(&gateway_order, &format!("cf_{}", "0".repeat(32)));
         assert_eq!(webhook(&server, &stranger).await, 200);
         assert_eq!(webhook_at(&server, &refund, &now(), "").await, 400);
         assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);

@@ -49,7 +49,7 @@ async fn the_status_is_public_and_quiet_by_default() {
         assert!(object.remove("time_zone").is_some_and(|zone| zone.is_string()));
         assert_eq!(
             status,
-            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "staff_bot_check": null, "google": false, "github": false, "claude": false, "chatgpt": false, "phone_verification": false })
+            json!({ "maintenance": { "on": false }, "links": [], "bot_check": null, "staff_bot_check": null, "google": false, "google_one_tap": null, "github": false, "claude": false, "chatgpt": false, "phone_verification": false })
         );
     })
     .await;
