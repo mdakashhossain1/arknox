@@ -33,8 +33,8 @@ const MOST_SESSION_LENGTH: usize = 2_048;
 /// Cashfree's docs do not say whether a retried delivery keeps its first timestamp, and a
 /// retry can come hours later. The window therefore only drops very old replays; replays
 /// inside it credit nothing, because crediting is idempotent per payment.
-const MOST_AGE: Duration = Duration::from_secs(24 * 60 * 60);
-const MOST_AHEAD: Duration = Duration::from_secs(5 * 60);
+const MOST_AGE: Duration = Duration::from_hours(24);
+const MOST_AHEAD: Duration = Duration::from_mins(5);
 
 /// The events to turn on in Cashfree's dashboard. Payment failed and user dropped only
 /// change an attempt, never money, so they are acknowledged and nothing else.

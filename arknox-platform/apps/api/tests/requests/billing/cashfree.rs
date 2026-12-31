@@ -489,7 +489,7 @@ async fn an_order_is_checked_before_cashfree_is_called() {
             )
             .await
             .refused(400, "invalid_request");
-        assert!(seen.calls().is_empty());
+        assert_eq!(seen.calls().len(), 0);
     })
     .await;
 }

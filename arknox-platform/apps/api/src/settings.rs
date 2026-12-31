@@ -750,16 +750,7 @@ impl Settings {
                 return Err(Error::Message(problem.to_owned()));
             }
         }
-        if self.razorpay.enabled {
-            if let Some(problem) = self.razorpay.problem(environment) {
-                return Err(Error::Message(problem.to_owned()));
-            }
-        }
-        if self.cashfree.enabled {
-            if let Some(problem) = self.cashfree.problem(environment) {
-                return Err(Error::Message(problem.to_owned()));
-            }
-        }
+        self.check_gateways(environment)?;
         self.sms.check(environment)?;
         if self
             .auth_rate_limit
@@ -843,6 +834,22 @@ impl Settings {
             return Ok(());
         };
         Err(Error::Message(problem.to_owned()))
+    }
+
+    fn check_gateways(&self, environment: &Environment) -> Result<()> {
+        let razorpay = self
+            .razorpay
+            .enabled
+            .then(|| self.razorpay.problem(environment))
+            .flatten();
+        let cashfree = self
+            .cashfree
+            .enabled
+            .then(|| self.cashfree.problem(environment))
+            .flatten();
+        razorpay
+            .or(cashfree)
+            .map_or(Ok(()), |problem| Err(Error::Message(problem.to_owned())))
     }
 }
 

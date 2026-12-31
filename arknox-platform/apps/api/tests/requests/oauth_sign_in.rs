@@ -1214,6 +1214,8 @@ async fn one_tap_signs_up_and_signs_in_with_the_redirect_flows_rules() {
     .await;
 }
 
+type Case = (&'static str, Box<dyn Fn(&str) -> String>);
+
 #[tokio::test]
 #[serial]
 async fn one_tap_tokens_that_fail_a_check_are_refused() {
@@ -1221,7 +1223,7 @@ async fn one_tap_tokens_that_fail_a_check_are_refused() {
     with_google(&base, |mut server, ctx| async move {
         turn_on(&mut server, &ctx).await;
         let now = chrono::Utc::now().timestamp();
-        let cases: Vec<(&str, Box<dyn Fn(&str) -> String>)> = vec![
+        let cases: Vec<Case> = vec![
             (
                 "wrong audience",
                 make(move |c| c["aud"] = Value::from("someone-else")),

@@ -94,9 +94,10 @@ pub async fn check_room<C: ConnectionTrait>(db: &C, organization_id: i64) -> Res
     Ok(())
 }
 
-/// Keeps an order the gateway opened as `gateway_order`, with the checkout `session` the
-/// gateway gave for it, if it gives one. When the same request was kept meanwhile, that one
-/// is answered and this gateway order is left unused (an unpaid order expires at the gateway).
+/// Keeps an order the gateway opened as `gateway_order`, with its checkout `session`.
+///
+/// When the same request was kept meanwhile, that one is answered and this gateway order is
+/// left unused (an unpaid order expires at the gateway).
 ///
 /// # Errors
 ///
