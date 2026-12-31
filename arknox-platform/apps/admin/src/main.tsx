@@ -1,3 +1,4 @@
+import { CSPProvider } from '@base-ui/react/csp-provider'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,9 +19,11 @@ reloadOnNewCode()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <DirectionProvider direction={getTextDirection()}>
-      <ToastProvider>
-        <App />
-      </ToastProvider>
+      <CSPProvider disableStyleElements>
+        <ToastProvider>
+          <App />
+        </ToastProvider>
+      </CSPProvider>
     </DirectionProvider>
   </StrictMode>,
 )
