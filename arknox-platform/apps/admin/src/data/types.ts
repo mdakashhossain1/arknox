@@ -115,6 +115,10 @@ export const auditActions = [
   'account_deleted',
   'organization_deleted',
   'google_linked',
+  'oauth_signed_in',
+  'oauth_linked',
+  'oauth_registered',
+  'oauth_unlinked',
   'phone_verified',
   'content_published',
   'content_unpublished',
@@ -369,8 +373,9 @@ export type TextLanguage = (typeof textLanguages)[number]
 export type MaintenanceText = { title: string; message: string }
 /** English is required; Hindi and Arabic fall back to it when left out. */
 export type Maintenance = { on: boolean; texts: Partial<Record<TextLanguage, MaintenanceText>> }
-/** `configured`: on with an id and a readable secret, so clients see the Google button. */
-export type GoogleSignIn = { on: boolean; clientId: string; clientSecret: Secret; configured: boolean; redirectUri: string }
+export type SignInProviderId = 'google' | 'github' | 'claude' | 'chatgpt'
+/** `configured`: on with an id and, where one is needed, a readable secret, so clients see the button. */
+export type SignInProvider = { on: boolean; clientId: string; clientSecret: Secret; configured: boolean; redirectUri: string }
 /** `configured`: required with both keys readable, so the sign-in forms ask for a check now. */
 export type BotCheck = { required: boolean; staffRequired: boolean; siteKey: string; secretKey: Secret; configured: boolean }
 
@@ -378,7 +383,10 @@ export type Settings = {
   maintenance: Maintenance
   links: SocialLink[]
   mail: MailSettings
-  google: GoogleSignIn
+  google: SignInProvider
+  github: SignInProvider
+  claude: SignInProvider
+  chatgpt: SignInProvider
   botCheck: BotCheck
   taxRate: number
   billing: { fiscalYearStartMonth: number; timeZone: string }
@@ -744,7 +752,7 @@ export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, S
   saveMaintenance(input: Maintenance): Promise<void>
   saveSocialLink(input: Omit<SocialLink, 'pid'> & { pid?: string }): Promise<void>
   removeSocialLink(pid: string): Promise<void>
-  saveGoogle(input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
+  saveSignIn(provider: SignInProviderId, input: { on: boolean; clientId: string; clientSecret?: string }, code: string): Promise<void>
   /** Owner only, with the authenticator code: the month, 1 to 12, that "This year" starts in. */
   saveFiscalYear(month: number, code: string): Promise<void>
   saveBotCheck(input: { required: boolean; staffRequired: boolean; siteKey: string; secretKey?: string }, code: string): Promise<void>

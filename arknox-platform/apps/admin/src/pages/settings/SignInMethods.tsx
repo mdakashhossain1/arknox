@@ -14,20 +14,29 @@ type Props = { settings: Settings; reload: () => void }
 export function SignInMethods(props: Props) {
   return (
     <>
-      <Google {...props} />
+      {providers.map((provider) => (
+        <ProviderCard key={provider.id} {...props} {...provider} />
+      ))}
       <BotCheckCard {...props} />
     </>
   )
 }
 
-function Google({ settings, reload }: Props) {
-  const { clientSecret, configured, redirectUri, ...stored } = settings.google
+const providers = [
+  { id: 'google', name: 'Google', secretNeeded: true, description: m.oauth_description_google },
+  { id: 'github', name: 'GitHub', secretNeeded: true, description: m.oauth_description_github },
+  { id: 'claude', name: 'Claude', secretNeeded: false, description: m.oauth_description_claude },
+  { id: 'chatgpt', name: 'ChatGPT', secretNeeded: false, description: m.oauth_description_chatgpt },
+] as const
+
+function ProviderCard({ id, name, secretNeeded, description, settings, reload }: Props & (typeof providers)[number]) {
+  const { clientSecret, configured, redirectUri, ...stored } = settings[id]
   const { draft, dirty, set, commit } = useDraft<{ on: boolean; clientId: string; clientSecret?: string }>(stored)
 
   const [ask, dialog] = useCodeSave()
   const save = () =>
     ask(async (code) => {
-      await api.saveGoogle(draft, code)
+      await api.saveSignIn(id, draft, code)
       commit({ ...draft, clientSecret: undefined }, draft)
       reload()
     })
@@ -37,23 +46,23 @@ function Google({ settings, reload }: Props) {
       <FormCard
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {m.google_title()}
+            {m.oauth_title({ provider: name })}
             <Badge variant={configured ? 'success' : 'secondary'}>{configured ? m.bot_configured() : m.bot_not_configured()}</Badge>
           </span>
         }
-        description={m.google_description()}
+        description={description()}
         dirty={dirty}
         onSave={save}
       >
-        <Field name="google">
+        <Field name={id}>
           <FieldLabel>
             <Switch checked={draft.on} onCheckedChange={(on) => set({ on })} />
-            {m.google_switch()}
+            {m.oauth_switch({ provider: name })}
           </FieldLabel>
         </Field>
         <TextField
           name="clientId"
-          label={m.google_client_id()}
+          label={m.oauth_client_id()}
           dir="ltr"
           autoComplete="off"
           required={draft.on}
@@ -63,18 +72,19 @@ function Google({ settings, reload }: Props) {
         />
         <TextField
           name="redirectUri"
-          label={m.google_redirect_uri()}
-          hint={m.google_redirect_uri_hint()}
+          label={m.oauth_redirect_uri()}
+          hint={m.oauth_redirect_uri_hint({ provider: name })}
           dir="ltr"
           readOnly
           value={redirectUri}
         />
         <SecretField
           name="clientSecret"
-          label={m.google_client_secret()}
+          label={m.oauth_client_secret()}
+          hint={secretNeeded ? undefined : m.oauth_client_secret_optional()}
           secret={clientSecret}
           value={draft.clientSecret}
-          required={draft.on && !clientSecret.set}
+          required={secretNeeded && draft.on && !clientSecret.set}
           onValueChange={(next) => set({ clientSecret: next })}
         />
       </FormCard>

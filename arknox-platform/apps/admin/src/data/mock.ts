@@ -202,6 +202,9 @@ const settings: Settings = {
   ],
   mail: sampleMail(uuid, ago, scenario() === 'empty'),
   google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/google/callback' },
+  github: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/github/callback' },
+  claude: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/claude/callback' },
+  chatgpt: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.arknox.example/api/v1/auth/chatgpt/callback' },
   botCheck: { required: true, staffRequired: false, siteKey: '0x4AAAAAAA-sample-site-key', secretKey: { set: true, updatedAt: ago(18 * day) }, configured: true },
   taxRate: 1800,
   billing: { fiscalYearStartMonth: 1, timeZone: 'Asia/Kolkata' },
@@ -343,12 +346,13 @@ export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof Acco
       settings.billing = { ...settings.billing, fiscalYearStartMonth: month }
       changed('fiscal year')
     }),
-  saveGoogle: ({ clientSecret, ...input }, code) =>
+  saveSignIn: (provider, { clientSecret, ...input }, code) =>
     reply(() => {
       needCode(code)
-      const stored = replaced(settings.google.clientSecret, clientSecret)
-      settings.google = { ...settings.google, ...input, clientSecret: stored, configured: input.on && !!input.clientId && stored.set }
-      changed('Google sign-in')
+      const stored = replaced(settings[provider].clientSecret, clientSecret)
+      const secretNeeded = provider === 'google' || provider === 'github'
+      settings[provider] = { ...settings[provider], ...input, clientSecret: stored, configured: input.on && !!input.clientId && (stored.set || !secretNeeded) }
+      changed(`${provider} sign-in`)
     }),
   saveBotCheck: ({ secretKey, ...input }, code) =>
     reply(() => {

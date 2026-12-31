@@ -10,13 +10,14 @@ import { Icon } from './Icon'
 type Props = {
   name: string
   label: string
+  hint?: string
   secret: Secret
   value?: string
   required?: boolean
   onValueChange: (value?: string) => void
 }
 
-export function SecretField({ name, label, secret, value, required, onValueChange }: Props) {
+export function SecretField({ name, label, hint, secret, value, required, onValueChange }: Props) {
   const stored = secret.set && value === undefined
 
   return (
@@ -52,6 +53,7 @@ export function SecretField({ name, label, secret, value, required, onValueChang
         </div>
       )}
       <FieldError match="valueMissing">{m.field_required()}</FieldError>
+      {hint && <FieldDescription>{hint}</FieldDescription>}
       <FieldDescription>{m.secret_hint()}</FieldDescription>
     </Field>
   )

@@ -46,6 +46,9 @@ const fallback: Record<string, { status?: number; body?: unknown }> = {
       links: [],
       botCheck: { required: false, staffRequired: false, siteKey: '', secretKey: { set: false }, configured: false },
       google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
+      github: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
+      claude: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
+      chatgpt: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: '' },
     },
   },
 }

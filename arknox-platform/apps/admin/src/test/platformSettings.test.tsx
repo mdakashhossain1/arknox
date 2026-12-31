@@ -23,6 +23,9 @@ const platform = {
   links: [{ pid: 'a0000000-0000-4000-8000-000000000001', platform: 'linkedin', url: 'https://www.linkedin.com/company/arknox', active: true }],
   botCheck: { required: false, staffRequired: false, siteKey: '', secretKey: { set: false }, configured: false },
   google: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/google/callback' },
+  github: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/github/callback' },
+  claude: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/claude/callback' },
+  chatgpt: { on: false, clientId: '', clientSecret: { set: false }, configured: false, redirectUri: 'https://panel.example.org/api/v1/auth/chatgpt/callback' },
 }
 
 function serve(routes: Record<string, { status?: number; body?: unknown }>) {
@@ -108,6 +111,26 @@ test('the staff sign-in switch has its own state beside the client one', async (
   const staff = await screen.findByRole('switch', { name: m.bot_staff_switch() }, { timeout: 8000 })
   expect(staff.getAttribute('aria-checked')).toBe('true')
   expect(screen.getByRole('switch', { name: m.bot_switch() }).getAttribute('aria-checked')).toBe('false')
+})
+
+test('every client sign-in provider has its own section with the address to register', async () => {
+  serve({ 'GET /auth/session': { body: ready() }, 'GET /settings/platform': { body: platform } })
+  open('/settings/sign-in')
+  for (const name of ['Google', 'GitHub', 'Claude', 'ChatGPT']) {
+    expect(await screen.findByText(m.oauth_title({ provider: name }), undefined, { timeout: 8000 })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: m.oauth_switch({ provider: name }) }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByDisplayValue(`https://panel.example.org/api/v1/auth/${name.toLowerCase()}/callback`)).toBeTruthy()
+  }
+})
+
+test('a provider that is configured says so', async () => {
+  serve({
+    'GET /auth/session': { body: ready() },
+    'GET /settings/platform': { body: { ...platform, github: { ...platform.github, on: true, clientId: 'Iv1.abc', clientSecret: { set: true }, configured: true } } },
+  })
+  open('/settings/sign-in')
+  expect(await screen.findByText(m.bot_configured(), undefined, { timeout: 8000 })).toBeTruthy()
+  expect(screen.getByRole('switch', { name: m.oauth_switch({ provider: 'GitHub' }) }).getAttribute('aria-checked')).toBe('true')
 })
 
 test('saving a half-written translation opens its tab instead of doing nothing', async () => {
