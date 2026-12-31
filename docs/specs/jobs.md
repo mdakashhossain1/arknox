@@ -90,6 +90,11 @@ Cloud Scheduler ──> POST /internal/schedules/{name}
   too, as a stand-by. `activity.delete` deletes a month an Owner chose, and `mail.new_country`
   tells a client about a sign-in from a new country. After the last failed try of an archive or a
   deletion the audit log says so. See `activity-log.md`.
+- Contact messages (31 Dec 2026): the timed run `contact-purge` (`POST /internal/schedules/contact-purge`,
+  daily 03:15) starts `contact.purge` (`contact.purge:<date>`): it deletes `contact_messages` older
+  than 12 months, handled or not, and clears the stored `ip` of rows older than 7 days. It logs
+  only the two counts. `mail.contact_message` mails the support address; past 200 messages in 24
+  hours the row is still stored but no mail job is made. See `contact-messages.md`.
 - Development: `cargo run -- task jobs schedule:daily`, `schedule:sweep` or
   `retry:<job pid>`; a worker process (`start --server-and-worker`) runs the jobs.
 
@@ -106,6 +111,7 @@ All routes are under `/internal`, need `Authorization: Bearer <Google ID token>`
 | :--- | :--- | :--- | :--- | :--- |
 | Every queued job (mail, receipts, auto-pay, reminders, archives, ...) | `POST /internal/jobs/{pid}` | Cloud Tasks, on enqueue | `/jobs` | 204 done, 503 `job_retry` to retry |
 | Daily run (billing services, auto-pay, clean-up, reminders, birthdays, activity due) | `POST /internal/schedules/daily` | once a day | `/schedules` | 204 |
+| Contact purge (`contact.purge`) | `POST /internal/schedules/contact-purge` | once a day, 03:15 | `/schedules` | 204 |
 | Monthly run (activity archives stand-by) | `POST /internal/schedules/monthly` | 1st of the month | `/schedules` | 204 |
 | Sweep (resend lost jobs) | `POST /internal/schedules/sweep` | hourly | `/schedules` | 204 |
 | Keep-alive: `select` on the database, reports its size | `GET /internal/keepalive` | as often as the database may sleep, for example every 10 minutes | `/schedules` | 200 `{ok, dbSizeMb}` |

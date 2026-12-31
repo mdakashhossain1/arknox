@@ -65,6 +65,11 @@ route answers 404 and the panel offers no Razorpay.
   event and refund or dispute id, with the amount and currency, naming the payment and order,
   and keep one row for each refund and dispute, which an Owner decides on ("Refunds, disputes and
   the balance", below). For a payment we do not know, only a log line.
+  The client's owners and admins with a checked address get one mail (`mail.gateway_reversal`,
+  en, hi, ar) when the row is first written: the provider reported a refund or dispute on the
+  payment, the balance has not been changed, and the team will review and get in touch. The job
+  key is the row and the person, so a repeated webhook sends nothing more. No mail for a payment
+  that was never captured or for a dispute that was won.
 - Refund before capture (decided by the user, 2026-12-20): a payment refunded before it was
   captured was never credited, so no order names it. When the event carries the payment with
   `captured: false` and its `order_id` names one of our orders, the same audit row is added

@@ -22,6 +22,10 @@ static transfer_en: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided
 static transfer_hi: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/hi");
 static transfer_ar: Dir<'_> = include_dir!("src/mailers/billing/transfer_decided/ar");
 
+static reversal_en: Dir<'_> = include_dir!("src/mailers/billing/gateway_reversal/en");
+static reversal_hi: Dir<'_> = include_dir!("src/mailers/billing/gateway_reversal/hi");
+static reversal_ar: Dir<'_> = include_dir!("src/mailers/billing/gateway_reversal/ar");
+
 static service_bill_en: Dir<'_> = include_dir!("src/mailers/billing/service_bill/en");
 static service_bill_hi: Dir<'_> = include_dir!("src/mailers/billing/service_bill/hi");
 static service_bill_ar: Dir<'_> = include_dir!("src/mailers/billing/service_bill/ar");
@@ -38,6 +42,17 @@ pub const fn reminder_template(language: Language) -> &'static Dir<'static> {
         Language::En => &reminder_en,
         Language::Hi => &reminder_hi,
         Language::Ar => &reminder_ar,
+    }
+}
+
+/// The mail that the payment provider reported a refund or dispute and the balance did not
+/// change (`mail.gateway_reversal`), in `language`.
+#[must_use]
+pub const fn reversal_template(language: Language) -> &'static Dir<'static> {
+    match language {
+        Language::En => &reversal_en,
+        Language::Hi => &reversal_hi,
+        Language::Ar => &reversal_ar,
     }
 }
 

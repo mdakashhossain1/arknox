@@ -484,6 +484,8 @@ async fn an_unpaid_order_waits_on_its_bill_and_can_be_paid_or_cancelled() {
         // A second, unpaid order is cancelled: nothing is owed on its project afterwards.
         let placed = ok(place(&server, &mut other, &elsewhere, &[&second], "later").await);
         let unpaid = placed["pid"].as_str().unwrap().to_owned();
+        verify(&ctx, "other@example.org").await;
+        let before_cancel = sent(&ctx);
         ok(owner
             .post(
                 &server,
@@ -495,6 +497,11 @@ async fn an_unpaid_order_waits_on_its_bill_and_can_be_paid_or_cancelled() {
             .get(&server, &store(&format!("orders/{unpaid}")))
             .await);
         assert_eq!(shown["state"], "cancelled");
+        let cancelled = mail_texts(&ctx, before_cancel);
+        assert_eq!(cancelled.len(), 1);
+        assert!(cancelled[0].contains("was cancelled"));
+        assert!(cancelled[0].contains("stays in your Arknox balance"));
+        assert!(!cancelled[0].to_lowercase().contains("will refund"));
         // Its bill is gone and the client's panel no longer lists its project.
         let projects = ok(other.get(&server, &org(&elsewhere, "projects")).await);
         assert!(!projects

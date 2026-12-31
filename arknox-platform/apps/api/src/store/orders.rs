@@ -489,6 +489,7 @@ pub async fn set_status(
     }
     let was = order.status.clone();
     let number = order.number.clone();
+    let order_pid = order.pid;
     let organization_id = order.organization_id;
     let mut row = order.into_active_model();
     row.status = Set(status.to_owned());
@@ -499,6 +500,9 @@ pub async fn set_status(
     event.target = Some(format!("{number} {was}>{status}"));
     event.reason = Some(note.to_owned());
     audit_logs::Model::record_staff(txn, event).await?;
+    if status == "cancelled" {
+        mail::notify_cancelled(txn, organization_id, order_pid).await?;
+    }
     Ok(())
 }
 

@@ -213,3 +213,12 @@ pub(super) async fn new_country(ctx: &AppContext, args: &Value) -> Result<()> {
 pub(super) async fn contact_message(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::contact::deliver_email(ctx, named(args, "message")?).await
 }
+
+pub(super) async fn store_order_cancelled(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::store::mail::deliver_cancelled(ctx, named(args, "order")?, named(args, "user")?).await
+}
+
+pub(super) async fn gateway_reversal(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::billing::reversals::deliver_notice(ctx, named(args, "reversal")?, named(args, "user")?)
+        .await
+}

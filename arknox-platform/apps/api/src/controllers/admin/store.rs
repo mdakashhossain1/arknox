@@ -8,6 +8,7 @@ use serde_json::json;
 use super::{actor, invalid_request, path_pid, read_form, Body};
 use crate::{
     activity,
+    billing::notices,
     dtos::{
         billing::CreatedResponse,
         store::{CategoryInput, OrderStatusInput, ProductInput, ProductStatusInput},
@@ -252,11 +253,15 @@ async fn order_status(
     Body(input): Body<OrderStatusInput>,
 ) -> Result<Response> {
     let pid = path_pid(&pid)?;
-    let txn = ctx.db.begin().await?;
-    let current = current.lock(&txn).await?;
-    let order: Order = orders::locked(&txn, pid).await?;
-    orders::set_status(&txn, actor(&current), order, &input.status, &input.note).await?;
-    txn.commit().await?;
+    notices::sending(&ctx, async {
+        let txn = ctx.db.begin().await?;
+        let current = current.lock(&txn).await?;
+        let order: Order = orders::locked(&txn, pid).await?;
+        orders::set_status(&txn, actor(&current), order, &input.status, &input.note).await?;
+        txn.commit().await?;
+        Ok(())
+    })
+    .await?;
     format::json(json!({}))
 }
 

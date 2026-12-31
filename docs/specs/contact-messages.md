@@ -45,8 +45,12 @@ Errors are codes: `invalid_name`, `invalid_email`, `invalid_phone`, `invalid_ser
 ## Abuse protection
 
 - Per client address: the existing coded rate limit (`auth_rate_limit`), answering `429 too_many_attempts`.
-- Per email address: three messages an hour, counted in the table; the fourth gets `429` with `Retry-After`.
-- Turnstile: `platform::verify_bot` runs only while the platform bot check is switched on; no new setting.
+- Per email address: three messages an hour, counted in the table; the fourth gets `429` with `Retry-After`. The count and the insert run in one transaction under an advisory lock on the address, so parallel requests cannot pass the cap.
+- Per client address: three messages an hour, counted by the stored `ip` in the same transaction, also `429` with `Retry-After`. This is on top of the in-memory rate limit, which is per instance.
+- Mail cap: past 200 messages in 24 hours the message is still stored but no mail job is made, and a warning without the body is logged.
+- The email's local part may not contain `?`, `&`, `%`, `=` or white space (`invalid_email`), because staff reply through a `mailto:` link.
+- Phone digits of other scripts (Arabic-Indic, Devanagari and other common scripts, full-width) are stored as ASCII digits before the 7 to 15 digit check.
+- Turnstile: `platform::verify_bot` runs only while the platform bot check is switched on; no new setting. Switching the platform bot check on therefore also covers the contact form: the website reads `bot_check` from `GET /api/v1/platform`, shows the Turnstile widget (`challenges.cloudflare.com` is allowed in the website's `script-src` and `frame-src`) and sends the token in the `cf-turnstile-response` header. With the check off nothing is shown.
 - The answer never depends on whether the email belongs to an account: no account is looked up.
 - The message body is never logged and never put in a mail subject.
 
@@ -74,15 +78,14 @@ with Reply by email and Mark handled. Routes: `GET /api/v1/admin/contact-message
 
 ## Retention
 
-No deletion job exists for this table today, so nothing deletes messages. Open item: delete
-messages 12 months after `created_at` with a daily job, and record it in
+A daily job (`contact-purge`, 03:15 Asia/Kolkata, `infra/scheduler/arknox-contact-purge.json`)
+deletes messages 12 months after `created_at`, handled or not, and sets `ip` to empty on rows
+older than 7 days. The address stays for the first days because the per-address limit counts
+it; it is never shown to staff. The job logs only the counts. See `jobs.md` and
 `docs/legal/data-inventory.md`.
 
 ## Open items
 
-- Retention job (above).
 - Route the site's `/api/v1/public/contact` path to the API edge worker in production
   (`apps/edge`), or the form falls back to WhatsApp every time.
-- With the platform bot check on, the form sends no Turnstile token yet, so the API refuses it
-  and the visitor is sent to WhatsApp. Add the widget to the page before switching the check on.
 - The support address is the company profile email; the mail is skipped, with a log line, while it is empty.

@@ -32,7 +32,7 @@ use super::support::{
 };
 use crate::requests::{
     admin::support::{environment, Answer, Browser},
-    mailbox::last_mail_text,
+    mailbox::{last_mail_text, mail_texts, sent},
 };
 
 const KEY_ID: &str = "rzp_test_FakeKey000001";
@@ -342,6 +342,11 @@ async fn a_signed_webhook_credits_the_balance_once() {
             1
         );
 
+        ctx.db
+            .execute_unprepared("UPDATE users SET email_verified_at = now() WHERE email = 'client@example.org'")
+            .await
+            .unwrap();
+        let before_refund = sent(&ctx);
         // A refund made in Razorpay takes nothing from the balance by itself: staff see it once.
         let refund = serde_json::json!({ "event": "refund.processed", "payload": { "refund": {
             "entity": { "id": "rfnd_Fake1", "payment_id": "pay_Fake1", "amount": 20_000,
@@ -354,6 +359,10 @@ async fn a_signed_webhook_credits_the_balance_once() {
         assert_eq!(webhook(&server, &refund, "").await, 400);
         assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
         assert_eq!(audits(&ctx, "gateway_payment_reversed").await, 1);
+        let notices = mail_texts(&ctx, before_refund);
+        assert_eq!(notices.len(), 1, "one mail for one refund, however often it is sent");
+        assert!(notices[0].contains("NOT been changed"));
+        assert!(!notices[0].to_lowercase().contains("we will refund"));
         assert_eq!(
             number(&ctx, "SELECT count(*) FROM audit_logs WHERE action = 'gateway_payment_reversed' \
                 AND amount = 20000 AND currency = 'INR' AND organization_id IS NOT NULL").await,

@@ -6,7 +6,10 @@
 use axum::http::StatusCode;
 use chrono::{Duration, Utc};
 use loco_rs::prelude::*;
-use sea_orm::{ActiveValue::Set, PaginatorTrait, QueryOrder, QuerySelect, TransactionTrait};
+use sea_orm::{
+    sea_query::Expr, ActiveValue::Set, ConnectionTrait, DatabaseTransaction, PaginatorTrait,
+    QueryOrder, QuerySelect, Statement, TransactionTrait,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -31,6 +34,10 @@ pub const MESSAGE_LIMIT: usize = 1000;
 const PHONE_LIMIT: usize = 25;
 const PER_EMAIL: u64 = 3;
 const PER_EMAIL_HOURS: i64 = 1;
+const PER_IP: u64 = 3;
+const MAIL_PER_DAY: u64 = 200;
+const KEEP_MONTHS: u32 = 12;
+const KEEP_IP_DAYS: i64 = 7;
 const HANDLED_ACTION: &str = "contact_message_handled";
 
 #[derive(Debug, Deserialize)]
@@ -72,16 +79,38 @@ const fn unseen(c: char) -> bool {
     matches!(c, '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
+/// The code point of the zero in each script whose decimal digits people type into phone
+/// fields.
+const DIGIT_ZEROS: [u32; 14] = [
+    0x0660, 0x06F0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0E50,
+    0x0ED0, 0xFF10,
+];
+
+fn ascii_digit(c: char) -> char {
+    let code = u32::from(c);
+    DIGIT_ZEROS
+        .iter()
+        .find(|zero| (**zero..**zero + 10).contains(&code))
+        .and_then(|zero| char::from_digit(code - zero, 10))
+        .unwrap_or(c)
+}
+
 /// # Errors
 ///
 /// `invalid_name`, `invalid_email`, `invalid_phone`, `invalid_service` or `invalid_message`.
 pub fn clean(input: &Input) -> Result<Clean> {
     let name = clean_name(&input.name).ok_or_else(|| invalid("invalid_name"))?;
     let email = normalize_email(&input.email);
-    if !is_email(&email) || email.contains(char::is_control) || email.contains(unseen) {
+    let local = email.rsplit_once('@').map_or("", |(local, _)| local);
+    let mailto_syntax = |c: char| c.is_whitespace() || matches!(c, '?' | '&' | '%' | '=');
+    if !is_email(&email)
+        || email.contains(char::is_control)
+        || email.contains(unseen)
+        || local.contains(mailto_syntax)
+    {
         return Err(invalid("invalid_email"));
     }
-    let phone = input.phone.trim();
+    let phone: String = input.phone.trim().chars().map(ascii_digit).collect();
     let digits = phone.chars().filter(char::is_ascii_digit).count();
     let shape = phone
         .chars()
@@ -101,7 +130,7 @@ pub fn clean(input: &Input) -> Result<Clean> {
     Ok(Clean {
         name,
         email,
-        phone: phone.to_owned(),
+        phone,
         service: input.service.clone(),
         message: message.to_owned(),
     })
@@ -127,6 +156,16 @@ impl Channel {
     }
 }
 
+async fn lock(txn: &DatabaseTransaction, scope: &str, key: &str) -> Result<()> {
+    txn.execute_raw(Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text || ':' || $2::text, 0))",
+        [scope.into(), key.into()],
+    ))
+    .await?;
+    Ok(())
+}
+
 /// Stores a cleaned message and tells every channel.
 ///
 /// # Errors
@@ -138,13 +177,28 @@ pub async fn submit(
     ip: Option<String>,
     country: Option<String>,
 ) -> Result<Outcome> {
+    let txn = ctx.db.begin().await?;
+    lock(&txn, "contact_email", &clean.email).await?;
+    if let Some(ip) = ip.as_deref() {
+        lock(&txn, "contact_ip", ip).await?;
+    }
     let since = Utc::now() - Duration::hours(PER_EMAIL_HOURS);
     let recent = contact_messages::Entity::find()
         .filter(contact_messages::Column::Email.eq(clean.email.as_str()))
         .filter(contact_messages::Column::CreatedAt.gt(since))
-        .count(&ctx.db)
+        .count(&txn)
         .await?;
-    if recent >= PER_EMAIL {
+    let from_ip = match ip.as_deref() {
+        Some(ip) => {
+            contact_messages::Entity::find()
+                .filter(contact_messages::Column::Ip.eq(ip))
+                .filter(contact_messages::Column::CreatedAt.gt(since))
+                .count(&txn)
+                .await?
+        }
+        None => 0,
+    };
+    if recent >= PER_EMAIL || from_ip >= PER_IP {
         return Ok(Outcome::TooMany(PER_EMAIL_HOURS.unsigned_abs() * 3600));
     }
     let row = contact_messages::ActiveModel {
@@ -159,8 +213,20 @@ pub async fn submit(
         status: Set("new".to_owned()),
         ..Default::default()
     }
-    .insert(&ctx.db)
+    .insert(&txn)
     .await?;
+    let today = contact_messages::Entity::find()
+        .filter(contact_messages::Column::CreatedAt.gt(Utc::now() - Duration::days(1)))
+        .count(&txn)
+        .await?;
+    txn.commit().await?;
+    if today > MAIL_PER_DAY {
+        tracing::warn!(
+            today,
+            "daily contact mail cap reached; message stored, mail skipped"
+        );
+        return Ok(Outcome::Saved);
+    }
     for channel in Channel::ALL {
         if let Err(err) = channel.notify(ctx, row.pid).await {
             tracing::error!(error = %err, ?channel, "contact message channel failed");
@@ -192,6 +258,36 @@ pub async fn deliver_email(ctx: &AppContext, pid: Uuid) -> Result<()> {
     jobs::without_detail(
         crate::mailers::contact::ContactMailer::send_notice(ctx, &to, &message, received).await,
     )
+}
+
+/// Deletes messages older than twelve months, handled or not, and forgets the address of
+/// every message older than a week. Logs only the counts.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn purge(ctx: &AppContext) -> Result<()> {
+    let now = Utc::now();
+    let cutoff = now
+        .checked_sub_months(chrono::Months::new(KEEP_MONTHS))
+        .unwrap_or(now);
+    let deleted = contact_messages::Entity::delete_many()
+        .filter(contact_messages::Column::CreatedAt.lt(cutoff))
+        .exec(&ctx.db)
+        .await?
+        .rows_affected;
+    let cleared = contact_messages::Entity::update_many()
+        .col_expr(
+            contact_messages::Column::Ip,
+            Expr::value(Option::<String>::None),
+        )
+        .filter(contact_messages::Column::Ip.is_not_null())
+        .filter(contact_messages::Column::CreatedAt.lt(now - Duration::days(KEEP_IP_DAYS)))
+        .exec(&ctx.db)
+        .await?
+        .rows_affected;
+    tracing::info!(deleted, cleared, "contact messages purged");
+    Ok(())
 }
 
 pub struct ListQuery<'a> {

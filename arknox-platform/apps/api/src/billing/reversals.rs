@@ -10,20 +10,28 @@ use chrono::Utc;
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, QuerySelect};
 
+use serde_json::json;
+
 use super::{
-    conflict,
+    conflict, notices,
     payments::{self, Reopened},
     post, with_balances, Actor, Posting,
 };
 use crate::{
+    email::{self, Purpose},
+    jobs::{self, Kind, NewJob},
+    mailers::billing::reversal_template,
     models::{
-        audit_logs, balance_entries, billing_profiles, gateway_orders,
+        audit_logs, balance_entries, billing_profiles, billing_settings, gateway_orders,
         gateway_reversals::{
             ActiveModel, Column, Entity, Model, CLOSED, DISPUTE, OPEN, REFUND, TAKEN, WAITING, WON,
         },
-        project_payments,
+        organizations, project_payments,
+        users::Model as User,
     },
+    money::shown,
     razorpay::{Reversal, DISPUTE_LOST, DISPUTE_WON},
+    settings::Settings,
     staff_access::not_found,
 };
 
@@ -59,8 +67,9 @@ pub async fn record(
         }
         return Ok(());
     }
+    let pid = Uuid::new_v4();
     ActiveModel {
-        pid: Set(Uuid::new_v4()),
+        pid: Set(pid),
         organization_id: Set(order.organization_id),
         gateway_order_id: Set(order.id),
         gateway: Set(order.gateway.clone()),
@@ -74,7 +83,80 @@ pub async fn record(
     }
     .insert(txn)
     .await?;
+    if status != WON && !reversal.never_captured {
+        for user in notices::recipients(txn, order.organization_id).await? {
+            notices::remember(jobs::enqueue(txn, NewJob::gateway_reversal(pid, user)).await?);
+        }
+    }
     Ok(())
+}
+
+impl NewJob {
+    /// Tells one person that the gateway reported a refund or dispute. One job per row and
+    /// person, so a repeated event writes no second mail.
+    #[must_use]
+    pub fn gateway_reversal(reversal: Uuid, user: Uuid) -> Self {
+        Self::new(Kind::MailGatewayReversal)
+            .with_args(json!({ "reversal": reversal, "user": user }))
+            .unique(format!("gateway-reversal:{reversal}:{user}"))
+    }
+}
+
+/// Sends the mail that the gateway reported a refund or dispute on a payment.
+///
+/// It says the balance was not changed and that staff will review it and get in touch; nothing
+/// is promised. Does nothing when the row or person is gone or no longer manages the
+/// organization.
+///
+/// # Errors
+///
+/// On a database error, or when the mail server refuses, so the job runs again.
+pub async fn deliver_notice(ctx: &AppContext, reversal: Uuid, user: Uuid) -> Result<()> {
+    let Some(row) = Entity::find()
+        .filter(Column::Pid.eq(reversal))
+        .one(&ctx.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let Some(user) = User::find_by_public_id(&ctx.db, user).await? else {
+        return Ok(());
+    };
+    if !notices::still_manages(&ctx.db, &user, row.organization_id).await? {
+        return Ok(());
+    }
+    let Some(organization) = organizations::Entity::find_by_id(row.organization_id)
+        .one(&ctx.db)
+        .await?
+    else {
+        return Ok(());
+    };
+    let paid_at = gateway_orders::Entity::find_by_id(row.gateway_order_id)
+        .one(&ctx.db)
+        .await?
+        .and_then(|order| order.paid_at)
+        .unwrap_or(row.created_at);
+    let language = user.mail_language();
+    let locals = json!({
+        "name": user.name,
+        "dispute": row.kind == DISPUTE,
+        "amount": shown(row.amount, &row.currency),
+        "date": language.mail_date(billing_settings::Model::day_of(&ctx.db, paid_at).await?),
+        "link": format!(
+            "{}/o/{}/balance",
+            Settings::load(&ctx.config)?.panel_url,
+            organization.pid
+        ),
+    });
+    let sent = email::send(
+        ctx,
+        Purpose::Billing,
+        reversal_template(language),
+        &user.email,
+        locals,
+    )
+    .await;
+    jobs::without_detail(sent.map(drop))
 }
 
 /// The ledger entry that added the payment's money to the balance, by payment id.
@@ -343,4 +425,26 @@ fn decided(row: Model, status: &str, actor: Actor<'_>) -> ActiveModel {
     active.decided_by_name = Set(Some(actor.name()));
     active.decided_at = Set(Some(Utc::now().into()));
     active
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{mailers::billing::reversal_template, pdf::labels::Language};
+
+    #[test]
+    fn the_reversal_mail_has_every_language_and_promises_no_refund() {
+        for language in Language::ALL {
+            for file in ["subject.t", "html.t", "text.t"] {
+                let body = reversal_template(language)
+                    .get_file(file)
+                    .and_then(|file| file.contents_utf8())
+                    .unwrap_or_default();
+                assert!(!body.trim().is_empty(), "{language:?} {file}");
+                assert!(
+                    !body.to_lowercase().contains("we will refund"),
+                    "{language:?} {file}"
+                );
+            }
+        }
+    }
 }

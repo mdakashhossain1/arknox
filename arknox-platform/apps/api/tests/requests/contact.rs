@@ -102,6 +102,9 @@ async fn bad_input_is_refused_with_a_code_and_nothing_is_stored() {
                 json!("a@example.org\nbcc:x@example.org"),
                 "invalid_email",
             ),
+            ("email", json!("a?cc=x@example.org"), "invalid_email"),
+            ("email", json!("a&bcc=x@example.org"), "invalid_email"),
+            ("email", json!("a%0Abcc:x@example.org"), "invalid_email"),
             ("phone", json!("call me maybe"), "invalid_phone"),
             ("phone", json!("12345"), "invalid_phone"),
             ("service", json!("Hacking"), "invalid_service"),
@@ -118,6 +121,44 @@ async fn bad_input_is_refused_with_a_code_and_nothing_is_stored() {
             assert_eq!(answer.json::<Value>()["error"], code, "{field}");
         }
         assert_eq!(stored(&ctx).await.len(), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn digits_of_other_scripts_are_stored_as_ascii() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        fresh(&ctx).await;
+        let mut body = form("asha@example.org");
+        body["phone"] = json!("+٩١ ٩٨٧٦٥ ४३२१०");
+        post(&server, &next_ip(), &body)
+            .await
+            .assert_status(axum::http::StatusCode::CREATED);
+        let rows = stored(&ctx).await;
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].phone, "+91 98765 43210");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn parallel_messages_from_one_address_stay_within_the_hourly_cap() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        fresh(&ctx).await;
+        let body = form("asha@example.org");
+        let ips: Vec<String> = (0..6).map(|_| next_ip()).collect();
+        let answers =
+            futures_util::future::join_all(ips.iter().map(|ip| post(&server, ip, &body))).await;
+        let created = answers
+            .iter()
+            .filter(|answer| answer.status_code() == axum::http::StatusCode::CREATED)
+            .count();
+        assert_eq!(created, 3);
+        assert_eq!(stored(&ctx).await.len(), 3);
     })
     .await;
 }
@@ -159,6 +200,79 @@ async fn one_address_may_write_three_times_an_hour() {
         post(&server, &next_ip(), &form("other@example.org"))
             .await
             .assert_status(axum::http::StatusCode::CREATED);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_client_address_may_write_three_times_an_hour() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        fresh(&ctx).await;
+        let ip = next_ip();
+        for index in 0..3 {
+            post(&server, &ip, &form(&format!("person{index}@example.org")))
+                .await
+                .assert_status(axum::http::StatusCode::CREATED);
+        }
+        let refused = post_refused(&server, &ip, &form("person9@example.org")).await;
+        refused.assert_status(axum::http::StatusCode::TOO_MANY_REQUESTS);
+        assert!(!refused.header("retry-after").is_empty());
+        assert_eq!(stored(&ctx).await.len(), 3);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn the_purge_deletes_year_old_messages_and_forgets_old_addresses() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        fresh(&ctx).await;
+        for (email, age) in [("fresh@example.org", "1 hour"), ("week@example.org", "10 days"), ("old@example.org", "13 months")] {
+            post(&server, &next_ip(), &form(email))
+                .await
+                .assert_status(axum::http::StatusCode::CREATED);
+            ctx.db
+                .execute_unprepared(&format!(
+                    "UPDATE contact_messages SET created_at = now() - interval '{age}' WHERE email = '{email}'"
+                ))
+                .await
+                .unwrap();
+        }
+        arknox_api::contact::purge(&ctx).await.unwrap();
+        let mut rows = stored(&ctx).await;
+        rows.sort_by(|a, b| a.email.cmp(&b.email));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].email, "fresh@example.org");
+        assert!(rows[0].ip.is_some());
+        assert_eq!(rows[1].email, "week@example.org");
+        assert!(rows[1].ip.is_none());
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn past_the_daily_cap_a_message_is_stored_without_a_mail() {
+    environment();
+    request::<App, _, _>(|server, ctx| async move {
+        fresh(&ctx).await;
+        ctx.db
+            .execute_unprepared(
+                "INSERT INTO contact_messages (name, email, phone, service, message)
+                 SELECT 'Filler', 'filler' || n || '@example.org', '1234567', 'Other', 'x'
+                 FROM generate_series(1, 200) AS n",
+            )
+            .await
+            .unwrap();
+        let before = sent(&ctx);
+        post(&server, &next_ip(), &form("asha@example.org"))
+            .await
+            .assert_status(axum::http::StatusCode::CREATED);
+        assert_eq!(stored(&ctx).await.len(), 201);
+        assert_eq!(sent(&ctx), before);
     })
     .await;
 }

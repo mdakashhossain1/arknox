@@ -53,6 +53,9 @@ order and are logged"; "Only ... active products are in the sitemap"), `controll
   address, in their language, with a link to the order in the panel (public ids only). It is
   not sent for an order cancelled or refunded in the meantime. The
   billing "payment received" mail follows when it is paid.
+- When staff cancel an order, the same people get a plain mail (`mail.store_order_cancelled`, en,
+  hi, ar): the order was cancelled, and any amount already paid stays in the balance for another
+  project or service. It never promises a refund (policy: no refunds). One job per order and person.
 
 ## Flow
 

@@ -234,7 +234,7 @@ Existing clients have **no** marketing consent today. The birthday switch is not
 | Local storage | None |
 | Analytics, ads, pixels, tag managers, chat widgets | **None found** (no Google Analytics, Plausible, Meta pixel or similar) |
 | Third-party requests on load | None found. Fonts are self-hosted (`@fontsource`); icons are built in |
-| Contact form | Name, email, phone, services, message are put into a `wa.me` link and the browser opens WhatsApp. **Nothing posts to our API** (no stored copy). WhatsApp (Meta) receives what the visitor sends |
+| Contact form | The form posts name, email, phone, service and message to our API (`contact_messages`; client address and country are stored too). Kept 12 months, then deleted by the daily `contact-purge` job; the client address is cleared after 7 days. Only a network error or server fault, or the visitor's own choice, opens a `wa.me` link, and then WhatsApp (Meta) receives what the visitor sends. While the platform bot check is on, Cloudflare Turnstile loads on this page |
 | Other outbound | Footer links to Facebook, X, Instagram, YouTube, Play Store |
 | Build-time calls | The site reads store and content from our API when built (no visitor data) |
 | Android app | `andoid_app` is a WebView wrapper for arknox.in, published as `com.arknox.in` on Google Play (link in `site.ts`). Permissions: internet, network state, Wi-Fi state, write storage. A Play data-safety form and privacy link are needed (Assumption) |

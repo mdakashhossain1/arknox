@@ -1,0 +1,17 @@
+{
+  "name": "arknox-contact-purge",
+  "description": "Daily: delete contact messages older than 12 months and forget stored addresses older than 7 days",
+  "schedule": "15 3 * * *",
+  "timeZone": "Asia/Kolkata",
+  "httpMethod": "POST",
+  "path": "/internal/schedules/contact-purge",
+  "audienceSuffix": "/schedules",
+  "attemptDeadline": "180s",
+  "retry": {
+    "retryCount": 3,
+    "minBackoff": "30s",
+    "maxBackoff": "600s",
+    "maxDoublings": 3,
+    "maxRetryDuration": "3600s"
+  }
+}

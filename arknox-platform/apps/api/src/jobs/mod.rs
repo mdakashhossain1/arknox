@@ -133,10 +133,16 @@ pub enum Kind {
     MailNewCountry,
     /// Tells the support address about a website contact message, named by its row.
     MailContactMessage,
+    /// Deletes contact messages past their twelve months and clears old addresses.
+    ContactPurge,
+    /// Tells a client that a store order was cancelled, named by order and person.
+    MailStoreOrderCancelled,
+    /// Tells a client that the gateway reported a refund or dispute, named by row and person.
+    MailGatewayReversal,
 }
 
 impl Kind {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 28] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -162,6 +168,9 @@ impl Kind {
         Self::ActivityDelete,
         Self::MailNewCountry,
         Self::MailContactMessage,
+        Self::ContactPurge,
+        Self::MailStoreOrderCancelled,
+        Self::MailGatewayReversal,
     ];
 
     #[must_use]
@@ -192,6 +201,9 @@ impl Kind {
             Self::ActivityDelete => "activity.delete",
             Self::MailNewCountry => "mail.new_country",
             Self::MailContactMessage => "mail.contact_message",
+            Self::ContactPurge => "contact.purge",
+            Self::MailStoreOrderCancelled => "mail.store_order_cancelled",
+            Self::MailGatewayReversal => "mail.gateway_reversal",
         }
     }
 
@@ -233,6 +245,9 @@ impl Kind {
             }
             Self::MailNewCountry => mail::new_country(ctx, args).await,
             Self::MailContactMessage => mail::contact_message(ctx, args).await,
+            Self::ContactPurge => crate::contact::purge(ctx).await,
+            Self::MailStoreOrderCancelled => mail::store_order_cancelled(ctx, args).await,
+            Self::MailGatewayReversal => mail::gateway_reversal(ctx, args).await,
         }
     }
 
@@ -548,10 +563,11 @@ pub enum Schedule {
     Daily,
     Monthly,
     Sweep,
+    ContactPurge,
 }
 
 impl Schedule {
-    pub const ALL: [Self; 3] = [Self::Daily, Self::Monthly, Self::Sweep];
+    pub const ALL: [Self; 4] = [Self::Daily, Self::Monthly, Self::Sweep, Self::ContactPurge];
 
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -559,6 +575,7 @@ impl Schedule {
             Self::Daily => "daily",
             Self::Monthly => "monthly",
             Self::Sweep => "sweep",
+            Self::ContactPurge => "contact-purge",
         }
     }
 
@@ -568,6 +585,7 @@ impl Schedule {
             "daily" => Some(Self::Daily),
             "monthly" => Some(Self::Monthly),
             "sweep" => Some(Self::Sweep),
+            "contact-purge" => Some(Self::ContactPurge),
             _ => None,
         }
     }
@@ -597,6 +615,10 @@ impl Schedule {
                 vec![NewJob::new(Kind::ActivityDue).unique(format!("activity.due.monthly:{month}"))]
             }
             Self::Sweep => Vec::new(),
+            Self::ContactPurge => {
+                let today = billing_settings::Model::today(&ctx.db).await?;
+                vec![NewJob::new(Kind::ContactPurge).unique(format!("contact.purge:{today}"))]
+            }
         })
     }
 }
