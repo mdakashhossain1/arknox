@@ -87,3 +87,49 @@ previous website version only.
 Remove `new.arknox.in` (DNS record, route, and the "Arknox staging noindex" transform rule) or keep it
 as the preview host. Cancel the Hostinger web hosting only after the 30 days; keep the domain
 nameserver arrangement and the Hostinger mail plan as they are.
+
+## Rollback snapshot of the apex and www (taken 31 Dec 2026, before any change; non-secret)
+
+Zone `arknox.in` (`96a60024a115417d0cd9f1359a339a25`), SSL mode `full`, no Page Rules, no redirects for the apex or `www`.
+Worker routes on the zone: only the staging hosts (`app.`, `admin.`, `new.` and their `/api` paths). None for the apex or `www`.
+Zone rulesets: "Arknox custom rules" (block probe paths, challenge scraper user agents), "Arknox rate limits",
+and four "Arknox staging ..." rules that match only `api.`, `app.`, `admin.`, `new.arknox.in`.
+
+DNS records of `arknox.in` and `www` (all DNS only, TTL auto unless stated; the id lets the record be recreated exactly):
+
+| Type | Name | Content | Record id |
+| :-- | :-- | :-- | :-- |
+| A | arknox.in | 195.35.60.207 | 742e980693cbcf4f1ed912c0dca6e43d |
+| A | arknox.in | 191.96.144.10 | cf76cdd083933debd836405221209d73 |
+| A | arknox.in | 145.223.124.59 | 400428e5595a054ee3a15a1c21241e7a |
+| A | arknox.in | 88.223.87.240 | 76b007c43e1166a26037553eaae6d40c |
+| AAAA | arknox.in | 2a02:4780:4d:c366:c675:947:84ae:5b46 | 70c45ae4557ee485ac7b3f52d847f9e2 |
+| AAAA | arknox.in | 2a02:4780:4a:334b:ce58:7cea:a380:30ca | cf1d59bbe13af3068978ba01d4a6dd44 |
+| AAAA | arknox.in | 2a02:4780:1e:ab50:2307:f992:cb9e:9e35 | 1164f725f6cfccbebc73b76053cfef07 |
+| AAAA | arknox.in | 2a02:4780:21:4ab6:a416:16b2:f0fd:c28c | 37b8958357eda4d965dc87eacf2ac053 |
+| CNAME | www.arknox.in | www.arknox.in.cdn.hstgr.net | a70bbf7c88f13f7b0fa6f0ea0a89ce7b |
+| MX | arknox.in | mx1.hostinger.com (5), mx1.hostinger.in (5), mx2.hostinger.in (10), mx2.hostinger.com (10) | unchanged |
+| TXT | arknox.in | SPF `v=spf1 include:_spf.mail.hostinger.com ~all`, Google verification (TTL 3600), two hash records | unchanged |
+| CAA | arknox.in | 12 records (issue and issuewild: sectigo, digicert, globalsign, comodoca, pki.goog, letsencrypt) | unchanged |
+
+## Maintenance page on the old site (prepared, not active)
+
+Owner instruction of 31 Dec: take the old site offline while its data is migrated. The old Hostinger site itself
+stays untouched and keeps running behind the page; only what visitors are shown changes.
+
+Prepared: Worker `arknox-maintenance` (`apps/maintenance`), deployed with **no routes**, so it serves nothing yet.
+It answers every request with static HTML (English plus a short Hindi line, support@arknox.in), status 503,
+`Retry-After: 3600`, `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, CSP `default-src 'none'`.
+
+Why it is not active: every apex and `www` record is DNS only, so visitors reach Hostinger directly and
+Cloudflare never sees the request. A Worker route or any rule works only on a proxied record. Making the records
+proxied is a DNS change, which the instruction did not allow, so it waits for the owner.
+
+To activate (reversible, no record is added or deleted):
+1. DNS, set **Proxied** on the four A and four AAAA records of `arknox.in` and on the CNAME `www` (ids above). Nothing else.
+2. Add routes `arknox.in/*` and `www.arknox.in/*` to Worker `arknox-maintenance` (dashboard, Workers Routes, or `routes` in
+   `apps/maintenance/wrangler.jsonc` then `npx wrangler deploy`). Mail is unaffected: MX, SPF and DKIM stay DNS only.
+3. Check: `curl -sI -A "Mozilla/5.0" https://arknox.in/` answers 503 with `Retry-After: 3600`; same for `www`.
+
+To restore: delete the two routes, then set the same nine records back to **DNS only** (ids above). Hostinger answers again
+within about 5 minutes. The cutover steps above later replace the proxied records with the placeholder `192.0.2.1` records.
