@@ -1,15 +1,18 @@
 ---
-import { Image } from 'astro:assets';
 import gst from '../../assets/images/gs.jpeg';
 import msme from '../../assets/images/msm.jpeg';
+import CertCard from '../../components/CertCard.astro';
 import Cite from '../../components/Cite.astro';
 import ContactBand from '../../components/ContactBand.astro';
+import FaqItem from '../../components/FaqItem.astro';
+import FounderCard from '../../components/FounderCard.astro';
 import Icon from '../../components/Icon.astro';
 import Marked from '../../components/Marked.astro';
 import Marquee from '../../components/Marquee.astro';
 import Photo from '../../components/Photo.astro';
 import SecHead from '../../components/SecHead.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
+import ServiceTile from '../../components/ServiceTile.astro';
 import Sources from '../../components/Sources.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
@@ -38,7 +41,6 @@ const founded = company.foundingDate?.slice(0, 4);
 
 const featured = services.filter((item) => ['mobile', 'web', 'cloud'].includes(item.slug));
 const compact = services.filter((item) => !['mobile', 'web', 'cloud'].includes(item.slug));
-const alts: Record<string, string> = { mobile: m.photo_service_mobile_alt(), web: m.photo_service_web_alt(), cloud: m.photo_service_cloud_alt() };
 
 const steps = [
   [m.process_1_t(), m.process_1_x(), 'chat'],
@@ -130,35 +132,23 @@ const thumbs = { gst, udyam: msme } as const;
         <SecHead id="services-heading" eyebrow={m.home_build()} title={m.home_services_h()} lead={m.home_services_lead()} />
         <a href={localePath('/services')} class="tk-btn-card h-11 px-5">{m.nav_all_services()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       </div>
-      <ul class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {featured.map((service) => (
-          <li class="reveal">
-            <a href={`${localePath('/services')}#${service.slug}`} data-ledge class="card-hover spot group flex h-full flex-col overflow-hidden">
-              <Photo name={service.photo!} alt={alts[service.slug]} ratio="4/3" shape="none" plate={false} sizes="(min-width: 1024px) 380px, (min-width: 768px) 50vw, 100vw" />
-              <div class="relative flex flex-1 flex-col p-6 pt-8">
-                <span class="icon-tile absolute -top-6 start-6"><Icon name={service.icon} class="size-6" /></span>
-                <h3 class="font-display text-2xl">{service.title()}</h3>
-                <p class="mt-2 text-muted">{service.summary()}</p>
-                {'uses' in service && service.uses && (
-                  <ul class="mt-4 space-y-1.5 text-sm">
-                    {service.uses.slice(0, 3).map((use) => <li class="flex items-center gap-2"><Icon name="check" class="size-4 text-accent" />{use()}</li>)}
-                  </ul>
-                )}
-                <span class="mt-5 inline-flex items-center gap-2 pt-1 text-sm font-semibold text-accent">{m.services_learn_more()}<span class="sr-only">{' '}{service.title()}</span><Icon name="arrow-right" class="size-4 transition-transform duration-300 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" /></span>
-              </div>
-            </a>
+      <ul class="mt-12 grid gap-4 md:grid-cols-2 lg:grid-flow-dense lg:grid-cols-3 lg:grid-rows-2">
+        {featured.map((service, index) => (
+          <li class:list={['reveal flex', index === 0 && 'lg:row-span-2', index > 0 && 'lg:col-span-2']}>
+            <ServiceTile slug={service.slug} title={service.title()} summary={service.summary()} icon={service.icon} photo={service.photo!} tags={'platforms' in service && service.platforms ? service.platforms.slice(0, 3) : []} sizes={index === 0 ? '(min-width: 1024px) 380px, 100vw' : '(min-width: 1024px) 780px, 100vw'} class={index === 0 ? 'w-full lg:min-h-[34rem]' : 'w-full'} />
           </li>
         ))}
       </ul>
-      <ul class="mt-6 grid gap-4 md:grid-cols-3">
+      <ul class="mt-4 grid gap-4 md:grid-cols-3">
         {compact.map((service) => (
           <li class="reveal">
-            <a href={`${localePath('/services')}#${service.slug}`} class="card-hover group flex h-full items-start gap-4 p-5">
-              <span class="icon-tile"><Icon name={service.icon} class="size-5" /></span>
-              <span class="min-w-0">
+            <a href={`${localePath('/services')}#${service.slug}`} class="card-hover shine group flex h-full items-center gap-4 p-5">
+              <span class="icon-tile transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"><Icon name={service.icon} class="size-5" /></span>
+              <span class="min-w-0 flex-1">
                 <span class="block font-semibold">{service.title()}</span>
-                <span class="mt-1 block text-sm text-muted">{service.summary()}</span>
+                <span class="mt-0.5 block text-sm text-muted">{service.summary()}</span>
               </span>
+              <Icon name="arrow-up-right" class="size-5 shrink-0 text-muted transition-[transform,color] duration-300 group-hover:text-accent group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
             </a>
           </li>
         ))}
@@ -173,13 +163,16 @@ const thumbs = { gst, udyam: msme } as const;
         <Photo name="process-meeting" alt={m.photo_process_alt()} shape="leaf" ratio="3/2" class="w-full max-w-sm max-lg:hidden" sizes="384px" />
       </div>
       <div class="relative mt-14">
-        <div aria-hidden="true" class="absolute inset-x-0 top-5 h-px bg-line max-md:hidden"><div class="timeline-line h-full bg-accent"></div></div>
-        <ol class="grid gap-8 md:grid-cols-4">
+        <div aria-hidden="true" class="rail absolute inset-x-0 top-[1.375rem] h-px bg-line max-md:hidden"><div class="timeline-line h-full bg-accent"></div><span class="rail-dot"></span></div>
+        <ol class="grid gap-6 md:grid-cols-4">
           {steps.map(([title, text, icon], index) => (
-            <li class="reveal relative md:pe-4">
-              <span class="relative z-10 flex size-10 items-center justify-center rounded-full border border-accent bg-card font-display text-lg text-accent shadow-sm tabular-nums">{new Intl.NumberFormat(locale).format(index + 1)}</span>
-              <h3 class="mt-5 flex items-center gap-2 font-display text-xl"><Icon name={icon} class="size-5 text-accent" />{title}</h3>
-              <p class="mt-2 text-muted">{text}</p>
+            <li class="reveal relative">
+              <div class="card-hover group relative h-full overflow-hidden p-6 pt-8">
+                <span class="step-ghost" aria-hidden="true" data-n={new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }).format(index + 1)}></span>
+                <span class="step-node transition-transform duration-300 group-hover:scale-110">{new Intl.NumberFormat(locale).format(index + 1)}</span>
+                <h3 class="mt-6 flex items-center gap-2 font-display text-xl"><Icon name={icon} class="size-5 text-accent" />{title}</h3>
+                <p class="mt-2 text-muted">{text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -210,36 +203,19 @@ const thumbs = { gst, udyam: msme } as const;
       <SecHead id="certified" eyebrow={m.registered_eyebrow()} title={m.home_certified()} lead={m.home_certified_text()} />
       <p class="sr-only">{proofs.map((id) => <Cite id={id} sources={proofs} />)}</p>
       <ul class="mt-12 grid gap-6 md:grid-cols-3">
-        {ledger.map((id) => {
-          const doc = documents[id];
-          const thumb = id === 'gst' ? thumbs.gst : id === 'udyam' ? thumbs.udyam : undefined;
-          return (
-            <li class="reveal">
-              <article class="card-hover group flex h-full flex-col overflow-hidden">
-                <div class="flex aspect-[16/10] items-center justify-center overflow-hidden bg-surface p-4">
-                  {thumb ? (
-                    <Image src={thumb} alt={m.certificate_image_alt({ title: doc.title() })} width={320} height={200} format="webp" quality={75} loading="lazy" class="max-h-full w-auto rounded-md shadow-card ring-1 ring-ink/10 transition-transform duration-500 ease-out-soft group-hover:scale-[1.04] group-hover:-rotate-1" />
-                  ) : (
-                    <span class="icon-tile size-16 rounded-2xl"><Icon name="certificate" class="size-8" /></span>
-                  )}
-                </div>
-                <div class="flex flex-1 flex-col p-6">
-                  <h3 class="font-display text-xl">{doc.title()}</h3>
-                  <p class="mt-1 text-sm text-muted">{doc.issuer()}</p>
-                  <dl class="mt-4 space-y-1 text-sm">
-                    {doc.number && <div class="flex gap-2"><dt class="text-muted">№</dt><dd><bdi dir="ltr" class="font-semibold tabular-nums">{doc.number}</bdi></dd></div>}
-                    <div class="flex gap-2"><dt class="text-muted">{doc.date.label()}</dt><dd class="font-semibold"><bdi>{documentDate(doc.date.iso, locale)}</bdi></dd></div>
-                  </dl>
-                  <div class="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-5 text-sm font-semibold text-accent">
-                    <a href={doc.verify} rel="noopener" class="inline-flex items-center gap-1.5 rounded-sm hover:underline">{m.verify()}<Icon name="external" class="size-4" /></a>
-                    <a href={localePath('/certificate')} class="inline-flex items-center gap-1.5 rounded-sm hover:underline">{m.certificate_view()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
-                  </div>
-                </div>
-              </article>
-            </li>
-          );
-        })}
+        {ledger.map((id) => (
+          <li class="reveal">
+            <CertCard id={id} thumb={id === 'gst' ? thumbs.gst : id === 'udyam' ? thumbs.udyam : undefined} />
+          </li>
+        ))}
       </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="founder-heading" class="wrap pb-20 lg:pb-28">
+    <div class="reveal">
+      <p class="eyebrow mb-5"><span id="founder-heading">{m.home_founder_h()}</span></p>
+      <FounderCard heading={false} />
     </div>
   </section>
   <Sources sources={proofs} compact />
@@ -316,13 +292,7 @@ const thumbs = { gst, udyam: msme } as const;
             {column.text && <p class="mt-1 text-sm text-muted">{column.text}</p>}
             <div class="mt-4 flex flex-col gap-2">
               {column.items.map((item, index) => (
-                <details name={`faq-${col}`} open={col === 0 && index === 0} class="faq group card" {...other(item.lang)}>
-                  <summary class="flex cursor-pointer list-none items-start justify-between gap-3 rounded-2xl px-5 py-4 text-start font-semibold transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
-                    {item.question}
-                    <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-tint text-accent"><Icon name="chevron-down" class="size-4 transition-transform duration-300 group-open:rotate-180" /></span>
-                  </summary>
-                  <p class="px-5 pb-4 whitespace-pre-line text-muted">{item.answer}</p>
-                </details>
+                <FaqItem name={`faq-${col}`} open={col === 0 && index === 0} question={item.question} answer={item.answer} {...other(item.lang)} />
               ))}
             </div>
           </div>

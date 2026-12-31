@@ -25,6 +25,6 @@ Common prompt suffix: "photorealistic, 35mm, soft natural daylight, shallow dept
 | blog-hosting | 16:9 | Blog cover, hosting | Still-life: laptop, network switch with orange LEDs, notebook, plant |
 | blog-web | 16:9 | Blog cover, web design | Still-life: laptop, pencil, colour swatches, notebook, plant |
 
-Not generated: `founder-portrait` (a generated face must not stand in for the owner; use a real photo).
+`founder-portrait` (3:4) and `founder-square` (1:1) are the owner's real photo, approved by him for public use; widths 480 and 583 (the source width). They are not AI generated.
 
 The portfolio-* files are fillers only: delete them once real project screenshots exist.

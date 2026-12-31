@@ -1,4 +1,6 @@
 ---
+import CertCard from '../../components/CertCard.astro';
+import FounderCard from '../../components/FounderCard.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
 import Icon from '../../components/Icon.astro';
@@ -8,7 +10,7 @@ import Photo from '../../components/Photo.astro';
 import SecHead from '../../components/SecHead.astro';
 import Sources from '../../components/Sources.astro';
 import { company, monthYear } from '../../data/company';
-import { documentDate, documentList, documents } from '../../data/documents';
+import { documentDate, documentList } from '../../data/documents';
 import { services } from '../../data/services';
 import { site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
@@ -32,13 +34,13 @@ const values = [
 const valueSpans = ['lg:col-span-2', 'lg:col-span-2', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-3'];
 
 const facts = [
-  [m.fact_name(), company.name],
-  [m.fact_what(), m.home_lead()],
-  [m.fact_since(), monthYear(company.foundingDate!, locale), 'trademark'],
-  [m.fact_services(), services.map((item) => item.title()).join(', ')],
-  [m.fact_contact(), `${site.email}, ${site.phone}`],
-  [m.fact_languages(), locales.map((code) => language.of(code)).join(', ')],
-  [m.fact_leader(), `${company.founder.name}, ${m.ceo_role()}`],
+  ['office', m.fact_name(), company.name],
+  ['bulb', m.fact_what(), m.home_lead()],
+  ['calendar', m.fact_since(), monthYear(company.foundingDate!, locale), 'trademark'],
+  ['layers', m.fact_services(), services.map((item) => item.title()).join(', ')],
+  ['envelope-simple', m.fact_contact(), `${site.email}, ${site.phone}`],
+  ['globe', m.fact_languages(), locales.map((code) => language.of(code)).join(', ')],
+  ['user', m.fact_leader(), `${company.founder.name}, ${m.ceo_role()}`],
 ];
 
 const story = [
@@ -59,13 +61,16 @@ const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.
 
   <section aria-labelledby="story-title" class="section">
     <div class="wrap grid items-start gap-12 lg:grid-cols-[1fr_1.3fr]">
-      <aside aria-labelledby="facts-title" class="card p-6 shadow-lift lg:sticky lg:top-28">
-        <h2 id="facts-title" class="eyebrow">{m.about_facts()}</h2>
-        <dl class="mt-5 divide-y divide-line">
-          {facts.map(([label, value, cite]) => (
-            <div class="grid gap-1 py-3 first:pt-0 last:pb-0">
-              <dt class="text-xs font-semibold tracking-[0.1em] text-muted uppercase rtl:tracking-normal rtl:normal-case">{label}</dt>
-              <dd class="font-medium"><bdi>{value}</bdi>{cite && <Cite id={cite as 'trademark'} sources={sources} />}</dd>
+      <aside aria-labelledby="facts-title" class="card shine overflow-hidden shadow-lift lg:sticky lg:top-28">
+        <div class="band-navy flex items-center gap-3 px-6 py-4">
+          <Icon name="stamp" class="size-5 text-bright" />
+          <h2 id="facts-title" class="font-display text-lg">{m.about_facts()}</h2>
+        </div>
+        <dl class="px-6 py-2">
+          {facts.map(([icon, label, value, cite]) => (
+            <div class="grid gap-1 border-t border-dashed border-line py-3.5 first:border-t-0">
+              <dt class="flex items-center gap-3 text-xs font-semibold tracking-[0.1em] text-muted uppercase rtl:tracking-normal rtl:normal-case"><span class="icon-tile size-9 rounded-lg"><Icon name={icon} class="size-4" /></span>{label}</dt>
+              <dd class="ps-12 font-medium break-words"><bdi>{value}</bdi>{cite && <Cite id={cite as 'trademark'} sources={sources} />}</dd>
             </div>
           ))}
         </dl>
@@ -118,13 +123,9 @@ const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.
   </section>
 
   <section aria-labelledby="leader-title" class="border-y border-line bg-surface/60 paper section">
-    <div class="wrap grid items-center gap-10 lg:grid-cols-[auto_1fr]">
-      <div aria-hidden="true" class="flex size-28 items-center justify-center rounded-full bg-night font-display text-5xl text-on-night shadow-float ring-4 ring-card lg:size-36">{company.founder.name.charAt(0)}</div>
-      <div>
-        <p class="eyebrow">{m.fact_leader()}</p>
-        <h2 id="leader-title" class="mt-3 font-display text-3xl">{company.founder.name}</h2>
-        <p class="mt-1 text-lg text-muted">{m.ceo_role()}</p>
-      </div>
+    <div class="wrap">
+      <h2 id="leader-title" class="sr-only">{m.fact_leader()}</h2>
+      <FounderCard heading={false} detail />
     </div>
   </section>
 
@@ -134,21 +135,8 @@ const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.
         <SecHead id="trust-title" eyebrow={m.registered_eyebrow()} title={m.about_trust()} />
         <a href={localePath('/certificate')} class="tk-btn-card h-11 px-5">{m.about_trust_all()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       </div>
-      <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {sources.map((id) => {
-          const doc = documents[id];
-          return (
-            <li class="reveal">
-              <a href={localePath('/certificate')} class="card-hover group flex h-full flex-col p-6">
-                <span class="icon-tile"><Icon name="certificate" class="size-5" /></span>
-                <h3 class="mt-4 font-display text-lg">{doc.title()}</h3>
-                {doc.number && <p class="mt-1 text-sm text-muted"><bdi dir="ltr" class="tabular-nums">{doc.number}</bdi></p>}
-                <p class="mt-1 text-sm text-muted">{doc.date.label()} <bdi>{documentDate(doc.date.iso, locale)}</bdi></p>
-                <span class="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-accent">{m.certificate_view()}<Icon name="arrow-right" class="size-4 transition-transform duration-300 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" /></span>
-              </a>
-            </li>
-          );
-        })}
+      <ul class="mt-10 grid gap-5 md:grid-cols-2">
+        {sources.map((id) => <li class="reveal"><CertCard id={id} /></li>)}
       </ul>
     </div>
   </section>

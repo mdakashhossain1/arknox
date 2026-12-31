@@ -50,12 +50,13 @@ const limited = m.contact_limited({ wait: '{wait}' });
       <ul class="mt-6 space-y-3">
         {channels.map(([icon, label, value, href, ltr]) => (
           <li>
-            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="group flex items-center gap-4 rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-on-night/10">
+            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="shine group flex items-center gap-4 rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-on-night/10">
               <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-on-night/10 text-bright ring-1 ring-on-night/15 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"><Icon name={icon} class="size-5" /></span>
-              <span class="min-w-0">
+              <span class="min-w-0 flex-1">
                 <span class="block text-xs text-on-night/60">{label}</span>
                 <span class="block font-semibold break-words">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</span>
               </span>
+              <Icon name="arrow-up-right" class="size-5 shrink-0 text-on-night/50 transition-[transform,color] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-bright rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
             </a>
           </li>
         ))}
@@ -90,11 +91,12 @@ const limited = m.contact_limited({ wait: '{wait}' });
       </div>
       <section aria-labelledby="next-heading">
         <h2 id="next-heading" class="font-display text-2xl">{m.contact_next_h()}</h2>
-        <ol class="mt-5 grid gap-4 sm:grid-cols-3">
+        <ol class="relative mt-5 grid gap-4 sm:grid-cols-3">
+          <span aria-hidden="true" class="absolute inset-x-8 top-[2.1rem] h-px bg-linear-to-r from-accent/60 via-line to-accent/60 max-sm:hidden"></span>
           {next.map(([title, text], index) => (
-            <li class="card p-5">
-              <span class="flex size-8 items-center justify-center rounded-full border border-accent font-display text-accent tabular-nums">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
-              <h3 class="mt-3 font-semibold">{title}</h3>
+            <li class="card-hover group relative p-5">
+              <span class="step-node size-10 text-base transition-transform duration-300 group-hover:scale-110">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
+              <h3 class="mt-4 font-semibold">{title}</h3>
               <p class="mt-1 text-sm text-muted">{text}</p>
             </li>
           ))}

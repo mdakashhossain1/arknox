@@ -13,10 +13,11 @@ const groups = footerLinks.map((group, index) =>
   index === 0 && hasBlog ? { ...group, links: [...group.links.slice(0, 3), { href: '/blog', label: m.nav_blog }, ...group.links.slice(3)] } : group,
 );
 const proofs = [m.certificate_iso(), m.certificate_msme(), m.certificate_gst()];
-const link = 'block rounded-sm py-1 text-sm text-on-night/70 transition-colors duration-150 hover:text-on-night focus-visible:text-on-night';
+const link = 'foot-link rounded-sm py-1 text-sm text-on-night/70 transition-colors duration-150 hover:text-on-night focus-visible:text-on-night';
 ---
 
 <footer class="band-navy">
+  <div aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-bright to-transparent"></div>
   <div class="wrap pt-16 pb-8">
     <div class="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
       <div>
@@ -40,17 +41,17 @@ const link = 'block rounded-sm py-1 text-sm text-on-night/70 transition-colors d
         <nav aria-label={group.title()}>
           <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{group.title()}</h2>
           <ul class="mt-4">
-            {group.links.map((item) => <li><a href={localePath(item.href)} class={link}>{item.label()}</a></li>)}
+            {group.links.map((item) => <li><a href={localePath(item.href)} class={`${link} inline-block`}>{item.label()}</a></li>)}
           </ul>
         </nav>
       ))}
       <div>
         <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{m.contact_us()}</h2>
         <ul class="mt-4 space-y-1">
-          <li><a href={`mailto:${site.email}`} class={`${link} flex items-center gap-2`}><Icon name="envelope-simple" class="size-4 text-bright" />{site.email}</a></li>
-          <li><a href={`tel:${site.tel}`} class={`${link} flex items-center gap-2`}><Icon name="phone" class="size-4 text-bright" /><bdi dir="ltr">{site.phone}</bdi></a></li>
-          <li><a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class={`${link} flex items-center gap-2`}><Icon name="whatsapp-logo" class="size-4 text-bright" />{m.cta_whatsapp()}</a></li>
-          <li><a href={panelUrl('/login')} class={`${link} flex items-center gap-2`}><Icon name="user" class="size-4 text-bright" />{m.footer_client_login()}</a></li>
+          <li><a href={`mailto:${site.email}`} class={`${link} flex items-center gap-2 w-fit`}><Icon name="envelope-simple" class="size-4 text-bright" />{site.email}</a></li>
+          <li><a href={`tel:${site.tel}`} class={`${link} flex items-center gap-2 w-fit`}><Icon name="phone" class="size-4 text-bright" /><bdi dir="ltr">{site.phone}</bdi></a></li>
+          <li><a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class={`${link} flex items-center gap-2 w-fit`}><Icon name="whatsapp-logo" class="size-4 text-bright" />{m.cta_whatsapp()}</a></li>
+          <li><a href={panelUrl('/login')} class={`${link} flex items-center gap-2 w-fit`}><Icon name="user" class="size-4 text-bright" />{m.footer_client_login()}</a></li>
         </ul>
         <a href={site.playStore} rel="noopener" class="mt-5 inline-flex items-center gap-2 rounded-full bg-on-night/10 py-1.5 ps-3 pe-4 text-sm ring-1 ring-on-night/15 transition-colors hover:bg-on-night/20"><Icon name="google-play-logo" class="size-4" />{m.footer_android()}</a>
       </div>
@@ -59,5 +60,6 @@ const link = 'block rounded-sm py-1 text-sm text-on-night/70 transition-colors d
       <p class="text-sm text-on-night/60"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
       <a href="#content" class="inline-flex items-center gap-1.5 rounded-sm text-sm text-on-night/60 transition-colors hover:text-on-night"><Icon name="arrow-right" class="size-4 -rotate-90" />{m.back_to_top()}</a>
     </div>
+    <p aria-hidden="true" class="watermark mt-10 text-center">{site.name}</p>
   </div>
 </footer>

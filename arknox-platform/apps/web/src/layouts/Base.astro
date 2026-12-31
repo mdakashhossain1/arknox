@@ -2,8 +2,11 @@
 import '../styles/global.css';
 import sans from '../assets/fonts/sans-latin.woff2?url';
 import serif from '../assets/fonts/serif-latin.woff2?url';
+import arab from '../assets/fonts/sans-arab.woff2?url';
+import deva from '../assets/fonts/sans-deva.woff2?url';
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
+import founderPortrait from '../assets/photos/founder-portrait-583.webp';
 import { company, englishServices, ids } from '../data/company';
 import { documentList } from '../data/documents';
 import { site } from '../data/site';
@@ -67,7 +70,7 @@ const graph = {
       ...(company.foundingDate ? { foundingDate: company.foundingDate } : {}),
       ...(company.legalName ? { legalName: company.legalName } : {}),
     },
-    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, jobTitle: company.founder.jobTitle, worksFor: { '@id': ids.organization } },
+    { '@type': 'Person', '@id': ids.founder, name: company.founder.name, image: `${company.url}${founderPortrait.src}`, jobTitle: company.founder.jobTitle, url: `${company.url}/about`, alumniOf: ['Tripura University', 'Techno College of Engineering, Agartala', 'Gomati District Polytechnic'].map((name) => ({ '@type': 'CollegeOrUniversity', name })), worksFor: { '@id': ids.organization } },
     {
       '@type': 'WebSite',
       '@id': ids.website,
@@ -110,6 +113,8 @@ const ogLocale = { en: 'en_US', hi: 'hi_IN', ar: 'ar' }[locale] ?? locale;
     <meta name="twitter:image" content={ogImage} />
     <link rel="preload" href={sans} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={serif} as="font" type="font/woff2" crossorigin />
+    {getLocale() === 'ar' && <link rel="preload" href={arab} as="font" type="font/woff2" crossorigin />}
+    {getLocale() === 'hi' && <link rel="preload" href={deva} as="font" type="font/woff2" crossorigin />}
     <meta name="theme-color" content="#faf8f5" />
     <script is:inline src="/theme.js"></script>
     <link rel="icon" href="/favicon.ico" sizes="any" />

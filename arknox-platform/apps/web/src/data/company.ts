@@ -19,7 +19,7 @@ export const company = {
   address: {
     addressCountry: 'IN',
   },
-  founder: { name: 'Akash Hossain', jobTitle: 'Founder and Chief Executive Officer' },
+  founder: { name: 'Akash Hossain', jobTitle: 'Founder and Proprietor' },
   languages: ['en', 'hi', 'ar'],
   // The founding date is the trademark registration date. The legal name stays empty: the owner has not given one.
   foundingDate: '2024-08-24' as string | undefined,
