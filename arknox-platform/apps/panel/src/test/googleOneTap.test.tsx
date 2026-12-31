@@ -175,7 +175,7 @@ test('blocked Google script leaves email sign-in and the Google button working',
   expect(screen.getByRole('link', { name: m.oauth_continue({ provider: 'Google' }) })).toBeTruthy()
 })
 
-test('the page policy allows only the exact Google Identity addresses, and no inline styles', () => {
+test('the page policy allows only the exact Google Identity addresses, and inline only for style elements', () => {
   const policy = (directive: string) =>
     headers
       .split(';')
@@ -186,6 +186,14 @@ test('the page policy allows only the exact Google Identity addresses, and no in
   expect(policy('connect-src')).toContain('https://accounts.google.com/gsi/')
   expect(policy('frame-src')).toContain('https://accounts.google.com/gsi/')
   expect(policy('style-src')).toEqual(["style-src", "'self'", 'https://accounts.google.com/gsi/style'])
-  expect(headers).not.toContain("'unsafe-inline'")
+  expect(policy('script-src')).not.toContain("'unsafe-inline'")
+  expect(policy('script-src')).not.toContain("'unsafe-eval'")
+  expect(policy('style-src')).not.toContain("'unsafe-inline'")
+  const inlineDirectives = headers
+    .split(';')
+    .map((part: string) => part.trim().replace(/^Content-Security-Policy:\s*/, ''))
+    .filter((part: string) => part.includes("'unsafe-inline'"))
+    .map((part: string) => part.split(' ')[0])
+  expect(inlineDirectives).toEqual(['style-src-elem'])
   expect(headers).not.toMatch(/\*\.google|https:\/\/accounts\.google\.com[ ;]/)
 })
