@@ -4,7 +4,8 @@ use sea_orm_migration::prelude::*;
 pub struct Migration;
 
 const UP: &str = r"
-ALTER TABLE gateway_orders DROP CONSTRAINT gateway_orders_request_key_key;
+ALTER TABLE gateway_orders DROP CONSTRAINT IF EXISTS gateway_orders_request_key_key;
+ALTER TABLE gateway_orders DROP CONSTRAINT IF EXISTS gateway_orders_organization_request_key;
 ALTER TABLE gateway_orders
     ADD CONSTRAINT gateway_orders_organization_request_key UNIQUE (organization_id, request_key);
 ";
