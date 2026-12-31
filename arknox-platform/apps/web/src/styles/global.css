@@ -25,6 +25,9 @@
   --color-deep: var(--deep);
   --color-on-deep: var(--on-deep);
   --color-bright: var(--bright);
+  --color-night: var(--night);
+  --color-night-card: var(--night-card);
+  --color-on-night: var(--on-night);
 }
 
 :root {
@@ -40,6 +43,9 @@
   --deep: #1b1b1b;
   --on-deep: #ffffff;
   --bright: #ff7a3d;
+  --night: #0e1628;
+  --night-card: #172238;
+  --on-night: #eef2fa;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -134,7 +140,7 @@
 
 @layer components {
   .section {
-    @apply py-20 md:py-28;
+    @apply py-16 md:py-24;
   }
   .section-head {
     @apply mx-auto max-w-2xl text-center;
@@ -284,5 +290,5 @@
 .footer-mark text {
   font-family: var(--font-display);
   font-size: 300px;
-  color: var(--on-deep);
+  color: var(--ink);
 }
