@@ -4,7 +4,7 @@ import { Compliance5 } from '../../components/compliance5';
 import { Cta10 } from '../../components/cta10';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
-import { Hero192 } from '../../components/hero192';
+import { Hero157 } from '../../components/hero157';
 import { Process1 } from '../../components/process1';
 import { Services12 } from '../../components/services12';
 import { Stats5 } from '../../components/stats5';
@@ -96,14 +96,12 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <SeasonLook>
     <Banners banners={banners} />
     <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
-    <Hero192
-      badge={{ text: m.hero_badge(), announcement: m.hero_badge_link(), url: localePath('/certificate') }}
+    <Hero157
+      eyebrow={m.hero_badge()}
       heading={plain(m.home_h1())}
       description={m.home_lead()}
-      buttons={{
-        primary: { text: m.nav_get_started(), url: panelUrl('/register') },
-        secondary: { text: m.contact_us(), url: localePath('/contact') },
-      }}
+      cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
+      secondary={{ text: m.contact_us(), url: localePath('/contact') }}
       photo={photo('hero-team')}
       photoAlt={m.photo_hero_alt()}
     />
