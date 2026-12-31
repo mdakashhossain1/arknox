@@ -90,6 +90,11 @@ Audit log: `content_published`, `content_unpublished` (a post published or taken
 item switched on or off the website) and `content_deleted`, each with what it was, such as
 `post: hello-world`.
 
+## AI tools
+
+Outside AI tools write and publish content through an MCP connection with staff-issued tokens:
+`docs/specs/mcp-content.md`.
+
 ## Publishing
 
 `settings.content_deploy_hook` (`CONTENT_DEPLOY_HOOK`) is the website's deploy hook, a
