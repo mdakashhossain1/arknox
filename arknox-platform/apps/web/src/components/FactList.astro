@@ -1,0 +1,24 @@
+---
+interface Props {
+  title: string;
+  id: string;
+  facts: { label: string; value: string; ltr?: boolean; verify?: string; verifyLabel?: string }[];
+}
+
+const { title, id, facts } = Astro.props;
+---
+
+<div class="overflow-hidden rounded-xl border border-border bg-card">
+  <h2 id={id} class="border-b border-border bg-surface px-6 py-4 text-lg font-semibold">{title}</h2>
+  <dl class="grid md:grid-cols-2">
+    {facts.map((fact) => (
+      <div class="grid gap-1 border-b border-border px-6 py-4 md:odd:border-e">
+        <dt class="text-sm font-medium text-muted-foreground">{fact.label}</dt>
+        <dd class="font-medium break-words">
+          {fact.ltr ? <bdi dir="ltr" class="tabular-nums">{fact.value}</bdi> : <bdi>{fact.value}</bdi>}
+          {fact.verify && <a href={fact.verify} rel="noopener" class="ms-3 text-sm font-semibold text-primary hover:underline">{fact.verifyLabel}</a>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</div>

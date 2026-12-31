@@ -1,22 +1,23 @@
 ---
-import FaqItem from '../../components/FaqItem.astro';
-import ContactBand from '../../components/ContactBand.astro';
+import { Faq7 } from '../../components/faq7';
+import { Feature203 } from '../../components/feature203';
+import { ServiceDetail } from '../../components/service-detail';
 import Icon from '../../components/Icon.astro';
+import ContactBand from '../../components/ContactBand.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import Photo from '../../components/Photo.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
-import SecHead from '../../components/SecHead.astro';
+import { hi } from '../../data/hi';
+import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { brandIcon, technologies } from '../../data/technologies';
 import { ids } from '../../data/company';
-import { localePaths } from '../../i18n';
+import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 
 export const getStaticPaths = localePaths;
 const detailed = services.filter((service) => 'stack' in service);
 const others = services.filter((service) => !('stack' in service));
-const shapes = ['arch', 'leaf', 'squircle'] as const;
 const alts: Record<string, string> = { mobile: m.photo_service_mobile_alt(), web: m.photo_service_web_alt(), desktop: m.photo_service_desktop_alt() };
 const logo = (name: string) => technologies.find((tech) => tech.name.toLowerCase() === name.toLowerCase());
 const questions = [
@@ -39,100 +40,64 @@ const schema = {
     { '@type': 'FAQPage', mainEntity: questions.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) },
   ],
 };
+const faqItems = questions.map(([question, answer]) => ({ question, answer }));
 const scopeDo = [m.scope_do_1(), m.scope_do_2(), m.scope_do_3(), m.scope_do_4(), m.scope_do_5(), m.scope_do_6(), m.scope_do_7(), m.scope_do_8()];
 const scopeDont = [m.scope_dont_1(), m.scope_dont_2(), m.scope_dont_3()];
+const scopeCards = [
+  { title: m.scope_do_h(), description: m.scope_lead(), icon: hi('check'), href: localePath('/contact'), cta: m.contact_us(), features: scopeDo },
+  { title: m.scope_dont_h(), description: '', icon: hi('minus'), href: localePath('/contact'), cta: m.contact_us(), features: scopeDont },
+];
+const otherItems = others.map((item) => ({ title: item.title(), summary: item.summary(), href: `#${item.slug}`, icon: hi(item.icon), photo: undefined }));
 ---
 
 <Base title={m.services_title()} description={m.services_description()}>
   <PageHeader title={m.services_heading()} lead={m.services_lead()} eyebrow={m.home_build()} />
   <div class="wrap grid gap-12 py-16 lg:grid-cols-[13rem_1fr] lg:py-24">
     <nav aria-label={m.services_heading()} class="max-lg:hidden">
-      <ul class="sticky top-28 space-y-1 border-s border-line">
+      <ul class="sticky top-28 space-y-1 border-s border-border">
         {services.map((service) => (
           <li>
-            <a href={`#${service.slug}`} class="-ms-px flex items-center gap-2 border-s-2 border-transparent py-2 ps-4 text-sm font-medium text-muted transition-colors hover:border-accent hover:text-ink focus-visible:border-accent focus-visible:text-ink">{service.title()}</a>
+            <a href={`#${service.slug}`} class="-ms-px flex items-center gap-2 border-s-2 border-transparent py-2 ps-4 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground focus-visible:border-primary focus-visible:text-foreground">{service.title()}</a>
           </li>
         ))}
       </ul>
     </nav>
     <div class="min-w-0 space-y-24">
       {detailed.map((service, index) => (
-        <section id={service.slug} aria-labelledby={`${service.slug}-title`} class="grid scroll-mt-28 items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div class:list={['reveal', index % 2 === 1 && 'lg:order-2']}>
-            <Photo name={service.photo!} alt={alts[service.slug]} shape={shapes[index % 3]} ratio={index % 3 === 2 ? '3/2' : '4/5'} class="mx-auto w-full max-w-sm" sizes="(min-width: 1024px) 384px, 100vw" parallax />
-          </div>
-          <div class="reveal">
-            <span class="icon-tile"><Icon name={service.icon} class="size-6" /></span>
-            <h2 id={`${service.slug}-title`} class="mt-4 font-display text-3xl">{service.title()}</h2>
-            <p class="mt-3 text-lg text-muted">{service.summary()}</p>
-            <ul class="mt-5 flex flex-wrap gap-2" aria-label={m.services_platforms()}>
-              {service.platforms!.map((item) => <li class="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent"><bdi>{item}</bdi></li>)}
-            </ul>
-            <h3 class="mt-8 text-sm font-semibold tracking-[0.1em] text-muted uppercase rtl:tracking-normal rtl:normal-case">{m.services_uses()}</h3>
-            <ul class="mt-3 grid gap-3 sm:grid-cols-2">
-              {service.uses!.slice(0, 6).map((use) => (
-                <li class="card-hover group flex items-center gap-3 px-4 py-3 text-sm font-medium"><span class="icon-tile size-8 rounded-lg transition-transform duration-300 group-hover:scale-110"><Icon name="check" class="size-4" /></span>{use()}</li>
-              ))}
-            </ul>
-            <p class="mt-8 mb-3 text-sm font-semibold tracking-[0.1em] text-muted uppercase rtl:tracking-normal rtl:normal-case">{m.services_stack()}</p>
-            <ul class="flex flex-wrap items-center gap-2 text-sm">
-              {service.stack!.map((item) => {
-                const tech = logo(item);
-                return (
-                  <li class="flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1.5 text-muted shadow-sm transition-[border-color,color] duration-200 hover:border-accent/50 hover:text-ink">
-                    {tech && <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-4" set:html={brandIcon(tech.icon)} />}
-                    <bdi>{item}</bdi>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
+        <ServiceDetail
+          id={service.slug}
+          icon={hi(service.icon)}
+          title={service.title()}
+          summary={service.summary()}
+          platforms={[...service.platforms!]}
+          platformsLabel={m.services_platforms()}
+          usesTitle={m.services_uses()}
+          uses={service.uses!.slice(0, 6).map((use) => use())}
+          stackTitle={m.services_stack()}
+          stack={service.stack!.map((item) => {
+            const tech = logo(item);
+            return { name: item, svg: tech ? brandIcon(tech.icon) : undefined };
+          })}
+          photo={photo(service.photo!)}
+          alt={alts[service.slug]}
+          reverse={index % 2 === 1}
+        />
       ))}
-
-      <ul class="grid gap-6 md:grid-cols-3">
+      <div id="other-services" class="grid gap-6 md:grid-cols-3">
         {others.map((service) => (
-          <li id={service.slug} class="reveal scroll-mt-28">
-            <article class="card-hover spot shine group flex h-full flex-col p-7">
-              <div class="flex items-start justify-between">
-                <span class="icon-tile size-14 rounded-2xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"><Icon name={service.icon} class="size-7" /></span>
-                <Icon name="arrow-up-right" class="size-5 text-muted transition-[transform,color] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent rtl:-scale-x-100" />
-              </div>
-              <h2 class="mt-5 font-display text-2xl">{service.title()}</h2>
-              <p class="mt-2 text-muted">{service.summary()}</p>
-            </article>
-          </li>
+          <a id={service.slug} href={localePath('/contact')} class="group scroll-mt-28 rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary">
+            <span class="flex size-12 items-center justify-center rounded-xl bg-tint text-primary"><Icon name={service.icon} class="size-6" /></span>
+            <h2 class="mt-5 text-2xl font-semibold tracking-tight">{service.title()}</h2>
+            <p class="mt-2 text-muted-foreground">{service.summary()}</p>
+          </a>
         ))}
-      </ul>
-
-      <section aria-labelledby="scope-title" class="space-y-8">
-        <SecHead id="scope-title" title={m.scope_h()} lead={m.scope_lead()} />
-        <div class="grid gap-6 md:grid-cols-[1.6fr_1fr]">
-          <div class="card p-6">
-            <h3 class="font-display text-xl">{m.scope_do_h()}</h3>
-            <ul class="mt-4 grid gap-3">
-              {scopeDo.map((text) => <li class="flex items-start gap-3"><span class="icon-tile mt-0.5 size-7 rounded-lg"><Icon name="check" class="size-4" /></span>{text}</li>)}
-            </ul>
-          </div>
-          <div class="card p-6">
-            <h3 class="font-display text-xl">{m.scope_dont_h()}</h3>
-            <ul class="mt-4 grid gap-3 text-muted">
-              {scopeDont.map((text) => <li class="flex items-start gap-3"><span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface"><Icon name="minus" class="size-4" /></span>{text}</li>)}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="services-faq" class="grid gap-10 lg:grid-cols-[1fr_1.5fr]">
-        <SecHead id="services-faq" title={m.services_faq_heading()} eyebrow={m.footer_faqs()} />
-        <div class="flex flex-col gap-2">
-          {questions.map(([question, answer], index) => (
-            <FaqItem name="services-faq" open={index === 0} question={question} answer={answer} />
-          ))}
-        </div>
-      </section>
+      </div>
     </div>
   </div>
+
+  <Feature203 heading={m.scope_h()} description={m.scope_lead()} cards={scopeCards} />
+
+  <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <WhoWeServe id="services-who" />
   <ContactBand />

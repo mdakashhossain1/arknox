@@ -1,5 +1,5 @@
 ---
-import Marked from './Marked.astro';
+import { plain } from '../data/marked';
 
 interface Props {
   title: string;
@@ -11,12 +11,12 @@ interface Props {
   night?: boolean;
 }
 
-const { title, eyebrow, lead, id, level = 2, center = false, night = false } = Astro.props;
+const { title, eyebrow, lead, id, level = 2, center = false } = Astro.props;
 const Tag = `h${level}` as 'h1' | 'h2';
 ---
 
-<div class:list={['section-head', center && 'mx-auto text-center']}>
-  {eyebrow && <p class:list={['eyebrow', center && 'justify-center before:hidden', night && 'text-bright before:bg-bright']}>{eyebrow}</p>}
-  <Tag id={id} class:list={['section-title words', eyebrow && 'mt-4']}><Marked text={title} split /></Tag>
-  {lead && <p class:list={['section-lead', night && 'text-on-night/70']}>{lead}</p>}
+<div class:list={['max-w-2xl', center && 'mx-auto text-center']}>
+  {eyebrow && <p class="mb-3 text-sm font-semibold text-primary">{eyebrow}</p>}
+  <Tag id={id} class="text-3xl font-semibold tracking-tight text-balance md:text-4xl">{plain(title)}</Tag>
+  {lead && <p class="mt-4 text-lg text-muted-foreground text-pretty">{lead}</p>}
 </div>

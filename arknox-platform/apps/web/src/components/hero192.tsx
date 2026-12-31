@@ -1,5 +1,6 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,18 +28,20 @@ interface Hero192Props {
   heading: string;
   description: string;
   buttons?: Buttons;
-  photo: PhotoData;
-  photoAlt: string;
+  photo?: PhotoData;
+  photoAlt?: string;
+  compact?: boolean;
+  children?: ReactNode;
   byline?: string;
   className?: string;
 }
 
-const Hero192 = ({ badge, heading, description, buttons, photo, photoAlt, byline, className }: Hero192Props) => {
+const Hero192 = ({ badge, heading, description, buttons, photo, photoAlt = "", byline, compact = false, children, className }: Hero192Props) => {
 
   return (
-    <section className={cn("py-12 md:py-16 lg:py-32", className)}>
+    <section className={cn(compact ? "py-10 md:py-14 lg:py-20" : "py-12 md:py-16 lg:py-32", className)}>
       <div className="wrap mx-auto">
-        <div className="mx-auto mb-12 flex max-w-5xl flex-col items-center gap-6">
+        <div className={cn("mx-auto flex max-w-5xl flex-col items-center gap-6", photo && "mb-12")}>
           {badge && (
             <a
               href={badge.url ?? "#"}
@@ -57,13 +60,13 @@ const Hero192 = ({ badge, heading, description, buttons, photo, photoAlt, byline
               )}
             </a>
           )}
-          <h1 className="mx-auto max-w-xl text-center text-4xl font-semibold tracking-tight text-pretty md:text-5xl lg:max-w-3xl lg:text-6xl">
+          <h1 className={cn("mx-auto max-w-xl text-center font-semibold tracking-tight text-pretty lg:max-w-3xl", compact ? "text-3xl md:text-4xl lg:text-5xl" : "text-4xl md:text-5xl lg:text-6xl")}>
             {heading}
           </h1>
-          <p className="mx-auto max-w-5xl text-center text-lg text-balance text-muted-foreground md:text-xl">
+          {description && <p className="mx-auto max-w-5xl text-center text-lg text-balance text-muted-foreground md:text-xl">
             {description}
-          </p>
-          <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+          </p>}
+          {buttons && <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
             {buttons?.primary && (
               <Button size="lg" asChild className="w-full sm:w-auto">
                 <a href={buttons.primary.url}>
@@ -82,10 +85,11 @@ const Hero192 = ({ badge, heading, description, buttons, photo, photoAlt, byline
                 <a href={buttons.secondary.url}>{buttons.secondary.text}</a>
               </Button>
             )}
-          </div>
+          </div>}
           {byline && <p className="text-sm text-muted-foreground">{byline}</p>}
+          {children}
         </div>
-        <Pic photo={photo} alt={photoAlt} priority sizes="(min-width: 1024px) 1024px, 100vw" className="mx-auto aspect-3/4 w-full max-w-5xl rounded-lg border border-border object-cover md:aspect-video" />
+        {photo && <Pic photo={photo} alt={photoAlt} priority sizes="(min-width: 1024px) 1024px, 100vw" className="mx-auto aspect-3/4 w-full max-w-5xl rounded-lg border border-border object-cover md:aspect-video" />}
       </div>
     </section>
   );

@@ -30,7 +30,7 @@ const Compliance5 = ({ heading, description, proofs, cta, className }: Complianc
             <h2 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">{heading}</h2>
             <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{description}</p>
           </div>
-          <ul className="mx-auto grid w-full max-w-5xl gap-4 md:grid-cols-3">
+          <ul className="mx-auto grid w-full max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
             {proofs.map((proof) => (
               <li key={proof.title}>
                 <a

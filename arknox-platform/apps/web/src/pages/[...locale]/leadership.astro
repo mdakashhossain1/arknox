@@ -1,40 +1,27 @@
 ---
-import gst from '../../assets/images/gs.jpeg';
-import msme from '../../assets/images/msm.jpeg';
-import CertCard from '../../components/CertCard.astro';
+import { Compliance5 } from '../../components/compliance5';
 import ContactBand from '../../components/ContactBand.astro';
 import FounderCard from '../../components/FounderCard.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import SecHead from '../../components/SecHead.astro';
-import { localePaths } from '../../i18n';
+import { documents } from '../../data/documents';
+import { hi } from '../../data/hi';
+import { plain } from '../../data/marked';
+import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 
 export const getStaticPaths = localePaths;
 
 const ids = ['iso', 'udyam', 'gst', 'trademark'] as const;
-const thumbs = { gst, udyam: msme } as const;
+const proofs = ids.map((id) => {
+  const doc = documents[id];
+  return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
+});
 ---
 
 <Base title={m.leadership_title()} description={m.leadership_description()} founder>
   <PageHeader title={m.leadership_heading()} lead={m.leadership_lead()} eyebrow={m.nav_company()} />
-
-  <section aria-labelledby="leader-name" class="wrap py-14 lg:py-20">
-    <FounderCard detail />
-  </section>
-
-  <section aria-labelledby="registrations" class="border-t border-line bg-surface/60 paper section">
-    <div class="wrap">
-      <SecHead id="registrations" eyebrow={m.registered_eyebrow()} title={m.leadership_certs_h()} lead={m.leadership_certs_lead()} />
-      <ul class="mt-12 grid gap-6 md:grid-cols-2">
-        {ids.map((id) => (
-          <li class="reveal">
-            <CertCard id={id} thumb={id === 'gst' ? thumbs.gst : id === 'udyam' ? thumbs.udyam : undefined} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  </section>
-
+  <FounderCard />
+  <Compliance5 heading={plain(m.leadership_certs_h())} description={m.leadership_certs_lead()} proofs={proofs} cta={{ text: m.about_trust_all(), url: localePath('/certificate') }} />
   <ContactBand />
 </Base>
