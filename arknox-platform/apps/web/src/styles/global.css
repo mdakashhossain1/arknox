@@ -28,6 +28,9 @@
   --color-night: var(--night);
   --color-night-card: var(--night-card);
   --color-on-night: var(--on-night);
+  --color-card: var(--card);
+  --color-illustration: var(--illustration);
+  --color-border-illustration: var(--border-illustration);
 }
 
 :root {
@@ -46,6 +49,9 @@
   --night: #0e1628;
   --night-card: #172238;
   --on-night: #eef2fa;
+  --card: #ffffff;
+  --illustration: #ffffff;
+  --border-illustration: color-mix(in oklab, #000 11%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,6 +66,9 @@
     --tint: #2a1c14;
     --deep: #1f2129;
     --on-deep: #eef0f3;
+    --card: #191b21;
+    --illustration: #171719;
+    --border-illustration: color-mix(in oklab, #fff 7.5%, transparent);
   }
 }
 
@@ -75,6 +84,9 @@
     --tint: #2a1c14;
     --deep: #1f2129;
     --on-deep: #eef0f3;
+    --card: #191b21;
+    --illustration: #171719;
+    --border-illustration: color-mix(in oklab, #fff 7.5%, transparent);
 }
 
 :root[data-theme='light'] {
@@ -83,6 +95,26 @@
 
 .theme-sun {
   display: none;
+}
+
+:root {
+  interpolate-size: allow-keywords;
+}
+
+details.faq::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition: block-size 0.25s ease, content-visibility 0.25s allow-discrete;
+}
+
+details.faq[open]::details-content {
+  block-size: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.faq::details-content {
+    transition: none;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -103,6 +135,12 @@
 }
 
 @layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    border-color: var(--line);
+  }
   body {
     background: var(--page);
     color: var(--ink);
@@ -118,6 +156,10 @@
 
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold whitespace-nowrap transition active:scale-[0.98];
+}
+
+@utility tk-btn {
+  @apply inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap transition-transform select-none active:scale-98;
 }
 
 @layer components {
@@ -139,6 +181,15 @@
 }
 
 @layer components {
+  .tk-btn-primary {
+    @apply tk-btn border-[0.5px] border-white/10 bg-accent text-on-accent shadow-md shadow-black/15 ring-[3px] ring-accent/15 hover:bg-accent/90;
+  }
+  .tk-btn-card {
+    @apply tk-btn border border-transparent bg-card text-ink shadow-sm ring-1 shadow-black/10 ring-ink/10 duration-200 hover:bg-surface/60;
+  }
+  .tk-btn-ghost {
+    @apply tk-btn text-ink hover:bg-ink/5;
+  }
   .section {
     @apply py-16 md:py-24;
   }
@@ -150,36 +201,6 @@
   }
   .section-lead {
     @apply mt-4 text-lg text-muted text-pretty;
-  }
-  .eyebrow {
-    @apply mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-page/70 px-3.5 py-1.5 text-sm font-semibold text-muted backdrop-blur;
-  }
-  .eyebrow::before {
-    content: '';
-    @apply size-1.5 rounded-full bg-accent;
-  }
-  .panel {
-    @apply rounded-3xl border border-line bg-page shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-16px_rgb(0_0_0/0.18)];
-  }
-  .glow {
-    position: relative;
-    isolation: isolate;
-  }
-  .glow::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--bright) 14%, transparent), transparent 70%);
-  }
-  .dotted-rule {
-    height: 1px;
-    background-image: radial-gradient(circle, var(--line) 1px, transparent 1.5px);
-    background-size: 8px 1px;
-  }
-  .btn-pill {
-    @apply btn rounded-full px-6 py-3;
   }
 }
 
@@ -287,8 +308,3 @@
   .post-faq h3 { margin-top: 0; font-size: 1.1rem; }
 }
 
-.footer-mark text {
-  font-family: var(--font-display);
-  font-size: 300px;
-  color: var(--ink);
-}

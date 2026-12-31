@@ -3,7 +3,7 @@ import { company } from '../../data/company';
 import { services } from '../../data/services';
 import { getLocale, locales } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages';
-import Marked from '../Marked.astro';
+import { marked } from '../../data/marked';
 
 const locale = getLocale();
 const founded = Number(company.foundingDate?.slice(0, 4));
@@ -16,20 +16,24 @@ const stats = [
 const format = (value: number, grouped: boolean) => new Intl.NumberFormat(locale, { useGrouping: grouped }).format(value);
 ---
 
-<section aria-labelledby="stats-heading" class="wrap section">
-  <div class="grid gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
-    <div class="max-w-xl self-center">
-      <h2 id="stats-heading" class="section-title"><Marked text={m.home_stats_h()} /></h2>
-      <p class="section-lead">{m.home_stats_lead()}</p>
+<section aria-labelledby="stats-heading" class="py-12 md:py-20">
+  <div class="mx-auto max-w-5xl px-6">
+    <div class="grid gap-12 sm:grid-cols-2">
+      <div class="space-y-6">
+        <h2 id="stats-heading" class="font-display text-4xl leading-[1.1] tracking-tight text-balance text-muted md:w-2/3">
+          {marked(m.home_stats_h()).map((part) => (part.mark ? <strong class="font-normal text-ink">{part.text}</strong> : part.text))}
+        </h2>
+        <p class="text-muted">{m.home_stats_lead()}</p>
+      </div>
+      <dl class="space-y-6 border-s sm:mx-auto sm:max-w-xs">
+        {stats.map((stat) => (
+          <div class="flex flex-col-reverse gap-4">
+            <dt class="ps-6 text-sm font-medium text-balance lg:ps-8">{stat.label}</dt>
+            <dd class="-ms-px border-s border-accent ps-6 text-3xl font-semibold tracking-tight tabular-nums lg:ps-8" data-ticker data-value={stat.value} data-grouped={stat.grouped}>{format(stat.value, stat.grouped)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
-    <dl class="grid grid-cols-2 gap-x-6 gap-y-10 border-s border-line ps-6 sm:ps-10">
-      {stats.map((stat) => (
-        <div class="flex flex-col-reverse">
-          <dt class="mt-2 text-base text-muted">{stat.label}</dt>
-          <dd class="font-display text-5xl leading-none tracking-tight text-ink tabular-nums sm:text-6xl" data-ticker data-value={stat.value} data-grouped={stat.grouped}>{format(stat.value, stat.grouped)}</dd>
-        </div>
-      ))}
-    </dl>
   </div>
 </section>
 

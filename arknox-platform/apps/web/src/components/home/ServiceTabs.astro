@@ -5,111 +5,88 @@ import { m } from '../../paraglide/messages';
 import Icon from '../Icon.astro';
 ---
 
-<div data-service-tabs class="grid items-center gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12">
-  <div role="tablist" aria-orientation="vertical" aria-label={m.services_heading()} data-tablist hidden class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0">
-    {services.map((service, index) => (
-      <button
-        type="button"
-        role="tab"
-        id={`service-tab-${index}`}
-        aria-controls={`service-panel-${index}`}
-        aria-selected={index === 0 ? 'true' : 'false'}
-        tabindex={index === 0 ? 0 : -1}
-        class="group flex shrink-0 cursor-pointer items-center gap-3 rounded-full border border-line bg-page px-4 py-2.5 text-start font-display text-base whitespace-nowrap text-muted transition hover:text-ink aria-selected:border-accent/40 aria-selected:bg-tint aria-selected:text-ink lg:rounded-2xl lg:border-transparent lg:bg-transparent lg:px-4 lg:py-3 lg:text-lg"
-      >
-        <span class="size-3 shrink-0 rounded-full border-2 border-accent bg-transparent group-aria-selected:bg-accent lg:size-3.5"></span>
-        {service.title()}
-      </button>
-    ))}
+<div data-service-tabs class="relative">
+  <div aria-hidden="true" class="absolute inset-0 rounded-2xl border mask-b-from-50% max-lg:hidden">
+    <div class="absolute inset-y-0 start-0 w-56 border-e"></div>
+    <div class="ms-auto w-[calc(100%-14rem)]">
+      <div class="h-11 border-b"></div>
+      <div class="relative h-full">
+        <div class="absolute inset-0 bg-[repeating-linear-gradient(-45deg,var(--line),var(--line)_1px,transparent_1px,transparent_6px)] opacity-50"></div>
+      </div>
+    </div>
   </div>
 
-  <div data-stage class="stage grid">
-    {services.map((service, index) => (
-      <article
-        role="tabpanel"
-        id={`service-panel-${index}`}
-        aria-labelledby={`service-tab-${index}`}
-        data-pos={index}
-        class="card flex flex-col rounded-3xl border border-line bg-page p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-24px_rgb(0_0_0/0.25)] sm:p-9"
-      >
-        <div class="flex items-center gap-4">
-          <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={service.icon} class="size-8" /></span>
-          <h3 class="font-display text-2xl leading-tight tracking-tight sm:text-3xl">{service.title()}</h3>
-        </div>
-        <p class="mt-5 text-lg text-muted">{service.summary()}</p>
-        {'stack' in service && service.stack && (
-          <ul class="mt-4 flex flex-wrap gap-2" aria-label={m.services_stack()}>
-            {service.stack.slice(0, 5).map((item) => <li class="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-muted"><bdi>{item}</bdi></li>)}
-          </ul>
-        )}
-        <a href={localePath('/services')} data-ledge class="mt-auto inline-flex items-center gap-2 pt-8 font-semibold text-accent hover:underline">
-          {m.services_learn_more()}<span class="sr-only">{' '}{service.title()}</span><Icon name="arrow-right" class="size-5 rtl:-scale-x-100" />
-        </a>
-      </article>
-    ))}
+  <div class="relative grid gap-6 lg:grid-cols-[14rem_1fr] lg:gap-0">
+    <div class="min-w-0 lg:pt-4">
+      <div aria-hidden="true" class="flex gap-1.5 px-4 max-lg:hidden">
+        <span class="size-2 rounded-full border border-ink/5 bg-ink/5"></span>
+        <span class="size-2 rounded-full border border-ink/5 bg-ink/5"></span>
+        <span class="size-2 rounded-full border border-ink/5 bg-ink/5"></span>
+      </div>
+      <div role="tablist" aria-orientation="vertical" aria-label={m.services_heading()} data-tablist hidden class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 lg:mx-0 lg:mt-5 lg:grid lg:gap-0.5 lg:overflow-visible lg:px-2 lg:pb-0">
+        {services.map((service, index) => (
+          <button
+            type="button"
+            role="tab"
+            id={`service-tab-${index}`}
+            aria-controls={`service-panel-${index}`}
+            aria-selected={index === 0 ? 'true' : 'false'}
+            tabindex={index === 0 ? 0 : -1}
+            class="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-full border border-line bg-card px-3.5 py-2 text-start text-sm font-medium whitespace-nowrap text-muted transition-colors hover:text-ink aria-selected:border-ink/10 aria-selected:bg-card aria-selected:text-ink aria-selected:shadow-sm aria-selected:ring-1 aria-selected:ring-ink/10 lg:rounded-md lg:border-transparent lg:bg-transparent lg:px-2.5 lg:whitespace-normal lg:aria-selected:bg-card"
+          >
+            <Icon name={service.icon} class="size-4 shrink-0 text-muted group-aria-selected:text-accent" />
+            {service.title()}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="min-w-0 lg:-me-4 lg:pt-14 lg:pb-8">
+      <div data-stage class="grid gap-4">
+        {services.map((service, index) => (
+          <article
+            role="tabpanel"
+            id={`service-panel-${index}`}
+            aria-labelledby={`service-tab-${index}`}
+            class="flex flex-col rounded-2xl border border-transparent bg-illustration p-6 shadow-md ring-1 shadow-black/6.5 ring-border-illustration motion-safe:[&:not([hidden])]:animate-[rise_0.35s_ease-out_both] sm:p-8"
+          >
+            <div class="flex items-center gap-4">
+              <span class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-tint text-accent"><Icon name={service.icon} class="size-7" /></span>
+              <h3 class="font-display text-2xl leading-tight tracking-tight">{service.title()}</h3>
+            </div>
+            <p class="mt-5 text-lg text-muted">{service.summary()}</p>
+            {'stack' in service && service.stack && (
+              <ul class="mt-5 flex flex-wrap gap-2" aria-label={m.services_stack()}>
+                {service.stack.slice(0, 5).map((item) => <li class="rounded-full bg-ink/5 px-2.5 py-1 text-xs font-medium text-muted inset-ring-1 inset-ring-ink/10"><bdi>{item}</bdi></li>)}
+              </ul>
+            )}
+            <a href={localePath('/services')} data-ledge class="mt-6 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-accent hover:underline">
+              {m.services_learn_more()}<span class="sr-only">{' '}{service.title()}</span><Icon name="arrow-right" class="size-4 rtl:-scale-x-100" />
+            </a>
+          </article>
+        ))}
+      </div>
+    </div>
   </div>
 </div>
-
-<style>
-  .stage {
-    padding-block-end: 3rem;
-  }
-  .card {
-    grid-area: 1 / 1;
-  }
-  [data-ready] .card {
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
-  }
-  [data-ready] .card[data-offset='0'] {
-    z-index: 3;
-  }
-  [data-ready] .card[data-offset='1'] {
-    z-index: 2;
-    transform: translateY(1.5rem) scale(0.95);
-  }
-  [data-ready] .card[data-offset='2'] {
-    z-index: 1;
-    transform: translateY(3rem) scale(0.9);
-  }
-  [data-ready] .card:not([data-offset='0']) > * {
-    opacity: 0;
-  }
-  [data-ready] .card[data-offset='hidden'] {
-    opacity: 0;
-    visibility: hidden;
-  }
-  .card:not([data-offset]) {
-    margin-block-end: 1.5rem;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [data-ready] .card {
-      transition: none;
-    }
-  }
-</style>
 
 <script>
   for (const root of document.querySelectorAll<HTMLElement>('[data-service-tabs]')) {
     const list = root.querySelector<HTMLElement>('[data-tablist]')!;
-    const stage = root.querySelector<HTMLElement>('[data-stage]')!;
     const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
-    const cards = [...stage.querySelectorAll<HTMLElement>('.card')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')];
 
     const show = (active: number) => {
       tabs.forEach((tab, index) => {
         tab.setAttribute('aria-selected', String(index === active));
         tab.tabIndex = index === active ? 0 : -1;
       });
-      cards.forEach((card, index) => {
-        const offset = (index - active + cards.length) % cards.length;
-        card.dataset.offset = offset < 3 ? String(offset) : 'hidden';
-        card.inert = offset !== 0;
-        card.toggleAttribute('aria-hidden', offset !== 0);
+      panels.forEach((panel, index) => {
+        panel.hidden = index !== active;
       });
     };
 
     list.hidden = false;
-    root.dataset.ready = '';
     show(0);
 
     tabs.forEach((tab, index) => {

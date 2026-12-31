@@ -1,0 +1,149 @@
+---
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+import Icon from '../Icon.astro';
+
+interface Props {
+  kind: 'projects' | 'sprint' | 'invoices';
+}
+
+const { kind } = Astro.props;
+const locale = getLocale();
+
+const nav = [
+  { icon: 'dashboard', label: m.mock_nav_overview(), active: kind === 'sprint' },
+  { icon: 'folder', label: m.mock_nav_projects(), active: kind === 'projects' },
+  { icon: 'invoice', label: m.mock_nav_invoices(), active: kind === 'invoices' },
+  { icon: 'headset', label: m.mock_nav_support(), active: false },
+  { icon: 'users', label: m.mock_nav_team(), active: false },
+];
+
+const tone: Record<string, string> = {
+  live: 'bg-emerald-500/10 text-emerald-800',
+  review: 'bg-amber-500/10 text-amber-800',
+  build: 'bg-sky-500/10 text-sky-800',
+  plan: 'bg-ink/5 text-muted',
+  paid: 'bg-emerald-500/10 text-emerald-800',
+  due: 'bg-rose-500/10 text-rose-800',
+};
+
+const projects = [
+  { name: m.mock_p1(), status: 'live', label: m.mock_s_live(), progress: 100 },
+  { name: m.mock_p2(), status: 'review', label: m.mock_s_review(), progress: 88 },
+  { name: m.mock_p3(), status: 'build', label: m.mock_s_build(), progress: 64 },
+  { name: m.mock_p4(), status: 'build', label: m.mock_s_build(), progress: 47 },
+  { name: m.mock_p5(), status: 'plan', label: m.mock_s_plan(), progress: 12 },
+  { name: m.mock_p6(), status: 'live', label: m.mock_s_live(), progress: 100 },
+];
+
+const milestones = [
+  { label: m.mock_ms1(), done: true },
+  { label: m.mock_ms2(), done: true },
+  { label: m.mock_ms3(), done: true },
+  { label: m.mock_ms4(), done: false },
+  { label: m.mock_ms5(), done: false },
+];
+const bars = ['h-[38%]', 'h-[52%]', 'h-[44%]', 'h-[68%]', 'h-[58%]', 'h-[82%]', 'h-[74%]', 'h-[96%]'];
+const widths: Record<number, string> = { 100: 'w-full', 88: 'w-[88%]', 64: 'w-[64%]', 47: 'w-[47%]', 12: 'w-[12%]' };
+
+const number = new Intl.NumberFormat(locale);
+const plain = new Intl.NumberFormat(locale, { useGrouping: false });
+const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
+const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+const invoices = [
+  { no: 1048, date: Date.UTC(2026, 10, 28), status: 'paid', label: m.mock_s_paid(), amount: 1200 },
+  { no: 1047, date: Date.UTC(2026, 10, 14), status: 'paid', label: m.mock_s_paid(), amount: 450 },
+  { no: 1046, date: Date.UTC(2026, 9, 30), status: 'due', label: m.mock_s_due(), amount: 2300 },
+  { no: 1045, date: Date.UTC(2026, 9, 12), status: 'paid', label: m.mock_s_paid(), amount: 780 },
+  { no: 1044, date: Date.UTC(2026, 8, 21), status: 'paid', label: m.mock_s_paid(), amount: 1650 },
+  { no: 1043, date: Date.UTC(2026, 8, 3), status: 'paid', label: m.mock_s_paid(), amount: 320 },
+];
+
+const pill = 'inline-flex rounded-full px-2 py-0.5 text-[0.6875rem] font-medium inset-ring-1 inset-ring-ink/10';
+const head = 'flex h-11 items-center gap-2 border-b border-line/70 px-5 text-sm font-medium';
+---
+
+<div class="flex size-full text-[0.8125rem] text-ink">
+  <aside class="flex w-44 shrink-0 flex-col gap-5 border-e border-line/70 bg-surface/50 p-3">
+    <div class="flex items-center gap-2 px-1">
+      <span class="flex size-6 items-center justify-center rounded-md bg-card shadow-sm ring-1 ring-ink/10"><img src="/assets/images/log.svg" alt="" width="16" height="16" class="size-4" /></span>
+      <span class="font-semibold">Arknox</span>
+      <Icon name="chevrons-vertical" class="ms-auto size-4 text-muted" />
+    </div>
+    <ul class="grid gap-0.5">
+      {nav.map((item) => (
+        <li class:list={['flex items-center gap-2.5 rounded-md px-2 py-1.5', item.active ? 'bg-card font-medium shadow-sm ring-1 ring-ink/10' : 'text-muted']}>
+          <Icon name={item.icon} class="size-4" />{item.label}
+        </li>
+      ))}
+    </ul>
+    <div>
+      <p class="px-2 pb-1.5 text-[0.6875rem] font-medium text-muted">{m.mock_nav_workspace()}</p>
+      <ul class="grid gap-0.5 text-muted">
+        {projects.slice(0, 3).map((item, index) => (
+          <li class="flex items-center gap-2.5 rounded-md px-2 py-1.5">
+            <span class:list={['size-2 rounded-full', ['bg-accent', 'bg-sky-500', 'bg-emerald-500'][index]]}></span>
+            <span class="truncate">{item.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col bg-card">
+    {kind === 'projects' && (
+      <>
+        <div class={head}><Icon name="folder" class="size-4 text-muted" />{m.mock_nav_projects()}<span class="rounded-md bg-ink/5 px-1.5 text-xs text-muted">{number.format(projects.length)}</span></div>
+        <div class="flex h-10 items-center gap-2 border-b border-line/70 px-5 text-muted"><Icon name="filter" class="size-4" />{m.mock_filter()}</div>
+        <div class="grid grid-cols-[1fr_9rem_7rem] border-b border-line/70 px-5 py-2 text-xs text-muted"><span>{m.mock_col_project()}</span><span>{m.mock_col_status()}</span><span></span></div>
+        <ul>
+          {projects.map((item) => (
+            <li class="grid h-14 grid-cols-[1fr_9rem_7rem] items-center border-b border-line/50 px-5">
+              <span class="flex items-center gap-3 font-medium"><span class="flex size-7 items-center justify-center rounded-lg bg-tint text-accent"><Icon name="folder" class="size-4" /></span>{item.name}</span>
+              <span><span class:list={[pill, tone[item.status]]}>{item.label}</span></span>
+              <span class="h-1.5 rounded-full bg-ink/5"><span class:list={['block h-full rounded-full bg-accent/70', widths[item.progress]]}></span></span>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+
+    {kind === 'sprint' && (
+      <>
+        <div class={head}><Icon name="dashboard" class="size-4 text-muted" />{m.mock_sprint_title()}</div>
+        <div class="grid gap-4 p-5">
+          <div class="flex h-36 items-end gap-3 rounded-xl border border-line/70 bg-surface/40 p-4">
+            {bars.map((bar, index) => (
+              <span class:list={['flex-1 rounded-t-md', bar, index > 5 ? 'bg-accent/80' : 'bg-accent/30']}></span>
+            ))}
+          </div>
+          <ul class="grid gap-2">
+            {milestones.map((item) => (
+              <li class="flex h-11 items-center gap-3 rounded-lg border border-line/70 px-3">
+                <Icon name="check-circle" class:list={['size-5', item.done ? 'text-emerald-600' : 'text-ink/20']} />
+                <span class:list={['font-medium', !item.done && 'text-muted']}>{item.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </>
+    )}
+
+    {kind === 'invoices' && (
+      <>
+        <div class={head}><Icon name="invoice" class="size-4 text-muted" />{m.mock_invoices_title()}</div>
+        <div class="grid grid-cols-[7rem_1fr_7rem_7rem] border-b border-line/70 px-5 py-2 text-xs text-muted"><span>{m.mock_col_invoice()}</span><span>{m.mock_col_date()}</span><span>{m.mock_col_status()}</span><span class="text-end">{m.mock_col_amount()}</span></div>
+        <ul>
+          {invoices.map((item) => (
+            <li class="grid h-14 grid-cols-[7rem_1fr_7rem_7rem] items-center border-b border-line/50 px-5">
+              <span class="font-medium tabular-nums">#{plain.format(item.no)}</span>
+              <span class="text-muted">{day.format(item.date)}</span>
+              <span><span class:list={[pill, tone[item.status]]}>{item.label}</span></span>
+              <span class="text-end font-medium tabular-nums">{money.format(item.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+  </div>
+</div>

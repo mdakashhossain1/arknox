@@ -11,7 +11,7 @@ import SeasonLook from '../../components/SeasonLook.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
 import TestimonialCard from '../../components/content/TestimonialCard.astro';
-import HeroStage from '../../components/home/HeroStage.astro';
+import Hero from '../../components/home/Hero.astro';
 import ProjectCarousel from '../../components/home/ProjectCarousel.astro';
 import ServiceTabs from '../../components/home/ServiceTabs.astro';
 import Stats from '../../components/home/Stats.astro';
@@ -19,7 +19,7 @@ import { directionOf } from '../../data/blog';
 import { showTestimonials } from '../../data/company';
 import { content } from '../../data/content';
 import { faqs } from '../../data/faqs';
-import { panelUrl, site } from '../../data/site';
+import { site } from '../../data/site';
 import { brandIcon, technologies } from '../../data/technologies';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
@@ -32,8 +32,6 @@ const locale = getLocale();
 const proofs = ['gst', 'udyam', 'iso'] as const;
 const { banners, posts, testimonials, portfolio, faq } = await content(locale);
 
-const steps = [m.step_analysis(), m.step_planning(), m.step_sprints(), m.step_deploy()];
-
 const reasons = [
   ['users', m.reason_team(), m.reason_team_text()],
   ['clock', m.reason_time(), m.reason_time_text()],
@@ -42,113 +40,95 @@ const reasons = [
   ['headset', m.reason_support(), m.reason_support_text()],
 ];
 
-const questions = (faq.length ? faq.flatMap((group) => group.items) : faqs.map((item) => ({ lang: locale, question: item.question(), answer: item.answer() }))).slice(0, 6);
+const asItem = (item: { question: () => string; answer: () => string }) => ({ lang: locale, question: item.question(), answer: item.answer() });
+const columns = faq.length
+  ? faq.slice(0, 3).map((group) => ({ title: group.name, text: '', items: group.items.slice(0, 4) }))
+  : [
+      { title: m.faq_group_account(), text: m.faq_group_account_text(), items: [faqs[1], faqs[4]].map(asItem) },
+      { title: m.faq_group_payments(), text: m.faq_group_payments_text(), items: [faqs[0], faqs[2], faqs[5]].map(asItem) },
+      { title: m.faq_group_support(), text: m.faq_group_support_text(), items: [faqs[3]].map(asItem) },
+    ];
 const faqSchema = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
+  mainEntity: columns.flatMap((column) => column.items).map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
 };
-const columns = [0, 1, 2].map((col) => questions.map((item, index) => ({ item, index })).filter(({ index }) => Math.floor(index / 2) === col));
 const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
 const tiles = technologies.map((tech) => ({ ...tech, body: brandIcon(tech.icon) }));
-const section = 'py-16 md:py-24';
 ---
 
 <Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
   <link slot="head" rel="preload" href={momo} as="font" type="font/woff2" crossorigin />
-  <SeasonLook class="bg-gradient-to-b from-tint to-page">
+  <SeasonLook class="bg-page">
     <Banners banners={banners} />
-    <section class="relative overflow-hidden pt-14 pb-10 sm:pt-20 sm:pb-14">
-      <div class="wrap text-center">
-        <div class="relative mx-auto max-w-4xl">
-          <p data-greeting="new-year" hidden class="absolute inset-x-0 bottom-full mb-3 text-lg font-bold text-accent">{m.season_new_year()}</p>
-          <h1 class="font-display text-[2.6rem] leading-[1.06] tracking-tight text-balance sm:text-6xl lg:text-7xl"><Marked text={m.home_h1()} /></h1>
-        </div>
-        <p class="mx-auto mt-6 max-w-2xl text-lg text-muted text-pretty sm:text-xl">{m.home_lead()}</p>
-        <div class="mt-9 flex flex-wrap justify-center gap-3">
-          <a href={panelUrl('/register')} data-ledge class="btn-primary rounded-full px-7 py-3.5 text-lg">{m.nav_get_started()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-          <a href={localePath('/contact')} class="btn-ghost rounded-full bg-page/70 px-7 py-3.5 text-lg backdrop-blur">{m.contact_us()}</a>
-        </div>
-        <ol aria-label={m.home_process()} class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2 [counter-reset:step]">
-          {steps.map((step) => (
-            <li class="flex items-center gap-2 rounded-full border border-line bg-page/70 py-1.5 ps-1.5 pe-4 text-sm font-semibold backdrop-blur [counter-increment:step] before:flex before:size-6 before:items-center before:justify-center before:rounded-full before:bg-tint before:text-xs before:text-accent before:content-[counter(step)]">
-              {step}
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div class="wrap mt-8 sm:mt-12">
-        <HeroStage />
-      </div>
+    <section class="relative overflow-hidden">
+      <Hero />
     </section>
   </SeasonLook>
 
-  <section aria-labelledby="certified" class="wrap pt-10 pb-3 md:pt-14">
-    <div class="grid items-center gap-6 rounded-3xl bg-tint p-6 md:grid-cols-[1fr_auto] md:p-8">
+  <section aria-labelledby="certified" class="mx-auto max-w-5xl px-6 pb-3">
+    <div class="grid items-center gap-6 rounded-2xl bg-card p-6 shadow-md ring-1 shadow-black/6.5 ring-border-illustration md:grid-cols-[1fr_auto] md:p-8">
       <div>
-        <h2 id="certified" class="font-display text-2xl">{m.home_certified()}</h2>
+        <h2 id="certified" class="font-display text-2xl tracking-tight">{m.home_certified()}</h2>
         <p class="mt-2 max-w-2xl text-muted">{m.home_certified_text()}{proofs.map((id) => <Cite id={id} sources={proofs} />)}</p>
-        <a href={localePath('/certificate')} class="mt-3 inline-flex items-center gap-2 font-bold text-accent hover:underline">{m.view_certificates()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+        <a href={localePath('/certificate')} class="mt-3 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-accent hover:underline">{m.view_certificates()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       </div>
       <div class="flex flex-wrap gap-4">
-        <Image src={gst} alt="GST" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain sm:h-20 sm:w-40" />
-        <Image src={msme} alt="MSME" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain sm:h-20 sm:w-40" />
+        <Image src={gst} alt="GST" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain ring-1 ring-ink/10 sm:h-20 sm:w-40" />
+        <Image src={msme} alt="MSME" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-14 w-28 rounded-xl bg-white object-contain ring-1 ring-ink/10 sm:h-20 sm:w-40" />
       </div>
     </div>
   </section>
   <Sources sources={proofs} compact />
 
-  <section id="services" aria-labelledby="services-heading" class="wrap section">
-    <div class="max-w-2xl">
-      <p class="eyebrow">{m.nav_services()}</p>
-      <h2 id="services-heading" class="section-title"><Marked text={m.home_services_h()} /></h2>
-      <p class="section-lead">{m.home_services_lead()}</p>
-    </div>
-    <div class="mt-12 rounded-[2rem] border border-line bg-surface/50 p-4 sm:p-6 lg:p-10">
+  <section id="services" aria-labelledby="services-heading" class="bg-page py-16 md:py-24">
+    <div class="mx-auto w-full max-w-5xl px-6">
+      <div class="z-10 mb-10 max-w-xl">
+        <h2 id="services-heading" class="mb-4 font-display text-4xl tracking-tight text-balance"><Marked text={m.home_services_h()} /></h2>
+        <p class="text-lg text-muted">{m.home_services_lead()}</p>
+      </div>
       <ServiceTabs />
     </div>
   </section>
 
-  <section aria-labelledby="why-heading" class="section overflow-hidden pt-0 md:pt-0">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="why-heading" class="section-title"><Marked text={m.home_why_h()} /></h2>
-        <p class="section-lead">{m.home_why_lead()}</p>
+  <section aria-labelledby="why-heading" class="py-12 md:py-20">
+    <div class="mx-auto max-w-5xl px-6">
+      <div class="max-w-xl">
+        <h2 id="why-heading" class="mb-4 font-display text-4xl tracking-tight text-balance"><Marked text={m.home_why_h()} /></h2>
+        <p class="text-lg text-muted">{m.home_why_lead()}</p>
       </div>
-      <ul class="mt-14 grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-5 lg:pb-0">
-        {reasons.map(([icon, title, text]) => (
-          <li class="reveal sm:max-lg:[&:last-child]:col-span-2 sm:max-lg:[&:last-child]:mx-auto sm:max-lg:[&:last-child]:w-[calc(50%-0.625rem)] lg:[&:nth-child(2)]:mt-8 lg:[&:nth-child(3)]:mt-16 lg:[&:nth-child(4)]:mt-24 lg:[&:nth-child(5)]:mt-32">
-            <div class="h-full rounded-[1.6rem] border border-accent/50 bg-page p-6 text-center shadow-[0_0_1.6rem_-0.6rem] shadow-accent/40">
-              <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={icon} class="size-9" /></span>
-              <h3 class="mt-5 font-display text-xl leading-snug tracking-tight">{title}</h3>
-              <p class="mt-3 text-muted">{text}</p>
-            </div>
+      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        {reasons.map(([icon, title, text], index) => (
+          <li class:list={['reveal rounded-2xl bg-card p-6 shadow-md ring-1 shadow-black/6.5 ring-border-illustration sm:max-lg:last:col-span-2', index > 2 ? 'lg:col-span-3' : 'lg:col-span-2']}>
+            <span class="flex size-11 items-center justify-center rounded-xl bg-tint text-accent"><Icon name={icon} class="size-6" /></span>
+            <h3 class="mt-5 text-lg font-semibold tracking-tight">{title}</h3>
+            <p class="mt-2 text-muted">{text}</p>
           </li>
         ))}
       </ul>
     </div>
   </section>
 
-  <section aria-labelledby="tech-heading" class="section border-y border-line bg-surface/40">
-    <div class="wrap grid items-center gap-12 lg:grid-cols-2">
+  <section id="tech" aria-labelledby="tech-heading" class="border-y bg-surface/40 py-12 md:py-20">
+    <div class="mx-auto grid max-w-5xl items-center gap-12 px-6 lg:grid-cols-2">
       <div>
-        <h2 id="tech-heading" class="section-title"><Marked text={m.home_tech_h()} /></h2>
-        <p class="section-lead max-w-md">{m.home_tech_lead()}</p>
+        <h2 id="tech-heading" class="font-display text-4xl tracking-tight text-balance"><Marked text={m.home_tech_h()} /></h2>
+        <p class="mt-4 max-w-md text-lg text-muted">{m.home_tech_lead()}</p>
         <ul class="mt-6 flex flex-wrap gap-3">
           {[m.tech_chip_proven(), m.tech_chip_secure()].map((label, index) => (
-            <li class="flex items-center gap-2 rounded-full border border-line bg-page py-1.5 ps-1.5 pe-4 text-sm font-semibold">
-              <span class="flex size-7 items-center justify-center rounded-full bg-tint text-accent"><Icon name={index === 0 ? 'check' : 'shield'} class="size-5" /></span>{label}
+            <li class="flex items-center gap-2 rounded-full bg-card py-1 ps-1 pe-3.5 text-sm font-medium shadow ring-1 ring-ink/5">
+              <span class="flex size-6 items-center justify-center rounded-full bg-tint text-accent"><Icon name={index === 0 ? 'check' : 'shield'} class="size-4" /></span>{label}
             </li>
           ))}
         </ul>
-        <a href={localePath('/contact')} data-ledge class="btn mt-8 gap-3 rounded-full bg-deep px-7 py-3.5 text-lg text-on-deep hover:opacity-90">{m.tech_cta()}<Icon name="arrow-right" class="size-6 rtl:-scale-x-100" /></a>
+        <a href={localePath('/contact')} data-ledge class="tk-btn-primary mt-8 h-10 px-5">{m.tech_cta()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       </div>
-      <ul class="mx-auto grid w-full max-w-md grid-flow-dense grid-cols-4 gap-3 sm:gap-4 lg:max-w-lg lg:grid-cols-5">
+      <ul class="mx-auto grid w-full max-w-md grid-flow-dense grid-cols-4 gap-3 lg:max-w-lg lg:grid-cols-5">
         {tiles.map((tech) => (
           <li
             class:list={[
-              'reveal flex aspect-square items-center justify-center rounded-2xl border bg-page shadow-sm sm:rounded-3xl',
-              tech.featured ? 'col-span-2 row-span-2 col-start-2 row-start-2 border-accent text-accent shadow-[0_0_2.5rem_-0.5rem] shadow-accent/50 lg:col-start-3' : 'border-line text-muted',
+              'reveal flex aspect-square items-center justify-center rounded-xl bg-card shadow-sm ring-1 ring-border-illustration',
+              tech.featured ? 'col-span-2 row-span-2 col-start-2 row-start-2 text-accent shadow-md ring-accent/40 lg:col-start-3' : 'text-muted',
             ]}
           >
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-1/2" set:html={tech.body} />
@@ -160,16 +140,16 @@ const section = 'py-16 md:py-24';
   </section>
 
   {portfolio.length > 0 && (
-    <section aria-labelledby="projects-heading" class:list={['wrap', section]}>
+    <section aria-labelledby="projects-heading" class="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 md:py-24">
       <div class="text-center">
-        <h2 id="projects-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_projects_h()} /></h2>
+        <h2 id="projects-heading" class="font-display text-4xl tracking-tight text-balance sm:text-5xl"><Marked text={m.home_projects_h()} /></h2>
         <p class="mt-4 text-lg text-muted">{m.home_projects_lead()}</p>
       </div>
       <div class="mt-8">
         <ProjectCarousel items={portfolio.slice(0, 9)} />
       </div>
       <div class="mt-8 text-center">
-        <a href={localePath('/portfolio')} data-ledge class="btn gap-3 rounded-full bg-deep px-8 py-4 font-display text-xl font-normal text-on-deep hover:opacity-90">{m.home_projects_all()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+        <a href={localePath('/portfolio')} data-ledge class="tk-btn-card h-10 px-5">{m.home_projects_all()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
       </div>
     </section>
   )}
@@ -202,40 +182,49 @@ const section = 'py-16 md:py-24';
     </section>
   )}
 
-  <section id="faq" aria-labelledby="faq-heading" class="wrap section">
-    <div class="rounded-[2rem] border border-on-night/10 bg-night p-6 [&_.text-accent]:text-bright text-on-night sm:p-10 lg:p-14">
-      <div class="flex flex-wrap items-end justify-between gap-6">
-        <div class="max-w-2xl">
-          <h2 id="faq-heading" class="section-title"><Marked text={m.home_faq_h()} /></h2>
-          <p class="mt-4 text-lg text-on-night/70">{m.home_faq_lead()}</p>
-        </div>
-        <a href={localePath('/contact')} data-ledge class="btn rounded-full bg-night-card px-6 py-3 text-on-night hover:bg-on-night/15">{m.contact_us()}</a>
-      </div>
-      <div class="mt-12 grid items-start gap-3 md:grid-cols-3 md:gap-5">
-        {columns.map((column) => (
-          <div class="grid gap-3">
-            {column.map(({ item, index }) => (
-              <details name="home-faq" open={index === 0} class="group rounded-2xl bg-night-card px-5 py-4 transition open:ring-1 open:ring-bright/60" {...other(item.lang)}>
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg text-start font-semibold text-on-night/85 group-open:text-on-night [&::-webkit-details-marker]:hidden">
-                  {item.question}
-                  <span aria-hidden="true" class="flex shrink-0 text-on-night/60 group-open:text-bright">
-                    <Icon name="chevron-down" class="size-5 transition group-open:rotate-180" />
-                  </span>
-                </summary>
-                <p class="mt-3 whitespace-pre-line text-on-night/70">{item.answer}</p>
-              </details>
-            ))}
+  <section id="faq" aria-labelledby="faq-heading" class="mx-auto w-full max-w-6xl px-4 pt-16 sm:px-6 md:pt-24">
+    <div class="rounded-[1.75rem] bg-night p-6 text-on-night ring-1 ring-on-night/10 sm:p-10 lg:p-14">
+      <div class="mx-auto flex w-full max-w-5xl flex-col gap-12">
+        <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div class="flex flex-col gap-3">
+            <p class="w-fit rounded-md bg-night-card p-2 text-sm">{m.footer_faqs()}</p>
+            <div class="flex flex-col gap-2">
+              <h2 id="faq-heading" class="font-display text-3xl tracking-tight sm:text-4xl md:text-5xl"><Marked text={m.home_faq_h()} /></h2>
+              <p class="text-on-night/60">{m.home_faq_lead()}</p>
+            </div>
           </div>
-        ))}
-      </div>
-      <div class="mt-10 flex flex-wrap items-center justify-between gap-5 border-t border-on-night/10 pt-8">
-        <div>
-          <h3 class="font-display text-xl">{m.faq_custom_title()}</h3>
-          <p class="mt-1 text-on-night/70">{m.faq_custom_text()}</p>
+          <a href={localePath('/contact')} data-ledge class="relative inline-flex h-11 w-fit shrink-0 cursor-pointer items-center justify-center rounded-lg bg-night-card px-4 text-sm font-medium shadow-[inset_0_1px_1px_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.3)] ring-1 ring-on-night/10 transition hover:bg-on-night/15 active:scale-[0.98] sm:h-10">{m.contact_us()}</a>
+        </header>
+        <div class="flex flex-col gap-6 md:flex-row md:gap-12">
+          {columns.map((column, col) => (
+            <div class="flex flex-1 flex-col gap-8">
+              <div class="flex min-w-fit flex-col gap-1">
+                <h3 class="text-lg font-semibold">{column.title}</h3>
+                {column.text && <p class="text-sm text-on-night/60">{column.text}</p>}
+              </div>
+              <div class="flex flex-col gap-2">
+                {column.items.map((item, index) => (
+                  <details name={`faq-${col}`} open={index === 0} class="faq group rounded-xl bg-night-card shadow-[0_1px_2px_rgb(0_0_0/0.35),0_0_0_1px_rgb(255_255_255/0.04)]" {...other(item.lang)}>
+                    <summary class="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl px-4 py-3.5 text-start text-sm font-normal text-on-night/60 transition-colors group-open:text-on-night [&::-webkit-details-marker]:hidden">
+                      {item.question}
+                      <Icon name="chevron-down" class="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-180" />
+                    </summary>
+                    <p class="px-4 pb-3 text-sm text-balance whitespace-pre-line">{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-        <div class="flex flex-wrap gap-3">
-          <a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class="btn rounded-full border border-on-night/25 px-6 hover:border-bright"><Icon name="whatsapp-logo" />{m.cta_whatsapp()}</a>
-          <a href={localePath('/faq')} class="btn-primary rounded-full px-6">{m.faq_all()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+        <div class="flex flex-wrap items-center justify-between gap-5 border-t border-on-night/10 pt-8">
+          <div>
+            <h3 class="font-display text-xl">{m.faq_custom_title()}</h3>
+            <p class="mt-1 text-sm text-on-night/60">{m.faq_custom_text()}</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class="tk-btn h-10 px-4 ring-1 ring-on-night/20 hover:bg-on-night/10"><Icon name="whatsapp-logo" class="size-4" />{m.cta_whatsapp()}</a>
+            <a href={localePath('/faq')} class="tk-btn-primary h-10 px-4">{m.faq_all()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+          </div>
         </div>
       </div>
     </div>

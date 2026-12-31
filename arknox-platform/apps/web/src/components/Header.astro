@@ -23,13 +23,19 @@ const groups = [
   { heading: m.nav_core_services(), items: core },
   { heading: m.nav_other_services(), items: other },
 ];
-const link = 'flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-ink aria-[current=page]:text-ink aria-[current=page]:bg-tint';
+const link = 'flex h-8 items-center gap-1 rounded-md px-4 text-sm font-medium text-muted transition-colors duration-150 hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-ink/5 aria-[current=page]:text-ink';
 const isCurrent = (href: string) => current === href || (href === '/blog' && current.startsWith('/blog/'));
 ---
 
-<header class="sticky top-0 z-20 border-b border-line/60 bg-page/80 backdrop-blur-xl supports-[backdrop-filter]:bg-page/70">
-  <div class="wrap flex h-16 items-center gap-3 lg:grid lg:h-[4.5rem] lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
-    <a href={localePath('/')} class="flex items-center gap-2.5 font-display text-xl tracking-tight">
+<div class="bg-accent text-xs text-on-accent">
+  <div class="wrap flex items-center justify-between gap-4 py-1.5">
+    <a href={`mailto:${site.email}`} class="rounded-sm hover:underline">{site.email}</a>
+    <a href={`tel:${site.tel}`} class="rounded-sm hover:underline"><bdi dir="ltr">{site.phone}</bdi></a>
+  </div>
+</div>
+<header data-site-header class="sticky top-0 z-30 px-2 pt-2 lg:pt-3">
+  <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 rounded-2xl border border-transparent px-3 shadow-md ring-1 shadow-transparent ring-transparent transition-[max-width,background-color,box-shadow,padding,backdrop-filter] duration-500 ease-in-out in-data-scrolled:max-w-4xl in-data-scrolled:bg-page/75 in-data-scrolled:shadow-black/6.5 in-data-scrolled:ring-ink/5 in-data-scrolled:backdrop-blur lg:grid lg:h-[3.75rem] lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
+    <a href={localePath('/')} class="flex items-center gap-2.5 font-display text-xl tracking-tight transition-[padding] duration-500 lg:in-data-scrolled:px-2">
       <span data-logo class="relative inline-flex size-8 shrink-0"><img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-full" /></span>
       {site.name}
     </a>
@@ -40,9 +46,9 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
       ))}
       <details class="group" name="header-menu">
         <summary class={`${link} cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-current={isCurrent('/services') ? 'page' : undefined}>
-          {m.nav_services()}<Icon name="chevron-down" class="size-4 transition group-open:rotate-180" />
+          {m.nav_services()}<Icon name="chevron-down" class="size-3.5 opacity-75 transition group-open:rotate-180" />
         </summary>
-        <div class="absolute start-1/2 top-full mt-2 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 rounded-3xl border border-line bg-page p-6 shadow-2xl shadow-black/10 rtl:translate-x-1/2">
+        <div class="absolute start-1/2 top-full mt-2 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 rounded-2xl border border-line bg-page p-6 shadow-2xl shadow-black/10 rtl:translate-x-1/2">
           <div class="grid grid-cols-2 gap-x-8 gap-y-6">
             {groups.map(({ heading, items }) => (
               <div>
@@ -71,7 +77,7 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
       ))}
       <details class="group relative" name="header-menu">
         <summary class={`${link} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-          {m.nav_more()}<Icon name="chevron-down" class="size-4 transition group-open:rotate-180" />
+          {m.nav_more()}<Icon name="chevron-down" class="size-3.5 opacity-75 transition group-open:rotate-180" />
         </summary>
         <ul class="absolute start-0 mt-2 grid w-48 rounded-2xl border border-line bg-page p-2 shadow-lg">
           {extras.map((item) => (
@@ -99,14 +105,14 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
         </ul>
       </details>
       <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex cursor-pointer rounded-lg p-2 text-muted hover:text-ink"><Icon name="moon" class="theme-moon size-6" /><Icon name="sun" class="theme-sun size-6" /></button>
-      <a href={panelUrl('/login')} class="ms-2 hidden rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-ink hover:bg-surface md:block">{m.nav_sign_in()}</a>
-      <a href={panelUrl('/register')} class="btn-primary hidden rounded-full px-4 py-2 text-sm md:inline-flex">{m.nav_get_started()}</a>
+      <a href={panelUrl('/login')} class="tk-btn-ghost ms-2 hidden h-8 px-3 text-xs md:inline-flex">{m.nav_sign_in()}</a>
+      <a href={panelUrl('/register')} class="tk-btn-primary hidden h-8 px-3 text-xs md:inline-flex">{m.nav_get_started()}</a>
       <details class="relative lg:hidden" name="header-menu">
         <summary class="flex cursor-pointer list-none rounded-lg p-2 [&::-webkit-details-marker]:hidden" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
         <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-2xl border border-line bg-page p-2 shadow-lg">
           {all.map((item) => <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="rounded-lg px-3 py-2.5 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
           <a href={panelUrl('/login')} class="mt-1 rounded-lg border-t border-line px-3 py-2.5 hover:bg-surface md:hidden">{m.nav_sign_in()}</a>
-          <a href={panelUrl('/register')} class="btn-primary mt-1 md:hidden">{m.nav_get_started()}</a>
+          <a href={panelUrl('/register')} class="tk-btn-primary mt-1 h-10 md:hidden">{m.nav_get_started()}</a>
         </nav>
       </details>
     </div>
@@ -115,6 +121,13 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
 
 <script>
   import '../season/logo';
+</script>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-site-header]');
+  const sync = () => bar?.toggleAttribute('data-scrolled', scrollY > 8);
+  sync();
+  addEventListener('scroll', sync, { passive: true });
 </script>
 
 <script>
