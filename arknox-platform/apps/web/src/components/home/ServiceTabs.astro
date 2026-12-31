@@ -15,7 +15,7 @@ import Icon from '../Icon.astro';
         aria-controls={`service-panel-${index}`}
         aria-selected={index === 0 ? 'true' : 'false'}
         tabindex={index === 0 ? 0 : -1}
-        class="group flex shrink-0 cursor-pointer items-center gap-3 rounded-full border border-line bg-page px-4 py-2.5 text-start font-display text-base whitespace-nowrap text-ink transition aria-selected:border-accent aria-selected:text-accent lg:border-0 lg:bg-transparent lg:px-0 lg:py-2 lg:text-xl"
+        class="group flex shrink-0 cursor-pointer items-center gap-3 rounded-full border border-line bg-page px-4 py-2.5 text-start font-display text-base whitespace-nowrap text-muted transition hover:text-ink aria-selected:border-accent/40 aria-selected:bg-tint aria-selected:text-ink lg:rounded-2xl lg:border-transparent lg:bg-transparent lg:px-4 lg:py-3 lg:text-lg"
       >
         <span class="size-3 shrink-0 rounded-full border-2 border-accent bg-transparent group-aria-selected:bg-accent lg:size-3.5"></span>
         {service.title()}
@@ -30,19 +30,19 @@ import Icon from '../Icon.astro';
         id={`service-panel-${index}`}
         aria-labelledby={`service-tab-${index}`}
         data-pos={index}
-        class="card flex flex-col rounded-3xl border border-line bg-page p-6 shadow-lg sm:p-9"
+        class="card flex flex-col rounded-3xl border border-line bg-page p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_24px_48px_-24px_rgb(0_0_0/0.25)] sm:p-9"
       >
         <div class="flex items-center gap-4">
           <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={service.icon} class="size-8" /></span>
-          <h3 class="font-display text-3xl leading-tight sm:text-4xl">{service.title()}</h3>
+          <h3 class="font-display text-2xl leading-tight tracking-tight sm:text-3xl">{service.title()}</h3>
         </div>
-        <p class="mt-5 text-lg font-semibold">{service.summary()}</p>
+        <p class="mt-5 text-lg text-muted">{service.summary()}</p>
         {'stack' in service && service.stack && (
           <ul class="mt-4 flex flex-wrap gap-2" aria-label={m.services_stack()}>
-            {service.stack.slice(0, 5).map((item) => <li class="rounded-full bg-surface px-3 py-1 text-sm font-medium text-muted"><bdi>{item}</bdi></li>)}
+            {service.stack.slice(0, 5).map((item) => <li class="rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-muted"><bdi>{item}</bdi></li>)}
           </ul>
         )}
-        <a href={localePath('/services')} data-ledge class="mt-auto inline-flex items-center gap-2 pt-6 font-bold text-accent hover:underline">
+        <a href={localePath('/services')} data-ledge class="mt-auto inline-flex items-center gap-2 pt-8 font-semibold text-accent hover:underline">
           {m.services_learn_more()}<span class="sr-only">{' '}{service.title()}</span><Icon name="arrow-right" class="size-5 rtl:-scale-x-100" />
         </a>
       </article>

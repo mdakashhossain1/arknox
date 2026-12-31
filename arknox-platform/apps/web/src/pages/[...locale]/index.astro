@@ -97,30 +97,29 @@ const section = 'py-16 md:py-24';
   </section>
   <Sources sources={proofs} compact />
 
-  <section id="services" aria-labelledby="services-heading" class:list={['wrap', section]}>
-    <div class="rounded-[2rem] bg-tint p-6 sm:rounded-[2.5rem] sm:p-10 lg:p-14">
-      <div class="max-w-xl">
-        <h2 id="services-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_services_h()} /></h2>
-        <p class="mt-4 text-lg text-muted">{m.home_services_lead()}</p>
-      </div>
-      <div class="mt-10">
-        <ServiceTabs />
-      </div>
+  <section id="services" aria-labelledby="services-heading" class="wrap section">
+    <div class="max-w-2xl">
+      <p class="eyebrow">{m.nav_services()}</p>
+      <h2 id="services-heading" class="section-title"><Marked text={m.home_services_h()} /></h2>
+      <p class="section-lead">{m.home_services_lead()}</p>
+    </div>
+    <div class="mt-12 rounded-[2rem] border border-line bg-surface/50 p-4 sm:p-6 lg:p-10">
+      <ServiceTabs />
     </div>
   </section>
 
-  <section aria-labelledby="why-heading" class="overflow-hidden pb-16 md:pb-24">
+  <section aria-labelledby="why-heading" class="section overflow-hidden pt-0 md:pt-0">
     <div class="wrap">
-      <div class="text-center">
-        <h2 id="why-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_why_h()} /></h2>
-        <p class="mt-4 text-lg text-muted">{m.home_why_lead()}</p>
+      <div class="section-head">
+        <h2 id="why-heading" class="section-title"><Marked text={m.home_why_h()} /></h2>
+        <p class="section-lead">{m.home_why_lead()}</p>
       </div>
-      <ul class="mt-12 grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-5 lg:pb-0">
+      <ul class="mt-14 grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-5 lg:pb-0">
         {reasons.map(([icon, title, text]) => (
           <li class="reveal sm:max-lg:[&:last-child]:col-span-2 sm:max-lg:[&:last-child]:mx-auto sm:max-lg:[&:last-child]:w-[calc(50%-0.625rem)] lg:[&:nth-child(2)]:mt-8 lg:[&:nth-child(3)]:mt-16 lg:[&:nth-child(4)]:mt-24 lg:[&:nth-child(5)]:mt-32">
-            <div class="h-full rounded-[1.6rem] border-2 border-accent bg-page p-6 text-center shadow-[0_0_1.1rem_-0.2rem] shadow-accent/40">
+            <div class="h-full rounded-[1.6rem] border border-accent/50 bg-page p-6 text-center shadow-[0_0_1.6rem_-0.6rem] shadow-accent/40">
               <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={icon} class="size-9" /></span>
-              <h3 class="mt-5 font-display text-xl leading-snug">{title}</h3>
+              <h3 class="mt-5 font-display text-xl leading-snug tracking-tight">{title}</h3>
               <p class="mt-3 text-muted">{text}</p>
             </div>
           </li>
@@ -129,25 +128,25 @@ const section = 'py-16 md:py-24';
     </div>
   </section>
 
-  <section aria-labelledby="tech-heading" class:list={['bg-gradient-to-b from-page via-tint to-page', section]}>
+  <section aria-labelledby="tech-heading" class="section border-y border-line bg-surface/40">
     <div class="wrap grid items-center gap-12 lg:grid-cols-2">
       <div>
-        <h2 id="tech-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_tech_h()} /></h2>
-        <p class="mt-5 max-w-md text-lg text-muted">{m.home_tech_lead()}</p>
+        <h2 id="tech-heading" class="section-title"><Marked text={m.home_tech_h()} /></h2>
+        <p class="section-lead max-w-md">{m.home_tech_lead()}</p>
         <ul class="mt-6 flex flex-wrap gap-3">
           {[m.tech_chip_proven(), m.tech_chip_secure()].map((label, index) => (
-            <li class="flex items-center gap-2 rounded-xl bg-accent/10 px-3 py-2 font-bold">
-              <span class="flex size-8 items-center justify-center rounded-lg bg-page text-accent"><Icon name={index === 0 ? 'check' : 'shield'} class="size-5" /></span>{label}
+            <li class="flex items-center gap-2 rounded-full border border-line bg-page py-1.5 ps-1.5 pe-4 text-sm font-semibold">
+              <span class="flex size-7 items-center justify-center rounded-full bg-tint text-accent"><Icon name={index === 0 ? 'check' : 'shield'} class="size-5" /></span>{label}
             </li>
           ))}
         </ul>
-        <a href={localePath('/contact')} data-ledge class="btn mt-8 gap-3 rounded-2xl bg-deep px-7 py-4 text-lg text-on-deep hover:opacity-90">{m.tech_cta()}<Icon name="arrow-right" class="size-6 rtl:-scale-x-100" /></a>
+        <a href={localePath('/contact')} data-ledge class="btn mt-8 gap-3 rounded-full bg-deep px-7 py-3.5 text-lg text-on-deep hover:opacity-90">{m.tech_cta()}<Icon name="arrow-right" class="size-6 rtl:-scale-x-100" /></a>
       </div>
       <ul class="mx-auto grid w-full max-w-md grid-flow-dense grid-cols-4 gap-3 sm:gap-4 lg:max-w-lg lg:grid-cols-5">
         {tiles.map((tech) => (
           <li
             class:list={[
-              'reveal flex aspect-square items-center justify-center rounded-2xl border bg-page shadow-md sm:rounded-3xl',
+              'reveal flex aspect-square items-center justify-center rounded-2xl border bg-page shadow-sm sm:rounded-3xl',
               tech.featured ? 'col-span-2 row-span-2 col-start-2 row-start-2 border-accent text-accent shadow-[0_0_2.5rem_-0.5rem] shadow-accent/50 lg:col-start-3' : 'border-line text-muted',
             ]}
           >
