@@ -91,6 +91,10 @@ impl Hooks for App {
             .add_route(rate_limit::apply_coded(ctx, controllers::oauth::routes()))
             .add_route(rate_limit::apply_coded(
                 ctx,
+                controllers::oauth::one_tap_routes(),
+            ))
+            .add_route(rate_limit::apply_coded(
+                ctx,
                 controllers::oauth::guarded_routes(),
             ))
             // Client routes answer `maintenance` while maintenance mode is on; sign-in,

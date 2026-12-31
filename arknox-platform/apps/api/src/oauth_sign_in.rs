@@ -408,7 +408,9 @@ pub fn verify_id_token(
     if now >= expires.saturating_add(google::CLOCK_LEEWAY) {
         return Err(Rejected::Expired);
     }
-    if issued > now.saturating_add(google::CLOCK_LEEWAY) {
+    if issued > now.saturating_add(google::CLOCK_LEEWAY)
+        || number("nbf").is_some_and(|start| start > now.saturating_add(google::CLOCK_LEEWAY))
+    {
         return Err(Rejected::NotYetValid);
     }
     let same_nonce = text("nonce").is_some_and(|sent| {
@@ -609,13 +611,13 @@ async fn log<C: ConnectionTrait>(
     db: &C,
     user_id: i64,
     action: &str,
-    provider: Provider,
+    target: &str,
     ip: Option<&str>,
 ) -> Result<()> {
     audit_logs::ActiveModel {
         user_id: Set(Some(user_id)),
         action: Set(action.to_owned()),
-        target: Set(Some(provider.slug().to_owned())),
+        target: Set(Some(target.to_owned())),
         ip: Set(ip.map(str::to_owned)),
         ..Default::default()
     }
@@ -642,6 +644,31 @@ pub async fn finish(
     let Some(person) = person(ctx, &client, flow, code).await? else {
         return Ok(Outcome::Refused("failed"));
     };
+    let language = Language::from_code(&flow.language).unwrap_or(Language::En);
+    resolve(
+        ctx,
+        provider,
+        &person,
+        flow.intent,
+        language,
+        provider.slug(),
+        ip,
+    )
+    .await
+}
+
+/// What a provider account that passed every check means for Arknox: its linked account, a
+/// pending link to the account with its address, a new account, or a refusal. `source` is
+/// what the audit entries name as the way in.
+async fn resolve(
+    ctx: &AppContext,
+    provider: Provider,
+    person: &Person,
+    intent: Intent,
+    language: Language,
+    source: &str,
+    ip: Option<&str>,
+) -> Result<Outcome> {
     if let Some(identity) = oauth_identities::Entity::find()
         .filter(oauth_identities::Column::Provider.eq(provider.slug()))
         .filter(oauth_identities::Column::Subject.eq(&person.subject))
@@ -658,7 +685,7 @@ pub async fn finish(
         identity.last_used_at = Set(Some(Utc::now().into()));
         identity.update(&ctx.db).await?;
         audit_logs::Model::record(&ctx.db, None, Some(user.id), "auth.login", ip).await?;
-        log(&ctx.db, user.id, "auth.oauth_signed_in", provider, ip).await?;
+        log(&ctx.db, user.id, "auth.oauth_signed_in", source, ip).await?;
         return Ok(Outcome::SignedIn(Box::new(user)));
     }
     // Anything below trusts the address, so the provider must have checked it.
@@ -673,16 +700,15 @@ pub async fn finish(
         }
         return Ok(Outcome::NeedsLink(PendingLink {
             provider,
-            subject: person.subject,
+            subject: person.subject.clone(),
             email,
             at: Utc::now().timestamp(),
         }));
     }
-    if flow.intent == Intent::SignIn {
+    if intent == Intent::SignIn {
         return Ok(Outcome::NoAccount);
     }
-    let language = Language::from_code(&flow.language).unwrap_or(Language::En);
-    let user = open_account(ctx, provider, &person, &email, language, ip).await?;
+    let user = open_account(ctx, provider, person, &email, language, source, ip).await?;
     Ok(Outcome::SignedIn(Box::new(user)))
 }
 
@@ -698,6 +724,7 @@ async fn open_account(
     person: &Person,
     email: &str,
     language: Language,
+    source: &str,
     ip: Option<&str>,
 ) -> Result<users::Model> {
     let name = person
@@ -728,9 +755,96 @@ async fn open_account(
     .insert(&txn)
     .await?;
     clients::claim(&txn, &user).await?;
-    log(&txn, user.id, "auth.oauth_registered", provider, ip).await?;
+    log(&txn, user.id, "auth.oauth_registered", source, ip).await?;
     txn.commit().await?;
     Ok(user)
+}
+
+/// Where the one-time nonce for a Google One Tap sign-in waits in the session.
+pub const ONE_TAP_KEY: &str = "google_one_tap";
+/// What the audit log names as the way in for One Tap.
+const ONE_TAP_SOURCE: &str = "google:one_tap";
+const NONCE_SECONDS: i64 = 300;
+
+/// The nonce issued to this browser for one One Tap attempt.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OneTapNonce {
+    nonce: String,
+    at: i64,
+}
+
+impl OneTapNonce {
+    #[must_use]
+    pub fn issue() -> Self {
+        Self {
+            nonce: random(),
+            at: Utc::now().timestamp(),
+        }
+    }
+
+    #[must_use]
+    pub fn value(&self) -> &str {
+        &self.nonce
+    }
+
+    #[must_use]
+    pub fn is_live(&self) -> bool {
+        Utc::now().timestamp() - self.at <= NONCE_SECONDS
+    }
+}
+
+/// Finishes a Google One Tap sign-in: checks the ID token the browser received from Google
+/// against the nonce issued to it, then follows the same account rules as the redirect flow.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn finish_one_tap(
+    ctx: &AppContext,
+    nonce: &OneTapNonce,
+    credential: &str,
+    intent: Intent,
+    language: Language,
+    ip: Option<&str>,
+) -> Result<Outcome> {
+    let Some(client) = client(ctx, Provider::Google).await? else {
+        return Ok(Outcome::Refused("unavailable"));
+    };
+    let settings = Settings::load(&ctx.config)?;
+    let endpoints = endpoints(&settings, Provider::Google);
+    let Ok((_, kid)) = google::header_of(credential) else {
+        return Ok(Outcome::Refused("failed"));
+    };
+    let keys = match google::keys_from(&endpoints.keys_url, &kid).await {
+        Ok(keys) => keys,
+        Err(err) => {
+            tracing::error!(error = %err, "could not fetch signing keys");
+            return Ok(Outcome::Refused("failed"));
+        }
+    };
+    let expect = Expect {
+        issuers: &endpoints.issuers,
+        algorithms: Provider::Google.algorithms(),
+        client_id: &client.id,
+        nonce: nonce.value(),
+    };
+    let person = match verify_id_token(credential, &keys, &expect, Utc::now().timestamp()) {
+        Ok(person) => person,
+        Err(reason) => {
+            tracing::warn!(?reason, "One Tap ID token refused");
+            return Ok(Outcome::Refused("failed"));
+        }
+    };
+    resolve(
+        ctx,
+        Provider::Google,
+        &person,
+        intent,
+        language,
+        ONE_TAP_SOURCE,
+        ip,
+    )
+    .await
 }
 
 /// Why linking was refused.
@@ -799,9 +913,9 @@ pub async fn link(
     }
     .insert(&txn)
     .await?;
-    log(&txn, user.id, "auth.oauth_linked", provider, ip).await?;
+    log(&txn, user.id, "auth.oauth_linked", provider.slug(), ip).await?;
     audit_logs::Model::record(&txn, None, Some(user.id), "auth.login", ip).await?;
-    log(&txn, user.id, "auth.oauth_signed_in", provider, ip).await?;
+    log(&txn, user.id, "auth.oauth_signed_in", provider.slug(), ip).await?;
     txn.commit().await?;
     Ok(Ok(user))
 }
@@ -895,7 +1009,7 @@ pub async fn unlink(
     oauth_identities::Entity::delete_by_id(identity.id)
         .exec(&txn)
         .await?;
-    log(&txn, user.id, "auth.oauth_unlinked", provider, ip).await?;
+    log(&txn, user.id, "auth.oauth_unlinked", provider.slug(), ip).await?;
     txn.commit().await?;
     Ok(Ok(()))
 }

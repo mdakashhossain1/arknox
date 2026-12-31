@@ -11,7 +11,10 @@ use std::{
 
 use arknox_api::{
     app::App,
-    models::{_entities::oauth_identities, users},
+    models::{
+        _entities::{audit_logs, oauth_identities},
+        users,
+    },
 };
 use axum::{
     extract::State,
@@ -1080,6 +1083,336 @@ async fn a_provider_can_be_unlinked_only_while_another_way_in_remains() {
             .expect_failure()
             .await
             .assert_status_not_found();
+    })
+    .await;
+}
+
+fn make(change: impl Fn(&mut Value) + 'static) -> Box<dyn Fn(&str) -> String> {
+    Box::new(move |nonce| {
+        let mut claims = tap_claims("6001", "a@example.org", true, nonce);
+        change(&mut claims);
+        sign(&claims)
+    })
+}
+
+async fn nonce_of(server: &TestServer) -> String {
+    let response = server
+        .get("/api/v1/auth/google/one-tap/nonce")
+        .add_header("x-test-client-ip", next_ip().as_str())
+        .await;
+    response.assert_status_ok();
+    assert_eq!(response.header("cache-control"), "no-store");
+    response.json::<Value>()["nonce"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn tap_claims(sub: &str, email: &str, verified: bool, nonce: &str) -> Value {
+    let mut claims = claims(sub, email, verified);
+    claims["nonce"] = Value::from(nonce);
+    claims
+}
+
+async fn tap_from(server: &TestServer, ip: &str, token: &str, intent: &str) -> (u16, Value) {
+    let response = server
+        .post("/api/v1/auth/google/one-tap")
+        .add_header("x-test-client-ip", ip)
+        .json(&json!({ "credential": token, "intent": intent, "lang": "hi" }))
+        .await;
+    (response.status_code().as_u16(), response.json::<Value>())
+}
+
+async fn tap(server: &TestServer, token: &str, intent: &str) -> (u16, Value) {
+    tap_from(server, next_ip().as_str(), token, intent).await
+}
+
+async fn audit_targets(ctx: &loco_rs::app::AppContext, action: &str) -> Vec<Option<String>> {
+    audit_logs::Entity::find()
+        .filter(audit_logs::Column::Action.eq(action))
+        .all(&ctx.db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.target)
+        .collect()
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_is_offered_only_while_google_is_on_and_never_shows_the_secret() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        server.save_cookies();
+        let status: Value = server.get("/api/v1/platform").await.json();
+        assert!(status["google_one_tap"].is_null());
+        server
+            .get("/api/v1/auth/google/one-tap/nonce")
+            .expect_failure()
+            .await
+            .assert_status_not_found();
+        let (status, body) = tap(&server, "a.b.c", "sign_in").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+
+        turn_on(&mut server, &ctx).await;
+        let status: Value = server.get("/api/v1/platform").await.json();
+        assert_eq!(status["google_one_tap"], json!({ "client_id": CLIENT_ID }));
+        assert!(!status.to_string().contains(CLIENT_SECRET));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_signs_up_and_signs_in_with_the_redirect_flows_rules() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("5001", "New@Example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!(status, 200, "{body}");
+        assert_eq!(body["result"], "signed_in");
+        assert_eq!(body["user"]["email"], "new@example.org");
+        assert_eq!(body["user"]["name"], "Asha Sharma");
+        assert_eq!(body["user"]["language"], "hi");
+        assert_eq!(body["user"]["email_verified"], true);
+        let current: Value = server.get("/api/v1/auth/current").await.json();
+        assert_eq!(current["email"], "new@example.org");
+        assert_eq!(
+            audit_targets(&ctx, "auth.oauth_registered").await,
+            vec![Some("google:one_tap".to_owned())]
+        );
+
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("5001", "renamed@example.org", false, &nonce));
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!((status, body["result"].as_str()), (200, Some("signed_in")));
+        assert_eq!(body["user"]["email"], "new@example.org");
+        assert_eq!(
+            audit_targets(&ctx, "auth.oauth_signed_in").await,
+            vec![Some("google:one_tap".to_owned())]
+        );
+        assert_eq!(
+            oauth_identities::Entity::find()
+                .count(&ctx.db)
+                .await
+                .unwrap(),
+            1
+        );
+
+        // Signing in with no account opens nothing.
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("5002", "other@example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!((status, body["result"].as_str()), (200, Some("no_account")));
+        assert_eq!(users::Entity::find().count(&ctx.db).await.unwrap(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_tokens_that_fail_a_check_are_refused() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        let now = chrono::Utc::now().timestamp();
+        let cases: Vec<(&str, Box<dyn Fn(&str) -> String>)> = vec![
+            (
+                "wrong audience",
+                make(move |c| c["aud"] = Value::from("someone-else")),
+            ),
+            (
+                "wrong authorized party",
+                make(move |c| c["azp"] = Value::from("someone-else")),
+            ),
+            (
+                "wrong issuer",
+                make(move |c| c["iss"] = Value::from("https://evil.example")),
+            ),
+            ("expired", make(move |c| c["exp"] = Value::from(now - 3600))),
+            (
+                "issued in the future",
+                make(move |c| c["iat"] = Value::from(now + 3600)),
+            ),
+            (
+                "not valid yet",
+                make(move |c| c["nbf"] = Value::from(now + 3600)),
+            ),
+            (
+                "no nonce",
+                make(move |c| {
+                    c.as_object_mut().unwrap().remove("nonce");
+                }),
+            ),
+            (
+                "another nonce",
+                make(move |c| c["nonce"] = Value::from("another-attempt")),
+            ),
+            ("bad subject", make(move |c| c["sub"] = Value::from(""))),
+        ];
+        for (name, build) in cases {
+            let nonce = nonce_of(&server).await;
+            let (status, body) = tap(&server, &build(&nonce), "sign_up").await;
+            assert_eq!(
+                (status, body["error"].as_str()),
+                (400, Some("failed")),
+                "{name}"
+            );
+        }
+
+        // A signature that belongs to other claims.
+        let nonce = nonce_of(&server).await;
+        let real = sign(&tap_claims("6001", "a@example.org", true, &nonce));
+        let other = sign(&tap_claims("6002", "b@example.org", true, &nonce));
+        let parts: Vec<&str> = real.split('.').collect();
+        let forged = format!(
+            "{}.{}.{}",
+            parts[0],
+            parts[1],
+            other.rsplit('.').next().unwrap()
+        );
+        let (status, body) = tap(&server, &forged, "sign_up").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+
+        // Not a token at all, and too long to be one.
+        for junk in ["not-a-token".to_owned(), "x".repeat(5000)] {
+            let _ = nonce_of(&server).await;
+            let (status, body) = tap(&server, &junk, "sign_up").await;
+            assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+        }
+
+        // An address Google has not checked opens nothing.
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("6001", "a@example.org", false, &nonce));
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (400, Some("unverified_email"))
+        );
+        assert_eq!(users::Entity::find().count(&ctx.db).await.unwrap(), 0);
+        assert_eq!(
+            oauth_identities::Entity::find()
+                .count(&ctx.db)
+                .await
+                .unwrap(),
+            0
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_one_tap_nonce_is_bound_to_the_browser_and_used_once() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+
+        // No nonce was ever issued to this session.
+        let token = sign(&tap_claims("7001", "a@example.org", true, "invented"));
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+
+        // A nonce issued to another browser does not work here.
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("7001", "a@example.org", true, &nonce));
+        server.clear_cookies();
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+
+        // The first answer uses the nonce up, even a refused one.
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("7001", "a@example.org", true, &nonce));
+        let wrong = sign(&tap_claims("7001", "a@example.org", true, "not-it"));
+        assert_eq!(tap(&server, &wrong, "sign_up").await.0, 400);
+        let (status, _) = tap(&server, &token, "sign_up").await;
+        assert_eq!(status, 400);
+
+        // A good token replayed after signing out is refused.
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("7001", "a@example.org", true, &nonce));
+        assert_eq!(tap(&server, &token, "sign_up").await.0, 200);
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+        server
+            .get("/api/v1/auth/current")
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_links_an_existing_account_only_with_its_password() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        register(&server, "asha@example.org").await;
+
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("8001", "asha@example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (400, Some("account_unverified"))
+        );
+
+        verify_email(&ctx, "asha@example.org").await;
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("8001", "asha@example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!(
+            (status, body["result"].as_str()),
+            (200, Some("link_required"))
+        );
+        server
+            .get("/api/v1/auth/current")
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+        let waiting: Value = server.get("/api/v1/auth/google/link").await.json();
+        assert_eq!(waiting, json!({ "email": "a***@example.org" }));
+        let linked: Value = server
+            .post("/api/v1/auth/google/link")
+            .json(&json!({ "password": PASSWORD }))
+            .await
+            .json();
+        assert_eq!(linked["email"], "asha@example.org");
+
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("8001", "asha@example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_in").await;
+        assert_eq!((status, body["result"].as_str()), (200, Some("signed_in")));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_is_rate_limited() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        let mut last = (0, Value::Null);
+        for _ in 0..15 {
+            last = tap_from(&server, "203.0.113.77", "not-a-token", "sign_in").await;
+            if last.0 == 429 {
+                break;
+            }
+        }
+        assert_eq!(
+            (last.0, last.1["error"].as_str()),
+            (429, Some("too_many_attempts"))
+        );
     })
     .await;
 }

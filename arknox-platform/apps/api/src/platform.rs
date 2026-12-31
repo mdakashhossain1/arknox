@@ -435,8 +435,12 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
         let ready = oauth_sign_in::client(ctx, provider).await?.is_some();
         providers.push((provider.slug(), Value::Bool(ready)));
     }
+    let google_one_tap = oauth_sign_in::client(ctx, Provider::Google)
+        .await?
+        .map(|client| json!({ "client_id": client.id }));
     let billing = crate::models::billing_settings::Model::get(&ctx.db).await?;
     let mut status = json!({
+        "google_one_tap": google_one_tap,
         "maintenance": maintenance,
         "fiscal_year_start_month": billing.fiscal_year_start_month,
         "time_zone": billing.time_zone,

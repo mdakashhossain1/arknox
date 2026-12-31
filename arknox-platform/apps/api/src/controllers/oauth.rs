@@ -5,7 +5,7 @@
 //! problem lands on the sign-in or sign-up page with `<provider>_error=<code>`.
 
 use axum::{
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Redirect},
 };
 use loco_rs::{
@@ -22,8 +22,8 @@ use crate::{
     initializers::rate_limit,
     models::users,
     oauth_sign_in::{
-        self, Flow, Intent, LinkRefusal, Outcome, PendingLink, Provider, UnlinkRefusal, FLOW_KEY,
-        LINK_KEY,
+        self, Flow, Intent, LinkRefusal, OneTapNonce, Outcome, PendingLink, Provider,
+        UnlinkRefusal, FLOW_KEY, LINK_KEY, ONE_TAP_KEY,
     },
     pdf::labels::Language,
     settings::Settings,
@@ -47,6 +47,17 @@ pub struct CallbackQuery {
     #[serde(default)]
     pub error: Option<String>,
 }
+
+#[derive(Debug, Deserialize)]
+pub struct OneTapParams {
+    pub credential: String,
+    #[serde(default)]
+    pub intent: Option<String>,
+    #[serde(default)]
+    pub lang: Option<String>,
+}
+
+const CREDENTIAL_LIMIT: usize = 4096;
 
 #[derive(Debug, Deserialize)]
 pub struct LinkParams {
@@ -153,6 +164,95 @@ async fn callback(
     Ok(answer)
 }
 
+/// A nonce for one One Tap attempt, bound to this browser's session. It is used up by the
+/// next sign-in call, whatever that answers.
+#[debug_handler]
+async fn one_tap_nonce(State(ctx): State<AppContext>, session: Session) -> Result<Response> {
+    if oauth_sign_in::client(&ctx, Provider::Google)
+        .await?
+        .is_none()
+    {
+        return Err(coded_error(
+            StatusCode::NOT_FOUND,
+            "unavailable",
+            "unavailable",
+        ));
+    }
+    let nonce = OneTapNonce::issue();
+    let session = session.insert(ONE_TAP_KEY, &nonce)?;
+    let mut answer = (session, format::json(json!({ "nonce": nonce.value() }))?).into_response();
+    answer
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(answer)
+}
+
+/// Signs in or up with the ID token Google One Tap handed the browser. No bot check: the
+/// token is signed by Google for this browser's nonce, and the redirect callback has none
+/// either; the route is rate limited like it.
+#[debug_handler]
+async fn one_tap(
+    State(ctx): State<AppContext>,
+    origin: Origin,
+    session: Session,
+    Json(params): Json<OneTapParams>,
+) -> Result<Response> {
+    let nonce = session.get::<OneTapNonce>(ONE_TAP_KEY);
+    let session = session.remove(ONE_TAP_KEY).remove(LINK_KEY);
+    let failed = |session: Session| {
+        (
+            session,
+            coded_error(StatusCode::BAD_REQUEST, "failed", "failed"),
+        )
+            .into_response()
+    };
+    let credential = params.credential.trim();
+    let Some(nonce) = nonce.filter(OneTapNonce::is_live) else {
+        return Ok(failed(session));
+    };
+    if credential.is_empty() || credential.len() > CREDENTIAL_LIMIT {
+        return Ok(failed(session));
+    }
+    let intent = if params.intent.as_deref() == Some("sign_up") {
+        Intent::SignUp
+    } else {
+        Intent::SignIn
+    };
+    let language = params
+        .lang
+        .as_deref()
+        .and_then(Language::from_code)
+        .unwrap_or(Language::En);
+    let outcome = oauth_sign_in::finish_one_tap(
+        &ctx,
+        &nonce,
+        credential,
+        intent,
+        language,
+        origin.ip.as_deref(),
+    )
+    .await?;
+    let answer = match outcome {
+        Outcome::SignedIn(user) => {
+            let device = sign_ins::customer(&ctx, &user, &origin).await;
+            let session = session.renew().set_user_id(user.session_id());
+            let body = json!({ "result": "signed_in", "user": CurrentResponse::new(&user) });
+            device.remember((session, format::json(body)?).into_response())
+        }
+        Outcome::NeedsLink(pending) => {
+            let session = session.insert(LINK_KEY, &pending)?;
+            (session, format::json(json!({ "result": "link_required" }))?).into_response()
+        }
+        Outcome::NoAccount => {
+            (session, format::json(json!({ "result": "no_account" }))?).into_response()
+        }
+        Outcome::Refused(code) => {
+            (session, coded_error(StatusCode::BAD_REQUEST, code, code)).into_response()
+        }
+    };
+    Ok(answer)
+}
+
 fn waiting(session: &Session, provider: Provider) -> Result<PendingLink> {
     session
         .get::<PendingLink>(LINK_KEY)
@@ -255,6 +355,14 @@ pub fn routes() -> Routes {
         .add("/{provider}/start", get(start))
         .add("/{provider}/callback", get(callback))
         .add("/{provider}/link", get(pending))
+}
+
+/// Google One Tap: the nonce and the sign-in call; rate limited like the other OAuth routes.
+pub fn one_tap_routes() -> Routes {
+    Routes::new()
+        .prefix("/api/v1/auth/google")
+        .add("/one-tap/nonce", get(one_tap_nonce))
+        .add("/one-tap", post(one_tap))
 }
 
 /// The password step; rate limited with the other password routes.
