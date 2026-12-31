@@ -27,9 +27,11 @@ export const isolatedPhone = `\u2066${site.phone}\u2069`;
 export const panelUrl = (path: '/login' | '/register') => `${site.panel}${path}`;
 
 export const nav = [
+  { href: '/', label: m.nav_home },
   { href: '/about', label: m.nav_about },
   { href: '/services', label: m.nav_services },
   { href: '/portfolio', label: m.nav_portfolio },
+  { href: '/store', label: m.nav_store },
   { href: '/contact', label: m.nav_contact },
 ];
 

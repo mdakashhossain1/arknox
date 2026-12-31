@@ -1,0 +1,11 @@
+---
+import { marked } from '../data/marked';
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+{marked(text).map((part) => (part.mark ? <span class="text-accent">{part.text}</span> : part.text))}

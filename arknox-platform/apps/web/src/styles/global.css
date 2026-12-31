@@ -3,8 +3,17 @@
 @import '@fontsource-variable/noto-sans-devanagari';
 @import '@fontsource-variable/noto-sans-arabic';
 
+@font-face {
+  font-family: 'Momo Trust Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url('@fontsource/momo-trust-display/files/momo-trust-display-latin-400-normal.woff2') format('woff2');
+}
+
 @theme inline {
   --font-sans: 'Karla Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
+  --font-display: 'Momo Trust Display', 'Karla Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Arabic Variable', system-ui, sans-serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-ink: var(--ink);
@@ -13,6 +22,9 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-tint: var(--tint);
+  --color-deep: var(--deep);
+  --color-on-deep: var(--on-deep);
+  --color-bright: var(--bright);
 }
 
 :root {
@@ -25,6 +37,9 @@
   --accent: #b84300;
   --on-accent: #ffffff;
   --tint: #fdeee4;
+  --deep: #1b1b1b;
+  --on-deep: #ffffff;
+  --bright: #ff7a3d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -37,6 +52,8 @@
     --accent: #ff7a3d;
     --on-accent: #17100c;
     --tint: #2a1c14;
+    --deep: #1f2129;
+    --on-deep: #eef0f3;
   }
 }
 
@@ -50,6 +67,8 @@
     --accent: #ff7a3d;
     --on-accent: #17100c;
     --tint: #2a1c14;
+    --deep: #1f2129;
+    --on-deep: #eef0f3;
 }
 
 :root[data-theme='light'] {

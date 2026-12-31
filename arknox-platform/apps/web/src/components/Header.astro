@@ -16,20 +16,26 @@ const links = hasBlog ? nav.flatMap((item) => (item.href === '/portfolio' ? [ite
 const isCurrent = (href: string) => current === href || (href === '/blog' && current.startsWith('/blog/'));
 ---
 
+<div class="bg-accent text-xs text-on-accent">
+  <div class="wrap flex items-center justify-between gap-4 py-1.5">
+    <a href={`mailto:${site.email}`} class="hover:underline">{site.email}</a>
+    <a href={`tel:${site.tel}`} class="hover:underline"><bdi dir="ltr">{site.phone}</bdi></a>
+  </div>
+</div>
 <header class="sticky top-0 z-10 border-b border-line bg-page">
   <div class="wrap flex h-16 items-center justify-between gap-4">
     <a href={localePath('/')} class="flex items-center gap-2 text-xl font-bold">
       <span data-logo class="relative inline-flex size-8 shrink-0"><img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-full" /></span>
       {site.name}
     </a>
-    <nav aria-label={m.nav_main()} class="ms-auto hidden items-center gap-7 md:flex">
+    <nav aria-label={m.nav_main()} class="ms-auto hidden items-center gap-6 xl:flex">
       {links.map((item) => (
-        <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="font-medium text-muted hover:text-ink aria-[current=page]:text-accent">
+        <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="text-sm font-semibold tracking-wide text-muted uppercase hover:text-ink aria-[current=page]:text-accent">
           {item.label()}
         </a>
       ))}
     </nav>
-    <div class="hidden items-center gap-2 md:flex">
+    <div class="hidden items-center gap-2 max-xl:ms-auto md:flex">
       <a href={panelUrl('/login')} class="rounded-lg px-3 py-2 font-medium text-muted hover:text-ink">{m.nav_sign_in()}</a>
       <a href={panelUrl('/register')} class="btn-primary px-4 py-2">{m.nav_get_started()}</a>
     </div>
@@ -47,12 +53,12 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
         ))}
       </ul>
     </details>
-    <details class="relative md:hidden" name="header-menu">
+    <details class="relative xl:hidden" name="header-menu">
       <summary class="flex cursor-pointer list-none p-2" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
       <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid w-56 rounded-lg border border-line bg-page p-2 shadow-lg">
         {links.map((item) => <a href={localePath(item.href)} aria-current={isCurrent(item.href) ? 'page' : undefined} class="rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
-        <a href={panelUrl('/login')} class="mt-1 rounded-lg border-t border-line px-3 py-2 hover:bg-surface">{m.nav_sign_in()}</a>
-        <a href={panelUrl('/register')} class="btn-primary mt-1">{m.nav_get_started()}</a>
+        <a href={panelUrl('/login')} class="mt-1 rounded-lg border-t border-line px-3 py-2 hover:bg-surface md:hidden">{m.nav_sign_in()}</a>
+        <a href={panelUrl('/register')} class="btn-primary mt-1 md:hidden">{m.nav_get_started()}</a>
       </nav>
     </details>
   </div>
