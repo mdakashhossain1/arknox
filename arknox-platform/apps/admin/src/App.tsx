@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Spinner } from '@/components/ui/spinner'
@@ -9,6 +9,7 @@ import { TwoFactor } from './auth/TwoFactor'
 import { Crash } from './pages/Crash'
 import { api, onSessionLost, type ErrorCode, type Session } from './data'
 import { NotFound } from './pages/NotFound'
+import { clearRangeMemory } from './range/useRange'
 import { SessionContext, useSession } from './session'
 import { Shell } from './shell/Shell'
 import { errorCode } from './useLoad'
@@ -66,6 +67,13 @@ export default function App() {
     load()
     return onSessionLost(load)
   }, [load])
+
+  const seen = useRef<string | undefined>(undefined)
+  const staffPid = session?.step === 'ready' ? session.staff.pid : undefined
+  useEffect(() => {
+    if (seen.current && seen.current !== staffPid) clearRangeMemory()
+    seen.current = staffPid
+  }, [staffPid])
 
   if (!session) {
     return (

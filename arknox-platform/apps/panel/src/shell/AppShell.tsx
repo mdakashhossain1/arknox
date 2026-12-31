@@ -13,13 +13,14 @@ import { api, ApiError, errorText, type ApiKey, type Organization, type User } f
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { SeasonLook } from '../season/SeasonLook'
+import { lastOrganizationKey } from '../session'
 import { Find } from './Find'
 import { NewOrganization } from './NewOrganization'
 import { LoadFailure } from './Page'
 import { canManage, PanelContext, type Keys, type Panel } from './panel'
 import { TopBar } from './TopBar'
 
-const lastKey = 'arknox.org'
+const lastKey = lastOrganizationKey
 
 type Props = {
   user: User

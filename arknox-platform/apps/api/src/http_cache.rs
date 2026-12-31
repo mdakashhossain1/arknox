@@ -3,10 +3,12 @@
 
 use axum::{
     body::Body,
+    extract::Request,
     http::{
-        header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH},
+        header::{CACHE_CONTROL, CONTENT_TYPE, ETAG, IF_NONE_MATCH, VARY},
         HeaderMap, HeaderValue, StatusCode,
     },
+    middleware::Next,
     response::Response,
 };
 use loco_rs::{Error, Result};
@@ -81,6 +83,19 @@ pub fn json<T: Serialize>(
         .header(CACHE_CONTROL, HeaderValue::from_static(cache_control))
         .body(Body::from(bytes))
         .map_err(|err| Error::Message(err.to_string()))
+}
+
+/// Gives every `/api/v1` answer that sets no `Cache-Control` of its own `private, no-store`,
+/// so no browser or edge keeps one person's data for the next. Public routes name their own.
+pub async fn no_store_by_default(request: Request, next: Next) -> Response {
+    let api = request.uri().path().starts_with("/api/v1");
+    let mut response = next.run(request).await;
+    if api && !response.headers().contains_key(CACHE_CONTROL) {
+        let headers = response.headers_mut();
+        headers.insert(CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+        headers.append(VARY, HeaderValue::from_static("Cookie"));
+    }
+    response
 }
 
 #[cfg(test)]

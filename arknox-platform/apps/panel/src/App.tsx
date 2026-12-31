@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,7 @@ import { Services } from './pages/Services'
 import { Store, StoreAdd } from './pages/Store'
 import { StoreOrderPage, StoreOrders } from './pages/StoreOrders'
 import { m } from './paraglide/messages'
+import { forgetSession } from './session'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
 import { Crash } from './shell/Crash'
 import { NotFound } from './shell/Page'
@@ -86,14 +87,24 @@ function Screens() {
 
   const setUser = (user: User) => setSession({ user })
 
+  const seen = useRef<string | null | undefined>(undefined)
+  const signedIn = session && 'user' in session ? (session.user?.pid ?? null) : undefined
+  useEffect(() => {
+    if (signedIn === undefined) return
+    if (seen.current !== undefined && seen.current !== signedIn) forgetSession()
+    seen.current = signedIn
+  }, [signedIn])
+
   /** Signs out without leaving the page, as an invitation for another address asks. */
   async function leaveSession() {
     await api('/auth/logout', 'POST')
+    forgetSession()
     setSession({ user: null })
   }
 
   async function signOut(everywhere?: boolean) {
     await api(everywhere ? '/auth/logout-all' : '/auth/logout', 'POST')
+    forgetSession()
     setSession({ user: null, left: true })
     void navigate('/login', { replace: true })
   }
@@ -211,5 +222,5 @@ function ManagersOnly() {
 function InOrganization() {
   const { organizations } = usePanel()
   const { org } = useParams()
-  return organizations.some((organization) => organization.pid === org) ? <Outlet /> : <NotFound />
+  return organizations.some((organization) => organization.pid === org) ? <Outlet /> : <Navigate to="/" replace />
 }

@@ -246,7 +246,7 @@ pub(super) async fn capture(server: &TestServer, payment: &str, order: &Value) -
 
 #[tokio::test]
 #[serial]
-async fn razorpay_routes_answer_404_while_turned_off() {
+async fn razorpay_routes_are_closed_while_turned_off() {
     environment();
     request::<App, _, _>(|server, ctx| async move {
         let (mut client, organization) = customer(&server, "client@example.org").await;
@@ -260,7 +260,8 @@ async fn razorpay_routes_answer_404_while_turned_off() {
             50_000,
             "INR",
         );
-        assert_eq!(webhook(&server, &body, &sign(&body)).await, 404);
+        assert_eq!(webhook(&server, &body, &sign(&body)).await, 400);
+        assert_eq!(webhook(&server, &body, "").await, 400);
         let wallet = ok(client.get(&server, &org(&organization, "balance")).await);
         assert_eq!(wallet["gateways"], json!([]));
         assert_eq!(wallet["gatewayCurrencies"], json!([]));

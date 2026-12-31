@@ -20,7 +20,7 @@ use std::{path::Path, sync::Arc};
 
 #[allow(unused_imports)]
 use crate::{
-    controllers, identity,
+    controllers, http_cache, identity,
     initializers::rate_limit,
     input_guard,
     models::_entities::{exchange_rates, staff, users},
@@ -156,7 +156,8 @@ impl Hooks for App {
         )?));
         Ok(router
             .layer(from_fn(input_guard::guard))
-            .layer(from_fn_with_state(origin, origin::guard)))
+            .layer(from_fn_with_state(origin, origin::guard))
+            .layer(from_fn(http_cache::no_store_by_default)))
     }
 
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {

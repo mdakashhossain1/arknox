@@ -71,6 +71,7 @@ const byCode: Record<string, () => string> = {
   password_too_long: m.error_password_too_long,
   too_many_open_orders: m.error_too_many_open_orders,
   payload_too_large: m.error_too_large,
+  last_sign_in_method: m.error_last_sign_in_method,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {
@@ -123,14 +124,14 @@ export function fileName(header: string | null) {
 
 /** A file, such as a receipt, with the name the server gives it. */
 export async function apiFile(path: string): Promise<{ blob: Blob; name?: string }> {
-  const response = await fetch(`/api/v1${path}`)
+  const response = await fetch(`/api/v1${path}`, { cache: 'no-store' })
   if (!response.ok) throw await refusal(path, 'GET', response)
   return { blob: await response.blob(), name: fileName(response.headers.get('Content-Disposition')) }
 }
 
 /** One page of a list, and whether the server has more after it. */
 export async function apiPage<T>(path: string): Promise<{ rows: T[]; more: boolean }> {
-  const response = await fetch(`/api/v1${path}`)
+  const response = await fetch(`/api/v1${path}`, { cache: 'no-store' })
   if (!response.ok) throw await refusal(path, 'GET', response)
   const rows = (await response.json().catch(() => null)) as T[] | null
   return { rows: rows ?? [], more: response.headers.get('x-has-more') === 'true' }
@@ -142,6 +143,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, extra
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers,
+    cache: 'no-store',
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) throw await refusal(path, method, response)

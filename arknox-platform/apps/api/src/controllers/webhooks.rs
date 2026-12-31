@@ -1,5 +1,6 @@
 //! Calls from payment gateways. Each is trusted only for its signature over the raw
-//! body; while a gateway is turned off its route answers 404.
+//! body; while a gateway is turned off nothing can be signed, so every call is refused as
+//! unsigned.
 
 use axum::{
     body::Bytes,
@@ -19,7 +20,6 @@ use crate::{
     models::gateway_orders,
     razorpay,
     settings::Settings,
-    staff_access::not_found,
 };
 
 const SIGNATURE: &str = "x-razorpay-signature";
@@ -39,9 +39,19 @@ async fn razorpay_webhook(
     billing::notices::sending(&ctx, razorpay_event(&ctx, &headers, &body)).await
 }
 
+fn invalid_signature() -> Error {
+    coded_error(
+        StatusCode::BAD_REQUEST,
+        "invalid_signature",
+        "invalid_signature",
+    )
+}
+
 async fn razorpay_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> Result<Response> {
     let settings = Settings::load(&ctx.config)?;
-    let settings = settings.razorpay(&ctx.environment).ok_or_else(not_found)?;
+    let settings = settings
+        .razorpay(&ctx.environment)
+        .ok_or_else(invalid_signature)?;
     let signature = headers
         .get(SIGNATURE)
         .and_then(|value| value.to_str().ok())

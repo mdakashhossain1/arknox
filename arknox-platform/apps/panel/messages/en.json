@@ -779,6 +779,7 @@
   "pay_transfer_pending": "A transfer for this is already waiting for approval. You can report another once we have checked it.",
   "pay_transfer_off": "Bank transfers can't be reported right now. Please try again later.",
   "pay_transfer_unavailable": "Bank transfer isn't available right now. Please choose another way to pay.",
+  "balance_add_unavailable": "Online payment is not available right now. Please contact us and we will help you pay.",
   "pay_transfer_amount": "This amount is more than is left to pay. Reload the page and try again.",
   "pay_transfer_reference": "Enter the reference number of the transfer.",
   "notification_transfer_rejected": "Your bank transfer of {amount} for {project} (reference {reference}) was not accepted: {reason}",

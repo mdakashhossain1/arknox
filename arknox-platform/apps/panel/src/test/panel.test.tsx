@@ -120,11 +120,11 @@ test('a member cannot manage keys', async () => {
   expect(screen.queryByRole('button', { name: m.keys_create() })).toBeNull()
 })
 
-test('an organization that is not yours is not found', async () => {
+test('an organization that is not yours sends the person to one that is', async () => {
   serve()
   open('/o/nope')
-  expect(await heading(m.not_found_title())).toBeTruthy()
-  expect(screen.getByRole('link', { name: m.not_found_home() })).toBeTruthy()
+  expect(await heading(/Asha$/)).toBeTruthy()
+  expect(window.location.pathname).toBe(`/o/${studio.pid}`)
 })
 
 test('a failed load offers a retry', async () => {
