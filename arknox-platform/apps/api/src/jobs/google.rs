@@ -382,6 +382,25 @@ pub enum Rejected {
     Nonce,
 }
 
+impl Rejected {
+    /// A fixed, secret-free name for logs.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Malformed => "malformed",
+            Self::Algorithm => "bad_algorithm",
+            Self::UnknownKey => "unknown_key",
+            Self::Signature => "bad_signature",
+            Self::Issuer => "issuer_mismatch",
+            Self::Audience => "aud_mismatch",
+            Self::Account => "account",
+            Self::Expired => "expired",
+            Self::NotYetValid => "not_yet_valid",
+            Self::Nonce => "nonce_mismatch",
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct JwtHeader {
     alg: String,

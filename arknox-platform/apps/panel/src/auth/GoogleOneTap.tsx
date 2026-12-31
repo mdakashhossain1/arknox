@@ -75,7 +75,7 @@ export function GoogleOneTap({
       try {
         const [identity, { nonce }] = await Promise.all([
           loadGoogleIdentity(getLocale()),
-          api<{ nonce: string }>('/auth/google/one-tap/nonce'),
+          api<{ nonce: string }>('/auth/google/one-tap/nonce', 'POST'),
         ])
         if (gone) return
         identity.initialize({

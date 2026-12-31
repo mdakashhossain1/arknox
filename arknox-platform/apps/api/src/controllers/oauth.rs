@@ -207,12 +207,16 @@ async fn one_tap(
             .into_response()
     };
     let credential = params.credential.trim();
-    let Some(nonce) = nonce.filter(OneTapNonce::is_live) else {
+    let reason = match &nonce {
+        None => Some("no_nonce"),
+        Some(held) if !held.is_live() => Some("nonce_expired"),
+        _ if credential.is_empty() || credential.len() > CREDENTIAL_LIMIT => Some("bad_credential"),
+        _ => None,
+    };
+    let (Some(nonce), None) = (nonce, reason) else {
+        tracing::warn!(reason, "One Tap sign-in refused");
         return Ok(failed(session));
     };
-    if credential.is_empty() || credential.len() > CREDENTIAL_LIMIT {
-        return Ok(failed(session));
-    }
     let intent = if params.intent.as_deref() == Some("sign_up") {
         Intent::SignUp
     } else {
@@ -361,7 +365,7 @@ pub fn routes() -> Routes {
 pub fn one_tap_routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/auth/google")
-        .add("/one-tap/nonce", get(one_tap_nonce))
+        .add("/one-tap/nonce", get(one_tap_nonce).post(one_tap_nonce))
         .add("/one-tap", post(one_tap))
 }
 

@@ -813,12 +813,13 @@ pub async fn finish_one_tap(
     let settings = Settings::load(&ctx.config)?;
     let endpoints = endpoints(&settings, Provider::Google);
     let Ok((_, kid)) = google::header_of(credential) else {
+        tracing::warn!(reason = "malformed", "One Tap sign-in refused");
         return Ok(Outcome::Refused("failed"));
     };
     let keys = match google::keys_from(&endpoints.keys_url, &kid).await {
         Ok(keys) => keys,
         Err(err) => {
-            tracing::error!(error = %err, "could not fetch signing keys");
+            tracing::warn!(reason = "jwks_unavailable", error = %err, "One Tap sign-in refused");
             return Ok(Outcome::Refused("failed"));
         }
     };
@@ -831,7 +832,7 @@ pub async fn finish_one_tap(
     let person = match verify_id_token(credential, &keys, &expect, Utc::now().timestamp()) {
         Ok(person) => person,
         Err(reason) => {
-            tracing::warn!(?reason, "One Tap ID token refused");
+            tracing::warn!(reason = reason.code(), "One Tap sign-in refused");
             return Ok(Outcome::Refused("failed"));
         }
     };

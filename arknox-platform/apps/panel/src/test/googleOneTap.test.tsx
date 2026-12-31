@@ -50,7 +50,7 @@ afterEach(() => {
 test('One Tap starts with the public client id and a server nonce, never asks to auto select', async () => {
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
   })
   window.history.pushState(null, '', '/login')
   render(<App />)
@@ -72,7 +72,7 @@ test('a credential is sent to the server and signs the person in', async () => {
   let sent: unknown
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
     'POST /auth/google/one-tap': (init) => {
       sent = JSON.parse(String(init?.body))
       return [200, { result: 'signed_in', user: { pid: 'u1', name: 'Asha', email: 'asha@example.com', email_verified: true, language: 'en' } }]
@@ -91,7 +91,7 @@ test('a credential is sent to the server and signs the person in', async () => {
 test('an account that needs its password goes to the link screen', async () => {
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
     'POST /auth/google/one-tap': () => [200, { result: 'link_required' }],
     'GET /auth/google/link': () => [200, { email: 'a***@example.com' }],
   })
@@ -105,7 +105,7 @@ test('an account that needs its password goes to the link screen', async () => {
 test('a refusal is said in words and the other sign-in ways stay', async () => {
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
     'POST /auth/google/one-tap': () => [400, { error: 'unverified_email' }],
   })
   window.history.pushState(null, '', '/login')
@@ -122,7 +122,7 @@ test('a dismissed prompt is remembered for the session and not shown again', asy
   )
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
   })
   window.history.pushState(null, '', '/login')
   const first = render(<App />)
@@ -136,7 +136,7 @@ test('a dismissed prompt is remembered for the session and not shown again', asy
 test('leaving the page cancels the prompt', async () => {
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
   })
   window.history.pushState(null, '', '/login')
   const page = render(<App />)
@@ -160,7 +160,7 @@ test('blocked Google script leaves email sign-in and the Google button working',
   delete window.google
   serve({
     'GET /platform': () => [200, platform],
-    'GET /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
+    'POST /auth/google/one-tap/nonce': () => [200, { nonce: 'n-1' }],
   })
   window.history.pushState(null, '', '/login')
   render(<App />)

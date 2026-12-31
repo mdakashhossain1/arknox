@@ -1214,6 +1214,41 @@ async fn one_tap_signs_up_and_signs_in_with_the_redirect_flows_rules() {
     .await;
 }
 
+#[tokio::test]
+#[serial]
+async fn one_tap_nonce_by_post_sets_the_session_cookie_that_signs_in() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        let issued = server
+            .post("/api/v1/auth/google/one-tap/nonce")
+            .add_header("x-test-client-ip", next_ip().as_str())
+            .await;
+        issued.assert_status_ok();
+        assert!(issued.maybe_header("set-cookie").is_some());
+        let nonce = issued.json::<Value>()["nonce"].as_str().unwrap().to_owned();
+        let token = sign(&tap_claims("5003", "post@example.org", true, &nonce));
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!((status, body["result"].as_str()), (200, Some("signed_in")));
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn one_tap_without_the_session_that_held_the_nonce_is_refused() {
+    let (base, _google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on(&mut server, &ctx).await;
+        let nonce = nonce_of(&server).await;
+        let token = sign(&tap_claims("5004", "lost@example.org", true, &nonce));
+        server.clear_cookies();
+        let (status, body) = tap(&server, &token, "sign_up").await;
+        assert_eq!((status, body["error"].as_str()), (400, Some("failed")));
+    })
+    .await;
+}
+
 type Case = (&'static str, Box<dyn Fn(&str) -> String>);
 
 #[tokio::test]
