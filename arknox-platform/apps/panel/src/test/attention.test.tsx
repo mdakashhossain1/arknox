@@ -193,7 +193,7 @@ test('an empty balance history offers Add money when money can be added', async 
     autoPay: { hosting: false, projects: true },
     gateways: ['razorpay'],
     gatewayCurrencies: ['INR'],
-    gatewayOffers: [{ gateway: 'razorpay', currencies: ['INR'] }],
+    gatewayOffers: [{ gateway: 'razorpay', currencies: ['INR'], maxAmount: 50_000_000 }],
     international: false,
     deposits: [],
     billingDay: '2026-12-13',

@@ -500,6 +500,8 @@
   "pay_gateway_closed": "The payment was not completed.",
   "pay_gateway_unavailable": "{gateway} could not be reached. Try again in a moment.",
   "pay_gateway_amount": "{gateway} does not take this amount. Try a smaller or larger one.",
+  "pay_amount_most": "The most you can add at once is {amount}.",
+  "pay_gateway_changed": "This payment was already started with different details. Try again.",
   "pay_amount": "Pay {amount}",
   "notifications": "Notifications",
   "notifications_unread": "Notifications, {count} unread",

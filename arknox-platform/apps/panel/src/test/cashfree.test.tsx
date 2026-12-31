@@ -17,8 +17,8 @@ const both = (): Wallet => ({
   gateways: ['cashfree', 'razorpay'],
   gatewayCurrencies: ['INR'],
   gatewayOffers: [
-    { gateway: 'cashfree', currencies: ['INR'] },
-    { gateway: 'razorpay', currencies: ['INR'] },
+    { gateway: 'cashfree', currencies: ['INR'], maxAmount: 50_000_000 },
+    { gateway: 'razorpay', currencies: ['INR'], maxAmount: 50_000_000 },
   ],
 })
 const order = (paid = false): GatewayOrder => ({
@@ -145,7 +145,7 @@ test('only Razorpay is offered, and chosen, when Cashfree is off', async () => {
     wallet: {
       ...both(),
       gateways: ['razorpay'],
-      gatewayOffers: [{ gateway: 'razorpay', currencies: ['INR'] }],
+      gatewayOffers: [{ gateway: 'razorpay', currencies: ['INR'], maxAmount: 50_000_000 }],
     },
   })
   window.history.pushState(null, '', path)
@@ -180,6 +180,8 @@ test('the page policy lets Cashfree load its script, open its window and call it
   )
   expect(policy('style-src')).not.toContain("'unsafe-inline'")
   expect(policy('style-src-elem')).toContain("'unsafe-inline'")
+  // The Cashfree and Razorpay checkout scripts set style attributes when they open their window.
+  expect(policy('style-src-attr')).toEqual(['style-src-attr', "'unsafe-inline'"])
   expect(policy('connect-src')).toEqual(
     expect.arrayContaining(['https://api.cashfree.com', 'https://sandbox.cashfree.com']),
   )

@@ -1,6 +1,6 @@
 import { Abandoned, stopIfAbandoned } from './abandoned'
 import { openCashfreeCheckout } from './cashfree'
-import { openCheckout } from './razorpay'
+import { openCheckout, type Prefill } from './razorpay'
 import { balanceSource } from './source'
 import type { BalanceSource, GatewayOrder, NewGatewayOrder } from './types'
 
@@ -17,8 +17,13 @@ export const CONFIRM_FOR_MS = 60_000
 export type CheckoutResult = 'done' | 'pending' | 'closed'
 
 /** Opens the window of the gateway that opened `order`. */
-export const openGatewayCheckout = (order: GatewayOrder, name: string, signal?: AbortSignal): Promise<CheckoutResult> =>
-  order.gateway === 'cashfree' ? openCashfreeCheckout(order, signal) : openCheckout(order, name, signal)
+export const openGatewayCheckout = (
+  order: GatewayOrder,
+  name: string,
+  signal?: AbortSignal,
+  prefill?: Prefill,
+): Promise<CheckoutResult> =>
+  order.gateway === 'cashfree' ? openCashfreeCheckout(order, signal) : openCheckout(order, name, signal, prefill)
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -44,6 +49,8 @@ type Steps = {
    * followed to the end, because the client may still pay in it.
    */
   signal?: AbortSignal
+  /** The signed-in person's name and email, so the gateway does not ask for them again. */
+  prefill?: Prefill
 }
 
 /**
@@ -55,14 +62,14 @@ export async function payThroughGateway(
   open: () => Promise<GatewayOrder>,
   read: (pid: string) => Promise<GatewayOrder>,
   name: string,
-  { confirming, checkout = openGatewayCheckout, wait = pause, signal }: Steps,
+  { confirming, checkout = openGatewayCheckout, wait = pause, signal, prefill }: Steps,
 ): Promise<GatewayOutcome> {
   if (!hasCheckout(gateway)) throw new Error(`no checkout for ${gateway}`)
   const order = await open()
   if (order.paid) return 'paid'
   stopIfAbandoned(signal)
   const status = () => read(order.pid)
-  if ((await checkout(order, name, signal)) === 'closed') {
+  if ((await checkout(order, name, signal, prefill)) === 'closed') {
     // Some ways to pay (a UPI app, say) finish before the window reports it; ask once.
     const now = await status().catch(() => undefined)
     return now?.paid ? 'paid' : 'closed'

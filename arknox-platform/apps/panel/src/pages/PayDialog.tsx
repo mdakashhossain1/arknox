@@ -44,19 +44,21 @@ export function PayDialog({ target, project, focusAfterSubmit, onSubmitted, onPa
 type PayProps = { instalment?: Instalment; project: Project; onSubmitted: () => void; onPaid: () => void }
 
 function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
-  const { current } = usePanel()
+  const { current, user } = usePanel()
   const { currency } = project
   const [{ dues, payable }] = useState(() => totals(project))
   const full = instalment ? (dues.find((due) => due.pid === instalment.pid)?.open ?? 0) : payable
   const nextDue = dues.find((due) => due.open > 0)?.open
   const [amount, setAmount] = useState<number | undefined>(instalment ? full : (nextDue ?? payable))
   // One request key per amount in this opened dialog, so trying again reopens the same order.
-  const request = useRef<{ total: number; key: string } | undefined>(undefined)
+  const request = useRef<{ what: string; key: string } | undefined>(undefined)
   // The same for a reported transfer: sending the same report twice writes one.
   const report = useRef<{ what: string; key: string } | undefined>(undefined)
 
-  function keyFor(total: number) {
-    if (request.current?.total !== total) request.current = { total, key: crypto.randomUUID() }
+  // A new key whenever the gateway, amount, currency or instalment changes.
+  function keyFor(gateway: string, total: number) {
+    const what = `${gateway}:${total}:${currency}:${instalment?.pid ?? ''}`
+    if (request.current?.what !== what) request.current = { what, key: crypto.randomUUID() }
     return request.current.key
   }
 
@@ -100,11 +102,11 @@ function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
               current!.pid,
               project.pid,
               { gateway, amount: total, currency, instalment: instalment?.pid },
-              keyFor(total),
+              keyFor(gateway, total),
             ),
           (pid) => balanceSource.gatewayOrder(current!.pid, pid),
           m.panel_title(),
-          { confirming, signal },
+          { confirming, signal, prefill: { name: user.name, email: user.email } },
         )
       }
       onGatewayDone={onPaid}

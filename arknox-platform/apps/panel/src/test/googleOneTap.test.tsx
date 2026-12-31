@@ -194,6 +194,6 @@ test('the page policy allows only the exact Google Identity addresses, and inlin
     .map((part: string) => part.trim().replace(/^Content-Security-Policy:\s*/, ''))
     .filter((part: string) => part.includes("'unsafe-inline'"))
     .map((part: string) => part.split(' ')[0])
-  expect(inlineDirectives).toEqual(['style-src-elem'])
+  expect(inlineDirectives).toEqual(['style-src-elem', 'style-src-attr'])
   expect(headers).not.toMatch(/\*\.google|https:\/\/accounts\.google\.com[ ;]/)
 })

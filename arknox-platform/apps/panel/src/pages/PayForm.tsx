@@ -140,6 +140,8 @@ function gatewayProblem(cause: unknown, name: string) {
   switch (cause.code) {
     case 'invalid_amount':
       return m.pay_gateway_amount({ gateway: name })
+    case 'idempotency_mismatch':
+      return m.pay_gateway_changed()
     case 'project_closed':
       return m.pay_project_closed()
     case 'transfer_pending':

@@ -516,6 +516,8 @@
   "pay_gateway_closed": "لم تكتمل عملية الدفع.",
   "pay_gateway_unavailable": "تعذّر الوصول إلى {gateway}. حاول مرة أخرى بعد قليل.",
   "pay_gateway_amount": "لا تقبل {gateway} هذا المبلغ. جرّب مبلغًا أصغر أو أكبر.",
+  "pay_amount_most": "أكبر مبلغ يمكن إضافته دفعة واحدة هو {amount}.",
+  "pay_gateway_changed": "بدأت هذه الدفعة سابقًا ببيانات مختلفة. حاول مرة أخرى.",
   "pay_amount": "ادفع {amount}",
   "notifications": "الإشعارات",
   "notifications_unread": "الإشعارات، {count} غير مقروءة",

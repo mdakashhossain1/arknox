@@ -29,17 +29,25 @@ export function AddMoney({ open, focusAfterSubmit, onSubmitted, onClose, ...form
   )
 }
 
+/** The amount as a number the field reads back exactly, such as 20057.82. */
+const exactAmount = (minor: number, currency: string) => {
+  const digits = currencyDigits(currency)
+  return new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: digits }).format(minor / 10 ** digits)
+}
+
 type FormProps = Pick<Props, 'wallet' | 'currency' | 'suggested' | 'onSubmitted' | 'onPaid'>
 
 function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: FormProps) {
-  const { current } = usePanel()
+  const { current, user } = usePanel()
   const scale = 10 ** currencyDigits(currency)
-  const [typed, setTyped] = useState(suggested ? String(Math.ceil(suggested / scale)) : '')
+  const [typed, setTyped] = useState(suggested ? exactAmount(suggested, currency) : '')
   const id = useId()
   const minor = Math.round(amountValue(typed) * scale)
-  const amount = minor > 0 ? minor : undefined
+  const most = Math.max(0, ...wallet.gatewayOffers.filter((offer) => offer.currencies.includes(currency)).map((offer) => offer.maxAmount))
+  const tooMuch = most > 0 && minor > most
+  const amount = minor > 0 && !tooMuch ? minor : undefined
   // One request key per amount in this opened form, so trying again reopens the same order.
-  const request = useRef<{ amount: number; key: string } | undefined>(undefined)
+  const request = useRef<{ what: string; key: string } | undefined>(undefined)
   // The same for a reported transfer: sending the same report twice writes one.
   const report = useRef<{ what: string; key: string } | undefined>(undefined)
 
@@ -52,8 +60,10 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
     .filter((offer) => offer.currencies.includes(currency))
     .map((offer) => offer.gateway)
 
-  function keyFor(value: number) {
-    if (request.current?.amount !== value) request.current = { amount: value, key: crypto.randomUUID() }
+  // A new key whenever the gateway, amount or currency changes: one key is one order.
+  function keyFor(gateway: string, value: number) {
+    const what = `${gateway}:${value}:${currency}`
+    if (request.current?.what !== what) request.current = { what, key: crypto.randomUUID() }
     return request.current.key
   }
 
@@ -76,8 +86,14 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
             autoComplete="off"
             value={typed}
             onChange={(event) => setTyped(amountText(event.target.value))}
-            aria-describedby={suggested ? `${id}-hint` : undefined}
+            aria-describedby={tooMuch ? `${id}-most` : suggested ? `${id}-hint` : undefined}
+            aria-invalid={tooMuch || undefined}
           />
+          {tooMuch && (
+            <p id={`${id}-most`} role="alert" className="text-sm text-destructive-foreground">
+              {m.pay_amount_most({ amount: formatMoney(most, currency) })}
+            </p>
+          )}
           {!!suggested && (
             <p id={`${id}-hint`} className="text-sm text-muted-foreground">
               {m.balance_suggested({ amount: formatMoney(suggested, currency) })}
@@ -95,9 +111,10 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
         )
       }
       onGateway={(gateway, value, confirming, signal) =>
-        addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(value), m.panel_title(), {
+        addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(gateway, value), m.panel_title(), {
           confirming,
           signal,
+          prefill: { name: user.name, email: user.email },
         })
       }
       onGatewayDone={onPaid}

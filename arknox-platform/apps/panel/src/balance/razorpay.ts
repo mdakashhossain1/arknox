@@ -10,9 +10,13 @@ type CheckoutOptions = {
   amount: number
   currency: string
   name: string
+  prefill?: Prefill
   handler: () => void
   modal: { ondismiss: () => void }
 }
+
+/** The only things about the client that are sent to Razorpay's window. */
+export type Prefill = { name: string; email: string }
 
 type Checkout = { open: () => void }
 
@@ -46,13 +50,14 @@ export function loadCheckout(): Promise<void> {
 
 /**
  * Opens Razorpay's window for `order`, unless `signal` says the dialog closed meanwhile. Answers
- * `done` when Razorpay reports a payment and `closed` when the client closes the window. Nothing about the client is prefilled; Razorpay
- * asks for what it needs.
+ * `done` when Razorpay reports a payment and `closed` when the client closes the window. Only
+ * `prefill` (name and email) is given to it; Razorpay asks for the rest.
  */
 export async function openCheckout(
   order: GatewayOrder,
   name: string,
   signal?: AbortSignal,
+  prefill?: Prefill,
 ): Promise<'done' | 'closed'> {
   await loadCheckout()
   stopIfAbandoned(signal)
@@ -65,6 +70,7 @@ export async function openCheckout(
       amount: order.amount,
       currency: order.currency,
       name,
+      ...(prefill && { prefill }),
       // The browser's word is not proof of payment: the server waits for Razorpay's webhook.
       handler: () => resolve('done'),
       modal: { ondismiss: () => resolve('closed') },

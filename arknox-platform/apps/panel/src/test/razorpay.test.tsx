@@ -20,7 +20,7 @@ import { projectsSource } from '../projects/source'
 import { projects as sampleProjects, serve, shop, wallet as sampleWallet } from './billing'
 
 const path = '/o/o1/balance'
-const offers = (gateway: string, currencies: string[]) => ({ gateways: [gateway], gatewayCurrencies: currencies, gatewayOffers: [{ gateway, currencies }] })
+const offers = (gateway: string, currencies: string[]) => ({ gateways: [gateway], gatewayCurrencies: currencies, gatewayOffers: [{ gateway, currencies, maxAmount: 50_000_000 }] })
 const offered = (): Wallet => ({ ...sampleWallet(), ...offers('razorpay', ['INR']) })
 const order = (paid = false): GatewayOrder => ({
   pid: '5b1c0e7a-6d2f-4c8b-9e31-0a4f7d2c8b66',
@@ -80,8 +80,8 @@ test('money is added in Razorpay, and the panel waits for the server to confirm 
   await vi.waitFor(() => expect(opened).toHaveLength(1))
   expect(open).toHaveBeenCalledWith('o1', { gateway: 'razorpay', amount: 500_000, currency: 'INR' }, expect.any(String))
   expect(opened[0]).toMatchObject({ key: 'rzp_test_FakeKey000001', order_id: 'order_Fake1', amount: 500_000, currency: 'INR' })
-  // Nothing about the client is prefilled.
-  expect(opened[0]).not.toHaveProperty('prefill')
+  // Only the signed-in person's name and email are prefilled.
+  expect(opened[0].prefill).toEqual({ name: 'Asha Sharma', email: 'asha@example.com' })
 
   opened[0].handler()
   expect(await dialog.findByText(m.pay_gateway_waiting())).toBeTruthy()
@@ -238,7 +238,7 @@ test('a project is paid in Razorpay, its instalment first, and reloads once conf
     { gateway: 'razorpay', amount: 2_360_000, currency: 'INR', instalment: 'c4e8a2b6-7d1f-4a93-b5c0-8e2f4a6d9b03' },
     expect.any(String),
   )
-  expect(opened[0]).not.toHaveProperty('prefill')
+  expect(opened[0].prefill).toEqual({ name: 'Asha Sharma', email: 'asha@example.com' })
   const loads = reload.mock.calls.length
 
   opened[0].handler()
@@ -411,4 +411,34 @@ test('a bill a waiting bank transfer reserved says it cannot be paid online now'
   const dialog = within(await screen.findByRole('dialog'))
   await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(2_360_000, 'INR'), gateway: 'Razorpay' }) }))
   expect(await dialog.findByText(m.pay_gateway_reserved())).toBeTruthy()
+})
+
+test('another amount opens a new order under a new key, and a too large one is refused before asking', async () => {
+  serve('owner', { wallet: offered() })
+  stubCheckout()
+  const open = vi
+    .spyOn(balanceSource, 'openGatewayOrder')
+    .mockRejectedValueOnce(new ApiError(503, '', 'gateway_unavailable'))
+    .mockRejectedValueOnce(new ApiError(409, '', 'idempotency_mismatch'))
+  window.history.pushState(null, '', path)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(await screen.findByRole('button', { name: m.balance_add() }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const field = dialog.getByLabelText(m.balance_add_label({ currency: 'INR' }))
+  await user.clear(field)
+  await user.type(field, '5000')
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(500_000, 'INR'), gateway: 'Razorpay' }) }))
+  await dialog.findByText(m.pay_gateway_unavailable({ gateway: 'Razorpay' }))
+  await user.clear(field)
+  await user.type(field, '6000')
+  await user.click(dialog.getByRole('button', { name: m.pay_with_gateway({ amount: formatMoney(600_000, 'INR'), gateway: 'Razorpay' }) }))
+  expect(await dialog.findByText(m.pay_gateway_changed())).toBeTruthy()
+  expect(open.mock.calls[0][2]).not.toBe(open.mock.calls[1][2])
+
+  await user.clear(field)
+  await user.type(field, '999999999')
+  expect(await dialog.findByText(m.pay_amount_most({ amount: formatMoney(50_000_000, 'INR') }))).toBeTruthy()
+  expect(open).toHaveBeenCalledTimes(2)
 })
