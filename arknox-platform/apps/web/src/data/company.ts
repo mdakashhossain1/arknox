@@ -17,8 +17,6 @@ export const company = {
   logo: `${origin}/android-icon-192x192.png`,
   image: `${origin}/og-default.png`,
   address: {
-    addressLocality: 'Udaipur',
-    addressRegion: 'Tripura',
     addressCountry: 'IN',
   },
   founder: { name: 'Akash Hossain', jobTitle: 'Founder and Chief Executive Officer' },

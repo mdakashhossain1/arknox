@@ -8,10 +8,6 @@ export const site = {
   whatsapp: '918787388949',
   panel: 'https://app.arknox.in',
   playStore: 'https://play.google.com/store/apps/details?id=com.arknox.in',
-  address: [
-    'Udaipur, Gomati',
-    'Tripura, India',
-  ],
   social: [
     { label: 'Facebook', icon: 'facebook-logo', href: 'https://www.facebook.com/people/Arknox-Technology/61567105649997/' },
     { label: 'X', icon: 'x-logo', href: 'https://x.com/arknoxindia' },

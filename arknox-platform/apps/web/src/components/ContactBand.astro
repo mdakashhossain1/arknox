@@ -3,18 +3,22 @@ import { isolatedPhone, site } from '../data/site';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
 import Icon from './Icon.astro';
+import Marked from './Marked.astro';
+import Photo from './Photo.astro';
 ---
 
-<section class="wrap py-20">
-  <div class="reveal grid items-center gap-8 rounded-[1.75rem] bg-tint p-8 md:grid-cols-[1fr_auto] md:p-12">
-    <div>
-      <h2 class="h2">{m.band_title()}</h2>
-      <p class="mt-3 max-w-xl text-muted">{m.band_text({ phone: isolatedPhone })}</p>
-      <div class="mt-6 flex flex-wrap gap-3">
-        <a href={localePath('/contact')} class="btn-primary">{m.contact_us()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-        <a href={`tel:${site.tel}`} class="btn-ghost"><Icon name="phone" />{m.call_now()}</a>
+<section class="wrap py-16 lg:py-24">
+  <div class="beam reveal relative grid items-center gap-10 overflow-hidden rounded-3xl border border-line bg-tint p-8 shadow-card md:p-12 lg:grid-cols-[1fr_auto]">
+    <div aria-hidden="true" class="dots absolute inset-0 opacity-40 mask-l-from-0% mask-l-to-70% rtl:mask-l-from-100% rtl:mask-r-from-0% rtl:mask-r-to-70%"></div>
+    <div class="relative">
+      <h2 class="section-title words"><Marked text={m.band_title()} split /></h2>
+      <p class="mt-4 max-w-xl text-lg text-muted">{m.band_text({ phone: isolatedPhone })}</p>
+      <div class="mt-7 flex flex-wrap gap-3">
+        <a href={localePath('/contact')} class="tk-btn-primary h-11 px-6">{m.contact_us()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+        <a href={`tel:${site.tel}`} class="tk-btn-card h-11 px-5"><Icon name="phone" class="size-4" />{m.call_now()}</a>
+        <a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class="tk-btn-card h-11 px-5"><Icon name="whatsapp-logo" class="size-4" />{m.cta_whatsapp()}</a>
       </div>
     </div>
-    <img src="/assets/images/contact-mi.jpeg" alt="" width="225" height="225" loading="lazy" class="hidden size-52 rounded-2xl md:block" />
+    <Photo name="support-desk" alt={m.photo_support_alt()} shape="pill" ratio="3/5" class="relative hidden w-40 lg:block" sizes="160px" />
   </div>
 </section>

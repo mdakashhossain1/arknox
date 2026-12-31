@@ -3,9 +3,15 @@ import { marked } from '../data/marked';
 
 interface Props {
   text: string;
+  /** Wraps each word so it can animate in. */
+  split?: boolean;
 }
 
-const { text } = Astro.props;
+const { text, split = false } = Astro.props;
+const words = (value: string) => value.split(/(\s+)/);
 ---
 
-{marked(text).map((part) => (part.mark ? <span class="text-accent">{part.text}</span> : part.text))}
+{marked(text).map((part) => {
+  const inner = split ? words(part.text).map((word) => (word.trim() === '' ? word : <span class="w">{word}</span>)) : part.text;
+  return part.mark ? <mark class="hl">{inner}</mark> : inner;
+})}

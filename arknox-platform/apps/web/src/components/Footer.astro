@@ -12,50 +12,52 @@ const hasBlog = (await content(getLocale())).posts.length > 0;
 const groups = footerLinks.map((group, index) =>
   index === 0 && hasBlog ? { ...group, links: [...group.links.slice(0, 3), { href: '/blog', label: m.nav_blog }, ...group.links.slice(3)] } : group,
 );
-const links = [
-  ...groups.flatMap((group) => group.links.map((link) => ({ href: localePath(link.href), label: link.label() }))),
-  { href: panelUrl('/login'), label: m.footer_client_login() },
-];
+const proofs = [m.certificate_iso(), m.certificate_msme(), m.certificate_gst()];
+const link = 'block rounded-sm py-1 text-sm text-on-night/70 transition-colors duration-150 hover:text-on-night focus-visible:text-on-night';
 ---
 
-<section aria-labelledby="footer-cta-heading" class="bg-page py-16 md:py-32">
-  <div class="mx-auto max-w-5xl px-6">
-    <div class="mx-auto max-w-lg text-center">
-      <h2 id="footer-cta-heading" class="font-display text-3xl tracking-tight text-balance md:text-4xl">{m.home_cta_h()}</h2>
-      <p class="mt-4 text-balance text-muted">{m.home_cta_text()}</p>
-      <div class="mx-auto my-6 flex flex-wrap justify-center gap-3">
-        <a href={panelUrl('/register')} data-ledge class="tk-btn-primary h-10 px-5">{m.nav_get_started()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
-        <a href={localePath('/contact')} class="tk-btn-card h-10 px-5">{m.contact_us()}</a>
+<footer class="band-navy">
+  <div class="wrap pt-16 pb-8">
+    <div class="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+      <div>
+        <a href={localePath('/')} aria-label={site.name} class="inline-flex items-center gap-2.5 font-display text-2xl">
+          <span data-logo class="relative inline-flex size-9 shrink-0"><img src="/assets/images/log.svg" alt="" width="36" height="36" class="size-full" /></span>
+          {site.name}
+        </a>
+        <p class="mt-4 max-w-sm text-sm text-on-night/70">{m.home_lead()}</p>
+        <ul class="mt-5 flex flex-wrap gap-2">
+          {proofs.map((label) => (
+            <li><a href={localePath('/certificate')} class="inline-flex items-center gap-1.5 rounded-full bg-on-night/10 px-3 py-1 text-xs font-medium text-on-night ring-1 ring-on-night/15 transition-colors hover:bg-on-night/20"><Icon name="badge" class="size-3.5 text-bright" />{label}</a></li>
+          ))}
+        </ul>
+        <ul class="mt-6 flex flex-wrap gap-1">
+          {social.map((item) => (
+            <li><a href={item.href} aria-label={item.label} rel="noopener" class="flex size-10 items-center justify-center rounded-full text-on-night/70 transition-[color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-on-night/10 hover:text-bright focus-visible:text-bright"><Icon name={item.icon} class="size-5" /></a></li>
+          ))}
+        </ul>
+      </div>
+      {groups.map((group) => (
+        <nav aria-label={group.title()}>
+          <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{group.title()}</h2>
+          <ul class="mt-4">
+            {group.links.map((item) => <li><a href={localePath(item.href)} class={link}>{item.label()}</a></li>)}
+          </ul>
+        </nav>
+      ))}
+      <div>
+        <h2 class="text-xs font-semibold tracking-[0.14em] text-on-night/50 uppercase rtl:tracking-normal rtl:normal-case">{m.contact_us()}</h2>
+        <ul class="mt-4 space-y-1">
+          <li><a href={`mailto:${site.email}`} class={`${link} flex items-center gap-2`}><Icon name="envelope-simple" class="size-4 text-bright" />{site.email}</a></li>
+          <li><a href={`tel:${site.tel}`} class={`${link} flex items-center gap-2`}><Icon name="phone" class="size-4 text-bright" /><bdi dir="ltr">{site.phone}</bdi></a></li>
+          <li><a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class={`${link} flex items-center gap-2`}><Icon name="whatsapp-logo" class="size-4 text-bright" />{m.cta_whatsapp()}</a></li>
+          <li><a href={panelUrl('/login')} class={`${link} flex items-center gap-2`}><Icon name="user" class="size-4 text-bright" />{m.footer_client_login()}</a></li>
+        </ul>
+        <a href={site.playStore} rel="noopener" class="mt-5 inline-flex items-center gap-2 rounded-full bg-on-night/10 py-1.5 ps-3 pe-4 text-sm ring-1 ring-on-night/15 transition-colors hover:bg-on-night/20"><Icon name="google-play-logo" class="size-4" />{m.footer_android()}</a>
       </div>
     </div>
-  </div>
-</section>
-
-<footer class="bg-page py-8 sm:py-16">
-  <div class="mx-auto max-w-5xl space-y-6 px-6">
-    <div class="flex flex-wrap items-center justify-between gap-6">
-      <a href={localePath('/')} aria-label={site.name} class="flex items-center gap-2.5 font-display text-xl tracking-tight">
-        <span data-logo class="relative inline-flex size-9 shrink-0"><img src="/assets/images/log.svg" alt="" width="36" height="36" class="size-full" /></span>
-        {site.name}
-      </a>
-      <ul class="flex flex-wrap gap-3">
-        {social.map((item) => (
-          <li><a href={item.href} aria-label={item.label} rel="noopener" class="block rounded-sm text-muted hover:text-accent focus-visible:text-accent"><Icon name={item.icon} class="size-5" /></a></li>
-        ))}
-      </ul>
-    </div>
-    <nav aria-label={m.footer_company()} class="flex flex-wrap gap-x-6 gap-y-3">
-      {links.map((link) => <a href={link.href} class="block rounded-sm text-sm transition-colors duration-150 hover:text-accent focus-visible:text-accent">{link.label}</a>)}
-    </nav>
-    <address class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted not-italic">
-      <span><bdi>{site.address.join(', ')}</bdi></span>
-      <a href={`mailto:${site.email}`} class="rounded-sm hover:text-accent focus-visible:text-accent">{site.email}</a>
-      <a href={`tel:${site.tel}`} class="rounded-sm hover:text-accent focus-visible:text-accent"><bdi dir="ltr">{site.phone}</bdi></a>
-    </address>
-    <div aria-hidden="true" class="h-px bg-[linear-gradient(90deg,var(--ink)_1px,transparent_1px)] bg-size-[6px_1px] bg-repeat-x opacity-25"></div>
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <p class="text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
-      <a href={site.playStore} rel="noopener" class="flex items-center gap-2 rounded-full border border-transparent bg-card py-1 ps-2 pe-4 text-sm shadow ring-1 ring-ink/5 hover:text-accent focus-visible:text-accent"><Icon name="google-play-logo" class="size-4" />{m.footer_android()}</a>
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-on-night/10 pt-6">
+      <p class="text-sm text-on-night/60"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
+      <a href="#content" class="inline-flex items-center gap-1.5 rounded-sm text-sm text-on-night/60 transition-colors hover:text-on-night"><Icon name="arrow-right" class="size-4 -rotate-90" />{m.back_to_top()}</a>
     </div>
   </div>
 </footer>

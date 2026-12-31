@@ -1,12 +1,25 @@
 ---
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import Photo from '../../components/Photo.astro';
 import { site } from '../../data/site';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
+
+const channels = [
+  ['phone', m.contact_phone_heading(), site.phone, `tel:${site.tel}`, true],
+  ['whatsapp-logo', m.cta_whatsapp(), site.phone, `https://wa.me/${site.whatsapp}`, true],
+  ['envelope-simple', m.contact_email(), site.email, `mailto:${site.email}`, false],
+] as const;
+const next = [
+  [m.process_1_t(), m.process_1_x()],
+  [m.process_2_t(), m.process_2_x()],
+  [m.process_3_t(), m.process_3_x()],
+];
 
 // The values go into the WhatsApp message, which the team reads in English.
 const services = [
@@ -30,43 +43,63 @@ const limited = m.contact_limited({ wait: '{wait}' });
 ---
 
 <Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
-  <PageHeader title={m.contact_heading()} lead={m.contact_lead()} />
-  <div class="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr]">
-    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()}>
-      <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
-      <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
-      <div class="grid gap-5 sm:grid-cols-2">
-        <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" /></label>
-        <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
+  <PageHeader title={m.contact_heading()} lead={m.contact_lead()} eyebrow={m.nav_contact()} />
+  <div class="wrap grid items-start gap-8 py-16 lg:grid-cols-[1fr_1.4fr] lg:py-24">
+    <aside class="band-navy rounded-3xl p-8 lg:sticky lg:top-28">
+      <h2 class="font-display text-2xl">{m.contact_direct()}</h2>
+      <ul class="mt-6 space-y-3">
+        {channels.map(([icon, label, value, href, ltr]) => (
+          <li>
+            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="group flex items-center gap-4 rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-on-night/10">
+              <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-on-night/10 text-bright ring-1 ring-on-night/15 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"><Icon name={icon} class="size-5" /></span>
+              <span class="min-w-0">
+                <span class="block text-xs text-on-night/60">{label}</span>
+                <span class="block font-semibold break-words">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <Photo name="support-desk" alt={m.photo_support_alt()} shape="arch" ratio="4/3" class="mt-8" sizes="(min-width: 1024px) 400px, 100vw" />
+    </aside>
+    <div class="space-y-8">
+      <div class="beam card p-6 md:p-8">
+        <h2 class="mb-6 font-display text-2xl">{m.contact_send()}</h2>
+        <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()}>
+          <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" /></label>
+            <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
+          </div>
+          <label class="grid gap-2 font-medium">{m.contact_service()}
+            <select class="field" name="service" required>
+              <option value="">{m.contact_choose()}</option>
+              {services.map(([value, label]) => <option value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
+          <div id="contact-botcheck" hidden></div>
+          <button type="submit" class="tk-btn-primary h-12 justify-self-start px-6 text-base"><Icon name="envelope-simple" class="size-4" /><span data-label>{m.contact_send()}</span></button>
+          <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
+            <p id="contact-status-text" class="rounded-xl bg-tint p-4 font-medium"></p>
+            <a id="contact-whatsapp" class="tk-btn-card justify-self-start px-4" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" class="size-4" />{m.contact_continue_whatsapp()}</a>
+          </div>
+          <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
+        </form>
       </div>
-      <label class="grid gap-2 font-medium">{m.contact_service()}
-        <select class="field" name="service" required>
-          <option value="">{m.contact_choose()}</option>
-          {services.map(([value, label]) => <option value={value}>{label}</option>)}
-        </select>
-      </label>
-      <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
-      <div id="contact-botcheck" hidden></div>
-      <button type="submit" class="btn-primary justify-self-start"><Icon name="envelope-simple" /><span data-label>{m.contact_send()}</span></button>
-      <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
-        <p id="contact-status-text" class="rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-4 font-medium"></p>
-        <a id="contact-whatsapp" class="btn-ghost justify-self-start" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" />{m.contact_continue_whatsapp()}</a>
-      </div>
-      <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
-    </form>
-    <div class="space-y-6 self-start rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-7">
-      <div>
-        <h2 class="font-bold">{m.contact_phone_heading()}</h2>
-        <a href={`tel:${site.tel}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="phone" /><bdi dir="ltr">{site.phone}</bdi></a>
-      </div>
-      <div>
-        <h2 class="font-bold">{m.contact_email()}</h2>
-        <a href={`mailto:${site.email}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="envelope-simple" />{site.email}</a>
-      </div>
-      <div>
-        <h2 class="font-bold">{m.contact_address()}</h2>
-        <address class="mt-1 text-muted not-italic">{site.address.map((line) => <span class="block"><bdi>{line}</bdi></span>)}</address>
-      </div>
+      <section aria-labelledby="next-heading">
+        <h2 id="next-heading" class="font-display text-2xl">{m.contact_next_h()}</h2>
+        <ol class="mt-5 grid gap-4 sm:grid-cols-3">
+          {next.map(([title, text], index) => (
+            <li class="card p-5">
+              <span class="flex size-8 items-center justify-center rounded-full border border-accent font-display text-accent tabular-nums">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
+              <h3 class="mt-3 font-semibold">{title}</h3>
+              <p class="mt-1 text-sm text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   </div>
   <script>

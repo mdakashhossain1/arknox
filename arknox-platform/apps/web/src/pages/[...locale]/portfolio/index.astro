@@ -1,6 +1,9 @@
 ---
 import ContactBand from '../../../components/ContactBand.astro';
+import Icon from '../../../components/Icon.astro';
 import PageHeader from '../../../components/PageHeader.astro';
+import SecHead from '../../../components/SecHead.astro';
+import { services } from '../../../data/services';
 import { directionOf } from '../../../data/blog';
 import { content } from '../../../data/content';
 import { localePath, localePaths } from '../../../i18n';
@@ -15,18 +18,20 @@ const { portfolio } = await content(locale);
 ---
 
 <Base title={m.portfolio_title()} description={m.portfolio_description()}>
-  <PageHeader title={m.portfolio_heading()} lead={portfolio.length ? m.portfolio_lead_items() : m.portfolio_lead()} />
-  {portfolio.length > 0 && (
-    <ul class="wrap grid gap-6 py-16 sm:grid-cols-2 lg:grid-cols-3">
+  <PageHeader title={m.portfolio_heading()} lead={portfolio.length ? m.portfolio_lead_items() : m.portfolio_lead()} eyebrow={m.nav_portfolio()} />
+  {portfolio.length > 0 ? (
+    <ul class="wrap grid gap-6 py-16 sm:grid-cols-2 lg:grid-cols-3 lg:py-24">
       {portfolio.map((item) => {
         const other = item.lang !== locale;
         return (
           <li class="reveal">
-            <article class="relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-page transition hover:-translate-y-0.5 hover:border-accent focus-within:border-accent">
-              <img src={item.images[0].src} alt="" width="640" height="480" loading="lazy" decoding="async" class="aspect-[4/3] w-full bg-surface object-cover" />
+            <article class="card-hover group relative flex h-full flex-col overflow-hidden focus-within:border-accent">
+              <div class="aspect-[4/3] overflow-hidden bg-surface">
+                <img src={item.images[0].src} alt="" width="640" height="480" loading="lazy" decoding="async" class="size-full object-cover transition-transform duration-700 ease-out-soft group-hover:scale-105" />
+              </div>
               <div class="flex flex-1 flex-col p-6" lang={other ? item.lang : undefined} dir={other ? directionOf(item.lang) : undefined}>
-                {item.client && <p class="text-sm font-semibold text-accent"><bdi>{item.client}</bdi></p>}
-                <h2 class="mt-1 text-xl font-bold"><a href={localePath(`/portfolio/${item.slug}`)} class="after:absolute after:inset-0 focus:outline-none">{item.title}</a></h2>
+                {item.client && <p class="text-xs font-semibold tracking-[0.1em] text-accent uppercase"><bdi>{item.client}</bdi></p>}
+                <h2 class="mt-1 font-display text-xl"><a href={localePath(`/portfolio/${item.slug}`)} class="after:absolute after:inset-0 focus:outline-none">{item.title}</a></h2>
                 {item.description && <p class="mt-2 line-clamp-3 text-muted">{item.description}</p>}
                 {item.tags.length > 0 && (
                   <ul class="mt-auto flex flex-wrap gap-2 pt-4">
@@ -39,6 +44,22 @@ const { portfolio } = await content(locale);
         );
       })}
     </ul>
+  ) : (
+    <section aria-labelledby="capabilities" class="wrap py-16 lg:py-24">
+      <SecHead id="capabilities" eyebrow={m.home_build()} title={m.portfolio_empty_h()} lead={m.portfolio_empty_text()} />
+      <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {services.map((service) => (
+          <li class="reveal">
+            <a href={`${localePath('/services')}#${service.slug}`} class="card-hover spot group flex h-full flex-col p-7">
+              <span class="icon-tile size-14 rounded-2xl"><Icon name={service.icon} class="size-7" /></span>
+              <h2 class="mt-5 font-display text-2xl">{service.title()}</h2>
+              <p class="mt-2 text-muted">{service.summary()}</p>
+              <span class="mt-auto inline-flex items-center gap-2 pt-5 text-sm font-semibold text-accent">{m.services_learn_more()}<Icon name="arrow-right" class="size-4 transition-transform duration-300 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" /></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   )}
   <ContactBand />
 </Base>

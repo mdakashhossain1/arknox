@@ -1,0 +1,39 @@
+---
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import Icon from './Icon.astro';
+
+type Shape = 'none' | 'arch' | 'circle' | 'leaf' | 'squircle' | 'pill' | 'rounded';
+type Ratio = '1/1' | '4/3' | '3/2' | '16/9' | '21/9' | '4/5' | '3/5' | '3/4';
+
+interface Props {
+  /** File name without extension, in src/assets/photos. */
+  name: string;
+  alt: string;
+  shape?: Shape;
+  ratio?: Ratio;
+  sizes?: string;
+  priority?: boolean;
+  parallax?: boolean;
+  plate?: boolean;
+  class?: string;
+}
+
+const files = import.meta.glob<ImageMetadata>('../assets/photos/*.{jpg,jpeg,png,webp,avif}', { eager: true, import: 'default' });
+const { name, alt, shape = 'rounded', ratio = '4/3', sizes = '(min-width: 1024px) 560px, 100vw', priority = false, parallax = false, plate = true, class: className } = Astro.props;
+const image = Object.entries(files).find(([path]) => path.replace(/^.*\//, '').replace(/\.\w+$/, '') === name)?.[1];
+const shapes: Record<Shape, string> = { arch: 'shape-arch', circle: 'shape-circle', leaf: 'shape-leaf', squircle: 'shape-squircle', pill: 'shape-pill', rounded: 'rounded-2xl', none: '' };
+const ratios: Record<Ratio, string> = { '1/1': 'aspect-square', '4/3': 'aspect-[4/3]', '3/2': 'aspect-[3/2]', '16/9': 'aspect-video', '21/9': 'aspect-[21/9]', '4/5': 'aspect-[4/5]', '3/5': 'aspect-[3/5]', '3/4': 'aspect-[3/4]' };
+---
+
+<div class:list={['photo', !plate && 'before:hidden', parallax && 'parallax', shapes[shape], className]}>
+  {image ? (
+    <div class:list={['photo-in', ratios[ratio]]}>
+      <Picture src={image} alt={alt} formats={['avif', 'webp']} widths={[480, 768, 1200]} sizes={sizes} quality={70} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} decoding="async" />
+    </div>
+  ) : (
+    <div role="img" aria-label={alt} data-missing-photo={name} class:list={['photo-in photo-empty flex items-center justify-center text-muted', ratios[ratio]]}>
+      <Icon name="image" class="size-10 opacity-40" />
+    </div>
+  )}
+</div>

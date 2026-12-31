@@ -3,6 +3,8 @@ import { m } from '../paraglide/messages';
 export const services = [
   {
     icon: 'device-mobile',
+    slug: 'mobile',
+    photo: 'service-mobile',
     title: m.service_mobile,
     summary: m.service_mobile_text,
     platforms: ['Android', 'iOS'],
@@ -11,6 +13,8 @@ export const services = [
   },
   {
     icon: 'browser',
+    slug: 'web',
+    photo: 'service-web',
     title: m.service_web,
     summary: m.service_web_text,
     platforms: ['Web'],
@@ -19,13 +23,15 @@ export const services = [
   },
   {
     icon: 'desktop',
+    slug: 'desktop',
+    photo: 'service-desktop',
     title: m.service_desktop,
     summary: m.service_desktop_text,
     platforms: ['Windows', 'macOS', 'Linux', 'Raspberry Pi'],
     stack: ['Java Spring', 'C++', 'C#', 'Python', 'Swift', 'Rust', 'React'],
     uses: [m.use_utilities, m.use_productivity, m.use_security, m.use_media, m.use_custom],
   },
-  { icon: 'pen-nib', title: m.service_design, summary: m.service_design_text },
-  { icon: 'cloud', title: m.service_cloud, summary: m.service_cloud_text },
-  { icon: 'brain', title: m.service_ai, summary: m.service_ai_text },
+  { icon: 'pen-nib', slug: 'design', title: m.service_design, summary: m.service_design_text },
+  { icon: 'cloud', slug: 'cloud', photo: 'service-cloud', title: m.service_cloud, summary: m.service_cloud_text },
+  { icon: 'brain', slug: 'ai', title: m.service_ai, summary: m.service_ai_text },
 ];

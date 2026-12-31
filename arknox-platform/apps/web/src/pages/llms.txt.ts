@@ -22,7 +22,7 @@ export const GET: APIRoute = async ({ site: origin }) => {
   const url = (path: string) => new URL(path, origin).href;
   const lines = [`# ${company.name}`, '', `> ${m.home_description({}, english)}`, ''];
   lines.push(
-    `${company.name} (${company.brand}) builds websites, mobile apps and desktop software for businesses. Contact: ${site.email}, ${site.phone}. Office: ${site.address.join(', ')}.`,
+    `${company.name} (${company.brand}) builds websites, mobile apps and desktop software for businesses. Contact: ${site.email}, ${site.phone}.`,
     '',
     `Operating since ${monthYear(company.foundingDate!, 'en')} (see the trademark document below).`,
     '',

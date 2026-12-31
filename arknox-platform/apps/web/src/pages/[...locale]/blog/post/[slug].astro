@@ -132,7 +132,8 @@ const lang = english ? post.lang : undefined;
     <meta name="author" content={post.author} />
   </Fragment>
   <article>
-    <header class="border-b border-line bg-linear-to-b from-tint/70 to-page">
+    <div class="read-progress" aria-hidden="true"></div>
+    <header class="relative overflow-hidden border-b border-line bg-surface/60 paper">
       <div class="wrap max-w-[79rem] py-10 md:py-14">
         <nav aria-label={m.breadcrumb()} class="text-sm text-muted">
           <ol class="flex flex-wrap items-center gap-2">
@@ -154,7 +155,7 @@ const lang = english ? post.lang : undefined;
             <span>{m.blog_series_part({ part: numbers.format(partNumber), total: numbers.format(series.parts.length) })}</span>
           </p>
         )}
-        <h1 class="mt-4 max-w-4xl text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={lang} dir={dir}>{post.title}</h1>
+        <h1 class="mt-4 max-w-4xl font-display text-[clamp(2rem,1.4rem+2.6vw,3.5rem)]" lang={lang} dir={dir}>{post.title}</h1>
         {post.excerpt && <p class="mt-4 max-w-3xl text-lg text-muted" lang={lang} dir={dir}>{post.excerpt}</p>}
         <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
           <span class="inline-flex items-center gap-2"><Icon name="user" class="size-4" /><span class="sr-only">{m.blog_by()}</span><bdi>{post.author}</bdi></span>
@@ -170,7 +171,7 @@ const lang = english ? post.lang : undefined;
         <div class="sticky top-24"><Toc headings={view.headings} variant="side" /></div>
       </aside>
       <div class="min-w-0 max-w-[60rem]">
-        {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-8 aspect-video w-full rounded-2xl bg-surface object-cover" />}
+        {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-8 aspect-video w-full rounded-2xl bg-surface object-cover shadow-float ring-1 ring-ink/10" />}
         <div class="mb-8 space-y-4">
           <Toc headings={view.headings} variant="inline" />
           {series && <SeriesNav series={series} current={post.slug} />}
@@ -190,14 +191,14 @@ const lang = english ? post.lang : undefined;
         <p class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <a href={`${canonicalPath}.md`} class="text-muted hover:text-accent" type="text/markdown">{m.blog_markdown()}</a>
         </p>
-        <a href={localePath('/blog')} class="btn-ghost mt-10"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
+        <a href={localePath('/blog')} class="tk-btn-card mt-10 h-11 px-5"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
       </div>
     </div>
   </article>
   {related.length > 0 && (
-    <section class="border-t border-line bg-surface py-14">
+    <section class="border-t border-line bg-surface/60 paper py-16">
       <div class="wrap">
-        <h2 class="h2">{m.blog_more_posts()}</h2>
+        <h2 class="section-title">{m.blog_more_posts()}</h2>
         <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {related.map((item) => <PostCard post={item} level={3} />)}
         </div>

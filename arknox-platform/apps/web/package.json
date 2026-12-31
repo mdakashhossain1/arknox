@@ -9,10 +9,6 @@
     "test": "node --test src/season/looks.test.ts src/data/postBody.test.ts src/contact/outcome.test.ts src/data/panelLinks.test.ts src/home.test.ts"
   },
   "dependencies": {
-    "@fontsource-variable/karla": "^5.3.1",
-    "@fontsource-variable/noto-sans-arabic": "^5.3.1",
-    "@fontsource-variable/noto-sans-devanagari": "^5.3.2",
-    "@fontsource/momo-trust-display": "^6.0.2",
     "@iconify-json/hugeicons": "^1.2.36",
     "@iconify-json/simple-icons": "^1.2.108",
     "@tailwindcss/vite": "^4.3.5",

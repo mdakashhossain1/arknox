@@ -53,7 +53,6 @@ export function pageDoc(page: DocPage, locale: string): string {
           `${m.fact_name({}, options)}: ${company.name}`,
           `${m.fact_since({}, options)}: ${monthYear(company.foundingDate!, locale)}${mark('trademark', proofs)}`,
           `${m.fact_services({}, options)}: ${services.map((item) => item.title({}, options)).join(', ')}`,
-          `${m.fact_location({}, options)}: ${site.address.join(', ')}`,
           `${m.fact_contact({}, options)}: ${site.email}, ${site.phone}`,
           `${m.fact_leader({}, options)}: ${company.founder.name}, ${m.ceo_role({}, options)}`,
         ]),
@@ -78,7 +77,7 @@ export function pageDoc(page: DocPage, locale: string): string {
         ].map(([question, answer]) => `### ${question({}, options)}\n\n${answer({}, options)}`),
       ].join('\n\n');
     case 'contact':
-      return [`# ${m.contact_heading({}, options)}`, list([`${m.contact_email({}, options)}: ${site.email}`, `${m.contact_phone_heading({}, options)}: ${site.phone}`, `WhatsApp: https://wa.me/${site.whatsapp}`, `${m.contact_address({}, options)}: ${site.address.join(', ')}`])].join('\n\n');
+      return [`# ${m.contact_heading({}, options)}`, list([`${m.contact_email({}, options)}: ${site.email}`, `${m.contact_phone_heading({}, options)}: ${site.phone}`, `WhatsApp: https://wa.me/${site.whatsapp}`])].join('\n\n');
     case 'certificate':
       return [
         `# ${m.certificate_heading({}, options)}`,
