@@ -396,5 +396,9 @@
   "faq_custom_text": "हमसे सीधे पूछें। हम ईमेल, फ़ोन या WhatsApp पर जवाब देते हैं।",
   "cta_whatsapp": "WhatsApp",
   "home_cta_h": "अपना सबसे अच्छा काम शुरू करने के लिए तैयार हैं?",
-  "home_cta_text": "चलिए शुरू करते हैं।"
+  "home_cta_text": "चलिए शुरू करते हैं।",
+  "nav_more": "और",
+  "nav_core_services": "मुख्य सेवाएँ",
+  "nav_other_services": "अन्य सेवाएँ",
+  "nav_all_services": "सभी सेवाएँ"
 }
