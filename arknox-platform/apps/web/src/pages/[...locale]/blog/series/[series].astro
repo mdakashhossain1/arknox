@@ -1,0 +1,89 @@
+---
+import type { GetStaticPaths } from 'astro';
+import ContactBand from '../../../../components/ContactBand.astro';
+import Icon from '../../../../components/Icon.astro';
+import PageHeader from '../../../../components/PageHeader.astro';
+import { postPath } from '../../../../data/blog';
+import { content } from '../../../../data/content';
+import { seriesIn, seriesPath } from '../../../../data/series';
+import { localeParams, localePath } from '../../../../i18n';
+import Base from '../../../../layouts/Base.astro';
+import { m } from '../../../../paraglide/messages';
+import { getLocale } from '../../../../paraglide/runtime';
+
+export const getStaticPaths = (async () => {
+  const paths = [];
+  for (const { locale, param } of localeParams()) {
+    for (const series of seriesIn((await content(locale)).posts)) paths.push({ params: { locale: param, series: series.slug } });
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const locale = getLocale();
+const { posts } = await content(locale);
+const series = seriesIn(posts).find((item) => item.slug === Astro.params.series)!;
+const numbers = new Intl.NumberFormat(locale);
+const abs = (path: string) => new URL(path, Astro.site).href;
+const url = abs(localePath(seriesPath(series.slug)));
+const intro = series.pillar?.excerpt || series.parts[0].excerpt;
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${url}#series`,
+      name: series.title,
+      url,
+      inLanguage: locale,
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListOrder: 'https://schema.org/ItemListOrderAscending',
+        numberOfItems: series.parts.length,
+        itemListElement: series.parts.map((part, index) => ({ '@type': 'ListItem', position: index + 1, name: part.title, url: abs(localePath(postPath(part.slug))) })),
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: m.blog_home(), item: abs(localePath('/')) },
+        { '@type': 'ListItem', position: 2, name: m.nav_blog(), item: abs(localePath('/blog')) },
+        { '@type': 'ListItem', position: 3, name: series.title, item: url },
+      ],
+    },
+  ],
+};
+---
+
+<Base title={m.blog_series_page_title({ name: series.title })} description={intro || m.blog_series_description({ name: series.title })}>
+  <Fragment slot="head">
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  </Fragment>
+  <PageHeader title={series.title} lead={intro || m.blog_series_lead()} />
+  <div class="wrap max-w-5xl py-14">
+    <nav aria-label={m.breadcrumb()} class="mb-8 text-sm text-muted">
+      <ol class="flex flex-wrap items-center gap-2">
+        <li><a href={localePath('/')} class="hover:text-accent">{m.blog_home()}</a></li>
+        <li aria-hidden="true">/</li>
+        <li><a href={localePath('/blog')} class="hover:text-accent">{m.nav_blog()}</a></li>
+      </ol>
+    </nav>
+    <p class="text-sm font-semibold text-muted">{m.blog_series_parts({ count: numbers.format(series.parts.length) })}</p>
+    <ol class="mt-4 space-y-4">
+      {series.parts.map((part, index) => (
+        <li>
+          <a href={localePath(postPath(part.slug))} class="group flex items-start gap-5 rounded-2xl border border-line bg-card p-5 transition hover:border-accent md:p-6">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-on-accent">{numbers.format(index + 1)}</span>
+            <span class="min-w-0">
+              <span class="block text-xl font-bold group-hover:text-accent"><bdi>{part.title}</bdi></span>
+              {part.tags.includes('pillar') && <span class="mt-1 inline-block rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-accent">{m.blog_pillar()}</span>}
+              {part.excerpt && <span class="mt-2 block text-muted"><bdi>{part.excerpt}</bdi></span>}
+            </span>
+            <Icon name="arrow-right" class="mt-1 ms-auto size-5 shrink-0 text-muted rtl:-scale-x-100" />
+          </a>
+        </li>
+      ))}
+    </ol>
+    <a href={localePath(postPath((series.pillar ?? series.parts[0]).slug))} class="btn-primary mt-10">{m.blog_series_read()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+  </div>
+  <ContactBand />
+</Base>

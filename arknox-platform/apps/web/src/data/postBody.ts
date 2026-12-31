@@ -14,6 +14,8 @@ export type PostLabels = {
   anchor: string;
   chartData: string;
   ctaButton: string;
+  copy: string;
+  copied: string;
 };
 
 export type InlineImage = { src: string; width: number; height: number };
@@ -316,7 +318,7 @@ export function renderPost(body: string, options: RenderOptions): Rendered {
       }
       const source = lines.join('\n');
       const language = /^[a-z0-9+#-]{1,20}$/i.test(rest) ? rest : '';
-      html.push(`<figure class="post-code"><pre tabindex="0" dir="ltr"><code${language ? ` class="language-${language}"` : ''}>${escape(source)}</code></pre></figure>`);
+      html.push(`<figure class="post-code"><div class="code-bar" dir="ltr"><span>${escape(language)}</span><button type="button" data-copy data-copied="${escape(labels.copied)}">${escape(labels.copy)}</button></div><pre tabindex="0" dir="ltr"><code${language ? ` class="language-${language}"` : ''}>${escape(source)}</code></pre></figure>`);
       markdown.push(`\`\`\`${language}\n${source}\n\`\`\``);
       words += wordsIn(source);
     } else if (name === 'cta') {

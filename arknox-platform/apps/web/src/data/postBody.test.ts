@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { imageIds, renderPost, slugOf, type RenderOptions } from './postBody.ts';
 
-const labels = { note: 'Note', tip: 'Tip', warning: 'Warning', takeaways: 'Key takeaways', transcript: 'Transcript', watchOnYoutube: 'Watch on YouTube', anchor: 'Link', chartData: 'Chart data', ctaButton: 'Learn more' };
+const labels = { note: 'Note', tip: 'Tip', warning: 'Warning', takeaways: 'Key takeaways', transcript: 'Transcript', watchOnYoutube: 'Watch on YouTube', anchor: 'Link', chartData: 'Chart data', ctaButton: 'Learn more', copy: 'Copy', copied: 'Copied' };
 const options: RenderOptions = { lang: 'en', dir: 'ltr', labels, origin: 'https://arknox.in/', localize: (path) => path, image: () => undefined };
 
 test('headings get anchors and appear in the contents list', () => {

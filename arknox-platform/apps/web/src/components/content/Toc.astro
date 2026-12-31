@@ -4,18 +4,59 @@ import { m } from '../../paraglide/messages';
 
 interface Props {
   headings: Heading[];
+  /** `side` is the sticky list beside the text on wide screens; `inline` the folded list above the text on narrow ones. */
+  variant: 'side' | 'inline';
 }
 
-const { headings } = Astro.props;
+const { headings, variant } = Astro.props;
 ---
 
-{headings.length > 2 && (
-  <nav aria-labelledby="toc-title" class="rounded-lg border border-line bg-surface px-5 py-4">
-    <p id="toc-title" class="text-sm font-bold">{m.blog_toc()}</p>
-    <ol class="mt-3 space-y-1.5 text-sm">
+{headings.length > 2 && variant === 'inline' && (
+  <details class="rounded-xl border border-line bg-surface px-4 py-3 lg:hidden">
+    <summary class="cursor-pointer text-sm font-bold">{m.blog_toc()}</summary>
+    <ol class="mt-3 space-y-2 text-sm">
       {headings.map((item) => (
         <li class={item.level === 3 ? 'ps-4' : ''}><a href={`#${item.id}`} class="text-muted hover:text-accent">{item.text}</a></li>
       ))}
     </ol>
+  </details>
+)}
+
+{headings.length > 2 && variant === 'side' && (
+  <nav aria-labelledby="toc-title" data-toc class="hidden max-h-[calc(100dvh-8rem)] overflow-y-auto lg:block">
+    <p id="toc-title" class="text-sm font-bold">{m.blog_toc()}</p>
+    <ol class="mt-3 space-y-1 border-s border-line text-sm">
+      {headings.map((item) => (
+        <li>
+          <a
+            href={`#${item.id}`}
+            class:list={['-ms-px block border-s-2 border-transparent py-1 text-muted transition-colors hover:text-ink aria-[current=location]:border-accent aria-[current=location]:font-semibold aria-[current=location]:text-accent', item.level === 3 ? 'ps-7' : 'ps-3']}
+          >
+            {item.text}
+          </a>
+        </li>
+      ))}
+    </ol>
   </nav>
 )}
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc] a')];
+  const targets = links.flatMap((link) => {
+    const found = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    return found ? [{ link, found }] : [];
+  });
+  if (targets.length) {
+    const mark = () => {
+      const line = innerHeight * 0.25;
+      let active = targets[0];
+      for (const item of targets) if (item.found.getBoundingClientRect().top <= line) active = item;
+      for (const item of targets) {
+        if (item === active) item.link.setAttribute('aria-current', 'location');
+        else item.link.removeAttribute('aria-current');
+      }
+    };
+    mark();
+    addEventListener('scroll', mark, { passive: true });
+  }
+</script>

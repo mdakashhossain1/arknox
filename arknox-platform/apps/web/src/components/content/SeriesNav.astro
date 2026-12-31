@@ -1,0 +1,38 @@
+---
+import Icon from '../Icon.astro';
+import { postPath } from '../../data/blog';
+import type { Series } from '../../data/series';
+import { seriesPath } from '../../data/series';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+
+interface Props {
+  series: Series;
+  current?: string;
+}
+
+const { series, current } = Astro.props;
+const locale = getLocale();
+const total = new Intl.NumberFormat(locale).format(series.parts.length);
+---
+
+<nav aria-labelledby="series-title" class="rounded-2xl border border-line bg-tint p-5">
+  <p class="text-xs font-bold tracking-wide text-accent uppercase">{m.blog_series()}</p>
+  <p id="series-title" class="mt-1 text-lg font-bold"><a href={localePath(seriesPath(series.slug))} class="hover:text-accent"><bdi>{series.title}</bdi></a></p>
+  <ol class="mt-4 space-y-1">
+    {series.parts.map((part, index) => (
+      <li>
+        <a
+          href={localePath(postPath(part.slug))}
+          aria-current={part.slug === current ? 'page' : undefined}
+          class="flex items-start gap-3 rounded-lg px-3 py-2 text-sm hover:bg-card aria-[current=page]:bg-card aria-[current=page]:font-bold"
+        >
+          <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent">{new Intl.NumberFormat(locale).format(index + 1)}</span>
+          <span class="min-w-0"><bdi>{part.title}</bdi>{part.tags.includes('pillar') && <span class="ms-2 text-xs text-accent">{m.blog_series_start()}</span>}</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+  <a href={localePath(seriesPath(series.slug))} class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-accent hover:underline">{m.blog_series_all()} ({total})<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+</nav>

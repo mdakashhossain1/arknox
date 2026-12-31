@@ -40,6 +40,8 @@ async function build(post: Post): Promise<PostView> {
       anchor: m.blog_anchor({}, options),
       chartData: m.blog_chart_data({}, options),
       ctaButton: m.blog_cta_button({}, options),
+      copy: m.blog_copy({}, options),
+      copied: m.blog_copied({}, options),
     },
   });
   const url = new URL(localePath(postPath(post.slug), post.lang), origin).href;

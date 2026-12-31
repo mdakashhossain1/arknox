@@ -5,6 +5,8 @@ import Icon from '../../../../components/Icon.astro';
 import AuthorBox from '../../../../components/content/AuthorBox.astro';
 import PostCard from '../../../../components/content/PostCard.astro';
 import PostCta from '../../../../components/content/PostCta.astro';
+import PostNav from '../../../../components/content/PostNav.astro';
+import SeriesNav from '../../../../components/content/SeriesNav.astro';
 import ShareLinks from '../../../../components/content/ShareLinks.astro';
 import Toc from '../../../../components/content/Toc.astro';
 import { authors } from '../../../../data/authors';
@@ -12,6 +14,7 @@ import { ids } from '../../../../data/company';
 import { categoryPath, directionOf, postPath, readableDate } from '../../../../data/blog';
 import { content, plainText, type Post } from '../../../../data/content';
 import { viewOf } from '../../../../data/postPage';
+import { neighbours, seriesOf, seriesPath, visibleTags } from '../../../../data/series';
 import { site } from '../../../../data/site';
 import { localeParams, localePath } from '../../../../i18n';
 import Base from '../../../../layouts/Base.astro';
@@ -31,6 +34,11 @@ const locale = getLocale();
 const english = post.lang !== locale;
 const { posts } = await content(locale);
 const view = await viewOf(post);
+const numbers = new Intl.NumberFormat(locale);
+const series = seriesOf(posts, post);
+const partNumber = series ? series.parts.findIndex((item) => item.slug === post.slug) + 1 : 0;
+const { previous, next } = neighbours(posts, post);
+const tags = visibleTags(post);
 const related = posts
   .filter((item) => item.slug !== post.slug)
   .map((item) => ({ item, score: (item.category && item.category.slug === post.category?.slug ? 2 : 0) + item.tags.filter((tag) => post.tags.includes(tag)).length }))
@@ -72,7 +80,8 @@ const schema = {
       timeRequired: `PT${view.minutes}M`,
       isAccessibleForFree: true,
       ...(post.category ? { articleSection: post.category.name } : {}),
-      ...(post.tags.length ? { keywords: post.tags.join(', ') } : {}),
+      ...(tags.length ? { keywords: tags.join(', ') } : {}),
+      ...(series ? { isPartOf: { '@type': 'CollectionPage', name: series.title, url: abs(localePath(seriesPath(series.slug))) } } : {}),
       ...(videos.length ? { video: videos.map((video) => ({ '@id': `${url}#video-${video.id}` })) } : {}),
     },
     {
@@ -119,12 +128,12 @@ const lang = english ? post.lang : undefined;
     <meta property="article:modified_time" content={post.updatedAt} />
     <meta property="article:author" content={post.author} />
     {post.category && <meta property="article:section" content={post.category.name} />}
-    {post.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+    {tags.map((tag) => <meta property="article:tag" content={tag} />)}
     <meta name="author" content={post.author} />
   </Fragment>
   <article>
     <header class="border-b border-line bg-surface">
-      <div class="wrap max-w-3xl py-12 md:py-16">
+      <div class="wrap max-w-[79rem] py-10 md:py-14">
         <nav aria-label={m.breadcrumb()} class="text-sm text-muted">
           <ol class="flex flex-wrap items-center gap-2">
             <li><a href={localePath('/')} class="hover:text-accent">{m.blog_home()}</a></li>
@@ -138,35 +147,51 @@ const lang = english ? post.lang : undefined;
             )}
           </ol>
         </nav>
-        <h1 class="mt-4 text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={lang} dir={dir}>{post.title}</h1>
-        {post.excerpt && <p class="mt-4 text-lg text-muted" lang={lang} dir={dir}>{post.excerpt}</p>}
+        {series && (
+          <p class="mt-5 inline-flex flex-wrap items-center gap-x-2 rounded-full bg-tint px-3 py-1 text-sm font-semibold text-accent">
+            <a href={localePath(seriesPath(series.slug))} class="hover:underline"><bdi>{series.title}</bdi></a>
+            <span aria-hidden="true">·</span>
+            <span>{m.blog_series_part({ part: numbers.format(partNumber), total: numbers.format(series.parts.length) })}</span>
+          </p>
+        )}
+        <h1 class="mt-4 max-w-4xl text-3xl leading-tight font-extrabold tracking-tight md:text-5xl" lang={lang} dir={dir}>{post.title}</h1>
+        {post.excerpt && <p class="mt-4 max-w-3xl text-lg text-muted" lang={lang} dir={dir}>{post.excerpt}</p>}
         <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
           <span class="inline-flex items-center gap-2"><Icon name="user" class="size-4" /><span class="sr-only">{m.blog_by()}</span><bdi>{post.author}</bdi></span>
           <span class="inline-flex items-center gap-2"><Icon name="calendar" class="size-4" /><time datetime={post.publishedAt}>{readableDate(post.publishedAt, locale)}</time></span>
           {updated && <span><time datetime={post.updatedAt}>{m.blog_updated({ date: readableDate(post.updatedAt, locale) })}</time></span>}
-          <span class="inline-flex items-center gap-2"><Icon name="clock" class="size-4" />{m.blog_reading_time({ minutes: new Intl.NumberFormat(locale).format(view.minutes) })}</span>
+          <span class="inline-flex items-center gap-2"><Icon name="clock" class="size-4" />{m.blog_reading_time({ minutes: numbers.format(view.minutes) })}</span>
         </p>
         {english && <p class="mt-6 rounded-lg border border-line bg-page px-4 py-3 text-sm">{m.blog_english_only()}</p>}
       </div>
     </header>
-    <div class="wrap max-w-3xl py-12">
-      {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-10 aspect-video w-full rounded-lg bg-surface object-cover" />}
-      <div class="mb-10"><Toc headings={view.headings} /></div>
-      <div class="prose-post" lang={lang} dir={dir} set:html={view.html} />
-      {post.tags.length > 0 && (
-        <ul class="mt-10 flex flex-wrap gap-2" aria-label={m.blog_tags()}>
-          {post.tags.map((tag) => <li class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm text-muted"><Icon name="tag" class="size-3.5" /><bdi>{tag}</bdi></li>)}
-        </ul>
-      )}
-      <div class="mt-10 space-y-6">
-        <ShareLinks url={url} title={post.title} />
-        <AuthorBox name={post.author} />
-        <PostCta />
+    <div class="wrap max-w-[79rem] py-10 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 lg:py-14">
+      <aside class="hidden lg:block">
+        <div class="sticky top-24"><Toc headings={view.headings} variant="side" /></div>
+      </aside>
+      <div class="min-w-0 max-w-[60rem]">
+        {post.cover && <img src={post.cover.src} alt="" width="1200" height="675" decoding="async" fetchpriority="high" class="mb-8 aspect-video w-full rounded-2xl bg-surface object-cover" />}
+        <div class="mb-8 space-y-4">
+          <Toc headings={view.headings} variant="inline" />
+          {series && <SeriesNav series={series} current={post.slug} />}
+        </div>
+        <div class="prose-post" lang={lang} dir={dir} set:html={view.html} />
+        {tags.length > 0 && (
+          <ul class="mt-10 flex flex-wrap gap-2" aria-label={m.blog_tags()}>
+            {tags.map((tag) => <li class="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-sm text-muted"><Icon name="tag" class="size-3.5" /><bdi>{tag}</bdi></li>)}
+          </ul>
+        )}
+        <div class="mt-10 space-y-6">
+          <ShareLinks url={url} title={post.title} />
+          <AuthorBox name={post.author} />
+          <PostNav previous={previous} next={next} />
+          <PostCta />
+        </div>
+        <p class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <a href={`${canonicalPath}.md`} class="text-muted hover:text-accent" type="text/markdown">{m.blog_markdown()}</a>
+        </p>
+        <a href={localePath('/blog')} class="btn-ghost mt-10"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
       </div>
-      <p class="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <a href={`${canonicalPath}.md`} class="text-muted hover:text-accent" type="text/markdown">{m.blog_markdown()}</a>
-      </p>
-      <a href={localePath('/blog')} class="btn-ghost mt-10"><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" />{m.blog_back()}</a>
     </div>
   </article>
   {related.length > 0 && (
@@ -181,3 +206,17 @@ const lang = english ? post.lang : undefined;
   )}
   <ContactBand />
 </Base>
+
+<script>
+  document.addEventListener('click', async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-copy]');
+    const code = button?.closest('.post-code')?.querySelector('code');
+    if (!button || !code) return;
+    const label = button.textContent;
+    try {
+      await navigator.clipboard.writeText(code.textContent ?? '');
+      button.textContent = button.dataset.copied ?? label;
+      setTimeout(() => (button.textContent = label), 2000);
+    } catch {}
+  });
+</script>

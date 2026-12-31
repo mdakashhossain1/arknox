@@ -291,7 +291,11 @@ details.faq[open]::details-content {
   .checklist { list-style: none; padding-inline-start: 0; }
   .checklist li { position: relative; padding-inline-start: 2rem; }
   .checklist li::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.45rem; width: 1.15rem; height: 1.15rem; border: 2px solid var(--accent); border-radius: 0.4rem; }
-  .post-code pre { overflow-x: auto; padding: 1rem 1.25rem; border-radius: 0.75rem; background: var(--surface); border: 1px solid var(--line); font-size: 0.9rem; line-height: 1.6; text-align: left; }
+  .post-code { border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); overflow: hidden; }
+  .code-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.35rem 0.5rem 0.35rem 1.25rem; border-bottom: 1px solid var(--line); font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .code-bar button { cursor: pointer; border-radius: 0.5rem; padding: 0.25rem 0.75rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .code-bar button:hover { background: var(--line); }
+  .post-code pre { overflow-x: auto; padding: 1rem 1.25rem; font-size: 0.9rem; line-height: 1.6; text-align: left; }
   .post-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .video-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 0.75rem; background: var(--surface); }
   .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

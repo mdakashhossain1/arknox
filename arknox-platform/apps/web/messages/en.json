@@ -440,5 +440,20 @@
   "faq_group_payments": "Payments",
   "faq_group_payments_text": "Paying, refunds and offers.",
   "faq_group_support": "Support",
-  "faq_group_support_text": "Get help when you need it."
+  "faq_group_support_text": "Get help when you need it.",
+  "blog_copy": "Copy",
+  "blog_copied": "Copied",
+  "blog_prev": "Previous",
+  "blog_next": "Next",
+  "blog_series": "Series",
+  "blog_series_part": "Part {part} of {total}",
+  "blog_series_start": "Start here",
+  "blog_series_all": "All parts of this series",
+  "blog_series_page_title": "Arknox | {name}, a series",
+  "blog_series_description": "Every part of the Arknox series {name}, in reading order.",
+  "blog_series_lead": "One topic, explained step by step. Read the parts in order.",
+  "blog_series_read": "Start reading",
+  "blog_series_parts": "{count} parts",
+  "blog_toc_short": "Contents",
+  "blog_pillar": "Complete guide"
 }

@@ -1,0 +1,32 @@
+---
+import Icon from '../Icon.astro';
+import { postPath } from '../../data/blog';
+import type { Post } from '../../data/content';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+
+interface Props {
+  previous?: Post;
+  next?: Post;
+}
+
+const { previous, next } = Astro.props;
+const card = 'group flex flex-col gap-1 rounded-2xl border border-line bg-card p-5 transition hover:border-accent';
+---
+
+{(previous || next) && (
+  <nav aria-label={m.blog_more_posts()} class="grid gap-4 sm:grid-cols-2">
+    {previous ? (
+      <a href={localePath(postPath(previous.slug))} rel="prev" class={card}>
+        <span class="inline-flex items-center gap-2 text-sm text-muted"><Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.blog_prev()}</span>
+        <span class="font-bold group-hover:text-accent"><bdi>{previous.title}</bdi></span>
+      </a>
+    ) : <span />}
+    {next && (
+      <a href={localePath(postPath(next.slug))} rel="next" class={`${card} sm:text-end sm:items-end`}>
+        <span class="inline-flex items-center gap-2 text-sm text-muted">{m.blog_next()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></span>
+        <span class="font-bold group-hover:text-accent"><bdi>{next.title}</bdi></span>
+      </a>
+    )}
+  </nav>
+)}

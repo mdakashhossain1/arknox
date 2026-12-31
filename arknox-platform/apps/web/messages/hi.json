@@ -426,5 +426,20 @@
   "faq_group_payments": "भुगतान",
   "faq_group_payments_text": "भुगतान, रिफ़ंड और ऑफ़र।",
   "faq_group_support": "सहायता",
-  "faq_group_support_text": "ज़रूरत पड़ने पर मदद पाएँ।"
+  "faq_group_support_text": "ज़रूरत पड़ने पर मदद पाएँ।",
+  "blog_copy": "कॉपी करें",
+  "blog_copied": "कॉपी हो गया",
+  "blog_prev": "पिछला",
+  "blog_next": "अगला",
+  "blog_series": "शृंखला",
+  "blog_series_part": "भाग {part} / {total}",
+  "blog_series_start": "यहाँ से शुरू करें",
+  "blog_series_all": "इस शृंखला के सभी भाग",
+  "blog_series_page_title": "Arknox | {name}, एक शृंखला",
+  "blog_series_description": "Arknox शृंखला {name} के सभी भाग, पढ़ने के क्रम में।",
+  "blog_series_lead": "एक विषय, चरण दर चरण समझाया गया। भागों को क्रम से पढ़ें।",
+  "blog_series_read": "पढ़ना शुरू करें",
+  "blog_series_parts": "{count} भाग",
+  "blog_toc_short": "विषय-सूची",
+  "blog_pillar": "पूरी गाइड"
 }

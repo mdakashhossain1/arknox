@@ -426,5 +426,20 @@
   "faq_group_payments": "المدفوعات",
   "faq_group_payments_text": "الدفع والاسترداد والعروض.",
   "faq_group_support": "الدعم",
-  "faq_group_support_text": "احصل على المساعدة عند الحاجة."
+  "faq_group_support_text": "احصل على المساعدة عند الحاجة.",
+  "blog_copy": "نسخ",
+  "blog_copied": "تم النسخ",
+  "blog_prev": "السابق",
+  "blog_next": "التالي",
+  "blog_series": "سلسلة",
+  "blog_series_part": "الجزء {part} من {total}",
+  "blog_series_start": "ابدأ من هنا",
+  "blog_series_all": "جميع أجزاء هذه السلسلة",
+  "blog_series_page_title": "Arknox | {name}، سلسلة",
+  "blog_series_description": "جميع أجزاء سلسلة Arknox بعنوان {name} بترتيب القراءة.",
+  "blog_series_lead": "موضوع واحد يُشرح خطوة بخطوة. اقرأ الأجزاء بالترتيب.",
+  "blog_series_read": "ابدأ القراءة",
+  "blog_series_parts": "{count} أجزاء",
+  "blog_toc_short": "المحتويات",
+  "blog_pillar": "الدليل الكامل"
 }
