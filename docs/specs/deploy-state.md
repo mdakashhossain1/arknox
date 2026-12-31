@@ -61,3 +61,5 @@ Edge fixes after release QA (31 Dec 2026):
 - GitHub Actions deploy (`.github/workflows/deploy-api.yaml`) is prepared and manual only; its Workload Identity setup in `deploy-plan.md` section 11 has not been run.
 
 Frontend redeploy (31 Dec 2026, 14:21 India time): panel, admin and website rebuilt from `integration` (panel built with its uncommitted working-copy edits to App.tsx, api.ts, index.css, main.tsx) and deployed to the existing Workers; website built against the live API with `ARKNOX_PANEL_URL=https://app.arknox.in`. Versions: panel 641e6b45, admin 20a5913c, web 8e29954a (roll back with `npx wrangler rollback` in each app folder).
+
+Frontend redeploy (31 Dec 2026, from a clean git archive of bfdcffb7): website without the CEO page (version 24987f9d, /ceo answers 301 to /about) and admin with the light and dark toggle (version 3f073705, bundle index-DSUF7HzS.js). The API, panel and edge Workers were not touched. Roll back with `npx wrangler rollback` in apps/web and apps/admin.
