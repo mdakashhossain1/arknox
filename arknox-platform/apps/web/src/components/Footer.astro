@@ -14,47 +14,49 @@ const groups = footerLinks.map((group, index) =>
 );
 ---
 
-<footer class="bg-deep text-on-deep" aria-labelledby="footer-cta-heading">
-  <div class="wrap flex flex-col items-center gap-5 pt-16 pb-14 text-center">
-    <h2 id="footer-cta-heading" class="font-display text-3xl leading-tight sm:text-5xl">{m.home_cta_h()}</h2>
-    <p class="text-lg font-semibold text-on-deep/80">{m.home_cta_text()}</p>
-    <div class="flex flex-wrap justify-center gap-3">
-      <a href={panelUrl('/register')} data-ledge class="btn-primary px-8 py-3.5 font-display text-xl font-normal">{m.nav_get_started()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-      <a href={localePath('/contact')} class="btn rounded-lg border border-on-deep/40 px-8 py-3.5 hover:border-bright focus-visible:border-bright">{m.contact_us()}</a>
+<footer class="border-t border-line bg-page text-ink" aria-labelledby="footer-cta-heading">
+  <div class="glow section">
+    <div class="wrap flex flex-col items-center gap-5 text-center">
+      <h2 id="footer-cta-heading" class="section-title max-w-3xl">{m.home_cta_h()}</h2>
+      <p class="section-lead mt-0 max-w-xl">{m.home_cta_text()}</p>
+      <div class="mt-3 flex flex-wrap justify-center gap-3">
+        <a href={panelUrl('/register')} data-ledge class="btn-primary rounded-full px-8 py-3.5 text-lg">{m.nav_get_started()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+        <a href={localePath('/contact')} class="btn-ghost rounded-full bg-page/70 px-8 py-3.5 text-lg">{m.contact_us()}</a>
+      </div>
     </div>
   </div>
-  <div class="wrap grid gap-10 border-t border-on-deep/15 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
-    <div class="space-y-3 text-on-deep/75 sm:col-span-2 lg:col-span-1">
+  <div class="wrap grid gap-10 border-t border-line py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.3fr]">
+    <div class="space-y-3 text-muted sm:col-span-2 lg:col-span-1">
       <div class="flex items-center gap-3">
         <div role="img" aria-label={site.name} data-logo class="relative inline-flex size-14 shrink-0"><img src="/assets/images/log.svg" alt="" width="56" height="56" class="size-full" /></div>
-        <p class="font-display text-2xl text-on-deep">Arknox</p>
+        <p class="font-display text-2xl text-ink">Arknox</p>
       </div>
       <address class="not-italic">
         {site.address.map((line) => <span class="block"><bdi>{line}</bdi></span>)}
       </address>
-      <p><a href={`mailto:${site.email}`} class="rounded-sm hover:text-bright focus-visible:text-bright">{site.email}</a></p>
-      <p><a href={`tel:${site.tel}`} class="rounded-sm hover:text-bright focus-visible:text-bright"><bdi dir="ltr">{site.phone}</bdi></a></p>
+      <p><a href={`mailto:${site.email}`} class="rounded-sm hover:text-accent focus-visible:text-accent">{site.email}</a></p>
+      <p><a href={`tel:${site.tel}`} class="rounded-sm hover:text-accent focus-visible:text-accent"><bdi dir="ltr">{site.phone}</bdi></a></p>
     </div>
     {groups.map((group, index) => (
       <nav aria-label={group.title()}>
-        <p class="mb-4 font-display text-lg">{group.title()}</p>
-        <ul class="space-y-2.5 text-on-deep/75">
-          {group.links.map((link) => <li><a href={localePath(link.href)} class="rounded-sm hover:text-bright focus-visible:text-bright">{link.label()}</a></li>)}
-          {index === 0 && <li><a href={panelUrl('/login')} class="rounded-sm hover:text-bright focus-visible:text-bright">{m.footer_client_login()}</a></li>}
+        <p class="mb-4 font-semibold">{group.title()}</p>
+        <ul class="space-y-2.5 text-muted">
+          {group.links.map((link) => <li><a href={localePath(link.href)} class="rounded-sm hover:text-accent focus-visible:text-accent">{link.label()}</a></li>)}
+          {index === 0 && <li><a href={panelUrl('/login')} class="rounded-sm hover:text-accent focus-visible:text-accent">{m.footer_client_login()}</a></li>}
         </ul>
       </nav>
     ))}
     <div class="space-y-5 sm:col-span-2 lg:col-span-1">
       <ul class="flex flex-wrap gap-2">
         {social.map((item) => (
-          <li><a href={item.href} aria-label={item.label} rel="noopener" class="grid size-10 place-items-center rounded-full border border-on-deep/25 hover:border-bright hover:text-bright focus-visible:border-bright focus-visible:text-bright"><Icon name={item.icon} class="size-5" /></a></li>
+          <li><a href={item.href} aria-label={item.label} rel="noopener" class="grid size-10 place-items-center rounded-full border border-line hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:text-accent"><Icon name={item.icon} class="size-5" /></a></li>
         ))}
       </ul>
-      <a href={site.playStore} rel="noopener" class="btn border border-on-deep/25 hover:border-bright focus-visible:border-bright"><Icon name="google-play-logo" />{m.footer_android()}</a>
+      <a href={site.playStore} rel="noopener" class="btn border border-line hover:border-accent focus-visible:border-accent"><Icon name="google-play-logo" />{m.footer_android()}</a>
     </div>
   </div>
   <div class="wrap overflow-hidden pt-2" dir="ltr">
-    <svg viewBox="0 0 1000 175" aria-hidden="true" focusable="false" class="footer-mark mx-auto block w-full max-w-5xl">
+    <svg viewBox="0 0 1000 175" aria-hidden="true" focusable="false" class="footer-mark mx-auto block w-full max-w-5xl text-ink">
       <defs>
         <linearGradient id="footer-mark-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="currentColor" stop-opacity="0.10" />
@@ -64,7 +66,7 @@ const groups = footerLinks.map((group, index) =>
       <text x="500" y="245" text-anchor="middle" textLength="990" lengthAdjust="spacingAndGlyphs" fill="url(#footer-mark-fill)" stroke="currentColor" stroke-opacity="0.3" stroke-width="2">ARKNOX</text>
     </svg>
   </div>
-  <div class="border-t border-on-deep/15">
-    <p class="wrap py-5 text-sm text-on-deep/70"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
+  <div class="border-t border-line">
+    <p class="wrap py-5 text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>
   </div>
 </footer>
