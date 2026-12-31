@@ -1,0 +1,89 @@
+# Cutover: apex and www from Hostinger to the new website
+
+Status: written 31 Dec 2026, **not executed**. Only the owner runs this, after the new site has been
+checked on `https://new.arknox.in`. Nothing here touches mail records.
+
+## What changes and what never does
+
+Changes (4 A + 4 AAAA at the apex, 1 CNAME for `www`):
+
+| Name | Type | Current value (rollback copy) | TTL | Proxy |
+| :-- | :-- | :-- | :-- | :-- |
+| `arknox.in` | A | `195.35.60.207`, `191.96.144.10`, `145.223.124.59`, `88.223.87.240` | auto | DNS only |
+| `arknox.in` | AAAA | `2a02:4780:4d:c366:c675:947:84ae:5b46`, `2a02:4780:4a:334b:ce58:7cea:a380:30ca`, `2a02:4780:1e:ab50:2307:f992:cb9e:9e35`, `2a02:4780:21:4ab6:a416:16b2:f0fd:c28c` | auto | DNS only |
+| `www.arknox.in` | CNAME | `www.arknox.in.cdn.hstgr.net` | auto | DNS only |
+
+Never touched: every MX (`mx1/mx2.hostinger.com`, `mx1/mx2.hostinger.in`), the apex TXT records (SPF
+`v=spf1 include:_spf.mail.hostinger.com ~all`, the Google site verification, the two hash records),
+`_dmarc`, `hostingermail1._domainkey`, the `hostingermail-a/b/c._domainkey` CNAMEs, `autoconfig`,
+`autodiscover`, the CAA records, `arknox.arknox.in` (tunnel), `youtube-embedder`, `ftp`, and the new
+`api`, `app`, `admin`, `new` records.
+
+Mail keeps working because it depends only on MX, SPF and DKIM, none of which change. Webmail and
+mail clients use `autoconfig`/`autodiscover` and Hostinger hosts, also unchanged.
+
+## Before the day
+
+1. Confirm the new site on `https://new.arknox.in`: every page in `apps/web/public/_redirects` answers,
+   the contact form sends, `/sitemap.xml`, `/robots.txt`, `/llms.txt` load.
+2. Check nothing else is served from the Hostinger web space on the apex (old file downloads, a
+   `/wp-*` or app path, cron endpoints, `ads.txt` is already in the new site). If something is, move
+   it first or keep it on another hostname.
+3. Make a full backup of the Hostinger web space and its database (hPanel backups) and keep the plan
+   for at least 30 days.
+4. Export the DNS zone from the Cloudflare dashboard (DNS, Records, Export) and keep the file. It holds
+   the exact rollback values above.
+5. TTL: the records are "auto" (300 seconds in Cloudflare), so no TTL change is needed. Pick a quiet hour
+   (early morning India time).
+6. Tell Search Console owners: after cutover, submit `https://arknox.in/sitemap.xml` again.
+
+## Steps (in this order)
+
+Each step says how to check it and how to undo it. Stop at the first failure and use the rollback.
+
+1. **Attach the apex and www to the Worker.** In `apps/web/wrangler.jsonc` set `routes` to
+   `{ "pattern": "arknox.in/*", "zone_name": "arknox.in" }`, `{ "pattern": "www.arknox.in/*", ... }` and
+   keep `new.arknox.in/*`; run `npx wrangler deploy` in `apps/web`. A route does nothing until the
+   DNS record is proxied, so the live Hostinger site is still served. Undo: remove the two patterns,
+   deploy.
+2. **Also route the form on the apex.** Add `{ "pattern": "arknox.in/api/v1/public/*", "zone_name":
+   "arknox.in" }` to the routes of `apps/edge/wrangler.jsonc` and run `npx wrangler deploy` there (the
+   website posts the contact form to its own origin). Add `www.arknox.in/api/v1/public/*` likewise.
+   Undo: remove the patterns, deploy.
+3. **Turn off the staging noindex rule only after step 5**, never before (it only matches `new.arknox.in`,
+   so it needs no change for the apex).
+4. **Swap the apex records (the switch).** In Cloudflare DNS, in one sitting:
+   a. delete the four A and four AAAA records of `arknox.in`;
+   b. add `A arknox.in 192.0.2.1`, **Proxied** (a placeholder; the Worker route answers, the address is never used);
+   c. delete the CNAME `www` and add `A www 192.0.2.1`, **Proxied**.
+   The new site now answers. DNS caches: 5 minutes at most.
+5. **Check at once** (browser with a private window, then curl with a browser User-Agent):
+   `https://arknox.in/`, `/about`, `/contact`, `/blog`, `https://www.arknox.in/` (should redirect to or
+   serve the apex as designed), `/home/about` answers 301 to `/about`, the contact form sends a test
+   message, `https://arknox.in/robots.txt`, `/sitemap.xml`, security headers present, TLS valid
+   (the Universal certificate covers the apex and `*.arknox.in`; the CAA records already allow
+   Google Trust Services, Let's Encrypt, DigiCert and Sectigo). Mail: send a test mail to and from
+   an `@arknox.in` address.
+6. **Search.** Submit the sitemap in Search Console; keep 301 redirects (already in `_redirects`).
+   Watch Search Console coverage for a week.
+7. **Panel links.** If the panel or emails link to the old site, nothing to do; they already use the
+   apex.
+
+## Rollback (takes about 5 minutes)
+
+1. In Cloudflare DNS delete the proxied `A arknox.in 192.0.2.1` and `A www 192.0.2.1`.
+2. Re-create exactly the rows in the table above (4 A, 4 AAAA at the apex, DNS only; CNAME `www` to
+   `www.arknox.in.cdn.hstgr.net`, DNS only). Or import the zone export from step 4 of "Before the day"
+   (DNS, Records, Import, choose "do not overwrite").
+3. The old site is back as soon as caches expire (5 minutes). Mail was never affected.
+4. Afterwards remove the apex and www routes from `apps/web/wrangler.jsonc` (or leave them; they do
+   nothing without a proxied record) and redeploy, and note the reason in `deploy-state.md`.
+
+A Worker rollback does not replace the DNS rollback: `npx wrangler rollback` in `apps/web` returns the
+previous website version only.
+
+## After a stable week
+
+Remove `new.arknox.in` (DNS record, route, and the "Arknox staging noindex" transform rule) or keep it
+as the preview host. Cancel the Hostinger web hosting only after the 30 days; keep the domain
+nameserver arrangement and the Hostinger mail plan as they are.

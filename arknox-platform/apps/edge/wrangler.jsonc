@@ -6,21 +6,37 @@
   "preview_urls": false,
   "observability": { "enabled": true },
 
-  // PLACEHOLDER: replace api.example.com with the real API host before deploy. The zone must
-  // already be on Cloudflare; the custom domain is created by this entry.
-  "routes": [{ "pattern": "api.example.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "api.arknox.in", "custom_domain": true },
+    { "pattern": "app.arknox.in/api/*", "zone_name": "arknox.in" },
+    { "pattern": "new.arknox.in/api/v1/public/*", "zone_name": "arknox.in" }
+  ],
 
   "vars": {
-    // PLACEHOLDER: the Cloud Run service URL, no trailing slash.
-    "ORIGIN_URL": "https://arknox-api-PLACEHOLDER-el.a.run.app",
-    // Must equal CLIENT_IP_HEADER and CLIENT_COUNTRY_HEADER on the API service.
+    "ORIGIN_URL": "https://arknox-api-568328165708.asia-south1.run.app",
     "CLIENT_IP_HEADER": "x-client-ip",
     "CLIENT_COUNTRY_HEADER": "x-client-country",
     "MAX_BODY_BYTES": "12582912",
     "WEBHOOK_MAX_BODY_BYTES": "65536"
-  }
+  },
 
-  // Secrets are never written here. Set them with `wrangler secret put` (see README.md):
-  //   ORIGIN_SECRET        required
-  //   ADMIN_PROXY_SECRET   optional, only when this Worker also fronts the admin host
+  // The staff host gets its own copy of this Worker so that only it carries ADMIN_PROXY_SECRET.
+  // Secrets are never written here (see README.md): ORIGIN_SECRET on both Workers,
+  // ADMIN_PROXY_SECRET on the admin one.
+  "env": {
+    "admin": {
+      "name": "arknox-admin-edge",
+      "workers_dev": false,
+      "preview_urls": false,
+      "observability": { "enabled": true },
+      "routes": [{ "pattern": "admin.arknox.in/api/*", "zone_name": "arknox.in" }],
+      "vars": {
+        "ORIGIN_URL": "https://arknox-api-568328165708.asia-south1.run.app",
+        "CLIENT_IP_HEADER": "x-client-ip",
+        "CLIENT_COUNTRY_HEADER": "x-client-country",
+        "MAX_BODY_BYTES": "12582912",
+        "WEBHOOK_MAX_BODY_BYTES": "65536"
+      }
+    }
+  }
 }
