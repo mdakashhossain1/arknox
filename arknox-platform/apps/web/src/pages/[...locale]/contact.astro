@@ -21,20 +21,25 @@ const services = [
 <Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
   <PageHeader title={m.contact_heading()} lead={m.contact_lead()} />
   <div class="wrap grid gap-12 py-16 md:grid-cols-[1.3fr_1fr]">
-    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp}>
+    <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={m.contact_limited()} data-sending={m.contact_sending()} data-send={m.contact_send()}>
+      <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
       <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
       <div class="grid gap-5 sm:grid-cols-2">
         <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" /></label>
         <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
       </div>
       <label class="grid gap-2 font-medium">{m.contact_service()}
-        <select class="field" name="services" required>
+        <select class="field" name="service" required>
           <option value="">{m.contact_choose()}</option>
           {services.map(([value, label]) => <option value={value}>{label}</option>)}
         </select>
       </label>
       <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
-      <button type="submit" class="btn-primary justify-self-start"><Icon name="whatsapp-logo" />{m.contact_send()}</button>
+      <button type="submit" class="btn-primary justify-self-start"><Icon name="envelope-simple" /><span data-label>{m.contact_send()}</span></button>
+      <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
+        <p id="contact-status-text" class="rounded-lg bg-surface p-4 font-medium"></p>
+        <a id="contact-whatsapp" class="btn-ghost justify-self-start" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" />{m.contact_continue_whatsapp()}</a>
+      </div>
       <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
     </form>
     <div class="space-y-6 self-start rounded-lg bg-surface p-7">
@@ -54,14 +59,46 @@ const services = [
   </div>
   <script>
     const form = document.querySelector<HTMLFormElement>('#contact-form');
-
-    form?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const data = new FormData(form);
-      const text = ['name', 'email', 'phone', 'services', 'message']
-        .map((key) => `${key[0].toUpperCase()}${key.slice(1)}: ${data.get(key)}`)
-        .join('\n');
-      location.assign(`https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(text)}`);
-    });
+    const REDIRECT_DELAY = 3000;
+    if (form) {
+      const status = form.querySelector<HTMLElement>('#contact-status')!;
+      const text = form.querySelector<HTMLElement>('#contact-status-text')!;
+      const link = form.querySelector<HTMLAnchorElement>('#contact-whatsapp')!;
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      const label = button.querySelector<HTMLElement>('[data-label]')!;
+      const fields = ['name', 'email', 'phone', 'service', 'message'];
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        const whatsapp = `https://wa.me/${form.dataset.whatsapp}?text=${encodeURIComponent(
+          fields.map((key) => `${key[0].toUpperCase()}${key.slice(1)}: ${data.get(key)}`).join('\n'),
+        )}`;
+        button.disabled = true;
+        label.textContent = form.dataset.sending ?? '';
+        let result = 'failed';
+        try {
+          const response = await fetch('/api/v1/public/contact', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(Object.fromEntries([...fields, 'website'].map((key) => [key, String(data.get(key) ?? '')]))),
+          });
+          result = response.status === 201 ? 'saved' : response.status === 429 ? 'limited' : 'failed';
+        } catch {
+          result = 'failed';
+        }
+        text.textContent = form.dataset[result] ?? '';
+        status.hidden = false;
+        label.textContent = form.dataset.send ?? '';
+        if (result === 'saved') {
+          form.reset();
+          button.disabled = false;
+          link.href = whatsapp;
+          link.hidden = false;
+        } else {
+          link.hidden = true;
+          setTimeout(() => location.assign(whatsapp), REDIRECT_DELAY);
+        }
+      });
+    }
   </script>
 </Base>

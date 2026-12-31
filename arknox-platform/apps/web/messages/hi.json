@@ -201,7 +201,7 @@
   "contact_service": "सेवा",
   "contact_choose": "सेवा चुनें",
   "contact_message": "संदेश",
-  "contact_send": "WhatsApp पर भेजें",
+  "contact_send": "संदेश भेजें",
   "contact_noscript": "इस फ़ॉर्म के लिए JavaScript चाहिए। कृपया हमें कॉल या ईमेल करें।",
   "contact_phone_heading": "फ़ोन",
   "contact_address": "कार्यालय का पता",
@@ -355,5 +355,10 @@
   "doc_new_tab": "नए टैब में खुलता है",
   "doc_cite": "स्रोत {number}",
   "doc_back": "पाठ पर वापस जाएँ",
-  "doc_registry_note": "केवल सीमित जानकारी दिखाई गई है। प्रकाशित प्रतियों से पते और संपर्क विवरण हटा दिए गए हैं।"
+  "doc_registry_note": "केवल सीमित जानकारी दिखाई गई है। प्रकाशित प्रतियों से पते और संपर्क विवरण हटा दिए गए हैं।",
+  "contact_sending": "भेजा जा रहा है…",
+  "contact_saved": "धन्यवाद। आपका संदेश हम तक पहुँच गया है, हम जल्द जवाब देंगे।",
+  "contact_continue_whatsapp": "WhatsApp पर जारी रखें",
+  "contact_failed": "हम आपका संदेश सहेज नहीं सके। WhatsApp खुल रहा है ताकि आप वहाँ भेज सकें।",
+  "contact_limited": "इस पते से बहुत ज़्यादा संदेश आए हैं। WhatsApp खुल रहा है ताकि आप वहाँ भेज सकें।"
 }

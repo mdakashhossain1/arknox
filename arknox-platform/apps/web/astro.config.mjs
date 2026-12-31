@@ -11,5 +11,6 @@ export default defineConfig({
   vite: { plugins: [
       paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide', strategy: ['url', 'baseLocale'], emitTsDeclarations: true }),
       tailwindcss(),
-    ], build: { assetsInlineLimit: 0 } },
+    ], build: { assetsInlineLimit: 0 },
+    server: { proxy: process.env.ARKNOX_API_URL ? { '/api/v1/public': process.env.ARKNOX_API_URL } : {} } },
 });

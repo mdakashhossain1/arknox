@@ -215,7 +215,7 @@
   "contact_service": "Service",
   "contact_choose": "Choose a service",
   "contact_message": "Message",
-  "contact_send": "Send on WhatsApp",
+  "contact_send": "Send message",
   "contact_noscript": "This form needs JavaScript. Please call or email us instead.",
   "contact_phone_heading": "Phone",
   "contact_address": "Office address",
@@ -369,5 +369,10 @@
   "doc_new_tab": "opens in a new tab",
   "doc_cite": "Source {number}",
   "doc_back": "Back to the text",
-  "doc_registry_note": "Only limited details are shown. Addresses and contact details are removed from the published copies."
+  "doc_registry_note": "Only limited details are shown. Addresses and contact details are removed from the published copies.",
+  "contact_sending": "Sending…",
+  "contact_saved": "Thank you. Your message has reached us and we will reply soon.",
+  "contact_continue_whatsapp": "Continue on WhatsApp",
+  "contact_failed": "We could not save your message. Opening WhatsApp so you can send it there.",
+  "contact_limited": "Too many messages from this address. Opening WhatsApp so you can send it there."
 }
