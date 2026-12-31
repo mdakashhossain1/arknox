@@ -31,15 +31,17 @@ Rollback: `npx wrangler rollback` in the app folder (`apps/edge` with `--env adm
 
 ## API runtime (31 Dec 2026)
 
-- Image `asia-south1-docker.pkg.dev/arknox-prod/arknox/api:<git sha>` (Artifact Registry repo `arknox`, built by Cloud Build from a clean `git archive`; see `apps/api/cloudbuild.yaml`). Runtime service account `arknox-api`. 1 vCPU, 1 GiB, concurrency 20, timeout 60 s, gen2, startup probe `/_health`, args `start` (server only, no worker; Loco has no `--server` flag, the Dockerfile CMD is `start`).
+- Live revision `arknox-api-00004-g68`, image tag `19c1c168` (previous revision `arknox-api-00003-nzk`, kept for rollback). Image `asia-south1-docker.pkg.dev/arknox-prod/arknox/api:<git sha>` (Artifact Registry repo `arknox`, built by Cloud Build from a clean `git archive`; see `apps/api/cloudbuild.yaml`). Runtime service account `arknox-api`. 1 vCPU, 1 GiB, concurrency 20, timeout 60 s, gen2, startup probe `/_health`, args `start` (server only, no worker; Loco has no `--server` flag, the Dockerfile CMD is `start`).
 - Env: `JOBS_DELIVERY=cloud_tasks` (queue `arknox-jobs`), `DB_MAX_CONNECTIONS=4`, `DB_MIN_CONNECTIONS=0`, `DB_AUTO_MIGRATE=false`, `RAZORPAY_ENABLED=false`, `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true` (remove with live keys, see `launch-cleanup.md`).
-- Cloud Run Jobs: `arknox-migrate` (same image, args `db,migrate`; run once, 49 migrations, 82 public tables; can also run `task,staff_owner,email:<address>`), `arknox-db-dump` (image `arknox/db-dump`, runs as `arknox-backup`).
+- Cloud Run Jobs: `arknox-migrate` (same image, args `db,migrate`; run once, 49 migrations, 82 public tables; can also run `task,staff_owner,email:<address>`), `arknox-db-dump` (image `arknox/db-dump`, runs as `arknox-backup`; re-running on the same day overwrites the day's object).
 - Cloud Tasks queue `arknox-jobs`. Scheduler (asia-south1): `arknox-daily`, `arknox-monthly`, `arknox-sweep` (:15), `arknox-keepalive` (:45, GET `/internal/keepalive`), `arknox-contact-purge` (daily 03:15), `arknox-db-backup` (03:30 IST, starts `arknox-db-dump`). `/internal/keepalive` was checked with a real Google token (200) and refused without one (403).
 - Backup bucket `gs://arknox-db-backups` (asia-south1, private, lifecycle from `infra/backup/lifecycle.json`); first dump written and verified.
-- Service accounts: `arknox-api` (secretAccessor on its secrets, `cloudtasks.enqueuer` on the queue, `serviceAccountUser` on `arknox-scheduler`), `arknox-scheduler` (no roles; signs Scheduler and Cloud Tasks tokens), `arknox-backup` (secretAccessor on `arknox-database-url`, `storage.objectCreator` and `objectViewer` on the bucket, `run.invoker` on `arknox-db-dump`).
+- Service accounts: `arknox-api` (secretAccessor on its secrets, `cloudtasks.enqueuer` on the queue, `serviceAccountUser` on `arknox-scheduler`), `arknox-scheduler` (no roles; signs Scheduler and Cloud Tasks tokens), `arknox-backup` (secretAccessor on `arknox-database-url`, `storage.objectAdmin` on the bucket only, `run.invoker` on `arknox-db-dump`).
 - Secrets (names only): `arknox-database-url`, `arknox-queue-url` (not used), `arknox-session-secret`, `arknox-admin-proxy-secret`, `arknox-origin-secret`, `arknox-staff-secret-key` (key id `k1`), `arknox-mailer-user`, `arknox-mailer-password`, `arknox-razorpay-key-id`, `arknox-razorpay-key-secret` (TEST keys), plus the edge agent's `arknox-turnstile-secret`. No `JWT_SECRET` exists in the code.
 - The first Owner invite link is in a private local file (not in git), valid 24 hours; the Owner address used is the Google account `arknoxindia@gmail.com`.
 - Roll back: `gcloud run services update-traffic arknox-api --region asia-south1 --project arknox-prod --to-revisions=<previous revision>=100`; pause jobs with `gcloud scheduler jobs pause <name> --location asia-south1 --project arknox-prod`.
+
+Checked on 19c1c168: `/_health` 200, contact-purge with an OIDC token 204 (the handler's success code), keep-alive 200, API errors carry `Cache-Control: private, no-store`. The per-address contact cap (429) was not exercised on purpose: a valid post stores a message and queues a real support email.
 
 ## Still missing (owner)
 
