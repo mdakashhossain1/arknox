@@ -1,0 +1,30 @@
+---
+import Icon from '../Icon.astro';
+import Marked from '../Marked.astro';
+
+interface Props {
+  eyebrow: string;
+  title: string;
+  lead: string;
+  primary: { label: string; href: string };
+  secondary?: { label: string; href: string };
+}
+
+const { eyebrow, title, lead, primary, secondary } = Astro.props;
+const visual = Astro.slots.has('default');
+---
+
+<section class="wrap pt-10 pb-12 md:pt-16 md:pb-20">
+  <div class:list={['grid items-center gap-12', visual && 'lg:grid-cols-[1.1fr_0.9fr]']}>
+    <div class:list={[!visual && 'mx-auto max-w-3xl text-center']}>
+      <p class="inline-block rounded-full border border-accent/40 bg-tint px-4 py-1.5 text-sm font-semibold text-accent">{eyebrow}</p>
+      <h1 class="mt-6 font-display text-4xl leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-6xl"><Marked text={title} /></h1>
+      <p class:list={['mt-6 max-w-xl text-lg text-muted text-pretty', !visual && 'mx-auto']}>{lead}</p>
+      <div class:list={['mt-8 flex flex-wrap gap-3', !visual && 'justify-center']}>
+        <a href={primary.href} class="tk-btn-primary h-11 px-6">{primary.label}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></a>
+        {secondary && <a href={secondary.href} class="tk-btn-card h-11 px-6">{secondary.label}</a>}
+      </div>
+    </div>
+    {visual && <div aria-hidden="true"><slot /></div>}
+  </div>
+</section>

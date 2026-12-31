@@ -1,0 +1,29 @@
+---
+import { getLocale } from '../../paraglide/runtime';
+import SectionHead from './SectionHead.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  lead?: string;
+  steps: { title: string; text: string }[];
+}
+
+const { id, title, lead, steps } = Astro.props;
+const numbers = new Intl.NumberFormat(getLocale());
+---
+
+<section aria-labelledby={id} class="section bg-tint/60">
+  <div class="wrap">
+    <SectionHead id={id} title={title} lead={lead} />
+    <ol class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+      {steps.map((step, index) => (
+        <li class="reveal rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border-illustration">
+          <span class="flex size-9 items-center justify-center rounded-full bg-deep text-sm font-bold text-on-deep">{numbers.format(index + 1)}</span>
+          <h3 class="mt-4 font-semibold tracking-tight">{step.title}</h3>
+          <p class="mt-1.5 text-sm text-muted">{step.text}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>

@@ -1,0 +1,28 @@
+---
+import Icon from '../Icon.astro';
+import SectionHead from './SectionHead.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  lead?: string;
+  items: { question: string; answer: string }[];
+}
+
+const { id, title, lead, items } = Astro.props;
+---
+
+<section aria-labelledby={id} class="section wrap">
+  <SectionHead id={id} title={title} lead={lead} />
+  <div class="mx-auto mt-10 flex max-w-3xl flex-col gap-3">
+    {items.map((item, index) => (
+      <details name={id} open={index === 0} class="group rounded-2xl bg-card shadow-sm ring-1 ring-border-illustration open:ring-accent/50">
+        <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-start font-semibold [&::-webkit-details-marker]:hidden">
+          {item.question}
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-deep text-on-deep"><Icon name="plus" class="size-4 group-open:hidden" /><Icon name="minus" class="hidden size-4 group-open:block" /></span>
+        </summary>
+        <p class="px-5 pb-5 text-muted">{item.answer}</p>
+      </details>
+    ))}
+  </div>
+</section>

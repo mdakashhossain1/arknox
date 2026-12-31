@@ -1,0 +1,26 @@
+---
+import Icon from '../Icon.astro';
+import SectionHead from './SectionHead.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  lead?: string;
+  items: { icon: string; title: string; text: string }[];
+}
+
+const { id, title, lead, items } = Astro.props;
+---
+
+<section aria-labelledby={id} class="section wrap">
+  <SectionHead id={id} title={title} lead={lead} />
+  <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {items.map((item) => (
+      <li class="reveal rounded-2xl bg-card p-6 shadow-md ring-1 shadow-black/6.5 ring-border-illustration">
+        <span class="flex size-11 items-center justify-center rounded-xl bg-tint text-accent"><Icon name={item.icon} class="size-6" /></span>
+        <h3 class="mt-5 text-lg font-semibold tracking-tight">{item.title}</h3>
+        <p class="mt-2 text-muted">{item.text}</p>
+      </li>
+    ))}
+  </ul>
+</section>

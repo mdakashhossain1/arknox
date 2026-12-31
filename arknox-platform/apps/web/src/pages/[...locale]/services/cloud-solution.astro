@@ -1,0 +1,185 @@
+---
+import ContactBand from '../../../components/ContactBand.astro';
+import Icon from '../../../components/Icon.astro';
+import Marked from '../../../components/Marked.astro';
+import FaqList from '../../../components/service/FaqList.astro';
+import FeatureGrid from '../../../components/service/FeatureGrid.astro';
+import SectionHead from '../../../components/service/SectionHead.astro';
+import ServiceHero from '../../../components/service/ServiceHero.astro';
+import StepList from '../../../components/service/StepList.astro';
+import { ids } from '../../../data/company';
+import { landingLive } from '../../../data/landing';
+import { panelUrl } from '../../../data/site';
+import { brandIcon } from '../../../data/technologies';
+import { localePath, localePaths } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+
+const features = [
+  { icon: 'speed', title: m.cloud_f1_t(), text: m.cloud_f1_x() },
+  { icon: 'cube', title: m.cloud_f2_t(), text: m.cloud_f2_x() },
+  { icon: 'branch', title: m.cloud_f3_t(), text: m.cloud_f3_x() },
+  { icon: 'activity', title: m.cloud_f4_t(), text: m.cloud_f4_x() },
+  { icon: 'backup', title: m.cloud_f5_t(), text: m.cloud_f5_x() },
+  { icon: 'cloud', title: m.cloud_f6_t(), text: m.cloud_f6_x() },
+];
+const rows = [
+  [m.cloud_cmp_r1(), m.cloud_cmp_r1s(), m.cloud_cmp_r1a(), m.cloud_cmp_r1v()],
+  [m.cloud_cmp_r2(), m.cloud_cmp_r2s(), m.cloud_cmp_r2a(), m.cloud_cmp_r2v()],
+  [m.cloud_cmp_r3(), m.cloud_cmp_r3s(), m.cloud_cmp_r3a(), m.cloud_cmp_r3v()],
+  [m.cloud_cmp_r4(), m.cloud_cmp_r4s(), m.cloud_cmp_r4a(), m.cloud_cmp_r4v()],
+  [m.cloud_cmp_r5(), m.cloud_cmp_r5s(), m.cloud_cmp_r5a(), m.cloud_cmp_r5v()],
+  [m.cloud_cmp_r6(), m.cloud_cmp_r6s(), m.cloud_cmp_r6a(), m.cloud_cmp_r6v()],
+];
+const runtimes = [
+  ['PHP', 'php'],
+  ['Laravel', 'laravel'],
+  ['Node.js', 'nodedotjs'],
+  ['Python', 'python'],
+  ['Ruby on Rails', 'rubyonrails'],
+  ['Go', 'go'],
+  ['Docker', 'docker'],
+  ['Next.js', 'nextdotjs'],
+  ['Ruby', 'ruby'],
+];
+const steps = [
+  { title: m.cloud_s1_t(), text: m.cloud_s1_x() },
+  { title: m.cloud_s2_t(), text: m.cloud_s2_x() },
+  { title: m.cloud_s3_t(), text: m.cloud_s3_x() },
+  { title: m.cloud_s4_t(), text: m.cloud_s4_x() },
+  { title: m.cloud_s5_t(), text: m.cloud_s5_x() },
+];
+const chips = [m.cloud_chip1(), m.cloud_chip2(), m.cloud_chip3(), m.cloud_chip4(), m.cloud_chip5(), m.cloud_chip6()];
+const products = [
+  { kind: m.cloud_p1_k(), title: m.cloud_p1_t(), text: m.cloud_p1_x() },
+  { kind: m.cloud_p2_k(), title: m.cloud_p2_t(), text: m.cloud_p2_x() },
+  { kind: m.cloud_p3_k(), title: m.cloud_p3_t(), text: m.cloud_p3_x() },
+  { kind: m.cloud_p4_k(), title: m.cloud_p4_t(), text: m.cloud_p4_x() },
+];
+const security = [m.cloud_sec1(), m.cloud_sec2(), m.cloud_sec3(), m.cloud_sec4(), m.cloud_sec5(), m.cloud_sec6()];
+const questions = [
+  { question: m.cloud_faq1_q(), answer: m.cloud_faq1_a() },
+  { question: m.cloud_faq2_q(), answer: m.cloud_faq2_a() },
+  { question: m.cloud_faq3_q(), answer: m.cloud_faq3_a() },
+];
+const abs = (path: string) => new URL(path, Astro.site).href;
+const url = abs(localePath('/services/cloud-solution'));
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Service', '@id': `${url}#service`, name: m.cloud_eyebrow(), description: m.cloud_description(), url, provider: { '@id': ids.organization }, serviceType: 'Cloud hosting' },
+    { '@type': 'FAQPage', mainEntity: questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })) },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: m.blog_home(), item: abs(localePath('/')) },
+        { '@type': 'ListItem', position: 2, name: m.nav_services(), item: abs(localePath('/services')) },
+        { '@type': 'ListItem', position: 3, name: m.service_cloud(), item: url },
+      ],
+    },
+  ],
+};
+---
+
+<Base title={m.cloud_title()} description={m.cloud_description()} noindex={!landingLive}>
+  <Fragment slot="head">
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  </Fragment>
+
+  <ServiceHero eyebrow={m.cloud_eyebrow()} title={m.cloud_h()} lead={m.cloud_lead()} primary={{ label: m.cloud_cta_start(), href: panelUrl('/register') }} secondary={{ label: m.cloud_cta_compare(), href: '#compare' }}>
+    <ul class="mx-auto grid max-w-sm gap-3">
+      {['server', 'upload', 'lock'].map((icon, index) => (
+        <li class:list={['flex items-center gap-4 rounded-2xl bg-card p-5 shadow-md ring-1 shadow-black/6.5 ring-border-illustration', index === 1 && 'ms-8', index === 2 && 'ms-16']}>
+          <span class="flex size-12 items-center justify-center rounded-xl bg-accent text-on-accent"><Icon name={icon} class="size-6" /></span>
+          <span class="h-2.5 flex-1 rounded-full bg-tint"></span>
+        </li>
+      ))}
+    </ul>
+  </ServiceHero>
+
+  <FeatureGrid id="cloud-why" title={m.cloud_why_h()} lead={m.cloud_why_lead()} items={features} />
+
+  <section id="compare" aria-labelledby="cloud-compare" class="section bg-tint/60">
+    <div class="wrap">
+      <SectionHead id="cloud-compare" title={m.cloud_cmp_h()} lead={m.cloud_cmp_lead()} />
+      <div class="mt-12 overflow-x-auto rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration" tabindex="0" role="region" aria-label={m.cloud_cmp_caption()}>
+        <table class="w-full min-w-[40rem] border-collapse text-start text-sm">
+          <caption class="sr-only">{m.cloud_cmp_caption()}</caption>
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="col" class="p-4 text-start font-semibold text-muted">{m.cloud_cmp_shared()}</th>
+              <th scope="col" class="bg-night p-4 text-start font-semibold text-on-night">
+                {m.cloud_cmp_arknox()}
+                <span class="ms-2 rounded-full bg-accent px-2.5 py-0.5 text-xs text-on-accent">{m.cloud_cmp_recommended()}</span>
+              </th>
+              <th scope="col" class="p-4 text-start font-semibold text-muted">{m.cloud_cmp_vps()}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, shared, arknox, vps]) => (
+              <tr class="border-t border-line">
+                <th scope="row" class="p-4 text-start font-semibold">{label}</th>
+                <td class="p-4 text-muted">{shared}</td>
+                <td class="bg-night p-4 text-on-night">{arknox}</td>
+                <td class="p-4 text-muted">{vps}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="cloud-tech" class="section wrap">
+    <div class="grid items-center gap-12 lg:grid-cols-2">
+      <SectionHead id="cloud-tech" title={m.cloud_tech_h()} lead={m.cloud_tech_lead()} align="start" />
+      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {runtimes.map(([name, icon]) => (
+          <li class="flex items-center gap-3 rounded-xl bg-card px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-border-illustration">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5 shrink-0 text-accent" set:html={brandIcon(icon)} />
+            <bdi>{name}</bdi>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <StepList id="cloud-steps" title={m.cloud_steps_h()} lead={m.cloud_steps_lead()} steps={steps} />
+  <div class="wrap -mt-6 pb-4">
+    <ul class="flex flex-wrap justify-center gap-2">
+      {chips.map((chip) => <li class="rounded-full bg-card px-4 py-1.5 text-sm shadow-sm ring-1 ring-border-illustration">{chip}</li>)}
+    </ul>
+  </div>
+
+  <section aria-labelledby="cloud-products" class="section wrap">
+    <SectionHead id="cloud-products" title={m.cloud_prod_h()} lead={m.cloud_prod_lead()} />
+    <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {products.map((item) => (
+        <li class="reveal flex flex-col rounded-2xl bg-card p-6 shadow-md ring-1 shadow-black/6.5 ring-border-illustration">
+          <p class="text-xs font-bold tracking-wide text-accent uppercase">{item.kind}</p>
+          <h3 class="mt-3 text-lg font-semibold tracking-tight">{item.title}</h3>
+          <p class="mt-2 flex-1 text-sm text-muted">{item.text}</p>
+          <a href={localePath('/contact')} class="tk-btn-card mt-6 h-10">{m.cloud_prod_ask()}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="cloud-security" class="wrap pb-16 md:pb-24">
+    <div class="rounded-[1.75rem] bg-night p-6 text-on-night ring-1 ring-on-night/10 sm:p-10 lg:p-14">
+      <h2 id="cloud-security" class="section-title max-w-xl [&_.text-accent]:text-bright"><Marked text={m.cloud_sec_h()} /></h2>
+      <p class="mt-4 max-w-xl text-on-night/70">{m.cloud_sec_lead()}</p>
+      <ul class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {security.map((item) => (
+          <li class="flex items-center gap-3 rounded-xl bg-night-card px-4 py-3 text-sm ring-1 ring-on-night/10"><Icon name="check" class="size-4 shrink-0 text-bright" />{item}</li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <FaqList id="cloud-faq" title={m.cloud_faq_h()} lead={m.cloud_faq_lead()} items={questions} />
+  <ContactBand />
+</Base>

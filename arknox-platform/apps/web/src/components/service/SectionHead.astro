@@ -1,0 +1,17 @@
+---
+import Marked from '../Marked.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  lead?: string;
+  align?: 'center' | 'start';
+}
+
+const { id, title, lead, align = 'center' } = Astro.props;
+---
+
+<div class:list={['max-w-2xl', align === 'center' && 'mx-auto text-center']}>
+  <h2 id={id} class="section-title"><Marked text={title} /></h2>
+  {lead && <p class="section-lead">{lead}</p>}
+</div>
