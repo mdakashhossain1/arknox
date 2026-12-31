@@ -47,7 +47,12 @@ site's live keys are never used.
 - The panel loads `https://sdk.cashfree.com/js/v3/cashfree.js` and opens the modal checkout
   (`redirectTarget: '_modal'`) with the order's session and mode. The browser's word is not proof of payment.
 - Page policy additions (exact hosts): script `sdk.cashfree.com`; frame `sdk.cashfree.com`,
-  `payments.cashfree.com`, `payments-test.cashfree.com`; connect `api.cashfree.com`,
-  `sandbox.cashfree.com`. Cashfree publishes no CSP list; confirm in sandbox that checkout opens.
+  `sandbox.cashfree.com`, `api.cashfree.com`, `payments.cashfree.com`, `payments-test.cashfree.com`;
+  connect `api.cashfree.com`, `sandbox.cashfree.com`; form-action the same two (the modal posts the
+  session into its frame at `<host>/pg/view/sessions/checkout`). Hosts were read from the SDK source.
+- The SDK injects `<style>` elements (`data-addedby="cfatom"`) and offers no nonce, so the page
+  allows `style-src-elem 'unsafe-inline'`. `style-src` and style attributes stay strict. Trade-off:
+  injected style elements can restyle the page but cannot run script. Redirect mode would avoid it
+  but needs a `return_url` flow that does not exist yet.
 - Settings > Payments shows a Cashfree card above Razorpay's.
 - The wallet answers `gatewayOffers`: each gateway on, Cashfree first, with its currencies.

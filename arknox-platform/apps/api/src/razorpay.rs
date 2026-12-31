@@ -99,7 +99,9 @@ pub async fn create_order(
         .map_err(|_| failed("unreachable"))?;
     if !response.status().is_success() {
         let status = response.status().as_u16();
-        tracing::warn!(status, "razorpay answered an error");
+        let body = response.bytes().await.unwrap_or_default();
+        let (code, description) = error_reason(&body[..body.len().min(BODY_LIMIT)]);
+        tracing::warn!(status, code, description, "razorpay answered an error");
         return Err(unavailable());
     }
     let mut answer = Vec::new();
@@ -114,6 +116,25 @@ pub async fn create_order(
         return Err(failed("not the order asked for"));
     }
     Ok(order)
+}
+
+/// The error code and description of a Razorpay error answer, cut short; both are empty when
+/// the body is not one. Neither carries a key or a secret.
+fn error_reason(body: &[u8]) -> (String, String) {
+    #[derive(Deserialize)]
+    struct Failure {
+        error: Reason,
+    }
+    #[derive(Deserialize)]
+    struct Reason {
+        code: Option<String>,
+        description: Option<String>,
+    }
+    let cut = |text: Option<String>| text.unwrap_or_default().chars().take(200).collect();
+    serde_json::from_slice::<Failure>(body).map_or_else(
+        |_| (String::new(), String::new()),
+        |failure| (cut(failure.error.code), cut(failure.error.description)),
+    )
 }
 
 fn hex(text: &str) -> Option<Vec<u8>> {
@@ -320,6 +341,27 @@ mod tests {
     use super::*;
 
     const SECRET: &str = "test-webhook-secret-0123456789";
+
+    #[test]
+    fn an_error_answer_gives_its_code_and_description_and_other_bodies_give_nothing() {
+        let body =
+            br#"{"error":{"code":"BAD_REQUEST_ERROR","description":"Authentication failed"}}"#;
+        assert_eq!(
+            error_reason(body),
+            (
+                "BAD_REQUEST_ERROR".to_owned(),
+                "Authentication failed".to_owned()
+            )
+        );
+        assert_eq!(
+            error_reason(b"<html>429</html>"),
+            (String::new(), String::new())
+        );
+        assert_eq!(
+            error_reason(br#"{"error":{}}"#),
+            (String::new(), String::new())
+        );
+    }
 
     fn sign(body: &[u8]) -> String {
         let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(SECRET.as_bytes()).unwrap();

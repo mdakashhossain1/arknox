@@ -165,11 +165,21 @@ test('the page policy lets Cashfree load its script, open its window and call it
       .split(';')
       .map((part: string) => part.trim().replace(/^Content-Security-Policy:\s*/, ''))
       .find((part: string) => part.startsWith(`${directive} `))
-      ?.split(' ') ?? []
+      ?.split(/\s+/) ?? []
   expect(policy('script-src')).toContain('https://sdk.cashfree.com')
   expect(policy('frame-src')).toEqual(
-    expect.arrayContaining(['https://payments.cashfree.com', 'https://payments-test.cashfree.com']),
+    expect.arrayContaining([
+      'https://sandbox.cashfree.com',
+      'https://api.cashfree.com',
+      'https://payments.cashfree.com',
+      'https://payments-test.cashfree.com',
+    ]),
   )
+  expect(policy('form-action')).toEqual(
+    expect.arrayContaining(["'self'", 'https://sandbox.cashfree.com', 'https://api.cashfree.com']),
+  )
+  expect(policy('style-src')).not.toContain("'unsafe-inline'")
+  expect(policy('style-src-elem')).toContain("'unsafe-inline'")
   expect(policy('connect-src')).toEqual(
     expect.arrayContaining(['https://api.cashfree.com', 'https://sandbox.cashfree.com']),
   )
