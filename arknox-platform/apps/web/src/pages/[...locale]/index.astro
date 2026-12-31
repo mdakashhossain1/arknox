@@ -48,7 +48,7 @@ const faqSchema = {
   '@type': 'FAQPage',
   mainEntity: questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
 };
-const columns = [0, 1, 2].map((col) => questions.map((item, index) => ({ item, index })).filter(({ index }) => index % 3 === col));
+const columns = [0, 1, 2].map((col) => questions.map((item, index) => ({ item, index })).filter(({ index }) => Math.floor(index / 2) === col));
 const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
 const tiles = technologies.map((tech) => ({ ...tech, body: brandIcon(tech.icon) }));
 const section = 'py-16 md:py-24';
