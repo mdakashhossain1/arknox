@@ -50,6 +50,7 @@ mod m20261224_000302_tour_and_attention;
 mod m20261225_000401_staff_bot_check;
 mod m20261225_000501_range_filter;
 mod m20261231_000601_contact_messages;
+mod m20261231_000701_oauth_providers;
 
 pub struct Migrator;
 
@@ -106,6 +107,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261225_000401_staff_bot_check::Migration),
             Box::new(m20261225_000501_range_filter::Migration),
             Box::new(m20261231_000601_contact_messages::Migration),
+            Box::new(m20261231_000701_oauth_providers::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -28,6 +28,7 @@ use crate::{
         platform_settings::{self, BOT_CHECK_SECRET_CONTEXT},
         social_links,
     },
+    oauth_sign_in::{self, Provider},
     pdf::labels::Language,
     settings::Settings,
     staff_access,
@@ -429,18 +430,29 @@ pub async fn status(ctx: &AppContext, language: Language) -> Result<Value> {
     let staff_bot_check = staff_bot_check_keys(ctx)
         .await?
         .map(|(site_key, _)| json!({ "site_key": site_key }));
-    let google = crate::google_sign_in::client(ctx).await?.is_some();
+    let mut providers = Vec::new();
+    for provider in Provider::ALL {
+        let ready = oauth_sign_in::client(ctx, provider).await?.is_some();
+        providers.push((provider.slug(), Value::Bool(ready)));
+    }
     let billing = crate::models::billing_settings::Model::get(&ctx.db).await?;
-    Ok(json!({
+    let mut status = json!({
         "maintenance": maintenance,
         "fiscal_year_start_month": billing.fiscal_year_start_month,
         "time_zone": billing.time_zone,
         "links": links,
         "bot_check": bot_check,
         "staff_bot_check": staff_bot_check,
-        "google": google,
         "phone_verification": crate::phone_verification::available(ctx)?,
-    }))
+    });
+    if let Some(object) = status.as_object_mut() {
+        object.extend(
+            providers
+                .into_iter()
+                .map(|(slug, ready)| (slug.to_owned(), ready)),
+        );
+    }
+    Ok(status)
 }
 
 /// Runs `work` and forgets the remembered maintenance switch afterwards, whatever came of it.

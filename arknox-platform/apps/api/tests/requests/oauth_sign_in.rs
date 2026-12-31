@@ -1,7 +1,7 @@
-//! Google sign-in for clients, against a local stand-in for Google.
+//! Sign-in with Google, `GitHub`, Claude and `ChatGPT` for clients, against a local stand-in.
 //!
-//! Google is never called: the token endpoint and the signing keys are served locally, and
-//! ID tokens are signed with the test-only key in `tests/fixtures`.
+//! No provider is called: the token endpoint, the signing keys and GitHub's account reads
+//! are served locally, and ID tokens are signed with the test-only key in `tests/fixtures`.
 
 use std::{
     collections::HashMap,
@@ -11,10 +11,11 @@ use std::{
 
 use arknox_api::{
     app::App,
-    models::{_entities::google_identities, users},
+    models::{_entities::oauth_identities, users},
 };
 use axum::{
     extract::State,
+    http::HeaderMap,
     routing::{get, post},
     Form, Json, Router,
 };
@@ -24,7 +25,7 @@ use ring::{
     rand::SystemRandom,
     signature::{RsaKeyPair, RSA_PKCS1_SHA256},
 };
-use sea_orm::{ConnectionTrait, EntityTrait, PaginatorTrait};
+use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::{json, Value};
 use serial_test::serial;
 use sha2::{Digest, Sha256};
@@ -42,6 +43,8 @@ const TEST_ONLY_KEY: &[u8] = include_bytes!("../fixtures/test-only-google-signer
 const CLIENT_ID: &str = "1234-fake.apps.googleusercontent.com";
 const CLIENT_SECRET: &str = "fake-google-secret";
 const KID: &str = "test-kid";
+const CLAUDE_ISSUER: &str = "https://identity.anthropic.com/users";
+const CHATGPT_ISSUER: &str = "https://auth.openai.com";
 
 /// What the stand-in answers with and what it was sent.
 #[derive(Clone, Default)]
@@ -53,6 +56,12 @@ struct Inner {
     nonce: String,
     claims: Value,
     calls: Vec<HashMap<String, String>>,
+    /// The secret the token endpoint wants, and whether it wants it as HTTP Basic.
+    secret: Option<String>,
+    basic: bool,
+    emails: Value,
+    account: Value,
+    seen: Vec<HashMap<String, String>>,
 }
 
 fn signer() -> RsaKeyPair {
@@ -80,22 +89,38 @@ fn sign(claims: &Value) -> String {
 
 async fn token(
     State(google): State<Google>,
+    headers: HeaderMap,
     Form(form): Form<HashMap<String, String>>,
 ) -> Json<Value> {
-    let (challenge, nonce, mut claims) = {
+    let (challenge, nonce, mut claims, secret, basic) = {
         let mut inner = google.0.lock().unwrap();
         inner.calls.push(form.clone());
         (
             inner.challenge.clone(),
             inner.nonce.clone(),
             inner.claims.clone(),
+            inner.secret.clone(),
+            inner.basic,
         )
     };
     let verifier = form.get("code_verifier").cloned().unwrap_or_default();
     let proven = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())) == challenge;
+    let secret_fine = match (&secret, basic) {
+        (None, _) => !form.contains_key("client_secret") && !headers.contains_key("authorization"),
+        (Some(secret), false) => form.get("client_secret") == Some(secret),
+        (Some(secret), true) => {
+            let wanted = base64::engine::general_purpose::STANDARD
+                .encode(format!("{}:{secret}", form["client_id"]));
+            headers
+                .get("authorization")
+                .and_then(|value| value.to_str().ok())
+                == Some(format!("Basic {wanted}").as_str())
+                && !form.contains_key("client_secret")
+        }
+    };
     let fine = proven
+        && secret_fine
         && form.get("code").map(String::as_str) == Some("good-code")
-        && form.get("client_secret").map(String::as_str) == Some(CLIENT_SECRET)
         && form.get("grant_type").map(String::as_str) == Some("authorization_code");
     if !fine {
         return Json(json!({ "error": "invalid_grant" }));
@@ -103,7 +128,26 @@ async fn token(
     if claims.get("nonce").is_none() {
         claims["nonce"] = Value::from(nonce);
     }
-    Json(json!({ "access_token": "fake", "id_token": sign(&claims), "expires_in": 3599 }))
+    Json(json!({
+        "access_token": "fake-token", "id_token": sign(&claims), "expires_in": 3599,
+    }))
+}
+
+async fn github_user(State(google): State<Google>, headers: HeaderMap) -> Json<Value> {
+    let mut inner = google.0.lock().unwrap();
+    let seen = ["authorization", "accept", "user-agent"]
+        .into_iter()
+        .filter_map(|name| {
+            let value = headers.get(name)?.to_str().ok()?;
+            Some((name.to_owned(), value.to_owned()))
+        })
+        .collect();
+    inner.seen.push(seen);
+    Json(inner.account.clone())
+}
+
+async fn github_emails(State(google): State<Google>) -> Json<Value> {
+    Json(google.0.lock().unwrap().emails.clone())
 }
 
 async fn certs() -> Json<Value> {
@@ -120,6 +164,8 @@ async fn stand_in() -> (String, Google) {
     let app = Router::new()
         .route("/token", post(token))
         .route("/certs", get(certs))
+        .route("/user", get(github_user))
+        .route("/user/emails", get(github_emails))
         .with_state(google.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -141,6 +187,30 @@ where
             // Each test serves its keys at its own address, so no cached keys are shared.
             "keys_url": format!("{base}/certs"),
         });
+        settings["github_sign_in"] = json!({
+            "auth_url": "https://github.example/authorize",
+            "token_url": format!("{base}/token"),
+            "api_url": base,
+        });
+        for (key, issuer, host) in [
+            (
+                "claude_sign_in",
+                CLAUDE_ISSUER,
+                "https://auth.claude.example/authorize",
+            ),
+            (
+                "chatgpt_sign_in",
+                CHATGPT_ISSUER,
+                "https://auth.openai.example/authorize",
+            ),
+        ] {
+            settings[key] = json!({
+                "issuer": issuer,
+                "auth_url": host,
+                "token_url": format!("{base}/token"),
+                "keys_url": format!("{base}/certs"),
+            });
+        }
     }
     let boot = App::boot(StartMode::ServerOnly, &Environment::Test, config)
         .await
@@ -161,12 +231,22 @@ fn claims(sub: &str, email: &str, verified: bool) -> Value {
 /// Turns Google sign-in on as the owner, then keeps the client's cookies from here on. The
 /// staff and the client session share one cookie name, so the staff one is never kept.
 async fn turn_on(server: &mut TestServer, ctx: &loco_rs::app::AppContext) {
+    turn_on_with(server, ctx, "google", CLIENT_ID, Some(CLIENT_SECRET)).await;
+}
+
+async fn turn_on_with(
+    server: &mut TestServer,
+    ctx: &loco_rs::app::AppContext,
+    slug: &str,
+    client_id: &str,
+    secret: Option<&str>,
+) {
     let mut owner = owner(server, ctx).await;
     ok(owner
         .put(
             server,
-            &format!("{ADMIN}/settings/google"),
-            json!({ "on": true, "clientId": CLIENT_ID, "clientSecret": CLIENT_SECRET, "code": fresh_code(ctx).await }),
+            &format!("{ADMIN}/settings/{slug}"),
+            json!({ "on": true, "clientId": client_id, "clientSecret": secret, "code": fresh_code(ctx).await }),
         )
         .await);
     server.clear_cookies();
@@ -200,39 +280,52 @@ fn percent_decode(value: &str) -> String {
 
 /// Starts an attempt and tells the stand-in its challenge and nonce. Answers the state.
 async fn begin(server: &TestServer, google: &Google, intent: &str, claims: Value) -> String {
+    let query = begin_with(server, google, "google", intent).await;
+    assert_eq!(query["client_id"], CLIENT_ID);
+    assert_eq!(query["scope"], "openid email profile");
+    google.0.lock().unwrap().claims = claims;
+    query["state"].clone()
+}
+
+/// Starts an attempt with `slug` and tells the stand-in its challenge and nonce. Answers
+/// what the person was sent to the provider with.
+async fn begin_with(
+    server: &TestServer,
+    google: &Google,
+    slug: &str,
+    intent: &str,
+) -> HashMap<String, String> {
     let response = server
         .get(&format!(
-            "/api/v1/auth/google/start?intent={intent}&lang=hi"
+            "/api/v1/auth/{slug}/start?intent={intent}&lang=hi"
         ))
         .add_header("x-test-client-ip", next_ip().as_str())
         .await;
     let location = response.header("location").to_str().unwrap().to_owned();
-    assert!(
-        location.starts_with("https://accounts.google.example/auth?"),
-        "{location}"
-    );
+    assert!(location.contains(".example/"), "{location}");
     let query = query_of(&location);
-    assert_eq!(query["client_id"], CLIENT_ID);
     assert_eq!(
         query["redirect_uri"],
-        "http://panel.example.org/api/v1/auth/google/callback"
+        format!("http://panel.example.org/api/v1/auth/{slug}/callback")
     );
     assert_eq!(query["response_type"], "code");
-    assert_eq!(query["scope"], "openid email profile");
     assert_eq!(query["code_challenge_method"], "S256");
     {
         let mut inner = google.0.lock().unwrap();
         inner.challenge.clone_from(&query["code_challenge"]);
-        inner.nonce.clone_from(&query["nonce"]);
-        inner.claims = claims;
+        inner.nonce = query.get("nonce").cloned().unwrap_or_default();
     }
-    query["state"].clone()
+    query
 }
 
 async fn come_back(server: &TestServer, state: &str, code: &str) -> String {
+    come_back_to(server, "google", state, code).await
+}
+
+async fn come_back_to(server: &TestServer, slug: &str, state: &str, code: &str) -> String {
     let response = server
         .get(&format!(
-            "/api/v1/auth/google/callback?state={state}&code={code}"
+            "/api/v1/auth/{slug}/callback?state={state}&code={code}"
         ))
         .add_header("x-test-client-ip", next_ip().as_str())
         .await;
@@ -316,7 +409,7 @@ async fn a_new_google_account_signs_up_and_signs_in_again() {
         let current: Value = server.get("/api/v1/auth/current").await.json();
         assert_eq!(current["email"], "new@example.org");
         assert_eq!(
-            google_identities::Entity::find()
+            oauth_identities::Entity::find()
                 .count(&ctx.db)
                 .await
                 .unwrap(),
@@ -339,7 +432,7 @@ async fn a_google_sign_up_that_fails_halfway_leaves_no_account() {
                  BEGIN IF NEW.subject = 'refused-9009' THEN \
                  RAISE EXCEPTION 'refused for the test'; END IF; RETURN NEW; END $$ \
                  LANGUAGE plpgsql; \
-                 CREATE TRIGGER test_refuse_google_link BEFORE INSERT ON google_identities \
+                 CREATE TRIGGER test_refuse_google_link BEFORE INSERT ON oauth_identities \
                  FOR EACH ROW EXECUTE FUNCTION test_refuse_google_link();",
             )
             .await
@@ -361,7 +454,7 @@ async fn a_google_sign_up_that_fails_halfway_leaves_no_account() {
             .await;
         ctx.db
             .execute_unprepared(
-                "DROP TRIGGER test_refuse_google_link ON google_identities; \
+                "DROP TRIGGER test_refuse_google_link ON oauth_identities; \
                  DROP FUNCTION test_refuse_google_link();",
             )
             .await
@@ -372,7 +465,7 @@ async fn a_google_sign_up_that_fails_halfway_leaves_no_account() {
             .await
             .is_err());
         assert_eq!(
-            google_identities::Entity::find()
+            oauth_identities::Entity::find()
                 .count(&ctx.db)
                 .await
                 .unwrap(),
@@ -547,9 +640,441 @@ async fn an_existing_account_is_linked_only_with_its_password() {
         forget_used_codes(&ctx).await;
         let audit = ok(signed_in(&server, &ctx, "owner@example.org")
             .await
-            .get(&server, &format!("{ADMIN}/audit?action=google_linked"))
+            .get(&server, &format!("{ADMIN}/audit?action=oauth_linked"))
             .await);
         assert_eq!(audit["items"].as_array().unwrap().len(), 1);
+    })
+    .await;
+}
+
+const CLAUDE_CLIENT_ID: &str = "clid_01TestClient";
+const CHATGPT_CLIENT_ID: &str = "oaiapp_test";
+const GITHUB_CLIENT_ID: &str = "Iv1.testclient";
+
+fn oidc_claims(issuer: &str, audience: &str, sub: &str, email: &str, verified: bool) -> Value {
+    let mut claims = claims(sub, email, verified);
+    claims["iss"] = Value::from(issuer);
+    claims["aud"] = Value::from(audience);
+    claims["azp"] = Value::Null;
+    claims
+}
+
+async fn count_of(ctx: &loco_rs::app::AppContext, slug: &str) -> u64 {
+    oauth_identities::Entity::find()
+        .filter(oauth_identities::Column::Provider.eq(slug))
+        .count(&ctx.db)
+        .await
+        .unwrap()
+}
+
+async fn current_email(server: &TestServer) -> String {
+    let current: Value = server.get("/api/v1/auth/current").await.json();
+    current["email"].as_str().unwrap().to_owned()
+}
+
+#[tokio::test]
+#[serial]
+async fn claude_signs_up_and_in_as_a_public_client() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on_with(&mut server, &ctx, "claude", CLAUDE_CLIENT_ID, None).await;
+        let status: Value = server.get("/api/v1/platform").await.json();
+        assert_eq!(status["claude"], true);
+        assert_eq!(status["google"], false);
+        assert_eq!(status["chatgpt"], false);
+
+        let query = begin_with(&server, &google, "claude", "sign_up").await;
+        assert_eq!(query["client_id"], CLAUDE_CLIENT_ID);
+        assert_eq!(query["scope"], "openid email profile");
+        assert!(query.contains_key("nonce"));
+        google.0.lock().unwrap().claims = oidc_claims(
+            CLAUDE_ISSUER,
+            CLAUDE_CLIENT_ID,
+            "usr_01Abc",
+            "Claude.User@Example.org",
+            true,
+        );
+        assert_eq!(
+            come_back_to(&server, "claude", &query["state"], "good-code").await,
+            "/"
+        );
+        assert_eq!(current_email(&server).await, "claude.user@example.org");
+        assert_eq!(count_of(&ctx, "claude").await, 1);
+
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        let query = begin_with(&server, &google, "claude", "sign_in").await;
+        google.0.lock().unwrap().claims = oidc_claims(
+            CLAUDE_ISSUER,
+            CLAUDE_CLIENT_ID,
+            "usr_01Abc",
+            "other@example.org",
+            false,
+        );
+        assert_eq!(
+            come_back_to(&server, "claude", &query["state"], "good-code").await,
+            "/"
+        );
+        assert_eq!(current_email(&server).await, "claude.user@example.org");
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn chatgpt_confidential_clients_authenticate_with_basic() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        {
+            let mut inner = google.0.lock().unwrap();
+            inner.secret = Some("chatgpt-secret".to_owned());
+            inner.basic = true;
+        }
+        turn_on_with(
+            &mut server,
+            &ctx,
+            "chatgpt",
+            CHATGPT_CLIENT_ID,
+            Some("chatgpt-secret"),
+        )
+        .await;
+        let query = begin_with(&server, &google, "chatgpt", "sign_up").await;
+        assert_eq!(query["scope"], "openid profile email");
+        google.0.lock().unwrap().claims = oidc_claims(
+            CHATGPT_ISSUER,
+            CHATGPT_CLIENT_ID,
+            "user-abc123",
+            "gpt.user@example.org",
+            true,
+        );
+        assert_eq!(
+            come_back_to(&server, "chatgpt", &query["state"], "good-code").await,
+            "/"
+        );
+        assert_eq!(current_email(&server).await, "gpt.user@example.org");
+        assert_eq!(count_of(&ctx, "chatgpt").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn openid_tokens_that_fail_a_check_are_refused() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        turn_on_with(&mut server, &ctx, "claude", CLAUDE_CLIENT_ID, None).await;
+        let good = |verified: bool| {
+            oidc_claims(
+                CLAUDE_ISSUER,
+                CLAUDE_CLIENT_ID,
+                "usr_02",
+                "a@example.org",
+                verified,
+            )
+        };
+        let mut other_nonce = good(true);
+        other_nonce["nonce"] = Value::from("another-attempt");
+        let mut wrong_issuer = good(true);
+        wrong_issuer["iss"] = Value::from(CHATGPT_ISSUER);
+        let mut wrong_audience = good(true);
+        wrong_audience["aud"] = Value::from("someone-else");
+        for bad in [other_nonce, wrong_issuer, wrong_audience] {
+            let query = begin_with(&server, &google, "claude", "sign_up").await;
+            google.0.lock().unwrap().claims = bad;
+            assert_eq!(
+                come_back_to(&server, "claude", &query["state"], "good-code").await,
+                "/register?claude_error=failed"
+            );
+        }
+        // Absent and false both mean the address was not checked.
+        let mut absent = good(true);
+        absent.as_object_mut().unwrap().remove("email_verified");
+        for unchecked in [good(false), absent] {
+            let query = begin_with(&server, &google, "claude", "sign_up").await;
+            google.0.lock().unwrap().claims = unchecked;
+            assert_eq!(
+                come_back_to(&server, "claude", &query["state"], "good-code").await,
+                "/register?claude_error=unverified_email"
+            );
+        }
+        // A state that is not the attempt's, and the attempt used on another provider's route.
+        let query = begin_with(&server, &google, "claude", "sign_up").await;
+        assert_eq!(
+            come_back_to(&server, "claude", "not-the-state", "good-code").await,
+            "/register?claude_error=failed"
+        );
+        assert_eq!(
+            come_back_to(&server, "claude", &query["state"], "good-code").await,
+            "/login?claude_error=failed"
+        );
+        let query = begin_with(&server, &google, "claude", "sign_up").await;
+        assert_eq!(
+            come_back_to(&server, "google", &query["state"], "good-code").await,
+            "/login?google_error=failed"
+        );
+        assert_eq!(users::Entity::find().count(&ctx.db).await.unwrap(), 0);
+    })
+    .await;
+}
+
+fn github_account(id: u64, emails: Value) -> (Value, Value) {
+    (
+        json!({ "id": id, "login": "octo", "name": "Octo Cat" }),
+        emails,
+    )
+}
+
+async fn github_attempt(
+    server: &TestServer,
+    google: &Google,
+    intent: &str,
+    account: (Value, Value),
+) -> String {
+    let query = begin_with(server, google, "github", intent).await;
+    assert_eq!(query["scope"], "read:user user:email");
+    assert!(!query.contains_key("nonce"));
+    {
+        let mut inner = google.0.lock().unwrap();
+        inner.account = account.0;
+        inner.emails = account.1;
+    }
+    come_back_to(server, "github", &query["state"], "good-code").await
+}
+
+fn primary(email: &str) -> Value {
+    json!([
+        { "email": "secondary@example.org", "primary": false, "verified": true },
+        { "email": email, "primary": true, "verified": true },
+    ])
+}
+
+#[tokio::test]
+#[serial]
+async fn github_needs_a_primary_verified_address() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        google.0.lock().unwrap().secret = Some("github-secret".to_owned());
+        turn_on_with(
+            &mut server,
+            &ctx,
+            "github",
+            GITHUB_CLIENT_ID,
+            Some("github-secret"),
+        )
+        .await;
+        let status: Value = server.get("/api/v1/platform").await.json();
+        assert_eq!(status["github"], true);
+
+        for emails in [
+            json!([{ "email": "a@example.org", "primary": true, "verified": false }]),
+            json!([{ "email": "a@example.org", "primary": false, "verified": true }]),
+            json!([]),
+        ] {
+            assert_eq!(
+                github_attempt(&server, &google, "sign_up", github_account(9001, emails)).await,
+                "/register?github_error=unverified_email"
+            );
+        }
+        assert_eq!(users::Entity::find().count(&ctx.db).await.unwrap(), 0);
+
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_up",
+                github_account(9001, primary("Octo@Example.org"))
+            )
+            .await,
+            "/"
+        );
+        assert_eq!(current_email(&server).await, "octo@example.org");
+        let seen = google.0.lock().unwrap().seen.last().cloned().unwrap();
+        assert_eq!(seen["authorization"], "Bearer fake-token");
+        assert!(seen["accept"].contains("json"));
+        assert_ne!(seen["user-agent"], "");
+
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+        assert_eq!(
+            github_attempt(&server, &google, "sign_in", github_account(9001, json!([]))).await,
+            "/"
+        );
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_in",
+                github_account(9002, primary("nobody@example.org"))
+            )
+            .await,
+            "/register?github=no_account"
+        );
+        assert_eq!(count_of(&ctx, "github").await, 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn linking_needs_the_password_and_refuses_taken_identities() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        google.0.lock().unwrap().secret = Some("github-secret".to_owned());
+        turn_on_with(
+            &mut server,
+            &ctx,
+            "github",
+            GITHUB_CLIENT_ID,
+            Some("github-secret"),
+        )
+        .await;
+        register(&server, "asha@example.org").await;
+        verify_email(&ctx, "asha@example.org").await;
+
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_in",
+                github_account(7001, primary("asha@example.org"))
+            )
+            .await,
+            "/login/github"
+        );
+        let waiting: Value = server.get("/api/v1/auth/github/link").await.json();
+        assert_eq!(waiting, json!({ "email": "a***@example.org" }));
+        server
+            .get("/api/v1/auth/google/link")
+            .expect_failure()
+            .await
+            .assert_status_not_found();
+        let wrong = server
+            .post("/api/v1/auth/github/link")
+            .json(&json!({ "password": "not-the-password" }))
+            .expect_failure()
+            .await;
+        assert_eq!(wrong.json::<Value>()["error"], "invalid_current_password");
+        server
+            .get("/api/v1/auth/current")
+            .expect_failure()
+            .await
+            .assert_status_unauthorized();
+        server
+            .post("/api/v1/auth/github/link")
+            .json(&json!({ "password": PASSWORD }))
+            .await
+            .assert_status_ok();
+        assert_eq!(count_of(&ctx, "github").await, 1);
+        let listed: Value = server.get("/api/v1/auth/identities").await.json();
+        assert_eq!(listed["identities"][0]["provider"], "github");
+        assert_eq!(listed["identities"][0]["can_unlink"], true);
+        server.post("/api/v1/auth/logout").await.assert_status_ok();
+
+        // The account already has a GitHub account linked: another one is refused.
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_in",
+                github_account(7002, primary("asha@example.org"))
+            )
+            .await,
+            "/login/github"
+        );
+        let refused = server
+            .post("/api/v1/auth/github/link")
+            .json(&json!({ "password": PASSWORD }))
+            .expect_failure()
+            .await;
+        assert_eq!(refused.json::<Value>()["error"], "link_unavailable");
+
+        // A GitHub account taken by someone else while the person typed their password.
+        register(&server, "third@example.org").await;
+        verify_email(&ctx, "third@example.org").await;
+        register(&server, "other@example.org").await;
+        verify_email(&ctx, "other@example.org").await;
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_in",
+                github_account(7003, primary("other@example.org"))
+            )
+            .await,
+            "/login/github"
+        );
+        ctx.db
+            .execute_unprepared(
+                "INSERT INTO oauth_identities (user_id, provider, subject) \
+                 SELECT id, 'github', '7003' FROM users WHERE email = 'third@example.org'",
+            )
+            .await
+            .unwrap();
+        let taken = server
+            .post("/api/v1/auth/github/link")
+            .json(&json!({ "password": PASSWORD }))
+            .expect_failure()
+            .await;
+        assert_eq!(taken.json::<Value>()["error"], "link_unavailable");
+        assert_eq!(count_of(&ctx, "github").await, 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn a_provider_can_be_unlinked_only_while_another_way_in_remains() {
+    let (base, google) = stand_in().await;
+    with_google(&base, |mut server, ctx| async move {
+        google.0.lock().unwrap().secret = Some("github-secret".to_owned());
+        turn_on_with(
+            &mut server,
+            &ctx,
+            "github",
+            GITHUB_CLIENT_ID,
+            Some("github-secret"),
+        )
+        .await;
+        assert_eq!(
+            github_attempt(
+                &server,
+                &google,
+                "sign_up",
+                github_account(8001, primary("fresh@example.org"))
+            )
+            .await,
+            "/"
+        );
+        let listed: Value = server.get("/api/v1/auth/identities").await.json();
+        assert_eq!(listed["identities"][0]["can_unlink"], false);
+        let refused = server
+            .delete("/api/v1/auth/identities/github")
+            .expect_failure()
+            .await;
+        assert_eq!(refused.json::<Value>()["error"], "last_sign_in_method");
+        assert_eq!(count_of(&ctx, "github").await, 1);
+
+        // With a password set by a reset, the way in by password remains.
+        ctx.db
+            .execute_unprepared(
+                "INSERT INTO audit_logs (user_id, action) \
+                 SELECT id, 'auth.password_reset' FROM users WHERE email = 'fresh@example.org'",
+            )
+            .await
+            .unwrap();
+        server
+            .delete("/api/v1/auth/identities/github")
+            .await
+            .assert_status_ok();
+        assert_eq!(count_of(&ctx, "github").await, 0);
+        server
+            .delete("/api/v1/auth/identities/github")
+            .expect_failure()
+            .await
+            .assert_status_not_found();
+        server
+            .delete("/api/v1/auth/identities/unknown")
+            .expect_failure()
+            .await
+            .assert_status_not_found();
     })
     .await;
 }

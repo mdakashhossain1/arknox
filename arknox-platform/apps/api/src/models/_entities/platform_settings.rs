@@ -21,6 +21,18 @@ pub struct Model {
     pub google_client_id: String,
     pub google_client_secret: Option<Vec<u8>>,
     pub google_client_secret_updated_at: Option<DateTimeWithTimeZone>,
+    pub github_on: bool,
+    pub github_client_id: String,
+    pub github_client_secret: Option<Vec<u8>>,
+    pub github_client_secret_updated_at: Option<DateTimeWithTimeZone>,
+    pub claude_on: bool,
+    pub claude_client_id: String,
+    pub claude_client_secret: Option<Vec<u8>>,
+    pub claude_client_secret_updated_at: Option<DateTimeWithTimeZone>,
+    pub chatgpt_on: bool,
+    pub chatgpt_client_id: String,
+    pub chatgpt_client_secret: Option<Vec<u8>>,
+    pub chatgpt_client_secret_updated_at: Option<DateTimeWithTimeZone>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

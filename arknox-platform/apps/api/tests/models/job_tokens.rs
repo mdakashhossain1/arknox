@@ -30,6 +30,7 @@ pub fn jwk(kid: &str) -> Jwk {
         kty: "RSA".to_owned(),
         n: Some(URL_SAFE_NO_PAD.encode(components.n)),
         e: Some(URL_SAFE_NO_PAD.encode(components.e)),
+        ..Jwk::default()
     }
 }
 

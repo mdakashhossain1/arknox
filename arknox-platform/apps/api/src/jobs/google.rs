@@ -15,7 +15,9 @@ use http_body_util::{BodyExt, Full, Limited};
 use hyper::{header, Method, Request, StatusCode, Uri};
 use hyper_util::rt::TokioIo;
 use loco_rs::{Error, Result};
-use ring::signature::{RsaPublicKeyComponents, RSA_PKCS1_2048_8192_SHA256};
+use ring::signature::{
+    RsaPublicKeyComponents, UnparsedPublicKey, ECDSA_P256_SHA256_FIXED, RSA_PKCS1_2048_8192_SHA256,
+};
 use rustls::{pki_types::ServerName, ClientConfig, RootCertStore};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -292,6 +294,10 @@ pub struct Jwk {
     pub kty: String,
     pub n: Option<String>,
     pub e: Option<String>,
+    #[serde(default)]
+    pub crv: String,
+    pub x: Option<String>,
+    pub y: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -448,6 +454,59 @@ pub fn signed_payload(token: &str, keys: &[Jwk]) -> Result<Vec<u8>, Rejected> {
         )
         .map_err(|_| Rejected::Signature)?;
     decode(payload)
+}
+
+/// Checks the signature of an ID token by one of `keys` and answers its payload. `algorithms`
+/// names what the provider may sign with: `RS256`, `ES256` (P-256), or both.
+///
+/// # Errors
+///
+/// When the token is malformed, uses another algorithm, names an unknown key or its
+/// signature is wrong.
+pub fn oidc_payload(token: &str, keys: &[Jwk], algorithms: &[&str]) -> Result<Vec<u8>, Rejected> {
+    let (alg, kid) = header_of(token)?;
+    if !algorithms.contains(&alg.as_str()) {
+        return Err(Rejected::Algorithm);
+    }
+    if alg == "RS256" {
+        return signed_payload(token, keys);
+    }
+    let mut parts = token.split('.');
+    let (Some(header), Some(payload), Some(signature), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(Rejected::Malformed);
+    };
+    let (x, y) = keys
+        .iter()
+        .filter(|key| key.kid == kid && key.kty == "EC" && key.crv == "P-256")
+        .find_map(|key| key.x.as_deref().zip(key.y.as_deref()))
+        .ok_or(Rejected::UnknownKey)?;
+    let (x, y) = (decode(x)?, decode(y)?);
+    if x.len() != 32 || y.len() != 32 {
+        return Err(Rejected::Malformed);
+    }
+    let point: Vec<u8> = std::iter::once(4_u8).chain(x).chain(y).collect();
+    let signed = &token[..header.len() + 1 + payload.len()];
+    UnparsedPublicKey::new(&ECDSA_P256_SHA256_FIXED, point)
+        .verify(signed.as_bytes(), &decode(signature)?)
+        .map_err(|_| Rejected::Signature)?;
+    decode(payload)
+}
+
+/// The algorithm and key id a token names, before anything about it is trusted.
+///
+/// # Errors
+///
+/// When the token is too long or its header is not a JWT header with a key id.
+pub fn header_of(token: &str) -> Result<(String, String), Rejected> {
+    if token.len() > MAX_TOKEN_LENGTH {
+        return Err(Rejected::Malformed);
+    }
+    let header = token.split('.').next().ok_or(Rejected::Malformed)?;
+    let header: JwtHeader =
+        serde_json::from_slice(&decode(header)?).map_err(|_| Rejected::Malformed)?;
+    Ok((header.alg, header.kid.ok_or(Rejected::Malformed)?))
 }
 
 /// Whether `issuer` is Google.

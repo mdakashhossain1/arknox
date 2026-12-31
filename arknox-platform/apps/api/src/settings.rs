@@ -66,6 +66,13 @@ pub struct Settings {
     /// secret are set in the admin.
     #[serde(default)]
     pub google_sign_in: GoogleSignIn,
+    /// `GitHub`'s, Claude's and `ChatGPT`'s sign-in addresses, set the same way.
+    #[serde(default)]
+    pub github_sign_in: GithubSignIn,
+    #[serde(default = "claude_sign_in")]
+    pub claude_sign_in: OidcSignIn,
+    #[serde(default = "chatgpt_sign_in")]
+    pub chatgpt_sign_in: OidcSignIn,
     /// Text messages; off unless a driver is named. See `crate::sms`.
     #[serde(default)]
     pub sms: crate::sms::SmsSettings,
@@ -106,6 +113,67 @@ impl Default for GoogleSignIn {
             token_url: google_token_url(),
             keys_url: google_keys_url(),
         }
+    }
+}
+
+/// Where `GitHub` sign-in sends the person, trades the code and reads the account.
+#[derive(Debug, Clone, Deserialize)]
+pub struct GithubSignIn {
+    #[serde(default = "github_auth_url")]
+    pub auth_url: String,
+    #[serde(default = "github_token_url")]
+    pub token_url: String,
+    #[serde(default = "github_api_url")]
+    pub api_url: String,
+}
+
+fn github_auth_url() -> String {
+    "https://github.com/login/oauth/authorize".to_owned()
+}
+
+fn github_token_url() -> String {
+    "https://github.com/login/oauth/access_token".to_owned()
+}
+
+fn github_api_url() -> String {
+    "https://api.github.com".to_owned()
+}
+
+impl Default for GithubSignIn {
+    fn default() -> Self {
+        Self {
+            auth_url: github_auth_url(),
+            token_url: github_token_url(),
+            api_url: github_api_url(),
+        }
+    }
+}
+
+/// Where an `OpenID` Connect provider sends the person, trades the code and finds its keys; the
+/// issuer is what its ID tokens must name.
+#[derive(Debug, Clone, Deserialize)]
+pub struct OidcSignIn {
+    pub issuer: String,
+    pub auth_url: String,
+    pub token_url: String,
+    pub keys_url: String,
+}
+
+fn claude_sign_in() -> OidcSignIn {
+    OidcSignIn {
+        issuer: "https://identity.anthropic.com/users".to_owned(),
+        auth_url: "https://auth.claude.com/oauth/authorize".to_owned(),
+        token_url: "https://auth.claude.com/v1/oauth/token".to_owned(),
+        keys_url: "https://identity.anthropic.com/users/jwks.json".to_owned(),
+    }
+}
+
+fn chatgpt_sign_in() -> OidcSignIn {
+    OidcSignIn {
+        issuer: "https://auth.openai.com".to_owned(),
+        auth_url: "https://auth.openai.com/api/accounts/authorize".to_owned(),
+        token_url: "https://auth.openai.com/api/accounts/oauth/token".to_owned(),
+        keys_url: "https://auth.openai.com/.well-known/jwks.json".to_owned(),
     }
 }
 
@@ -578,11 +646,20 @@ impl Settings {
             &self.google_sign_in.auth_url,
             &self.google_sign_in.token_url,
             &self.google_sign_in.keys_url,
+            &self.github_sign_in.auth_url,
+            &self.github_sign_in.token_url,
+            &self.github_sign_in.api_url,
+            &self.claude_sign_in.auth_url,
+            &self.claude_sign_in.token_url,
+            &self.claude_sign_in.keys_url,
+            &self.chatgpt_sign_in.auth_url,
+            &self.chatgpt_sign_in.token_url,
+            &self.chatgpt_sign_in.keys_url,
         ]
         .iter()
         .any(|url| !url.starts_with("https://"))
         {
-            "set the settings.google_sign_in URLs to https URLs"
+            "set the settings.*_sign_in URLs to https URLs"
         } else {
             return Ok(());
         };

@@ -4,16 +4,16 @@ use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel, Serialize, Deserialize)]
-#[sea_orm(table_name = "google_identities")]
+#[sea_orm(table_name = "oauth_identities")]
 pub struct Model {
     pub created_at: DateTimeWithTimeZone,
     #[sea_orm(primary_key)]
     pub id: i64,
-    #[sea_orm(unique)]
     pub user_id: i64,
-    #[sea_orm(unique)]
+    pub provider: String,
     pub subject: String,
     pub last_used_at: Option<DateTimeWithTimeZone>,
+    pub opened_account: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

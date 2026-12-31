@@ -14,9 +14,10 @@ use crate::{
     dtos::{email::SecretResponse, staff::timestamp},
     models::{
         audit_logs,
-        platform_settings::{self, BOT_CHECK_SECRET_CONTEXT, GOOGLE_SECRET_CONTEXT},
+        platform_settings::{self, oauth_secret_context, BOT_CHECK_SECRET_CONTEXT},
         social_links,
     },
+    oauth_sign_in::{self, Provider},
     platform::{self, Texts},
     staff_access::{gate, keys, not_found, step_up, CurrentStaff, Gate, Permission},
 };
@@ -38,7 +39,7 @@ pub struct LinkInput {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GoogleInput {
+pub struct ProviderInput {
     pub on: bool,
     pub client_id: String,
     /// Left out or empty, the stored secret stays.
@@ -82,10 +83,9 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
         })
         .collect();
     let configured = platform::bot_check_configured(ctx).await?;
-    let google_ready = crate::google_sign_in::client(ctx).await?.is_some();
     let settings = crate::settings::Settings::load(&ctx.config)?;
     let billing = crate::models::billing_settings::Model::get(&ctx.db).await?;
-    Ok(json!({
+    let mut view = json!({
         "maintenance": { "on": row.maintenance_on, "texts": platform::texts(&row) },
         "links": links,
         "billing": {
@@ -99,14 +99,19 @@ pub async fn view(ctx: &AppContext) -> Result<Value> {
             "secretKey": secret(row.bot_check_secret.is_some(), row.bot_check_secret_updated_at),
             "configured": configured,
         },
-        "google": {
-            "on": row.google_on,
-            "clientId": row.google_client_id,
-            "clientSecret": secret(row.google_client_secret.is_some(), row.google_client_secret_updated_at),
-            "configured": google_ready,
-            "redirectUri": crate::google_sign_in::redirect_uri(&settings),
-        },
-    }))
+    });
+    for provider in Provider::ALL {
+        let setting = row.oauth(provider.slug());
+        let ready = oauth_sign_in::client(ctx, provider).await?.is_some();
+        view[provider.slug()] = json!({
+            "on": setting.on,
+            "clientId": setting.client_id,
+            "clientSecret": secret(setting.sealed_secret.is_some(), setting.secret_updated_at),
+            "configured": ready,
+            "redirectUri": oauth_sign_in::redirect_uri(&settings, provider),
+        });
+    }
+    Ok(view)
 }
 
 async fn record(
@@ -286,11 +291,11 @@ async fn save_bot_check(
     format::json(json!({}))
 }
 
-#[debug_handler]
-async fn save_google(
+async fn save_provider(
+    provider: Provider,
     current: CurrentStaff,
-    State(ctx): State<AppContext>,
-    Body(input): Body<GoogleInput>,
+    ctx: AppContext,
+    input: ProviderInput,
 ) -> Result<Response> {
     let client_id = input.client_id.trim().to_owned();
     let new_secret = input
@@ -312,24 +317,60 @@ async fn save_google(
     let txn = ctx.db.begin().await?;
     let current = current.lock(&txn).await?;
     let row = platform::row(&txn).await?;
-    if input.on
-        && (client_id.is_empty() || (new_secret.is_none() && row.google_client_secret.is_none()))
-    {
+    let has_secret = row.oauth(provider.slug()).sealed_secret.is_some();
+    let needs_secret = matches!(provider, Provider::Google | Provider::Github);
+    if input.on && (client_id.is_empty() || (needs_secret && new_secret.is_none() && !has_secret)) {
         return Err(invalid_request());
     }
     let mut row: platform_settings::ActiveModel = row.into_active_model();
-    row.google_on = Set(input.on);
-    row.google_client_id = Set(client_id);
-    if let Some(secret) = new_secret {
-        row.google_client_secret =
-            Set(Some(keys.encrypt(secret.as_bytes(), GOOGLE_SECRET_CONTEXT)));
-        row.google_client_secret_updated_at = Set(Some(Utc::now().into()));
-    }
+    row.set_oauth(
+        provider.slug(),
+        input.on,
+        client_id,
+        new_secret
+            .map(|secret| keys.encrypt(secret.as_bytes(), &oauth_secret_context(provider.slug()))),
+    );
     row.updated_at = Set(Utc::now().into());
     row.update(&txn).await?;
-    record(&txn, &current, "Google sign-in").await?;
+    record(&txn, &current, &format!("{} sign-in", provider.label())).await?;
     txn.commit().await?;
     format::json(json!({}))
+}
+
+#[debug_handler]
+async fn save_google(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<ProviderInput>,
+) -> Result<Response> {
+    save_provider(Provider::Google, current, ctx, input).await
+}
+
+#[debug_handler]
+async fn save_github(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<ProviderInput>,
+) -> Result<Response> {
+    save_provider(Provider::Github, current, ctx, input).await
+}
+
+#[debug_handler]
+async fn save_claude(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<ProviderInput>,
+) -> Result<Response> {
+    save_provider(Provider::Claude, current, ctx, input).await
+}
+
+#[debug_handler]
+async fn save_chatgpt(
+    current: CurrentStaff,
+    State(ctx): State<AppContext>,
+    Body(input): Body<ProviderInput>,
+) -> Result<Response> {
+    save_provider(Provider::Chatgpt, current, ctx, input).await
 }
 
 #[must_use]
@@ -346,4 +387,7 @@ pub fn routes(ctx: &AppContext) -> Routes {
         )
         .add("/bot-check", owner(put(save_bot_check)))
         .add("/google", owner(put(save_google)))
+        .add("/github", owner(put(save_github)))
+        .add("/claude", owner(put(save_claude)))
+        .add("/chatgpt", owner(put(save_chatgpt)))
 }
