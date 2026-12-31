@@ -1,4 +1,3 @@
-import { dressLogo } from './logoDress';
 import { logoLookFor, lookFor } from './looks';
 import { isMoving, showMotion } from './motion';
 
@@ -7,5 +6,5 @@ const look = logoLookFor(new URLSearchParams(location.search).get('look'), lookF
 
 if (look) {
   showMotion(isMoving());
-  document.querySelectorAll<HTMLElement>('[data-logo]').forEach((host) => void dressLogo(host, look));
+  void import('./logoDress').then(({ dressLogo }) => document.querySelectorAll<HTMLElement>('[data-logo]').forEach((host) => dressLogo(host, look)));
 }

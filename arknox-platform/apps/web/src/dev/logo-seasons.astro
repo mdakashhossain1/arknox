@@ -40,8 +40,8 @@ const rows = [undefined, ...logoLooks];
               <div class="row">
                 <b>{row ?? 'plain'}</b>
                 {sizes.map((size) => (
-                  <span data-logo data-look={row} style={`width:${size}px;aspect-ratio:641.25/537.44`}>
-                    <img src="/assets/images/log.svg" alt="" width="641" height="537" />
+                  <span data-logo data-look={row} style={`width:${size}px;aspect-ratio:1`}>
+                    <img src="/assets/images/log.svg" alt="" width="641" height="537" class="plain" />
                   </span>
                 ))}
               </div>
