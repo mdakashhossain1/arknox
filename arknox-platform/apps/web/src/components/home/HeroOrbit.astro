@@ -13,10 +13,10 @@ const rings = [
 <div class="orbit-stage relative mx-auto flex items-center justify-center overflow-hidden" dir="ltr">
   <div aria-hidden="true" class="pointer-events-none absolute inset-0">
     {rings.map((ring, ringIndex) => (
-      <div class="orbit-ring" style={`--r: var(--r${ringIndex + 1})`}>
+      <div class:list={['orbit-ring', ringIndex === 0 ? 'orbit-ring-inner' : 'orbit-ring-outer']}>
         <div class:list={['orbit-spin', ring.turns]}>
-          {ring.chips.map((name, index) => (
-            <span class="orbit-slot" style={`--a: ${(360 / ring.chips.length) * index + ringIndex * 40}deg`}>
+          {ring.chips.map((name) => (
+            <span class="orbit-slot">
               <span class={`orbit-chip ${ring.turns === 'orbit-forward' ? 'orbit-backward' : 'orbit-forward'}`}>
                 <svg viewBox="0 0 24 24" fill="currentColor" class="size-1/2" set:html={brandIcon(name)} />
               </span>
@@ -70,6 +70,21 @@ const rings = [
     border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent);
     border-radius: 50%;
   }
+  .orbit-ring-inner {
+    --r: var(--r1);
+  }
+  .orbit-ring-outer {
+    --r: var(--r2);
+  }
+  .orbit-ring-inner .orbit-slot:nth-child(1) { --a: 0deg; }
+  .orbit-ring-inner .orbit-slot:nth-child(2) { --a: 90deg; }
+  .orbit-ring-inner .orbit-slot:nth-child(3) { --a: 180deg; }
+  .orbit-ring-inner .orbit-slot:nth-child(4) { --a: 270deg; }
+  .orbit-ring-outer .orbit-slot:nth-child(1) { --a: 40deg; }
+  .orbit-ring-outer .orbit-slot:nth-child(2) { --a: 112deg; }
+  .orbit-ring-outer .orbit-slot:nth-child(3) { --a: 184deg; }
+  .orbit-ring-outer .orbit-slot:nth-child(4) { --a: 256deg; }
+  .orbit-ring-outer .orbit-slot:nth-child(5) { --a: 328deg; }
   .orbit-spin {
     position: absolute;
     inset: 0;

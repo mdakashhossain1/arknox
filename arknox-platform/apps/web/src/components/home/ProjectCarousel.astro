@@ -20,7 +20,7 @@ const arrow = 'flex size-11 cursor-pointer items-center justify-center rounded-f
     <button type="button" data-prev aria-label={m.carousel_prev()} class={arrow}><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" /></button>
     <button type="button" data-next aria-label={m.carousel_next()} class={arrow}><Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></button>
   </div>
-  <div data-track style="container-type:inline-size" role="region" aria-label={m.carousel_label()} tabindex="0" class="mt-4 snap-x snap-mandatory overflow-x-auto scroll-smooth pb-4 [scrollbar-width:thin] motion-reduce:scroll-auto">
+  <div data-track role="region" aria-label={m.carousel_label()} tabindex="0" class="[container-type:inline-size] mt-4 snap-x snap-mandatory overflow-x-auto scroll-smooth pb-4 [scrollbar-width:thin] motion-reduce:scroll-auto">
   <ul class="flex w-max min-w-full gap-4">
     {items.map((item, index) => {
       const other = item.lang !== locale;
