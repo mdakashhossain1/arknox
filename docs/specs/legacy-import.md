@@ -107,3 +107,23 @@ figures).
    `--apply`, read the reconciliation, then run with `--apply`.
 4. Afterwards: the clients are told to use "Forgot password" or Google; `legacy_import.map` can be kept
    (old ids only) or dropped once the owner is satisfied.
+
+## Legacy files (checked against the old site archive)
+
+Every upload in the new platform is a `files` row with a storage key in the private R2 bucket, and
+R2 is still unset (`deploy-state.md`). So no old file is placed yet.
+
+Waiting for R2, to be uploaded by hand once the bucket exists, through the admin screens (never by
+writing `files` rows directly):
+
+| Old file | Use | Steps |
+| :-- | :-- | :-- |
+| 1 blog cover (JPEG, 35 KB) | cover of the one imported post | Admin, Content, the post, Upload cover. It is then stored as a `content` file, with alt text. |
+| 5 store product PNGs (one main, four gallery) | images of the imported, inactive product | Admin, Store, the product, add images. |
+| 1 demo ZIP (2.8 MB) | the product's file | Same screen, add file. The product stays inactive until it has a file. |
+
+Not imported, on purpose: profile pictures (13), KYC documents (13), payment screenshots (15), temp
+uploads (2), loose slider and stock images (4 plus 2 under `assets/uploads`), application logs (55) and
+cache (265), vendor and system code. New KYC is a provider flow that stores no document, so old
+documents are not needed and are not kept. The three certificate PDFs under `assets/certificates` are
+company documents, not client data; the owner can upload them as certificates if still current.
