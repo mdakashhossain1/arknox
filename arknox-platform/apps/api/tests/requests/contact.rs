@@ -97,7 +97,11 @@ async fn bad_input_is_refused_with_a_code_and_nothing_is_stored() {
             ("name", json!("A"), "invalid_name"),
             ("name", json!("Asha <b>"), "invalid_name"),
             ("email", json!("not-an-email"), "invalid_email"),
-            ("email", json!("a@example.org\nbcc:x@example.org"), "invalid_email"),
+            (
+                "email",
+                json!("a@example.org\nbcc:x@example.org"),
+                "invalid_email",
+            ),
             ("phone", json!("call me maybe"), "invalid_phone"),
             ("phone", json!("12345"), "invalid_phone"),
             ("service", json!("Hacking"), "invalid_service"),
@@ -186,7 +190,9 @@ async fn staff_read_the_inbox_and_mark_a_message_handled_once() {
         fresh(&ctx).await;
         post(&server, &next_ip(), &form("asha@example.org")).await;
         let mut support = staff(&server, &ctx, "support@example.org", Role::Support).await;
-        let list = ok(support.get(&server, &format!("{ADMIN}/contact-messages")).await);
+        let list = ok(support
+            .get(&server, &format!("{ADMIN}/contact-messages"))
+            .await);
         assert_eq!(list["total"], 1);
         let pid = list["items"][0]["pid"].as_str().unwrap().to_owned();
         assert!(list["items"][0].get("message").is_none());
@@ -236,7 +242,9 @@ async fn finance_staff_do_not_see_the_inbox() {
     request::<App, _, _>(|server, ctx| async move {
         fresh(&ctx).await;
         let mut money = staff(&server, &ctx, "money@example.org", Role::Finance).await;
-        let answer = money.get(&server, &format!("{ADMIN}/contact-messages")).await;
+        let answer = money
+            .get(&server, &format!("{ADMIN}/contact-messages"))
+            .await;
         assert!(matches!(answer.status, 403 | 404), "{}", answer.body);
     })
     .await;

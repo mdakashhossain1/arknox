@@ -263,7 +263,11 @@ async fn find(ctx: &AppContext, pid: Uuid) -> Result<contact_messages::Model> {
 /// `not_found`, or a database error.
 pub async fn show(ctx: &AppContext, current: &CurrentStaff, pid: Uuid) -> Result<Value> {
     let row = find(ctx, pid).await?;
-    activity::record(ctx, Entry::new(Event::ClientDataViewed, current.into()).about(pid)).await?;
+    activity::record(
+        ctx,
+        Entry::new(Event::ClientDataViewed, current.into()).about(pid),
+    )
+    .await?;
     Ok(detail(&row))
 }
 
@@ -272,11 +276,7 @@ pub async fn show(ctx: &AppContext, current: &CurrentStaff, pid: Uuid) -> Result
 /// # Errors
 ///
 /// `not_found`, or a database error.
-pub async fn mark_handled(
-    ctx: &AppContext,
-    current: &CurrentStaff,
-    pid: Uuid,
-) -> Result<Value> {
+pub async fn mark_handled(ctx: &AppContext, current: &CurrentStaff, pid: Uuid) -> Result<Value> {
     let txn = ctx.db.begin().await?;
     let current = current.lock(&txn).await?;
     let row = contact_messages::Entity::find()
