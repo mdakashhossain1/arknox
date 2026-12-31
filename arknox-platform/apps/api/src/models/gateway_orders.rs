@@ -13,9 +13,11 @@ impl Model {
     /// On a database error.
     pub async fn find_by_request_key<C: ConnectionTrait>(
         db: &C,
+        organization_id: i64,
         key: Uuid,
     ) -> ModelResult<Option<Self>> {
         Ok(Entity::find()
+            .filter(Column::OrganizationId.eq(organization_id))
             .filter(Column::RequestKey.eq(key))
             .one(db)
             .await?)

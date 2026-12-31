@@ -259,6 +259,16 @@ const fn default_ip_burst() -> u32 {
     150
 }
 
+#[must_use]
+pub const fn default_order_limit() -> ReadLimit {
+    ReadLimit {
+        session_replenish_ms: 6_000,
+        session_burst: 5,
+        ip_replenish_ms: 3_000,
+        ip_burst: 20,
+    }
+}
+
 impl Default for ReadLimit {
     fn default() -> Self {
         Self {
@@ -404,11 +414,31 @@ impl KeyExtractor for SessionOrIp {
 /// As [`apply`].
 #[must_use]
 pub fn apply_reads(ctx: &AppContext, routes: Routes) -> Routes {
+    let reads = Settings::load(&ctx.config)
+        .expect("settings are malformed")
+        .read_rate_limit;
+    per_session_and_address(ctx, routes, &reads)
+}
+
+/// Limits the routes that open a payment at a gateway, per session and per address, with the
+/// `order_rate_limit` block of the settings, which is far tighter than the one for reads.
+///
+/// # Panics
+///
+/// As [`apply`].
+#[must_use]
+pub fn apply_orders(ctx: &AppContext, routes: Routes) -> Routes {
+    let orders = Settings::load(&ctx.config)
+        .expect("settings are malformed")
+        .order_rate_limit;
+    per_session_and_address(ctx, routes, &orders)
+}
+
+fn per_session_and_address(ctx: &AppContext, routes: Routes, reads: &ReadLimit) -> Routes {
     let settings = Settings::load(&ctx.config).expect("settings are malformed");
     let Some(limit) = settings.auth_rate_limit else {
         return routes;
     };
-    let reads = settings.read_rate_limit;
     let cookie = ctx
         .config
         .auth

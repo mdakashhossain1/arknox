@@ -25,16 +25,16 @@ use crate::{
     settings::Cashfree,
 };
 
-/// The Cashfree API version every call asks for.
 pub const API_VERSION: &str = "2026-01-01";
 const TIMEOUT: Duration = Duration::from_secs(10);
 const BODY_LIMIT: usize = 64 * 1024;
 const MOST_ID_LENGTH: usize = 64;
 const MOST_SESSION_LENGTH: usize = 2_048;
-/// A webhook older than this, or this far ahead, is refused as a replay.
-const MOST_SKEW: Duration = Duration::from_secs(5 * 60);
-/// Cashfree needs a phone for the customer; the organization's own is never sent.
-const PLACEHOLDER_PHONE: &str = "9999999999";
+/// Cashfree's docs do not say whether a retried delivery keeps its first timestamp, and a
+/// retry can come hours later. The window therefore only drops very old replays; replays
+/// inside it credit nothing, because crediting is idempotent per payment.
+const MOST_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+const MOST_AHEAD: Duration = Duration::from_secs(5 * 60);
 
 /// The events to turn on in Cashfree's dashboard. Payment failed and user dropped only
 /// change an attempt, never money, so they are acknowledged and nothing else.
@@ -48,7 +48,6 @@ pub const EVENTS: &[&str] = &[
     "DISPUTE_CLOSED",
 ];
 
-/// Whether `id` is plain enough to store and compare: letters, digits, underscore, hyphen.
 #[must_use]
 pub fn is_id(id: &str) -> bool {
     !id.is_empty()
@@ -58,13 +57,11 @@ pub fn is_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// The id of the order we open: our own order's public id, without hyphens.
 #[must_use]
 pub fn order_id(pid: Uuid) -> String {
     format!("cf_{}", pid.simple())
 }
 
-/// An order as Cashfree opened it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
     pub id: String,
@@ -79,15 +76,13 @@ struct Opened {
     payment_session_id: String,
 }
 
-/// The money of `amount` minor units as the decimal number Cashfree reads.
 fn decimal(amount: i64, currency: &str) -> Option<Value> {
     let digits = minor_digits(currency)?;
     let text = Decimal::new(amount, digits).to_string();
     serde_json::from_str(&text).ok()
 }
 
-/// A decimal number of the money, in minor units. `None` for one with more places than the
-/// currency has, an exponent, a sign, or zero.
+/// `None` for a number with more places than the currency has, an exponent, a sign, or zero.
 fn minor(number: &Number, currency: &str) -> Option<i64> {
     let digits = usize::try_from(minor_digits(currency)?).ok()?;
     let text = number.to_string();
@@ -115,8 +110,8 @@ fn minor(number: &Number, currency: &str) -> Option<i64> {
     (amount > 0).then_some(amount)
 }
 
-/// Opens an order of `amount` minor units of `currency` under our own `order_id`; nothing
-/// about the client is sent.
+/// Opens an order under our own `order_id`; nothing about the client is sent, only the
+/// configured placeholder phone Cashfree insists on.
 ///
 /// # Errors
 ///
@@ -145,7 +140,7 @@ pub async fn create_order(
         "order_currency": currency,
         "customer_details": {
             "customer_id": order_id,
-            "customer_phone": PLACEHOLDER_PHONE,
+            "customer_phone": settings.customer_phone(),
         },
     });
     let mut response = client
@@ -190,9 +185,7 @@ pub async fn create_order(
     })
 }
 
-/// Whether `signature` (base64) is the HMAC-SHA256 of `timestamp` followed by the raw `body`
-/// under the secret key, and the timestamp (milliseconds, or seconds) is within five minutes
-/// of `now`. The comparison takes the same time whatever the signature.
+/// The comparison takes the same time whatever the signature.
 #[must_use]
 pub fn is_signed(secret: &str, timestamp: &str, body: &[u8], signature: &str) -> bool {
     is_signed_at(
@@ -216,8 +209,9 @@ fn is_signed_at(secret: &str, timestamp: &str, body: &[u8], signature: &str, now
     } else {
         sent
     };
-    let skew = i64::try_from(MOST_SKEW.as_millis()).unwrap_or(i64::MAX);
-    if sent_ms.saturating_sub(now_ms).abs() > skew {
+    let millis = |span: Duration| i64::try_from(span.as_millis()).unwrap_or(i64::MAX);
+    let age = now_ms.saturating_sub(sent_ms);
+    if age > millis(MOST_AGE) || -age > millis(MOST_AHEAD) {
         return false;
     }
     let Ok(signature) = STANDARD.decode(signature.trim()) else {
@@ -238,7 +232,6 @@ struct Event {
     data: Value,
 }
 
-/// An event's name without the `_WEBHOOK` Cashfree adds in some versions.
 fn kind_of(event: &Event) -> &str {
     event.kind.strip_suffix("_WEBHOOK").unwrap_or(&event.kind)
 }
@@ -269,8 +262,6 @@ fn money_of(value: &Value, currency: &str) -> Option<i64> {
     }
 }
 
-/// The captured payment a webhook reports, or `None` for any other event, a payment that
-/// did not succeed, or a body that is not an event.
 #[must_use]
 pub fn captured(body: &[u8]) -> Option<Captured> {
     let event = event(body)?;
@@ -292,9 +283,8 @@ pub fn captured(body: &[u8]) -> Option<Captured> {
     })
 }
 
-/// The refund or dispute a webhook reports, or `None` for any other event or body. Cashfree's
-/// words are read as the vocabulary the rest of billing uses: a refund that succeeded is
-/// `refund.processed`, a dispute is `payment.dispute.created`, `.lost` or `.won`.
+/// Cashfree's words are read as the vocabulary the rest of billing uses: a refund that
+/// succeeded is `refund.processed`, a dispute is `payment.dispute.created`, `.lost` or `.won`.
 #[must_use]
 pub fn reversal(body: &[u8]) -> Option<Reversal> {
     let event = event(body)?;
@@ -412,11 +402,11 @@ mod tests {
     #[test]
     fn an_old_or_future_timestamp_is_a_replay() {
         let body = b"{}";
-        for late in [-6 * 60 * 1000, 6 * 60 * 1000] {
+        for late in [-25 * 60 * 60 * 1000, 6 * 60 * 1000] {
             let at = (NOW + late).to_string();
             assert!(!is_signed_at(SECRET, &at, body, &sign(&at, body), NOW));
         }
-        let near = (NOW - 4 * 60 * 1000).to_string();
+        let near = (NOW - 3 * 60 * 60 * 1000).to_string();
         assert!(is_signed_at(SECRET, &near, body, &sign(&near, body), NOW));
         let seconds = (NOW / 1000).to_string();
         assert!(is_signed_at(

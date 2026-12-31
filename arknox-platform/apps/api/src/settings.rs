@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::{
     identity::HashingSettings,
-    initializers::rate_limit::{KeyLimit, RateLimit, ReadLimit},
+    initializers::rate_limit::{default_order_limit, KeyLimit, RateLimit, ReadLimit},
     mail_caps::MailCaps,
     secrets::Keyring,
 };
@@ -36,6 +36,9 @@ pub struct Settings {
     /// How fast one signed-in session may read; see `docs/specs/deploy-hardening.md`.
     #[serde(default)]
     pub read_rate_limit: ReadLimit,
+    /// How fast one session, and one address, may open payments at a gateway.
+    #[serde(default = "default_order_limit")]
+    pub order_rate_limit: ReadLimit,
     /// How fast one API key may call.
     #[serde(default)]
     pub api_key_rate_limit: KeyLimit,
@@ -317,11 +320,8 @@ impl Razorpay {
     }
 }
 
-/// Cashfree, the second payment gateway: keys, mode and limits.
-///
-/// Like Razorpay, it takes sandbox credentials only unless `allow_live` is set, and production
-/// takes sandbox ones only with `allow_test`. Cashfree signs its webhooks with the same secret
-/// key the API is called with, so there is no separate webhook secret.
+/// Cashfree, the second payment gateway. Sandbox keys only unless `allow_live` is set; in
+/// production they need `allow_test`. Webhooks are signed with the API's own secret key.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Cashfree {
     #[serde(default)]
@@ -329,21 +329,25 @@ pub struct Cashfree {
     #[serde(default)]
     pub app_id: String,
     pub secret_key: Option<Hidden>,
-    /// `sandbox` or `production`: the Cashfree environment the keys belong to.
     #[serde(default)]
     pub environment: String,
     #[serde(default)]
     pub allow_live: bool,
     #[serde(default)]
     pub allow_test: bool,
-    /// Overrides Cashfree's API address, without a trailing slash. Tests point it at a local
-    /// stand-in; empty uses the address of `environment`.
+    /// Tests point this at a local stand-in; empty uses the address of `environment`.
     #[serde(default)]
     pub api_url: String,
     #[serde(default)]
     pub currencies: String,
-    #[serde(default = "razorpay_max_amount")]
+    #[serde(default)]
+    pub customer_phone: String,
+    #[serde(default = "cashfree_max_amount")]
     pub max_amount: i64,
+}
+
+const fn cashfree_max_amount() -> i64 {
+    50_000_000
 }
 
 pub const CASHFREE_SANDBOX_API: &str = "https://sandbox.cashfree.com/pg";
@@ -361,7 +365,8 @@ impl Default for Cashfree {
             allow_test: false,
             api_url: String::new(),
             currencies: String::new(),
-            max_amount: razorpay_max_amount(),
+            customer_phone: String::new(),
+            max_amount: cashfree_max_amount(),
         }
     }
 }
@@ -377,7 +382,6 @@ impl Cashfree {
         self.environment.trim() == "production"
     }
 
-    /// The API's address: the override, else the one of the chosen environment.
     #[must_use]
     pub fn base_url(&self) -> &str {
         let url = self.api_url.trim();
@@ -390,7 +394,6 @@ impl Cashfree {
         }
     }
 
-    /// The currencies orders may be opened in, upper case.
     pub fn currencies(&self) -> impl Iterator<Item = String> + '_ {
         self.currencies
             .split(',')
@@ -403,14 +406,24 @@ impl Cashfree {
         self.currencies().any(|code| code == currency)
     }
 
-    /// The amounts an order may have in `currency`: from one unit of it to `max_amount`.
     #[must_use]
     pub fn amounts(&self, currency: &str) -> Option<std::ops::RangeInclusive<i64>> {
         let unit = 10_i64.checked_pow(crate::money::minor_digits(currency)?)?;
         Some(unit..=self.max_amount)
     }
 
+    #[must_use]
+    pub fn customer_phone(&self) -> &str {
+        let phone = self.customer_phone.trim();
+        if phone.is_empty() {
+            "0000000000"
+        } else {
+            phone
+        }
+    }
+
     fn problem(&self, environment: &Environment) -> Option<&'static str> {
+        let live = matches!(environment, Environment::Production);
         let app_id = self.app_id.trim();
         let mode = self.environment.trim();
         let secret = self.secret_key();
@@ -433,8 +446,12 @@ impl Cashfree {
             Some("with CASHFREE_ENABLED=true, set CASHFREE_SECRET_KEY")
         } else if (mode == "sandbox" && secret.starts_with("cfsk_ma_prod_"))
             || (mode == "production" && secret.starts_with("cfsk_ma_test_"))
+            || (live && mode == "sandbox" && !secret.starts_with("cfsk_ma_test_"))
+            || (live && mode == "production" && !secret.starts_with("cfsk_ma_prod_"))
         {
-            Some("CASHFREE_SECRET_KEY belongs to the other Cashfree environment than CASHFREE_ENVIRONMENT")
+            Some("CASHFREE_SECRET_KEY does not belong to the Cashfree environment of CASHFREE_ENVIRONMENT")
+        } else if live && self.base_url() != self.official_url() {
+            Some("cashfree.api_url must be Cashfree's own address for CASHFREE_ENVIRONMENT")
         } else if self.currencies().next().is_none()
             || self
                 .currencies()
@@ -443,12 +460,16 @@ impl Cashfree {
             Some("CASHFREE_CURRENCIES takes currency codes from the allow-list, comma separated")
         } else if !(1..=crate::money::MAX_OPERATION).contains(&self.max_amount) {
             Some("CASHFREE_MAX_AMOUNT is out of range")
-        } else if matches!(environment, Environment::Production)
-            && !self.base_url().starts_with("https://")
-        {
-            Some("set cashfree.api_url to an https URL")
         } else {
             None
+        }
+    }
+
+    fn official_url(&self) -> &'static str {
+        if self.is_production() {
+            CASHFREE_PRODUCTION_API
+        } else {
+            CASHFREE_SANDBOX_API
         }
     }
 }
@@ -960,6 +981,30 @@ mod cloud_run_tests {
             .problem(&test)
             .is_some());
         assert!(cashfree("sandbox", "").problem(&test).is_some());
+
+        let allowed = Cashfree {
+            allow_test: true,
+            ..cashfree("sandbox", "cfsk_ma_prod_x")
+        };
+        assert!(allowed.problem(&production).is_some());
+        let odd_key = Cashfree {
+            allow_test: true,
+            ..cashfree("sandbox", "other_key")
+        };
+        assert!(odd_key.problem(&production).is_some());
+        assert!(odd_key.problem(&test).is_none());
+        let live_odd = Cashfree {
+            allow_live: true,
+            ..cashfree("production", "cfsk_ma_test_x")
+        };
+        assert!(live_odd.problem(&production).is_some());
+        let crossed = Cashfree {
+            allow_test: true,
+            api_url: CASHFREE_PRODUCTION_API.to_owned(),
+            ..cashfree("sandbox", "cfsk_ma_test_x")
+        };
+        assert!(crossed.problem(&production).is_some());
+        assert_eq!(cashfree("sandbox", "x").max_amount, 50_000_000);
         assert!(cashfree("", "cfsk_ma_test_x").problem(&test).is_some());
     }
 }

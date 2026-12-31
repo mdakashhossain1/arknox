@@ -149,6 +149,7 @@ settings:
     allow_test: <%= get_env(name="CASHFREE_ALLOW_TEST_IN_PRODUCTION", default="false") %>
     currencies: "<%= get_env(name="CASHFREE_CURRENCIES", default="") %>"
     max_amount: <%= get_env(name="CASHFREE_MAX_AMOUNT", default="50000000") %>
+    customer_phone: "<%= get_env(name="CASHFREE_CUSTOMER_PHONE", default="") %>"
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

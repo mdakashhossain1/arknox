@@ -69,7 +69,7 @@ pub async fn repeated<C: ConnectionTrait>(
     db: &C,
     new: &NewOrder<'_>,
 ) -> Result<Option<gateway_orders::Model>> {
-    match gateway_orders::Model::find_by_request_key(db, new.key).await? {
+    match gateway_orders::Model::find_by_request_key(db, new.organization_id, new.key).await? {
         Some(order) if new.same_as(&order) => Ok(Some(order)),
         Some(_) => Err(conflict("idempotency_mismatch")),
         None => Ok(None),

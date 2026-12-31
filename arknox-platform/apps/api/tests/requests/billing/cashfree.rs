@@ -266,6 +266,10 @@ async fn a_signed_webhook_credits_the_balance_once() {
         assert_eq!(calls[0].1["order_amount"], json!(500.0));
         assert_eq!(calls[0].1["order_currency"], "INR");
         assert_eq!(calls[0].1["order_id"], gateway_order.as_str());
+        assert_eq!(
+            calls[0].1["customer_details"]["customer_phone"],
+            "0000000000"
+        );
 
         // The same request again opens nothing new and answers the same session.
         let again = ok(open(&server, &mut client, &organization, key, 50_000, "cashfree").await);
@@ -384,7 +388,7 @@ async fn an_old_or_unfinished_webhook_is_refused() {
         .await);
         let id = order["order"].as_str().unwrap();
         let body = payment("PAYMENT_SUCCESS", "SUCCESS", 1, id, 500.0, "INR");
-        let old = (Utc::now().timestamp_millis() - 10 * 60 * 1000).to_string();
+        let old = (Utc::now().timestamp_millis() - 25 * 60 * 60 * 1000).to_string();
         assert_eq!(
             webhook_at(&server, &body, &old, &sign(&old, &body)).await,
             400
@@ -584,13 +588,11 @@ async fn only_complete_sandbox_settings_turn_cashfree_on() {
     live["allow_live"] = json!(true);
     boot(live.clone(), None).await.unwrap();
     live["secret_key"] = json!("cfsk_ma_test_fake_secret");
-    assert!(refused(live).await.contains("other Cashfree environment"));
+    assert!(refused(live).await.contains("does not belong"));
 
     let mut sandbox = cashfree_settings(url);
     sandbox["secret_key"] = json!("cfsk_ma_prod_fake_secret");
-    assert!(refused(sandbox)
-        .await
-        .contains("other Cashfree environment"));
+    assert!(refused(sandbox).await.contains("does not belong"));
     let mut missing = cashfree_settings(url);
     missing["secret_key"] = json!("");
     assert!(refused(missing).await.contains("CASHFREE_SECRET_KEY"));
@@ -666,4 +668,70 @@ async fn with_both_gateways_on_cashfree_comes_first_and_each_order_is_its_own() 
     );
     assert_eq!(webhook(&server, &body).await, 200);
     assert_eq!(balance(&ctx, &organization, "INR").await, 50_000);
+}
+
+#[tokio::test]
+#[serial]
+async fn another_organizations_key_is_its_own_and_never_a_mismatch() {
+    let (url, _) = stand_in(Mode::Answers).await;
+    with_cashfree(&url, |server, _ctx| async move {
+        let (mut client, organization) = customer(&server, "client@example.org").await;
+        let (mut other, other_organization) = customer(&server, "other@example.org").await;
+        let key = Uuid::new_v4();
+        let first = ok(open(&server, &mut client, &organization, key, 50_000, "cashfree").await);
+        let second = ok(open(
+            &server,
+            &mut other,
+            &other_organization,
+            key,
+            70_000,
+            "cashfree",
+        )
+        .await);
+        assert_ne!(first["pid"], second["pid"]);
+        assert_eq!(second["amount"], 70_000);
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn opening_orders_is_rate_limited_per_session() {
+    environment();
+    let (url, seen) = stand_in(Mode::Answers).await;
+    let mut config = App::load_config(&Environment::Test).await.unwrap();
+    if let Some(settings) = config.settings.as_mut() {
+        settings["cashfree"] = cashfree_settings(&url);
+        settings["order_rate_limit"] = json!({
+            "session_replenish_ms": 60_000, "session_burst": 2,
+            "ip_replenish_ms": 1, "ip_burst": 100_000,
+        });
+    }
+    let boot = App::boot(StartMode::ServerOnly, &Environment::Test, config)
+        .await
+        .unwrap();
+    let server = TestServer::new(boot.router.unwrap()).unwrap();
+    let (mut client, organization) = customer(&server, "client@example.org").await;
+    for _ in 0..2 {
+        ok(open(
+            &server,
+            &mut client,
+            &organization,
+            Uuid::new_v4(),
+            50_000,
+            "cashfree",
+        )
+        .await);
+    }
+    open(
+        &server,
+        &mut client,
+        &organization,
+        Uuid::new_v4(),
+        50_000,
+        "cashfree",
+    )
+    .await
+    .refused(429, "too_many_attempts");
+    assert_eq!(seen.calls().len(), 2);
 }
