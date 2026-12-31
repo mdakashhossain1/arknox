@@ -7,6 +7,7 @@ import { Form } from '@/components/ui/form'
 import { Spinner } from '@/components/ui/spinner'
 import { DeleteAccount } from '../account/DeleteAccount'
 import { Profile } from '../account/Profile'
+import { LinkedAccounts } from '../account/LinkedAccounts'
 import { LastSignIn, SignInsSection } from '../account/SignInsSection'
 import { SignOutEverywhere } from '../account/SignOutEverywhere'
 import { useSignIns } from '../account/signIns'
@@ -33,6 +34,7 @@ export function Account() {
           <Section title={m.password_change()} description={m.password_change_text()}>
             <Password />
           </Section>
+          <LinkedAccounts />
           <Section title={m.sessions()} description={m.sessions_text()}>
             <div className="flex flex-wrap gap-3">
               <Button variant="outline" onClick={() => void signOut()}>

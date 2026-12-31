@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { useSubmit } from '../useSubmit'
 import { CheckEmail } from './CheckEmail'
-import { GoogleButton, GoogleNotice } from './Google'
+import { ProviderButtons, ProviderNotice } from './OAuth'
 import { EmailField, PasswordField, TextInput } from './fields'
 import { Agreement, AuthLink, FormError, Screen, SubmitButton } from './parts'
 
@@ -30,8 +30,8 @@ export function Register() {
 
   return (
     <Screen title={m.auth_register_title()}>
-      <GoogleNotice />
-      <GoogleButton intent="sign_up" />
+      <ProviderNotice />
+      <ProviderButtons intent="sign_up" />
       <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
         <Field name="name">
           <FieldLabel>{m.field_name()}</FieldLabel>

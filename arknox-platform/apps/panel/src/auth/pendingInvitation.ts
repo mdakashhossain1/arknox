@@ -1,5 +1,5 @@
 /**
- * An invitation someone opened before signing in. Google sign-in is a full page visit that
+ * An invitation someone opened before signing in. Provider sign-in is a full page visit that
  * ends on Home, so the way back is kept in this tab until the invitation is open again.
  */
 const key = 'arknox.invitation'

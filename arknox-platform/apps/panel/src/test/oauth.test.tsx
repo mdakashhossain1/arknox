@@ -27,42 +27,69 @@ test('the Google button starts a page visit with the intent and language', async
   serve({ 'GET /platform': () => [200, withGoogle] })
   window.history.pushState(null, '', '/register')
   render(<App />)
-  const link = await screen.findByRole('link', { name: m.google_continue() })
+  const link = await screen.findByRole('link', { name: m.oauth_continue({ provider: 'Google' }) })
   expect(link.getAttribute('href')).toBe('/api/v1/auth/google/start?intent=sign_up&lang=en')
 })
 
-test('no Google button while it is off, and a problem from Google is said in words', async () => {
-  serve({ 'GET /platform': () => [200, { ...withGoogle, google: false }] })
-  window.history.pushState(null, '', '/login?google_error=unverified_email')
+test('only the providers that are on get a button, one under the other', async () => {
+  serve({ 'GET /platform': () => [200, { ...withGoogle, google: false, github: true, claude: true, chatgpt: false }] })
+  window.history.pushState(null, '', '/login')
   render(<App />)
-  expect(await screen.findByText(m.google_error_unverified())).toBeTruthy()
-  expect(screen.queryByRole('link', { name: m.google_continue() })).toBeNull()
+  const github = await screen.findByRole('link', { name: m.oauth_continue({ provider: 'GitHub' }) })
+  expect(github.getAttribute('href')).toBe('/api/v1/auth/github/start?intent=sign_in&lang=en')
+  const names = screen.getAllByRole('link').map((link) => link.textContent)
+  expect(names).toContain(m.oauth_continue({ provider: 'Claude' }))
+  expect(names).not.toContain(m.oauth_continue({ provider: 'Google' }))
+  expect(names).not.toContain(m.oauth_continue({ provider: 'ChatGPT' }))
+})
+
+test('no button while a provider is off, and a problem from it is said in words', async () => {
+  serve({ 'GET /platform': () => [200, { ...withGoogle, google: false }] })
+  window.history.pushState(null, '', '/login?github_error=unverified_email')
+  render(<App />)
+  expect(await screen.findByText(m.oauth_error_unverified({ provider: 'GitHub' }))).toBeTruthy()
+  expect(screen.queryByRole('link', { name: m.oauth_continue({ provider: 'Google' }) })).toBeNull()
+})
+
+test('every provider has its own problem and no-account words', async () => {
+  serve({ 'GET /platform': () => [200, withGoogle] })
+  window.history.pushState(null, '', '/register?chatgpt=no_account')
+  render(<App />)
+  expect(await screen.findByText(m.oauth_no_account({ provider: 'ChatGPT' }))).toBeTruthy()
 })
 
 test('a made-up problem code in the address shows the general problem, not a crash', async () => {
   serve({ 'GET /platform': () => [200, withGoogle] })
-  window.history.pushState(null, '', '/login?google_error=constructor')
+  window.history.pushState(null, '', '/login?claude_error=constructor')
   render(<App />)
-  expect(await screen.findByText(m.google_error_failed())).toBeTruthy()
+  expect(await screen.findByText(m.oauth_error_failed({ provider: 'Claude' }))).toBeTruthy()
 })
 
 test('an existing account is linked with its password', async () => {
   let sent: unknown
   serve({
     'GET /platform': () => [200, withGoogle],
-    'GET /auth/google/link': () => [200, { email: 'a***@example.com' }],
-    'POST /auth/google/link': (init) => {
+    'GET /auth/github/link': () => [200, { email: 'a***@example.com' }],
+    'POST /auth/github/link': (init) => {
       sent = JSON.parse(String(init?.body))
       return [200, { pid: 'u1', name: 'Asha', email: 'asha@example.com', email_verified: true, language: 'en' }]
     },
     'GET /organizations': () => [200, []],
   })
-  window.history.pushState(null, '', '/login/google')
+  window.history.pushState(null, '', '/login/github')
   render(<App />)
   const user = userEvent.setup()
-  expect(await screen.findByText(m.google_link_text({ email: 'a***@example.com' }))).toBeTruthy()
+  expect(await screen.findByText(m.oauth_link_text({ email: 'a***@example.com', provider: 'GitHub' }))).toBeTruthy()
   await user.type(screen.getByLabelText(m.field_password()), 'correct-horse-battery')
-  await user.click(screen.getByRole('button', { name: m.google_link_button() }))
+  await user.click(screen.getByRole('button', { name: m.oauth_link_button() }))
   expect((await screen.findAllByText(m.organization_none())).length).toBeGreaterThan(0)
   expect(sent).toEqual({ password: 'correct-horse-battery' })
+})
+
+test('an unknown provider in the address goes back to sign in', async () => {
+  serve({ 'GET /platform': () => [200, withGoogle] })
+  window.history.pushState(null, '', '/login/facebook')
+  render(<App />)
+  expect(await screen.findByRole('link', { name: m.oauth_continue({ provider: 'Google' }) })).toBeTruthy()
+  expect(window.location.pathname).toBe('/login')
 })

@@ -6,8 +6,11 @@ export type PlatformStatus = {
   links: { platform: string; url: string }[]
   /** Present while sign-in, sign-up and password reset ask for a Turnstile check. */
   bot_check: { site_key: string } | null
-  /** Present while clients may sign in with Google. */
+  /** Which providers clients may sign in with: each is true while it is on and set up. */
   google?: boolean
+  github?: boolean
+  claude?: boolean
+  chatgpt?: boolean
   /** True while an SMS provider can check phone numbers. */
   phone_verification?: boolean
   /** The month a financial year starts in, 1 to 12; "This year" and "Last year" follow it. */
