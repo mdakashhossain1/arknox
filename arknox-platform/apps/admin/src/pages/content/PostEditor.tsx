@@ -39,6 +39,7 @@ import { NotFound } from '../NotFound'
 import { BlockHelp } from './BlockHelp'
 import { PostStatusBadge, statusLabel } from './Posts'
 import { announce, ImageField, LanguageTabs } from './shared'
+import { DEFAULT_AUTHOR } from './defaults'
 
 const blank: PostText = { title: '', excerpt: '', body: '', seoTitle: '', seoDescription: '' }
 const filledIn = (text?: PostText) => !!text && Object.values(text).some((value) => value.replace(/<p><\/p>|<p><br><\/p>/g, '').trim())
@@ -77,7 +78,7 @@ function draftOf(post: Post | undefined, author: string): Draft {
 
 function Editor({ post, categories }: { post?: Post; categories: Category[] }) {
   const navigate = useNavigate()
-  const [saved, setSaved] = useState(() => draftOf(post, 'Arknox Team'))
+  const [saved, setSaved] = useState(() => draftOf(post, DEFAULT_AUTHOR))
   const [draft, setDraft] = useState(saved)
   const leaving = useRef(false)
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)

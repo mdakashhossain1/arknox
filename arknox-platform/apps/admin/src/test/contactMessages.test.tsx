@@ -64,6 +64,8 @@ test('the inbox lists new messages first and reads one in a sheet', async () => 
   expect(await screen.findByText('I need a small website for my shop.')).toBeDefined()
   expect(screen.getByText('+91 98765 43210')).toBeDefined()
   expect(screen.getByRole('button', { name: m.message_mark_handled() })).toBeDefined()
+  expect(screen.getByText('India')).toBeDefined()
+  expect(screen.queryByText('IN')).toBeNull()
 })
 
 test('Mark handled calls the API once and shows the message as handled', async () => {
@@ -91,4 +93,16 @@ test('Finance has no inbox: no menu entry and the page is not found', async () =
   open('/messages')
   expect(await screen.findByText(m.error_not_found(), {}, { timeout: 5000 })).toBeDefined()
   expect(screen.queryByText(m.nav_messages())).toBeNull()
+})
+
+test('the reply link keeps an address with mailto syntax from adding fields', async () => {
+  const odd = { ...full, email: 'a?cc=x@example.org' }
+  serve('support', {
+    'GET /contact-messages': { body: { items: [{ ...summary, email: odd.email }], total: 1, page: 1, pageSize: 20 } },
+    [`GET /contact-messages/${PID}`]: { body: odd },
+  })
+  const user = open('/messages')
+  await user.click((await screen.findAllByText('Asha Verma', {}, { timeout: 5000 }))[0])
+  const reply = await screen.findByRole('link', { name: m.message_reply_email() })
+  expect(reply.getAttribute('href')).toBe('mailto:a%3Fcc%3Dx%40example.org')
 })

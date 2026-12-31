@@ -16,7 +16,7 @@ import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState, LoadFailure } from '../components/states'
 import { api, contactStatuses, type ContactMessage, type ContactMessageSummary, type ContactStatus } from '../data'
-import { formatDateTime, formatRelative } from '../format'
+import { formatCountry, formatDateTime, formatRelative } from '../format'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
@@ -198,7 +198,7 @@ function Detail({ pid, onChanged }: { pid: string; onChanged: () => void }) {
             <bdi dir="ltr">{item.phone}</bdi>
           </Fact>
           <Fact label={m.message_field_service()}>{labelOfService(item.service)}</Fact>
-          {item.country && <Fact label={m.message_field_country()}>{item.country}</Fact>}
+          {item.country && <Fact label={m.message_field_country()}>{formatCountry(item.country)}</Fact>}
           <Fact label={m.message_field_received()}>
             <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
           </Fact>
@@ -215,7 +215,7 @@ function Detail({ pid, onChanged }: { pid: string; onChanged: () => void }) {
         <AuthError error={handle.error} message={handle.message} />
       </SheetPanel>
       <SheetFooter>
-        <Button variant="outline" render={<a href={`mailto:${item.email}`} />}>
+        <Button variant="outline" render={<a href={`mailto:${encodeURIComponent(item.email)}`} />}>
           <Icon icon={Mail01Icon} />
           {m.message_reply_email()}
         </Button>
