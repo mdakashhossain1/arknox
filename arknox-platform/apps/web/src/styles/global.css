@@ -216,3 +216,28 @@
   .post-faq .faq-item { margin: 1.25rem 0; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
   .post-faq h3 { margin-top: 0; font-size: 1.1rem; }
 }
+
+.dm-on {
+  opacity: 0.6;
+}
+
+.dm-off {
+  opacity: 0.06;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .dm.dm-go .dm-on {
+    animation: dm-glow 1.1s ease-in-out 1 both;
+  }
+}
+
+@media print {
+  .dm .dm-on {
+    animation: none;
+  }
+}
+
+@keyframes dm-glow {
+  0%, 100% { opacity: 0.6; }
+  45% { opacity: 1; }
+}
