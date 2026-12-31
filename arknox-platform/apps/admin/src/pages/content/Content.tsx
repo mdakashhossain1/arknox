@@ -7,6 +7,7 @@ import { useStaff } from '../../session'
 import { usePageTitle } from '../../usePageTitle'
 import { useTabInView } from '../../useTabInView'
 import { NotFound } from '../NotFound'
+import { AiConnection } from './AiConnection'
 import { Banners } from './Banners'
 import { Categories } from './Categories'
 import { Faq } from './Faq'
@@ -21,6 +22,7 @@ const sections = [
   { id: 'testimonials', label: m.content_testimonials, Panel: Testimonials },
   { id: 'portfolio', label: m.content_portfolio, Panel: Portfolio },
   { id: 'banners', label: m.content_banners, Panel: Banners },
+  { id: 'ai', label: m.content_ai, Panel: AiConnection },
 ]
 
 /** Content: what the public website shows. Staff with manage_content only. */
