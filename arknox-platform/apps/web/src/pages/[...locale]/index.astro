@@ -55,9 +55,9 @@ const section = 'py-16 md:py-24';
 
 <Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
   <link slot="head" rel="preload" href={momo} as="font" type="font/woff2" crossorigin />
-  <SeasonLook>
+  <SeasonLook class="bg-gradient-to-b from-tint to-page">
     <Banners banners={banners} />
-    <section class="relative overflow-hidden bg-gradient-to-b from-tint to-page pt-12 pb-8 sm:pt-16 sm:pb-10">
+    <section class="relative overflow-hidden pt-12 pb-12 sm:pt-16 sm:pb-14">
       <div class="wrap text-center">
         <div class="relative mx-auto max-w-4xl">
           <p data-greeting="new-year" hidden class="absolute inset-x-0 bottom-full mb-2 text-lg font-bold text-accent">{m.season_new_year()}</p>

@@ -45,8 +45,9 @@ export function openStage(host: HTMLElement, box: HTMLElement, makeScene: (stage
   const behind = add('-z-10');
   const front = add('z-10');
   const theme = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : theme.matches);
   const pointer: Pointer = { x: 0, y: 0, vx: 0, vy: 0, inside: false, idle: 1 };
-  const stage: Stage = { width: 0, height: 0, dark: theme.matches, amount: 1, time: 0, pointer, ledges: [] };
+  const stage: Stage = { width: 0, height: 0, dark: isDark(), amount: 1, time: 0, pointer, ledges: [] };
 
   let scene: Scene | undefined;
   let moving = false;
@@ -69,7 +70,7 @@ export function openStage(host: HTMLElement, box: HTMLElement, makeScene: (stage
     if (!area.width) return;
     stage.width = Math.round(area.width);
     stage.height = Math.round(area.height);
-    stage.dark = theme.matches;
+    stage.dark = isDark();
     stage.amount = ease === 2 ? 0.55 : 1;
     const ratio = Math.min(ease ? 1 : stage.width < 640 ? 1.5 : 2, devicePixelRatio || 1);
     for (const g of [still, behind, front]) {
@@ -154,6 +155,7 @@ export function openStage(host: HTMLElement, box: HTMLElement, makeScene: (stage
   host.addEventListener('pointerleave', leave, { passive: true });
   document.addEventListener('visibilitychange', run);
   theme.addEventListener('change', () => build());
+  new MutationObserver(() => build()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   new IntersectionObserver((entries) => {
     visible = entries.at(-1)!.isIntersecting;
     run();

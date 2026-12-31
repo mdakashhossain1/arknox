@@ -1,11 +1,11 @@
-// Fireworks over the page's own background: now and then by themselves, and wherever the visitor clicks.
-import { TURN, between, bits, pick } from './draw';
-import type { Scene, Stage } from './stage';
+// Fireworks over a town: now and then by themselves, and wherever the visitor clicks.
+import { TURN, between, bits, pick, sky } from './draw';
+import type { Ground, Scene, Stage } from './stage';
 
 const colors = [['#f25c05', '#ffb52e'], ['#d81b7a', '#ff86b8'], ['#1b8fd6', '#6cc6ff'], ['#12a08f', '#66dccb'], ['#7a4fc0', '#b596ea']];
 
 export function newYear(stage: Stage): Scene {
-  const { pointer } = stage;
+  const { pointer, dark } = stage;
   const sparks = bits(900, 90, 1.5);
   const rockets: { x: number; y: number; top: number }[] = [];
   let wait = 0.2;
@@ -26,8 +26,31 @@ export function newYear(stage: Stage): Scene {
   burst(stage.width * 0.57, stage.height * 0.5, 0.7);
   sparks.step(0.25);
 
+  const small = stage.width < 640;
+  const street = (g: Ground, wall: string, light: string, low: number, step: number, seed: number) => {
+    for (let x = 0, i = seed; x < stage.width; i++) {
+      const width = 34 + ((i * 23) % 30);
+      const height = (low + ((i * 37) % 44)) * (small ? 0.4 : 0.55);
+      const top = stage.height - height;
+      g.fillStyle = wall;
+      g.fillRect(x, top, width - 3, height);
+      if (i % 4 === 1) g.fillRect(x + width / 2 - 2, top - 14, 3, 14);
+      g.fillStyle = light;
+      for (let y = top + 9; y < stage.height - 8; y += 12) {
+        for (let column = 0; column * 9 < width - 15; column++) {
+          if ((column * 7 + Math.round((y - top) / 12) * 3 + i) % 5 < 2) g.fillRect(Math.round(x + 6 + column * 9), Math.round(y), 4, 5);
+        }
+      }
+      x += width * step;
+    }
+  };
+
   return {
-    scenery() {},
+    scenery(g) {
+      sky(g, stage, dark ? '#141a38' : '#dfe6fb');
+      street(g, dark ? '#28315c' : '#bcc8ee', dark ? '#6f79ad' : '#dbe3fb', 44, 1.05, 3);
+      street(g, dark ? '#1b2143' : '#8796d3', dark ? '#ffd477' : '#fff1c4', 20, 1.12, 8);
+    },
 
     step(seconds) {
       wait -= seconds;

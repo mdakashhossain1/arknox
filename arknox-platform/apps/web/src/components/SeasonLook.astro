@@ -3,9 +3,11 @@
 // day nothing here shows and no look is downloaded. It takes no room, so the page never jumps.
 import { m } from '../paraglide/messages';
 import Icon from './Icon.astro';
+
+const { class: className } = Astro.props;
 ---
 
-<div data-season class="relative isolate">
+<div data-season class:list={['relative isolate overflow-hidden', className]}>
   <div data-season-box class="pointer-events-none absolute inset-x-0 top-0 bottom-0" aria-hidden="true"></div>
   <button
     type="button"
