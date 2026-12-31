@@ -1,12 +1,20 @@
 substitutions:
   _IMAGE: asia-south1-docker.pkg.dev/arknox-prod/arknox/api
+  _EXTRA_TAG: latest
+  _CACHE: asia-south1-docker.pkg.dev/arknox-prod/arknox/api-cache:buildcache
 steps:
   - name: gcr.io/cloud-builders/docker
-    env: ["DOCKER_BUILDKIT=1"]
-    args: ["build", "--tag", "${_IMAGE}:${_TAG}", "--tag", "${_IMAGE}:latest", "."]
-images:
-  - ${_IMAGE}:${_TAG}
-  - ${_IMAGE}:latest
+    args: ["buildx", "create", "--name", "arknox", "--driver", "docker-container", "--use"]
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - buildx
+      - build
+      - --push
+      - --tag=${_IMAGE}:${_TAG}
+      - --tag=${_IMAGE}:${_EXTRA_TAG}
+      - --cache-from=type=registry,ref=${_CACHE}
+      - --cache-to=type=registry,ref=${_CACHE},mode=max,image-manifest=true,oci-mediatypes=true
+      - .
 options:
   logging: CLOUD_LOGGING_ONLY
 timeout: 3600s

@@ -48,10 +48,10 @@ Checked on 19c1c168 and again on 0b631d9d (revision 00005: `/_health` 200, platf
 `apps/api/Dockerfile` uses cargo-chef (dependencies compile in their own layer, reused until `Cargo.toml` or `Cargo.lock` change) and `apps/api/cloudbuild.yaml` uses BuildKit `buildx` with a registry cache at `asia-south1-docker.pkg.dev/arknox-prod/arknox/api-cache:buildcache`. Run from `apps/api` on a clean copy of the source:
 
 ```
-gcloud builds submit . --project arknox-prod --region asia-south1 --config cloudbuild.yaml --machine-type=e2-highcpu-32 --substitutions _TAG=<git-sha>
+gcloud builds submit . --project arknox-prod --region asia-south1 --config cloudbuild.yaml --substitutions _TAG=<git-sha>
 ```
 
-Drop `--machine-type` for the default machine (slower, cheaper). A test build uses `_TAG=cache-test,_EXTRA_TAG=cache-test`; `_EXTRA_TAG` defaults to `latest`. Rollback: deploy the previous tag; or delete `api-cache:buildcache` to force a cold build.
+Measured 31 Dec 2026: 24 min with a cold dependency cache, 11 min after a source-only change (was about 40 min). E2_HIGHCPU_8 and E2_HIGHCPU_32 are refused by a quota in arknox-prod (asia-south1); ask for the quota, then add `--machine-type=e2-highcpu-32`. A test build uses `_TAG=cache-test,_EXTRA_TAG=cache-test`; `_EXTRA_TAG` defaults to `latest`. Rollback: deploy the previous tag; or delete `api-cache:buildcache` to force a cold build.
 
 ## Still missing (owner)
 

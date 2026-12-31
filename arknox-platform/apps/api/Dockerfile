@@ -1,6 +1,17 @@
 # syntax=docker/dockerfile:1
-FROM rust:1.100-slim-bookworm AS builder
+FROM rust:1.100-slim-bookworm AS chef
+ARG CARGO_CHEF_VERSION=0.1.71
+RUN cargo install cargo-chef --locked --version ${CARGO_CHEF_VERSION}
 WORKDIR /usr/src
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /usr/src/recipe.json recipe.json
+# Dependencies only: this layer is reused until Cargo.toml or Cargo.lock change.
+RUN cargo chef cook --release --locked --features r2 --examples --recipe-path recipe.json     && cargo chef cook --release --locked --features r2 --bin arknox_api-cli --recipe-path recipe.json
 COPY . .
 # Two commands: an example brings the test features of Loco, which the server is built without.
 RUN cargo build --release --locked --features r2 --example quotation_sample \
