@@ -279,6 +279,8 @@ export const permissionLabel: Record<PermissionId, () => string> = {
   manage_logs: m.permission_manage_logs,
 }
 
+export const actionText = (action: string) => (actionLabel[action as AuditAction] ?? m.action_unknown)()
+
 // Server tasks arrive as staff with no name.
 export const actorName = ({ name, kind }: AuditEvent['actor']) => name || (kind === 'staff' ? m.actor_server() : '')
 

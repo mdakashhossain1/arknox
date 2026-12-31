@@ -2459,5 +2459,6 @@
   "service_consultation": "استشارة",
   "service_other": "أخرى",
   "action_contact_message_handled": "عالج رسالة اتصال",
-  "job_kind_mail_contact_message": "بريد رسالة الاتصال"
+  "job_kind_mail_contact_message": "بريد رسالة الاتصال",
+  "action_unknown": "نشاط آخر"
 }

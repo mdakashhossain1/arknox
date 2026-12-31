@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { AuditEvent } from '../data'
 import { formatDateTime, formatMoney } from '../format'
-import { actionLabel, actorName } from '../labels'
+import { actionText, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { targetParts } from './eventTarget'
 import { ActorKind } from './eventText'
@@ -134,7 +134,7 @@ export function EventTable({ events, failure, empty, showOrganization, footer, l
                           <ActorKind actor={event.actor} />
                         </span>
                       </TableCell>
-                      <TableCell>{actionLabel[event.action]()}</TableCell>
+                      <TableCell>{actionText(event.action)}</TableCell>
                       <TableCell className="max-w-56">
                         <Target event={event} showOrganization={showOrganization} linkOrganization={linkOrganization} />
                       </TableCell>
@@ -164,7 +164,7 @@ export function EventTable({ events, failure, empty, showOrganization, footer, l
           : events.map((event) => (
               <li key={event.pid} className="flex flex-col gap-1.5 p-4 text-sm">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold">{actionLabel[event.action]()}</span>
+                  <span className="font-semibold">{actionText(event.action)}</span>
                   {expander(event)}
                 </div>
                 <span className="flex flex-wrap items-center gap-2">

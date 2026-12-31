@@ -2357,5 +2357,6 @@
   "service_consultation": "परामर्श",
   "service_other": "अन्य",
   "action_contact_message_handled": "संपर्क संदेश निपटाया",
-  "job_kind_mail_contact_message": "संपर्क संदेश का मेल"
+  "job_kind_mail_contact_message": "संपर्क संदेश का मेल",
+  "action_unknown": "अन्य गतिविधि"
 }

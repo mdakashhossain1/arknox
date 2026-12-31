@@ -30,7 +30,7 @@ import { EmptyState, LoadFailure } from '../components/states'
 import { StaffStatusBadge } from '../components/status'
 import { api, staffRoles, type Staff as Person } from '../data'
 import { formatDate, formatDateTime, formatRelative } from '../format'
-import { actionLabel, errorText, roleLabel } from '../labels'
+import { actionText, errorText, roleLabel } from '../labels'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { useStaff } from '../session'
@@ -307,7 +307,7 @@ function Details({ person, choices, onAction }: { person: Person; choices: Choic
           <ul className="divide-y text-sm">
             {!activity.loading && activity.data?.items.slice(0, 5).map((event) => (
               <li key={event.pid} className="flex items-baseline justify-between gap-3 py-2">
-                <span>{actionLabel[event.action]()}</span>
+                <span>{actionText(event.action)}</span>
                 <time className="shrink-0 text-muted-foreground text-xs" dateTime={event.at}>
                   {formatRelative(event.at)}
                 </time>

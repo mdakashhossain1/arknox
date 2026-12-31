@@ -2413,5 +2413,6 @@
   "service_consultation": "Consultation",
   "service_other": "Other",
   "action_contact_message_handled": "Handled a contact message",
-  "job_kind_mail_contact_message": "Contact message mail"
+  "job_kind_mail_contact_message": "Contact message mail",
+  "action_unknown": "Other activity"
 }

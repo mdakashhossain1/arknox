@@ -28,7 +28,7 @@ import { PersonAvatar } from '../components/PersonAvatar'
 import { EmptyState, LoadFailure } from '../components/states'
 import { activityApi, api, type ActivityMonth, type AuditEvent, type Overview } from '../data'
 import { formatDateTime, formatNumber, formatRelative } from '../format'
-import { actionLabel, actorName } from '../labels'
+import { actionText, actorName } from '../labels'
 import { m } from '../paraglide/messages'
 import { can } from '../permissions'
 import { rangeKey, rangeParams, rangeSearch } from '../range/describeRange'
@@ -201,7 +201,7 @@ function Recent({ events, search }: { events: AuditEvent[]; search: string }) {
               <div className="flex min-w-0 flex-1 flex-col text-sm">
                 <p className="truncate">
                   <span className="font-semibold">{actorName(event.actor)}</span>
-                  <span className="text-muted-foreground"> · {actionLabel[event.action]()}</span>
+                  <span className="text-muted-foreground"> · {actionText(event.action)}</span>
                 </p>
                 <p className="truncate text-muted-foreground text-xs">
                   {event.organization && (
