@@ -256,6 +256,10 @@ Only used to send you a short wish on the day. The year is never needed.
 
 ## 4. Google sign-in for clients
 
+> Generalised: GitHub, Claude and ChatGPT use the same flow, table and routes (`/api/v1/auth/{provider}/...`).
+> The current rules, API and owner steps are in `docs/specs/oauth-providers.md`; the text below
+> is the original Google design.
+
 Legacy: `GoogleLogin.php` signed clients in with Google OAuth; client id and secret sat in
 the settings row and were sent back to the page. Staff never use Google (they keep email,
 password and authenticator).
@@ -305,14 +309,14 @@ Sign in / Create account
   keys, never returned; the card says **Configured / Not configured** and shows the
   redirect URI to register in Google: `<PANEL_URL>/api/v1/auth/google/callback`. (Decision:
   the admin screen is the only place to set it; there is no environment variable for it.)
-- Only Google's `sub` is stored (`google_identities`: account, `sub`, created, last used); no
+- Only Google's `sub` is stored (now `oauth_identities` with `provider = 'google'`: account, `sub`, created, last used); no
   Google address, picture or token is kept.
 - An account opened with Google has a random password nobody knows. Actions that ask for the
   password (changing it, deleting the account) need one set with **Forgot password** first.
-- Linking and signing in are in the audit log (`google_linked`, `sign_in`).
+- Linking and signing in are in the audit log (now `oauth_linked`, `oauth_signed_in`, `oauth_registered`; older rows read `google_linked`).
 - The button uses the Hugeicons Google mark, per our icon rule; Google's own branding rules
   for the button may need a look before launch.
-- Not built: removing the Google link from the Account page (deleting the account removes it).
+- Removing a link is built on the Account page, allowed while another way to sign in remains (see `oauth-providers.md`).
 
 ### API
 

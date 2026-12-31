@@ -39,7 +39,7 @@ applies.
 
 | Area | State |
 | :--- | :--- |
-| Sign-up, sign-in, Google sign-in, phone verification (no SMS provider), deletion of own account, organizations and members, API keys | Built |
+| Sign-up, sign-in, Google, GitHub, Claude and ChatGPT sign-in, phone verification (no SMS provider), deletion of own account, organizations and members, API keys | Built |
 | Billing, balance, receipts, Razorpay (test mode, off by default), bank transfers, refund and dispute handling | Built |
 | Leads, quotations, acceptance by code, quotation PDFs | Built |
 | Store, downloads, content CMS, website | Built |
@@ -387,7 +387,7 @@ Refund & Cancellation.
 | :--- | :--- |
 | "We do not process sensitive personal information." | KYC (spec) would hold date of birth, a government ID record and a selfie. Payment records and password hashes already exist. |
 | "Do we collect any information from third parties? ... public databases, marketing partners, social media platforms ... for purposes of targeted advertising and event promotion." | The platform does no targeted advertising and uses no data brokers. The text over-claims. |
-| "register ... using your third-party social media account details (like your Facebook or X logins)" | Only Google sign-in exists. |
+| "register ... using your third-party social media account details (like your Facebook or X logins)" | Only Google, GitHub, Claude and ChatGPT sign-in exist (not Facebook or X). |
 | "We also permit third parties and service providers to use online tracking technologies on our Services for analytics and advertising" | The website sets no cookies and loads no third-party scripts (as found in the code). |
 | "All payment data is handled and stored by PhonePay and Razorpay." Also "debit/credit card numbers" in the list we collect. | No PhonePe integration exists. We do not receive card numbers; Razorpay does. The payment sentence and the data list contradict each other. |
 | "No purpose in this notice will require us keeping your personal information for longer than the period of time in which users have an account with us." | Payment, ledger, quotation, acceptance and audit records stay after deletion. KYC evidence is planned to stay. |

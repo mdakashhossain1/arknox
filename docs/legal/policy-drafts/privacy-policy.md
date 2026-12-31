@@ -91,7 +91,7 @@ People under 18 cannot pass the check and cannot buy from us.
 
 ### 2.4 Data from others
 
-- **Google sign-in:** if you choose it, Google sends us a unique id, your verified email address and name.
+- **Sign in with Google, GitHub, Claude or ChatGPT:** if you choose one, that provider sends us a unique id, your verified email address and name. We keep only the id; we do not keep the provider's tokens.
 - **Payment provider:** it tells us whether a payment succeeded and gives us its payment id and amount.
 - **Identity provider:** it returns the result of your Aadhaar check.
 - **Your organisation:** an owner or admin may add your email to an organisation or a quotation.
@@ -135,7 +135,7 @@ We share data only with those who help us run the service, or when the law requi
 | Email delivery | Your email address, name and the message | [[EMAIL_PROVIDER]] [[OWNER TO CONFIRM: not chosen]] |
 | SMS | Your phone number and the code text | [[SMS_PROVIDER]] [[OWNER TO CONFIRM: not chosen; off until chosen]] |
 | Identity verification | Aadhaar number, OTP and verified details | [[ID_PROVIDER]] [[OWNER TO CONFIRM]] |
-| Sign-in | Sign-in request | Google, only if you choose "Sign in with Google" |
+| Sign-in | Sign-in request | Google, GitHub, Anthropic (Claude) or OpenAI (ChatGPT), only if you choose that sign-in |
 | Code delivery | Our read of repositories and releases | GitHub [[OWNER TO CONFIRM: not live]] |
 | Licence signing | The signed licence record (it holds the holder name) | Google Cloud key service [[OWNER TO CONFIRM: not live]] |
 | Currency rates | Our server's address only | Public rates service |
