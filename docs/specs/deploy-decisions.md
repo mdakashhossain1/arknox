@@ -35,6 +35,7 @@ are checked on the official page before we spend anything. Context: `deploy-plan
 
 **7. Mail sender and domain.** Why: sign-up and reset mails fail or land in spam without SPF, DKIM and DMARC.
 - A (RECOMMENDED): a real mail provider (we propose; you pick the one you trust), sender `no-reply@arknox.in`, SPF + DKIM + DMARC policy `p=none` for 2 weeks, then `quarantine`. Cost depends on provider (not chosen).
+- Decided 31 Dec 2026 (owner: do it the professional way): display name `Arknox`, from `no-reply@arknox.in`, reply-to `support@arknox.in`, set as the default row in Admin > Mail. Merge the provider's SPF include into the existing SPF record (the Hostinger company mail must keep working); never replace the MX, SPF or DKIM records that exist now.
 - B: Cloudflare Email Sending if it fits your volume (verify). Risk: newer product, limits unverified.
 
 **8. Live Razorpay account and webhook.** Why: test keys never go to production; the webhook is how paid status reaches us.
