@@ -49,12 +49,12 @@ const limited = m.contact_limited({ wait: '{wait}' });
       <div id="contact-botcheck" hidden></div>
       <button type="submit" class="btn-primary justify-self-start"><Icon name="envelope-simple" /><span data-label>{m.contact_send()}</span></button>
       <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
-        <p id="contact-status-text" class="rounded-lg bg-surface p-4 font-medium"></p>
+        <p id="contact-status-text" class="rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-4 font-medium"></p>
         <a id="contact-whatsapp" class="btn-ghost justify-self-start" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" />{m.contact_continue_whatsapp()}</a>
       </div>
       <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
     </form>
-    <div class="space-y-6 self-start rounded-lg bg-surface p-7">
+    <div class="space-y-6 self-start rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-7">
       <div>
         <h2 class="font-bold">{m.contact_phone_heading()}</h2>
         <a href={`tel:${site.tel}`} class="mt-1 flex items-center gap-2 hover:text-accent"><Icon name="phone" /><bdi dir="ltr">{site.phone}</bdi></a>

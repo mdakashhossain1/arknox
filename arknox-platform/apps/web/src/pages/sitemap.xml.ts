@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { categoryPath, postPath } from '../data/blog';
 import { content, inlineImage } from '../data/content';
 import { imageIds } from '../data/postBody';
+import { landingLive, landingPages } from '../data/landing';
 import { seriesIn, seriesPath } from '../data/series';
 import { localePath } from '../i18n';
 import { baseLocale, locales } from '../paraglide/runtime';
@@ -26,7 +27,7 @@ export const GET: APIRoute = async ({ site }) => {
       })
       .join('');
   const { posts, portfolio, categories } = await content(baseLocale);
-  const pages = [...translated, ...(posts.length ? ['/blog'] : [])];
+  const pages = [...translated, ...(landingLive ? landingPages : []), ...(posts.length ? ['/blog'] : [])];
   const postPictures = async (post: (typeof posts)[number]) => [
     ...(post.cover ? [post.cover.src] : []),
     ...(await Promise.all(imageIds(post.body).map(inlineImage))).flatMap((found) => (found ? [found.src] : [])),

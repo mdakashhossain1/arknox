@@ -7,9 +7,9 @@ interface Props {
 const { title, lead } = Astro.props;
 ---
 
-<div class="border-b border-line bg-surface">
-  <div class="wrap py-14 md:py-20">
-    <h1 class="text-4xl font-bold tracking-tight md:text-5xl">{title}</h1>
-    {lead && <p class="mt-4 max-w-2xl text-lg text-muted">{lead}</p>}
+<div class="border-b border-line bg-linear-to-b from-tint/70 to-page">
+  <div class="wrap py-14 text-center md:py-20">
+    <h1 class="mx-auto max-w-3xl font-display text-4xl leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-6xl">{title}</h1>
+    {lead && <p class="mx-auto mt-5 max-w-2xl text-lg text-muted text-pretty">{lead}</p>}
   </div>
 </div>

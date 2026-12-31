@@ -28,7 +28,7 @@ const schema = {
   <PageHeader title={m.store_heading()} lead={m.store_lead()} />
   <div class="wrap py-16">
     {products.length === 0 ? (
-      <div class="rounded-lg bg-surface p-10 text-center">
+      <div class="rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-10 text-center">
         <Icon name="shopping-bag-02" class="mx-auto size-10 text-accent" />
         <p class="mt-4 text-lg font-bold">{m.store_soon()}</p>
         <p class="mt-2 text-muted">{m.store_soon_text()}</p>
@@ -37,7 +37,7 @@ const schema = {
       <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((item, index) => (
           <li class="reveal">
-            <a href={localePath(`/store/${item.slug}`, locale)} class="group flex h-full flex-col overflow-hidden rounded-lg bg-surface transition hover:-translate-y-0.5">
+            <a href={localePath(`/store/${item.slug}`, locale)} class="group flex h-full flex-col overflow-hidden rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration transition hover:-translate-y-0.5">
               {covers[index] ? (
                 <img src={covers[index]} alt="" loading="lazy" class="aspect-[4/3] w-full object-cover" />
               ) : (

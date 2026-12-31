@@ -39,7 +39,7 @@ const schema = {
 <Base title={`${item.title} | ${site.name}`} description={description} englishContent={english} alternates={item.languages} image={item.images[0].src}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <article>
-    <header class="border-b border-line bg-surface">
+    <header class="border-b border-line bg-linear-to-b from-tint/70 to-page">
       <div class="wrap py-12 md:py-16">
         <a href={localePath('/portfolio')} class="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"><Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.portfolio_heading()}</a>
         {item.client && <p class="mt-6 font-semibold text-accent"><bdi>{item.client}</bdi></p>}

@@ -17,7 +17,7 @@ const logos: Record<string, string> = { udyam: 'msm.jpeg', gst: 'gs.jpeg' };
   <div class="wrap max-w-3xl py-16">
     <ul class="space-y-4">
       {documentList.map((item) => (
-        <li id={item.id} class="reveal rounded-lg bg-surface p-7">
+        <li id={item.id} class="reveal rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-7">
           <div class="flex flex-wrap items-start justify-between gap-6">
             <div class="max-w-md">
               <h2 class="text-xl font-bold">{item.title()}</h2>

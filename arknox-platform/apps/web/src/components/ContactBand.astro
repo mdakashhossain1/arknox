@@ -6,7 +6,7 @@ import Icon from './Icon.astro';
 ---
 
 <section class="wrap py-20">
-  <div class="reveal grid items-center gap-8 rounded-lg bg-tint p-8 md:grid-cols-[1fr_auto] md:p-12">
+  <div class="reveal grid items-center gap-8 rounded-[1.75rem] bg-tint p-8 md:grid-cols-[1fr_auto] md:p-12">
     <div>
       <h2 class="h2">{m.band_title()}</h2>
       <p class="mt-3 max-w-xl text-muted">{m.band_text({ phone: isolatedPhone })}</p>
@@ -15,6 +15,6 @@ import Icon from './Icon.astro';
         <a href={`tel:${site.tel}`} class="btn-ghost"><Icon name="phone" />{m.call_now()}</a>
       </div>
     </div>
-    <img src="/assets/images/contact-mi.jpeg" alt="" width="225" height="225" loading="lazy" class="hidden size-52 rounded-lg md:block" />
+    <img src="/assets/images/contact-mi.jpeg" alt="" width="225" height="225" loading="lazy" class="hidden size-52 rounded-2xl md:block" />
   </div>
 </section>

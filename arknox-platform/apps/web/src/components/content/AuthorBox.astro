@@ -12,7 +12,7 @@ const { name } = Astro.props;
 const known = authors[name];
 ---
 
-<aside aria-labelledby="author-title" class="flex gap-4 rounded-lg border border-line bg-surface p-5">
+<aside aria-labelledby="author-title" class="flex gap-4 rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-5">
   <Icon name="user" class="size-12 text-accent" />
   <div>
     <p id="author-title" class="text-sm text-muted">{m.blog_author_heading()}</p>

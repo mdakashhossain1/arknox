@@ -42,7 +42,7 @@ const { heading, lead, posts, page, pages, path, categories, current } = Astro.p
       {posts.map((post) => <PostCard post={post} />)}
     </div>
   ) : (
-    <div class="mx-auto max-w-md rounded-lg bg-surface p-10 text-center">
+    <div class="mx-auto max-w-md rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-10 text-center">
       <Icon name="news" class="size-10 text-accent" />
       <p class="mt-4 text-lg font-bold">{m.blog_empty()}</p>
       <p class="mt-2 text-muted">{m.blog_empty_text()}</p>

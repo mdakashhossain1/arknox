@@ -41,7 +41,7 @@ const schema = {
           <h2 class="mt-4 text-2xl font-bold">{service.title()}</h2>
           <p class="mt-3 text-muted">{service.summary()}</p>
         </div>
-        <dl class="grid gap-6 rounded-lg bg-surface p-7">
+        <dl class="grid gap-6 rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-7">
           {[
             { label: m.services_platforms(), values: service.platforms! },
             { label: m.services_stack(), values: service.stack! },
@@ -59,7 +59,7 @@ const schema = {
     ))}
     <ul class="grid gap-4 md:grid-cols-3">
       {services.filter((service) => !('stack' in service)).map((service) => (
-        <li class="reveal rounded-lg bg-surface p-7">
+        <li class="reveal rounded-2xl bg-card shadow-md ring-1 shadow-black/6.5 ring-border-illustration p-7">
           <Icon name={service.icon} class="size-8 text-accent" />
           <h2 class="mt-4 text-xl font-bold">{service.title()}</h2>
           <p class="mt-2 text-muted">{service.summary()}</p>
