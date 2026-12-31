@@ -108,3 +108,11 @@ Workload Identity: pool `github-pool`, OIDC provider `github-actions`, condition
 Roll back to the old project by setting the variables back (all nine, `gh variable set NAME --repo mdakashhossain1/youtube-embedder-arknox --body VALUE`): the old values are the fallbacks written in the workflow's `env` block (project `youtube-embedder-495514`, AR `asia-south1/cloud-run-source-deploy/mdakashhossain1-youtube-embedder-arknox/youtube-embedder-arknox-git`), or delete the variables to fall back to them. To roll back a bad release in the new project without a deploy: `gcloud run services update-traffic youtube-embedder-arknox-git --to-revisions=<previous-revision>=100 --project arknox-prod --region asia-southeast1`.
 
 Scheduler: job `embedr-tick` exists in arknox-prod (asia-southeast1), `11,41 * * * *` UTC, POST to the new service's run.app `/api/cron/tick`, same retry config and 120s deadline, same `Authorization` header (copied in memory, never stored). The old job in the old project is paused, not deleted; resume it with `gcloud scheduler jobs resume embedr-tick --project youtube-embedder-495514 --location asia-southeast1` and pause the new one when rolling back. After the domain switch the URI may be changed to the custom domain.
+
+## Database (Supabase), created 31 Dec 2026
+
+- Supabase organization `Arknox Technology` (Free), project `arknox-prod`, region South Asia (Mumbai, ap-south-1), Postgres 17. Data API switched off: the API connects to Postgres directly.
+- Project ref `gzcshqununpmhqgoleds`. Session pooler host `aws-1-ap-south-1.pooler.supabase.com:5432`, user `postgres.<ref>` (the `aws-0` host answers "tenant not found").
+- Secrets in GCP `arknox-prod`: `supabase-db-password`, `arknox-database-url` and `arknox-queue-url` (same pooled URL, `sslmode=require`). The names `database-url*` belong to the youtube-embedder service: never reuse them.
+- Connection checked with psql from a developer machine. Migrations are not applied yet: run `db migrate` once the contact messages migration is committed.
+- Free projects pause after 7 days without activity: the keep-alive job in `jobs-schedule.md` must be applied before launch.
