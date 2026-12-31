@@ -84,35 +84,54 @@ Festivals that follow the moon (Eid, Diwali, Holi) need their dates entered for 
 
 ## Later, not built
 
-- The other sampled looks: rain, summer, autumn, spring, Diwali, Holi, Eid, Christmas.
+- Dates for the looks that have none (see "Which looks exist now").
 - Choosing, dating and switching off looks from the admin, as banners already work.
 
-## Logo doodle (decision of 25 Dec 2026)
+## Logo with accessory (replaces the hand-drawn doodle, 31 Dec 2026)
 
-The owner saw the first samples (small decorations over the logo) and found them too small: the
-logo is 24 to 48 px in real use. New approach, Google-Doodle style: the logo itself wears a bold
-prop with a simple loop. Applied on every look day; the owner can ask to remove it later.
+The hand-drawn SVG hats in `logoVariants.ts` are gone from `apps/web`. The logo now swaps to a
+picture of the whole logo wearing its accessory, one per look: new-year (party hat), winter (santa
+cap), diwali (diya), holi (colour gun), eid (crescent and lantern), summer (sunglasses and sun),
+monsoon (umbrella), autumn (leaves), spring (flower crown), national-day (flag).
 
-- Variants (data, one entry each in `src/season/logoVariants.ts`: small SVG, static CSS, motion CSS,
-  keyframes; the file is identical in `apps/web`, `apps/panel` and `apps/admin`):
-  - winter: red and white cap on the A, the bobble bounces, the cap sways; three flakes fall.
-  - new-year: striped party hat with a bobbing pom-pom, two big twinkling sparks.
-  - summer: sunglasses on the A (they bob, the glint pulses) and a pulsing sun. No summer dates yet:
-    later, owner to confirm the countries and dates. It shows only with `?look=summer`.
-- Size rule: the prop is at least 25 to 30 percent of the logo width, thick shapes, two or three
-  flat colours plus the brand orange, high contrast on light and dark, each variant under 3 KB.
-  Checked by eye at 24, 32, 48 and 96 px (screenshots `logo-doodle-<variant>-<light|dark>.png`).
-- Motion: 2 to 3 s loops, only while `<html data-motion="on">`. The pause choice
-  (`arknox-season-motion`) and reduced motion set `data-motion="off"` in all three apps, which
-  leaves a still picture. The overlay is aria-hidden; the logo keeps its plain accessible name.
-- Selection: today's look from `looks.ts`, or `?look=<name>` for checking; plain days keep the plain
-  logo and download nothing (the variants load by dynamic import). No tab icon.
-- Where: website header (the footer has no logo, only the name), panel top bar and sign-in,
-  admin sidebar, top bar and sign-in. Product previews in the panel stay plain.
-- The pause button is on the home page (website) and in the apps' menus; other website pages
-  follow the saved choice. Decide: whether the website needs a pause control on every page.
-- The sample sheet `/dev/logo-seasons#<variant>-<light|dark>` exists only under `astro dev`
-  (`apps/web/dev-sheets.mjs`); no build contains it.
+- Files: `src/assets/seasons/<look>-logo-<128|256>.<avif|webp>`, transparent, square, made from the
+  512 px masters. Vite gives them hashed names under `/_astro/`; `logoDress.ts` loads them by
+  `import.meta.glob` only when a look is active (it is a dynamic import from `logo.ts`), as a
+  `<picture>` with AVIF, then WebP, `srcset` 128w/256w and a `sizes` from the box.
+- No layout shift: the picture is absolutely positioned over the existing logo box
+  (`[data-logo]`, 32 px header, 36 px footer). The logo fills 88.76% of the picture's width, so
+  the picture is drawn 112.67% of the box, offset so the logo sits where the plain one was. The
+  plain `<img>` is hidden only after the picture has loaded; if it fails the plain logo stays.
+  The rule is a constructable stylesheet (CSP: no inline style).
+- Accessory-only overlays (`<look>-overlay.*`) are not used: the whole-logo picture is simpler
+  and already reads at 32 px. The logo has no loop of its own now; the motion is in the hero.
+- `panel` and `admin` still carry the old doodle file until they get the same change.
 
-Later looks fit the same map: rain with umbrella, autumn leaf, spring flower, Diwali diya, Holi
-colour splash, Eid crescent.
+## Which looks exist now
+
+`looks.ts` lists ten looks. Dated (picked from the visitor's date and zone): new-year, winter and
+national-day (India only, 25 and 26 January and 14 and 15 August). Not dated yet, shown only with
+`?look=<name>`: diwali, holi, eid (move with the moon; dates to be entered each year), summer,
+monsoon, autumn, spring. Owner to confirm countries and dates before any of them is dated.
+`?look=` shows any look anywhere, for checking.
+
+| Look | Hero motion (canvas behind the content, `src/season/<look>.ts`) |
+| :--- | :--- |
+| new-year | rockets and bursts, falling confetti, click bursts; the old town strip is gone |
+| winter | snow that the pointer pushes, settles on buttons |
+| diwali | falling gold sparks, two diyas with flicker and glow, warm corners, click sparks |
+| holi | drifting powder, colour bursts now and then and on click |
+| eid | twinkling stars, rocking crescent, swinging lantern |
+| summer | slow sun rays from the top corner, warm specks floating up |
+| monsoon | slanted rain, ripples at the edge and on click |
+| autumn | leaves swaying down |
+| spring | petals falling, a butterfly looping through |
+| national-day | thin tricolour edge, a few soft tricolour pieces, confetti on click |
+
+Shared code: `drift.ts` (pre-drawn sprites, one loop for falling or rising pieces), `stage.ts`
+(pauses off screen and in a hidden tab, adapts to slow frames, DPR capped at 2), `motion.ts`
+(pause button, saved choice, reduced motion = still picture). Pieces live in the first 900 px of
+the look only, as the hero is long. Each look loads by dynamic import; the largest is about 2 KB
+gzip on top of `stage` and `drift` (about 2 KB).
+
+Later: greetings for the festivals, other languages' wording checked by a person, dates.

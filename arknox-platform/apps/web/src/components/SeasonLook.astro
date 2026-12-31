@@ -26,6 +26,7 @@ const { class: className } = Astro.props;
 <script>
   import { lookFor, looks, type Look } from '../season/looks';
   import { isMoving, setMoving, showMotion } from '../season/motion';
+  import type { Scene, Stage } from '../season/stage';
 
   /** Today's look, or the one asked for in the address (`/?look=winter`), for checking a look early. */
   const today = (): Look | undefined => {
@@ -33,7 +34,19 @@ const { class: className } = Astro.props;
     return looks.find((look) => look === asked) ?? lookFor(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   };
 
-  const load = async (look: Look) => (look === 'winter' ? (await import('../season/winter')).winter : (await import('../season/new-year')).newYear);
+  const loaders: Record<Look, () => Promise<(stage: Stage) => Scene>> = {
+    'new-year': async () => (await import('../season/new-year')).newYear,
+    winter: async () => (await import('../season/winter')).winter,
+    diwali: async () => (await import('../season/diwali')).diwali,
+    holi: async () => (await import('../season/holi')).holi,
+    eid: async () => (await import('../season/eid')).eid,
+    summer: async () => (await import('../season/summer')).summer,
+    monsoon: async () => (await import('../season/monsoon')).monsoon,
+    autumn: async () => (await import('../season/autumn')).autumn,
+    spring: async () => (await import('../season/spring')).spring,
+    'national-day': async () => (await import('../season/national-day')).nationalDay,
+  };
+  const load = (look: Look) => loaders[look]();
 
   async function dress(host: HTMLElement, look: Look) {
     const box = host.querySelector<HTMLElement>('[data-season-box]')!;

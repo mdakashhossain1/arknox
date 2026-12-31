@@ -3,6 +3,8 @@ import type { Ground, Stage } from './stage';
 
 export const TURN = Math.PI * 2;
 export const between = (low: number, high: number) => low + Math.random() * (high - low);
+/** The pieces live in the first screens of the look only: the hero is long, and the rest of it is plain. */
+export const reachOf = (stage: Stage) => Math.min(stage.height, 900);
 export const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
 /** The page's own background, so the scenery ends without a line. */

@@ -1,13 +1,23 @@
-// Fireworks over a town: now and then by themselves, and wherever the visitor clicks.
+// Fireworks and confetti: now and then by themselves, and wherever the visitor clicks.
 import { TURN, between, bits, pick, sky } from './draw';
-import type { Ground, Scene, Stage } from './stage';
+import { drift, sprite } from './drift';
+import type { Scene, Stage } from './stage';
 
 const colors = [['#f25c05', '#ffb52e'], ['#d81b7a', '#ff86b8'], ['#1b8fd6', '#6cc6ff'], ['#12a08f', '#66dccb'], ['#7a4fc0', '#b596ea']];
+
+const strip = (fill: string) =>
+  sprite(14, (g) => {
+    g.fillStyle = fill;
+    g.fillRect(-2.5, -5, 5, 10);
+  });
 
 export function newYear(stage: Stage): Scene {
   const { pointer, dark } = stage;
   const sparks = bits(900, 90, 1.5);
+  const confetti = drift(stage, { sprites: colors.flat().map(strip), art: 14, area: 20000, max: 30, fall: [34, 70], sway: [30, 70], size: [0.7, 1.2], spin: 4, alpha: [0.75, 1] });
   const rockets: { x: number; y: number; top: number }[] = [];
+  /** Fireworks stay in the first screen of the hero; the page below it is long. */
+  const reach = Math.min(stage.height, 720);
   let wait = 0.2;
   let turn = 0;
 
@@ -22,41 +32,20 @@ export function newYear(stage: Stage): Scene {
   };
 
   // The first picture already has two, also for people who asked for no motion.
-  burst(stage.width * 0.3, stage.height * 0.14, 0.6);
-  burst(stage.width * 0.57, stage.height * 0.5, 0.7);
+  burst(stage.width * 0.3, reach * 0.16, 0.6);
+  burst(stage.width * 0.7, reach * 0.4, 0.7);
   sparks.step(0.25);
-
-  const small = stage.width < 640;
-  const street = (g: Ground, wall: string, light: string, low: number, step: number, seed: number) => {
-    for (let x = 0, i = seed; x < stage.width; i++) {
-      const width = 34 + ((i * 23) % 30);
-      const height = (low + ((i * 37) % 44)) * (small ? 0.4 : 0.55);
-      const top = stage.height - height;
-      g.fillStyle = wall;
-      g.fillRect(x, top, width - 3, height);
-      if (i % 4 === 1) g.fillRect(x + width / 2 - 2, top - 14, 3, 14);
-      g.fillStyle = light;
-      for (let y = top + 9; y < stage.height - 8; y += 12) {
-        for (let column = 0; column * 9 < width - 15; column++) {
-          if ((column * 7 + Math.round((y - top) / 12) * 3 + i) % 5 < 2) g.fillRect(Math.round(x + 6 + column * 9), Math.round(y), 4, 5);
-        }
-      }
-      x += width * step;
-    }
-  };
 
   return {
     scenery(g) {
       sky(g, stage, dark ? '#141a38' : '#dfe6fb');
-      street(g, dark ? '#28315c' : '#bcc8ee', dark ? '#6f79ad' : '#dbe3fb', 44, 1.05, 3);
-      street(g, dark ? '#1b2143' : '#8796d3', dark ? '#ffd477' : '#fff1c4', 20, 1.12, 8);
     },
 
     step(seconds) {
       wait -= seconds;
       if (wait < 0) {
         wait = between(1.4, 2.6) / stage.amount;
-        rockets.push({ x: between(0.08, 0.92) * stage.width, y: stage.height - 40, top: between(50, stage.height * 0.6) });
+        rockets.push({ x: between(0.08, 0.92) * stage.width, y: reach - 40, top: between(60, reach * 0.55) });
       }
       for (let i = rockets.length - 1; i >= 0; i--) {
         const rocket = rockets[i];
@@ -69,9 +58,11 @@ export function newYear(stage: Stage): Scene {
         for (let i = 0; i < 2; i++) sparks.add({ x: pointer.x, y: pointer.y, vx: between(-60, 60), vy: between(-60, 60), life: between(0.4, 0.9), color: pick(colors[turn % colors.length]) });
       }
       sparks.step(seconds);
+      confetti.step(seconds);
     },
 
     draw(behind) {
+      confetti.draw(behind);
       behind.lineCap = 'round';
       behind.lineWidth = 2.4;
       behind.strokeStyle = '#f29a3c';
