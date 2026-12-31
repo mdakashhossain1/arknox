@@ -556,7 +556,22 @@ export type RazorpayStatus = {
   uncredited: number
   projectUnpaid30d: number
 }
-export type PaymentSettings = { razorpay: RazorpayStatus }
+/** What the API host has set for Cashfree, read only. `mode` is Cashfree's own environment name; the app id comes as its
+ * last four characters and the secret key (which also signs the webhook) only as set or not. */
+export type CashfreeStatus = {
+  on: boolean
+  mode?: 'sandbox' | 'production'
+  liveAllowed: boolean
+  appIdEnd?: string
+  secretKeySet: boolean
+  webhookUrl?: string
+  webhookPath: string
+  events: string[]
+  currencies: string[]
+  maxAmount?: number
+  lastCredited?: string
+}
+export type PaymentSettings = { cashfree: CashfreeStatus; razorpay: RazorpayStatus }
 
 export const jobStatuses = ['failed', 'queued', 'running', 'done'] as const
 export type JobStatus = (typeof jobStatuses)[number]

@@ -9,13 +9,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Icon } from '../../components/Icon'
 import { LoadFailure } from '../../components/states'
 import { copyText } from '../../copyText'
-import { api, type RazorpayStatus } from '../../data'
+import { api } from '../../data'
 import { formatDateTime, formatList, formatMoney, formatRelative } from '../../format'
 import { gateways } from '../../gateways'
 import { m } from '../../paraglide/messages'
 import { useLoad } from '../../useLoad'
 
-const razorpay = gateways.find((gateway) => gateway.id === 'razorpay')!
+const gateway = (id: 'cashfree' | 'razorpay') => gateways.find((entry) => entry.id === id)!
 
 const localDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -33,19 +33,90 @@ export function Payments() {
   const { data, error, reload } = useLoad(api.paymentSettings, 'payment-settings')
   if (error) return <LoadFailure error={error} onRetry={reload} />
   if (!data) return <Skeleton className="h-96 rounded-2xl" />
-  return <RazorpayCard status={data.razorpay} />
+  const { cashfree: first, razorpay: second } = data
+  const razorpay = second
+  return (
+    <div className="flex flex-col gap-4">
+      <GatewayCard
+        gateway={gateway('cashfree')}
+        view={{
+          on: first.on,
+          live: first.mode === 'production',
+          idLabel: m.payments_app_id(),
+          idEnd: first.appIdEnd,
+          secretLabel: m.payments_secret_key(),
+          secretSet: first.secretKeySet,
+          webhookUrl: first.webhookUrl,
+          webhookPath: first.webhookPath,
+          events: first.events,
+          currencies: first.currencies,
+          maxAmount: first.maxAmount,
+          lastCredited: first.lastCredited,
+          hint: m.payments_cashfree_hint(),
+          eventsHint: m.payments_cashfree_events_hint(),
+          offTitle: m.payments_cashfree_off_title(),
+        }}
+      />
+      <GatewayCard
+        gateway={gateway('razorpay')}
+        view={{
+          on: second.on,
+          live: second.mode === 'live',
+          idLabel: m.payments_key_id(),
+          idEnd: second.keyIdEnd,
+          secretLabel: m.payments_webhook_secret(),
+          secretSet: second.webhookSecretSet,
+          webhookUrl: second.webhookUrl,
+          webhookPath: second.webhookPath,
+          events: second.events,
+          currencies: second.currencies,
+          maxAmount: second.maxAmount,
+          lastCredited: second.lastCredited,
+          hint: m.payments_razorpay_hint(),
+          eventsHint: m.payments_events_hint(),
+          offTitle: m.payments_off_title(),
+        }}
+      />
+      <Warning count={razorpay.uncredited} text={(count) => m.payments_uncredited({ count })} to="/billing?tab=approvals" link={m.payments_open_approvals()} />
+      <Warning count={razorpay.projectUnpaid30d} text={(count) => m.payments_project_unpaid({ count })} to={auditLink('gateway_project_unpaid')} link={m.payments_open_audit()} />
+      <Alert variant="info">
+        <Icon icon={InformationCircleIcon} />
+        <AlertTitle>{m.payments_keys_note()}</AlertTitle>
+        <AlertDescription>{first.mode === 'sandbox' && !first.liveAllowed || razorpay.on && razorpay.mode === 'test' && !razorpay.liveAllowed ? m.payments_live_blocked() : m.payments_keys_note_body()}</AlertDescription>
+      </Alert>
+    </div>
+  )
 }
 
-function StatusBadge({ status }: { status: RazorpayStatus }) {
+/** What one gateway's card shows, whichever words its provider uses for its keys. */
+type CardView = {
+  on: boolean
+  live: boolean
+  idLabel: string
+  idEnd?: string
+  secretLabel: string
+  secretSet: boolean
+  webhookUrl?: string
+  webhookPath: string
+  events: string[]
+  currencies: string[]
+  maxAmount?: number
+  lastCredited?: string
+  hint: string
+  eventsHint: string
+  offTitle: string
+}
+
+function StatusBadge({ on, live }: { on: boolean; live: boolean }) {
   const dot = <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-  if (!status.on)
+  if (!on)
     return (
       <Badge variant="secondary">
         {dot}
         {m.payments_off_badge()}
       </Badge>
     )
-  return status.mode === 'live' ? (
+  return live ? (
     <Badge variant="success">
       {dot}
       {m.payments_on_live()}
@@ -94,29 +165,29 @@ function Warning({ count, text, to, link }: { count: number; text: (count: numbe
   )
 }
 
-function RazorpayCard({ status }: { status: RazorpayStatus }) {
+function GatewayCard({ gateway: gateway_, view: status }: { gateway: { name: string; logo: string }; view: CardView }) {
   const webhook = status.webhookUrl ?? status.webhookPath
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <Card className="@container min-w-0">
         <CardHeader className="flex flex-row flex-wrap items-center gap-3">
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 ring-1 ring-border">
-            <img src={razorpay.logo} alt="" className="size-full object-contain" />
+            <img src={gateway_.logo} alt="" className="size-full object-contain" />
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <h2 className="font-semibold text-base">{razorpay.name}</h2>
-            <p className="text-muted-foreground text-sm">{m.payments_razorpay_hint()}</p>
+            <h2 className="font-semibold text-base">{gateway_.name}</h2>
+            <p className="text-muted-foreground text-sm">{status.hint}</p>
           </div>
-          <StatusBadge status={status} />
+          <StatusBadge on={status.on} live={status.live} />
         </CardHeader>
         <CardPanel className="pt-0">
           {status.on ? (
             <dl className="divide-y border-t">
-              <Row label={m.payments_key_id()} hint={m.payments_from_server()}>
-                {status.keyIdEnd ? <Code>{`…${status.keyIdEnd}`}</Code> : '—'}
+              <Row label={status.idLabel} hint={m.payments_from_server()}>
+                {status.idEnd ? <Code>{`…${status.idEnd}`}</Code> : '—'}
               </Row>
-              <Row label={m.payments_webhook_secret()}>
-                {status.webhookSecretSet ? (
+              <Row label={status.secretLabel}>
+                {status.secretSet ? (
                   <span className="inline-flex items-center gap-1.5 text-success-foreground">
                     <Icon icon={CheckmarkCircle02Icon} className="size-4" />
                     {m.payments_secret_set()}
@@ -137,7 +208,7 @@ function RazorpayCard({ status }: { status: RazorpayStatus }) {
                   </Button>
                 </span>
               </Row>
-              <Row label={m.payments_events()} hint={m.payments_events_hint()}>
+              <Row label={m.payments_events()} hint={status.eventsHint}>
                 <ul className="flex flex-wrap gap-1.5">
                   {status.events.map((event) => (
                     <li key={event}>
@@ -172,19 +243,12 @@ function RazorpayCard({ status }: { status: RazorpayStatus }) {
             </dl>
           ) : (
             <div className="flex flex-col gap-1 border-t pt-4">
-              <p className="font-medium text-sm">{m.payments_off_title()}</p>
+              <p className="font-medium text-sm">{status.offTitle}</p>
               <p className="text-muted-foreground text-sm">{m.payments_off_body()}</p>
             </div>
           )}
         </CardPanel>
       </Card>
-      <Warning count={status.uncredited} text={(count) => m.payments_uncredited({ count })} to="/billing?tab=approvals" link={m.payments_open_approvals()} />
-      <Warning count={status.projectUnpaid30d} text={(count) => m.payments_project_unpaid({ count })} to={auditLink('gateway_project_unpaid')} link={m.payments_open_audit()} />
-      <Alert variant="info">
-        <Icon icon={InformationCircleIcon} />
-        <AlertTitle>{m.payments_keys_note()}</AlertTitle>
-        <AlertDescription>{status.on && status.mode === 'test' && !status.liveAllowed ? m.payments_live_blocked() : m.payments_keys_note_body()}</AlertDescription>
-      </Alert>
-    </div>
+    </>
   )
 }

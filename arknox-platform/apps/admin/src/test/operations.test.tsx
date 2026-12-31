@@ -49,7 +49,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const cashfreeOn: PaymentSettings['cashfree'] = {
+  on: true,
+  mode: 'sandbox',
+  liveAllowed: false,
+  appIdEnd: '0002',
+  secretKeySet: true,
+  webhookPath: '/api/v1/webhooks/cashfree',
+  events: ['PAYMENT_SUCCESS_WEBHOOK', 'REFUND_STATUS_WEBHOOK'],
+  currencies: ['INR', 'USD'],
+  maxAmount: 10_000_000,
+  lastCredited: new Date(Date.now() - 5 * 3_600_000).toISOString(),
+}
+const cashfreeOff: PaymentSettings['cashfree'] = {
+  on: false,
+  liveAllowed: false,
+  secretKeySet: false,
+  webhookPath: '/api/v1/webhooks/cashfree',
+  events: [],
+  currencies: [],
+}
+
 const turnedOn: PaymentSettings = {
+  cashfree: cashfreeOn,
   razorpay: {
     on: true,
     mode: 'test',
@@ -69,11 +91,21 @@ const turnedOn: PaymentSettings = {
 test('Settings › Payments shows what the API host has set, read only, with no secret field', async () => {
   serve('owner', { 'GET /settings/payments': { body: turnedOn } })
   open('/settings/payments')
-  expect(await screen.findByText(m.payments_on_test(), {}, { timeout: 5000 })).toBeDefined()
+  expect((await screen.findAllByText(m.payments_on_test(), {}, { timeout: 5000 })).length).toBe(2)
   expect(screen.getByText('…0001')).toBeDefined()
-  expect(screen.getByText(m.payments_secret_set())).toBeDefined()
+  expect(screen.getAllByText(m.payments_secret_set())).toHaveLength(2)
   expect(screen.getByText('/api/v1/webhooks/razorpay')).toBeDefined()
-  expect(screen.getByText(m.payments_webhook_path_hint())).toBeDefined()
+  // Cashfree has its own card, above Razorpay's, with its own address and events, and no secret.
+  const cards = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+  expect(cards.slice(0, 2)).toEqual(['Cashfree', 'Razorpay'])
+  expect(screen.getByText('…0002')).toBeDefined()
+  expect(screen.getByText(m.payments_app_id())).toBeDefined()
+  expect(screen.getByText(m.payments_secret_key())).toBeDefined()
+  expect(screen.getByText('/api/v1/webhooks/cashfree')).toBeDefined()
+  expect(screen.getByText('PAYMENT_SUCCESS_WEBHOOK')).toBeDefined()
+  expect(screen.getByText(m.payments_cashfree_events_hint())).toBeDefined()
+  expect(screen.getByText(formatMoney(10_000_000, 'USD'))).toBeDefined()
+  expect(screen.getAllByText(m.payments_webhook_path_hint())).toHaveLength(2)
   expect(screen.getByText('refund.processed')).toBeDefined()
   expect(screen.getByText(formatMoney(50_000_000, 'INR'))).toBeDefined()
   expect(screen.getByText(m.payments_live_blocked())).toBeDefined()
@@ -88,20 +120,21 @@ test('Settings › Payments shows what the API host has set, read only, with no 
   const day = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   expect(href.searchParams.get('to')).toBe(day(new Date()))
   expect(href.searchParams.get('from')).toBe(day(new Date(Date.now() - 30 * 86_400_000)))
-  // Nothing on this screen can change a key, and Cashfree is not listed.
+  // Nothing on this screen can change a key.
   expect(document.querySelector('input')).toBeNull()
   expect(screen.queryByRole('switch')).toBeNull()
-  expect(screen.queryByText('Cashfree')).toBeNull()
 })
 
 test('Settings › Payments says when Razorpay is off', async () => {
   const off: PaymentSettings = {
+    cashfree: cashfreeOff,
     razorpay: { on: false, liveAllowed: false, webhookSecretSet: false, webhookPath: '/api/v1/webhooks/razorpay', events: [], currencies: [], uncredited: 0, projectUnpaid30d: 0 },
   }
   serve('owner', { 'GET /settings/payments': { body: off } })
   open('/settings/payments')
   expect(await screen.findByText(m.payments_off_title(), {}, { timeout: 5000 })).toBeDefined()
-  expect(screen.getByText(m.payments_off_badge())).toBeDefined()
+  expect(screen.getByText(m.payments_cashfree_off_title())).toBeDefined()
+  expect(screen.getAllByText(m.payments_off_badge())).toHaveLength(2)
   expect(screen.getByText(m.payments_keys_note())).toBeDefined()
   expect(screen.queryByText(m.payments_key_id())).toBeNull()
 })
