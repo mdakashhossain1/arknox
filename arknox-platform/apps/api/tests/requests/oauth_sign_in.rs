@@ -283,7 +283,12 @@ async fn begin(server: &TestServer, google: &Google, intent: &str, claims: Value
     let query = begin_with(server, google, "google", intent).await;
     assert_eq!(query["client_id"], CLIENT_ID);
     assert_eq!(query["scope"], "openid email profile");
-    google.0.lock().unwrap().claims = claims;
+    {
+        let mut inner = google.0.lock().unwrap();
+        inner.claims = claims;
+        inner.secret = Some(CLIENT_SECRET.to_owned());
+        inner.basic = false;
+    }
     query["state"].clone()
 }
 
