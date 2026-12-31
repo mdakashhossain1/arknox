@@ -31,7 +31,7 @@ Rollback: `npx wrangler rollback` in the app folder (`apps/edge` with `--env adm
 
 ## API runtime (31 Dec 2026)
 
-- Live revision `arknox-api-00004-g68`, image tag `19c1c168` (previous revision `arknox-api-00003-nzk`, kept for rollback). Image `asia-south1-docker.pkg.dev/arknox-prod/arknox/api:<git sha>` (Artifact Registry repo `arknox`, built by Cloud Build from a clean `git archive`; see `apps/api/cloudbuild.yaml`). Runtime service account `arknox-api`. 1 vCPU, 1 GiB, concurrency 20, timeout 60 s, gen2, startup probe `/_health`, args `start` (server only, no worker; Loco has no `--server` flag, the Dockerfile CMD is `start`).
+- Live revision `arknox-api-00005-55g`, image tag `0b631d9d` (previous revision `arknox-api-00004-g68`, kept for rollback). Image `asia-south1-docker.pkg.dev/arknox-prod/arknox/api:<git sha>` (Artifact Registry repo `arknox`, built by Cloud Build from a clean `git archive`; see `apps/api/cloudbuild.yaml`). Runtime service account `arknox-api`. 1 vCPU, 1 GiB, concurrency 20, timeout 60 s, gen2, startup probe `/_health`, args `start` (server only, no worker; Loco has no `--server` flag, the Dockerfile CMD is `start`).
 - Env: `JOBS_DELIVERY=cloud_tasks` (queue `arknox-jobs`), `DB_MAX_CONNECTIONS=4`, `DB_MIN_CONNECTIONS=0`, `DB_AUTO_MIGRATE=false`, `RAZORPAY_ENABLED=false`, `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true` (remove with live keys, see `launch-cleanup.md`).
 - Cloud Run Jobs: `arknox-migrate` (same image, args `db,migrate`; run once, 49 migrations, 82 public tables; can also run `task,staff_owner,email:<address>`), `arknox-db-dump` (image `arknox/db-dump`, runs as `arknox-backup`; re-running on the same day overwrites the day's object).
 - Cloud Tasks queue `arknox-jobs`. Scheduler (asia-south1): `arknox-daily`, `arknox-monthly`, `arknox-sweep` (:15), `arknox-keepalive` (:45, GET `/internal/keepalive`), `arknox-contact-purge` (daily 03:15), `arknox-db-backup` (03:30 IST, starts `arknox-db-dump`). `/internal/keepalive` was checked with a real Google token (200) and refused without one (403).
@@ -41,7 +41,7 @@ Rollback: `npx wrangler rollback` in the app folder (`apps/edge` with `--env adm
 - The first Owner invite link is in a private local file (not in git), valid 24 hours; the Owner address used is the Google account `arknoxindia@gmail.com`.
 - Roll back: `gcloud run services update-traffic arknox-api --region asia-south1 --project arknox-prod --to-revisions=<previous revision>=100`; pause jobs with `gcloud scheduler jobs pause <name> --location asia-south1 --project arknox-prod`.
 
-Checked on 19c1c168: `/_health` 200, contact-purge with an OIDC token 204 (the handler's success code), keep-alive 200, API errors carry `Cache-Control: private, no-store`. The per-address contact cap (429) was not exercised on purpose: a valid post stores a message and queues a real support email.
+Checked on 19c1c168 and again on 0b631d9d (revision 00005: `/_health` 200, platform lists the four sign-in booleans all false, `/api/v1/auth/current` 401 `private, no-store`, 27 users rows): `/_health` 200, contact-purge with an OIDC token 204 (the handler's success code), keep-alive 200, API errors carry `Cache-Control: private, no-store`. The per-address contact cap (429) was not exercised on purpose: a valid post stores a message and queues a real support email.
 
 ## Still missing (owner)
 
@@ -57,3 +57,5 @@ Edge fixes after release QA (31 Dec 2026):
 - Redirect rule "Arknox staging https redirect": 301 to https on the four staging hosts only.
 - `new.arknox.in/api/v1/platform` (exact path, no query string) is routed to the API besides `/api/v1/public/*`.
 - Configuration rule "Arknox staging config" turns off Web Analytics injection (`disable_rum`) for the four hosts only; the zone-wide setting is unchanged.
+
+- GitHub Actions deploy (`.github/workflows/deploy-api.yaml`) is prepared and manual only; its Workload Identity setup in `deploy-plan.md` section 11 has not been run.

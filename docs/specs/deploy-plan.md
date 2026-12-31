@@ -406,3 +406,32 @@ backup bucket and apply `lifecycle.json`; create the service accounts `arknox-sc
   static status page on another host?
 
 **Deploy log** (filled during the runbook): date, step, result, who.
+
+## 11. Deploy from GitHub Actions (prepared, not enabled)
+
+Workflow `.github/workflows/deploy-api.yaml`: manual `workflow_dispatch` only, never on push. It builds the API image with buildx and the GitHub Actions cache, pushes `arknox/api:<sha8>` to Artifact Registry, runs `arknox-migrate`, deploys `arknox-api` with no traffic and a `canary` tag, checks `/_health` on the canary and then moves traffic. A failed step leaves the previous revision serving. Settings and secrets of the service carry over from the live revision. No key is stored in GitHub: it signs in through Workload Identity Federation.
+
+One-time setup (owner approves, then run once; nothing here has been run). The existing pool `github-pool` belongs to the youtube-embedder service and is not touched.
+
+```
+PROJECT=arknox-prod; NUM=568328165708; REGION=asia-south1; REPO=mdakashhossain1/arknox
+SA=arknox-deployer@$PROJECT.iam.gserviceaccount.com
+
+gcloud iam service-accounts create arknox-deployer --project $PROJECT --display-name arknox-deployer
+gcloud iam workload-identity-pools create arknox-github --project $PROJECT --location global --display-name "Arknox GitHub"
+gcloud iam workload-identity-pools providers create-oidc github --project $PROJECT --location global \
+  --workload-identity-pool arknox-github --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition "assertion.repository=='$REPO' && assertion.ref in ['refs/heads/integration','refs/heads/main']"
+gcloud iam service-accounts add-iam-policy-binding $SA --project $PROJECT --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/arknox-github/attribute.repository/$REPO"
+
+gcloud artifacts repositories add-iam-policy-binding arknox --project $PROJECT --location $REGION --member serviceAccount:$SA --role roles/artifactregistry.writer
+gcloud run services add-iam-policy-binding arknox-api --project $PROJECT --region $REGION --member serviceAccount:$SA --role roles/run.developer
+gcloud run jobs add-iam-policy-binding arknox-migrate --project $PROJECT --region $REGION --member serviceAccount:$SA --role roles/run.developer
+gcloud iam service-accounts add-iam-policy-binding arknox-api@$PROJECT.iam.gserviceaccount.com --project $PROJECT --member serviceAccount:$SA --role roles/iam.serviceAccountUser
+```
+
+Undo: delete the provider, the pool and the service account (`gcloud iam workload-identity-pools providers delete github ...`, `... pools delete arknox-github ...`, `gcloud iam service-accounts delete $SA`). Then run the workflow once from the Actions tab and compare with Cloud Build.
+
+Cloud Build against Actions: a cold Rust build took about 40 minutes on the default Cloud Build machine (the larger machine type is not allowed in this project); a GitHub-hosted runner is a similar speed. The Dockerfile copies the whole source before `cargo build`, so the Actions cache only helps when the source did not change; a dependency-first layer (cargo-chef) would cut warm builds to roughly 10 to 15 minutes in either system. Cost: Cloud Build gives 2,500 free build minutes a month on the default machine, so about Rs 0 for a handful of releases; Actions are free for a public repository and 2,000 free minutes a month for a private one (unverified, check the current pricing page). Both are Rs 0 at this volume; Cloud Build keeps the build inside Google next to Artifact Registry and needs no federation setup, Actions keeps the release next to the code and review.
