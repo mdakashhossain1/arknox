@@ -1,5 +1,6 @@
 ---
-import Icon from '../../../components/store/StoreIcon.astro';
+import { Blog14 } from '../../../components/blog14';
+import { Cta10 } from '../../../components/cta10';
 import PageHeader from '../../../components/PageHeader.astro';
 import { catalog, money, picturePaths } from '../../../data/store';
 import { localePath, localePaths } from '../../../i18n';
@@ -12,6 +13,14 @@ export const getStaticPaths = localePaths;
 const locale = getLocale();
 const products = await catalog(locale);
 const covers = await Promise.all(products.map(async (item) => (await picturePaths(item.images.slice(0, 1)))[0]));
+const cards = products.map((item, index) => ({
+  title: item.title,
+  excerpt: item.summary || undefined,
+  href: localePath(`/store/${item.slug}`, locale),
+  cover: covers[index],
+  category: item.category?.name,
+  price: money(item.gross, item.currency, locale),
+}));
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
@@ -26,36 +35,13 @@ const schema = {
 
 <Base title={m.store_title()} description={m.store_description()}>
   <PageHeader title={m.store_heading()} lead={m.store_lead()} eyebrow={m.nav_store()} />
-  <div class="wrap py-16 lg:py-24">
-    {products.length === 0 ? (
-      <div class="card dots relative mx-auto max-w-2xl p-12 text-center">
-        <span class="icon-tile mx-auto size-16 rounded-2xl"><Icon name="shopping-bag-02" class="size-8" /></span>
-        <p class="mt-5 font-display text-2xl">{m.store_soon()}</p>
-        <p class="mt-2 text-muted">{m.store_soon_text()}</p>
-        <a href={localePath('/contact')} class="tk-btn-primary mt-6 h-11 px-6">{m.contact_us()}</a>
-      </div>
+  {
+    products.length === 0 ? (
+      <Cta10 heading={m.store_soon()} description={m.store_soon_text()} actions={[{ text: m.contact_us(), url: localePath('/contact') }]} />
     ) : (
-      <ul class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((item, index) => (
-          <li class="reveal">
-            <a href={localePath(`/store/${item.slug}`, locale)} class="card-hover group flex h-full flex-col overflow-hidden">
-              {covers[index] ? (
-                <div class="aspect-[4/3] overflow-hidden"><img src={covers[index]} alt="" loading="lazy" class="size-full object-cover transition-transform duration-700 ease-out-soft group-hover:scale-105" /></div>
-              ) : (
-                <div class="grid aspect-[4/3] place-items-center bg-surface"><span class="icon-tile size-14 rounded-2xl"><Icon name="shopping-bag-02" class="size-7" /></span></div>
-              )}
-              <div class="flex flex-1 flex-col gap-2 p-6">
-                {item.category && <span class="text-xs font-semibold tracking-[0.1em] text-accent uppercase">{item.category.name}</span>}
-                <h2 class="font-display text-xl">{item.title}</h2>
-                {item.summary && <p class="text-muted">{item.summary}</p>}
-                <p class="mt-auto pt-2 text-lg font-semibold"><bdi>{money(item.gross, item.currency, locale)}</bdi></p>
-              </div>
-            </a>
-          </li>
-        ))}
-      </ul>
-    )}
-    <p class="mt-8 text-sm text-muted">{m.store_tax_note()}</p>
-  </div>
+      <Blog14 posts={cards} feature={false} />
+    )
+  }
+  <p class="wrap pb-16 text-sm text-muted-foreground">{m.store_tax_note()}</p>
   {products.length > 0 && <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />}
 </Base>

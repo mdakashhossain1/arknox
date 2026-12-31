@@ -6,7 +6,8 @@ import { m } from '../../paraglide/messages';
 import Icon from '../Icon.astro';
 import PageHeader from '../PageHeader.astro';
 import Pagination from './Pagination.astro';
-import PostCard from './PostCard.astro';
+import { Blog14 } from '../blog14';
+import { blogCards } from '../../data/blogCards';
 
 interface Props {
   heading: string;
@@ -24,34 +25,36 @@ const { heading, lead, posts, page, pages, path, categories, current } = Astro.p
 ---
 
 <PageHeader title={heading} lead={lead} eyebrow={m.nav_blog()} />
-<div class="wrap py-14 lg:py-20">
-  {categories.length > 0 && (
-    <nav aria-label={m.blog_categories()} class="mb-10 flex flex-wrap items-center gap-2">
-      <a href={localePath('/blog')} aria-current={!current ? 'page' : undefined} class="rounded-full border border-line bg-card px-4 py-1.5 text-sm font-semibold shadow-sm transition-colors duration-150 hover:border-accent hover:text-accent aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-page">
+{categories.length > 0 && (
+  <div class="wrap pt-10">
+    <nav aria-label={m.blog_categories()} class="flex flex-wrap items-center gap-2">
+      <a href={localePath('/blog')} aria-current={!current ? 'page' : undefined} class="rounded-full border border-border bg-card px-4 py-1.5 text-sm font-semibold transition-colors duration-150 hover:border-primary hover:text-primary aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
         {m.blog_all()}
       </a>
       {categories.map((item) => (
-        <a href={localePath(categoryPath(item.slug))} aria-current={current === item.slug ? 'page' : undefined} lang={item.lang} class="rounded-full border border-line bg-card px-4 py-1.5 text-sm font-semibold shadow-sm transition-colors duration-150 hover:border-accent hover:text-accent aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-page">
+        <a href={localePath(categoryPath(item.slug))} aria-current={current === item.slug ? 'page' : undefined} lang={item.lang} class="rounded-full border border-border bg-card px-4 py-1.5 text-sm font-semibold transition-colors duration-150 hover:border-primary hover:text-primary aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
           {item.name}
         </a>
       ))}
     </nav>
-  )}
-  {posts.length > 0 ? (
-    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {posts.map((post) => <PostCard post={post} />)}
+  </div>
+)}
+{posts.length > 0 ? (
+  <Blog14 posts={blogCards(posts)} feature={page === 1} />
+) : (
+  <div class="wrap py-14">
+    <div class="mx-auto max-w-md rounded-xl bg-surface p-10 text-center">
+      <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-tint text-primary"><Icon name="news" class="size-8" /></span>
+      <p class="mt-4 text-2xl font-semibold">{m.blog_empty()}</p>
+      <p class="mt-2 text-muted-foreground">{m.blog_empty_text()}</p>
     </div>
-  ) : (
-    <div class="card dots mx-auto max-w-md p-10 text-center">
-      <span class="icon-tile mx-auto size-16 rounded-2xl"><Icon name="news" class="size-8" /></span>
-      <p class="mt-4 font-display text-2xl">{m.blog_empty()}</p>
-      <p class="mt-2 text-muted">{m.blog_empty_text()}</p>
-    </div>
-  )}
+  </div>
+)}
+<div class="wrap pb-14 lg:pb-20">
   <Pagination page={page} pages={pages} path={path} />
   {posts.length > 0 && (
     <p class="mt-10 text-center">
-      <a href={localePath('/blog/rss.xml')} class="inline-flex items-center gap-2 text-sm font-semibold text-muted hover:text-accent"><Icon name="rss" class="size-4" />{m.blog_rss()}</a>
+      <a href={localePath('/blog/rss.xml')} class="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary"><Icon name="rss" class="size-4" />{m.blog_rss()}</a>
     </p>
   )}
 </div>

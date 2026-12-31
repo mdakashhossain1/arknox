@@ -1,7 +1,8 @@
 ---
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import Photo from '../../components/Photo.astro';
+import { Pic } from '../../components/ui/pic';
+import { photo } from '../../data/photos';
 import { governmentPath, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
@@ -46,32 +47,32 @@ const limited = m.contact_limited({ wait: '{wait}' });
 
 <Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
   <PageHeader title={m.contact_heading()} lead={m.contact_lead()} eyebrow={m.nav_contact()} />
-  <div class="wrap grid items-start gap-8 py-16 lg:grid-cols-[1fr_1.4fr] lg:py-24">
-    <aside class="band-navy rounded-3xl p-8 lg:sticky lg:top-28">
-      <h2 class="font-display text-2xl">{m.contact_direct()}</h2>
+  <div class="wrap grid items-start gap-8 py-12 lg:grid-cols-[1fr_1.4fr] lg:py-20">
+    <aside class="lg:sticky lg:top-28">
+      <h2 class="text-2xl font-semibold tracking-tight">{m.contact_direct()}</h2>
       <ul class="mt-6 space-y-3">
         {channels.map(([icon, label, value, href, ltr]) => (
           <li>
-            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="shine group flex items-center gap-4 rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-[background-color,transform] duration-300 hover:-translate-y-0.5 hover:bg-on-night/10">
-              <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-on-night/10 text-bright ring-1 ring-on-night/15 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105"><Icon name={icon} class="size-5" /></span>
+            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="group flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors duration-200 hover:border-primary">
+              <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tint text-primary"><Icon name={icon} class="size-5" /></span>
               <span class="min-w-0 flex-1">
-                <span class="block text-xs text-on-night/60">{label}</span>
+                <span class="block text-xs text-muted-foreground">{label}</span>
                 <span class="block font-semibold break-words">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</span>
               </span>
-              <Icon name="arrow-up-right" class="size-5 shrink-0 text-on-night/50 transition-[transform,color] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-bright rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
+              <Icon name="arrow-up-right" class="size-5 shrink-0 text-muted-foreground transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary rtl:-scale-x-100" />
             </a>
           </li>
         ))}
       </ul>
-      <a href={localePath(governmentPath)} class="shine group mt-6 block rounded-2xl bg-on-night/5 p-4 ring-1 ring-on-night/10 transition-colors hover:bg-on-night/10">
-        <span class="flex items-center gap-2 font-semibold"><Icon name="bank" class="size-5 text-bright" />{m.contact_gov_h()}</span>
-        <span class="mt-1 block text-sm text-on-night/70">{m.contact_gov_text()}</span>
+      <a href={localePath(governmentPath)} class="group mt-6 block rounded-xl bg-surface p-4 transition-colors hover:bg-tint">
+        <span class="flex items-center gap-2 font-semibold"><Icon name="bank" class="size-5 text-primary" />{m.contact_gov_h()}</span>
+        <span class="mt-1 block text-sm text-muted-foreground">{m.contact_gov_text()}</span>
       </a>
-      <Photo name="support-desk" alt={m.photo_support_alt()} shape="arch" ratio="4/3" class="mt-8" sizes="(min-width: 1024px) 400px, 100vw" />
+      <Pic photo={photo('support-desk')} alt={m.photo_support_alt()} sizes="(min-width: 1024px) 400px, 100vw" className="mt-8 aspect-4/3 w-full rounded-xl object-cover" />
     </aside>
     <div class="space-y-8">
-      <div class="beam card p-6 md:p-8">
-        <h2 class="mb-6 font-display text-2xl">{m.contact_send()}</h2>
+      <div class="rounded-xl border border-border bg-card p-6 md:p-8">
+        <h2 class="mb-6 text-2xl font-semibold tracking-tight">{m.contact_send()}</h2>
         <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()} data-tender={TENDER}>
           <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
@@ -87,23 +88,22 @@ const limited = m.contact_limited({ wait: '{wait}' });
           </label>
           <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
           <div id="contact-botcheck" hidden></div>
-          <button type="submit" class="tk-btn-primary h-12 justify-self-start px-6 text-base"><Icon name="envelope-simple" class="size-4" /><span data-label>{m.contact_send()}</span></button>
+          <button type="submit" class="inline-flex h-12 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><Icon name="envelope-simple" class="size-4" /><span data-label>{m.contact_send()}</span></button>
           <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
             <p id="contact-status-text" class="rounded-xl bg-tint p-4 font-medium"></p>
-            <a id="contact-whatsapp" class="tk-btn-card justify-self-start px-4" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" class="size-4" />{m.contact_continue_whatsapp()}</a>
+            <a id="contact-whatsapp" class="inline-flex h-10 items-center gap-2 justify-self-start rounded-lg border border-border px-4 font-semibold hover:border-primary" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" class="size-4" />{m.contact_continue_whatsapp()}</a>
           </div>
           <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
         </form>
       </div>
       <section aria-labelledby="next-heading">
-        <h2 id="next-heading" class="font-display text-2xl">{m.contact_next_h()}</h2>
-        <ol class="relative mt-5 grid gap-4 sm:grid-cols-3">
-          <span aria-hidden="true" class="absolute inset-x-8 top-[2.1rem] h-px bg-linear-to-r from-accent/60 via-line to-accent/60 max-sm:hidden"></span>
+        <h2 id="next-heading" class="text-2xl font-semibold tracking-tight">{m.contact_next_h()}</h2>
+        <ol class="mt-5 grid gap-4 sm:grid-cols-3">
           {next.map(([title, text], index) => (
-            <li class="card-hover group relative p-5">
-              <span class="step-node size-10 text-base transition-transform duration-300 group-hover:scale-110">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
+            <li class="rounded-xl bg-surface p-5">
+              <span class="flex size-10 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground tabular-nums">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
               <h3 class="mt-4 font-semibold">{title}</h3>
-              <p class="mt-1 text-sm text-muted">{text}</p>
+              <p class="mt-1 text-sm text-muted-foreground">{text}</p>
             </li>
           ))}
         </ol>

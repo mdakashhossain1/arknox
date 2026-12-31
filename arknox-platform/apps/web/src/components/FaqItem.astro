@@ -15,10 +15,10 @@ interface Props {
 const { question, answer, name, id, open = false, lang, dir, class: className } = Astro.props;
 ---
 
-<details id={id} name={name} open={open} lang={lang} dir={dir} class:list={['faq faq-card group card relative', className]}>
-  <summary class="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-start font-semibold transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
+<details id={id} name={name} open={open} lang={lang} dir={dir} class:list={['group border-b border-border', className]}>
+  <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-start font-medium transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
     {question}
-    <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-accent transition-[background-color,color,transform] duration-300 group-open:rotate-180 group-open:bg-accent group-open:text-on-accent"><Icon name="chevron-down" class="size-4" /></span>
+    <Icon name="chevron-down" class="size-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
   </summary>
-  <p class="px-5 pb-5 whitespace-pre-line text-muted">{answer}</p>
+  <p class="pb-4 whitespace-pre-line text-muted-foreground text-pretty">{answer}</p>
 </details>

@@ -11,9 +11,11 @@ interface BlogPost {
   cover?: string;
   category?: string;
   categoryLang?: string;
-  date: string;
-  dateLabel: string;
-  readTime: string;
+  date?: string;
+  dateLabel?: string;
+  readTime?: string;
+  tags?: string[];
+  price?: string;
   lang?: string;
   dir?: string;
 }
@@ -48,7 +50,7 @@ const Cover = ({ post, className }: { post: BlogPost; className?: string }) => (
   </div>
 );
 
-const Meta = ({ post }: { post: BlogPost }) => (
+const Meta = ({ post }: { post: BlogPost }) => post.date && post.dateLabel && post.readTime ? (
   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
     <span className="inline-flex items-center gap-1.5">
       <HugeiconsIcon icon={Calendar03Icon} className="size-4" />
@@ -59,7 +61,15 @@ const Meta = ({ post }: { post: BlogPost }) => (
       {post.readTime}
     </span>
   </p>
-);
+) : post.tags?.length ? (
+  <ul className="flex flex-wrap gap-2">
+    {post.tags.map((tag) => (
+      <li key={tag} className="rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground">
+        <bdi>{tag}</bdi>
+      </li>
+    ))}
+  </ul>
+) : null;
 
 const Card = ({ post, Heading }: { post: BlogPost; Heading: "h2" | "h3" }) => (
   <article className="group relative flex flex-col gap-5" lang={post.lang} dir={post.dir}>
@@ -77,6 +87,7 @@ const Card = ({ post, Heading }: { post: BlogPost; Heading: "h2" | "h3" }) => (
       </Heading>
       {post.excerpt && <p className="line-clamp-3 text-sm leading-relaxed text-pretty text-muted-foreground">{post.excerpt}</p>}
       <Meta post={post} />
+      {post.price && <p className="text-lg font-semibold">{post.price}</p>}
     </div>
   </article>
 );

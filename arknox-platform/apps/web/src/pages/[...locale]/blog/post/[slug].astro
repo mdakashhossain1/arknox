@@ -3,7 +3,8 @@ import type { GetStaticPaths } from 'astro';
 import ContactBand from '../../../../components/ContactBand.astro';
 import Icon from '../../../../components/Icon.astro';
 import AuthorBox from '../../../../components/content/AuthorBox.astro';
-import PostCard from '../../../../components/content/PostCard.astro';
+import { Blog14 } from '../../../../components/blog14';
+import { blogCards } from '../../../../data/blogCards';
 import PostCta from '../../../../components/content/PostCta.astro';
 import PostNav from '../../../../components/content/PostNav.astro';
 import SeriesNav from '../../../../components/content/SeriesNav.astro';
@@ -197,12 +198,7 @@ const lang = english ? post.lang : undefined;
   </article>
   {related.length > 0 && (
     <section class="border-t border-line bg-surface/60 paper py-16">
-      <div class="wrap">
-        <h2 class="section-title">{m.blog_more_posts()}</h2>
-        <div class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {related.map((item) => <PostCard post={item} level={3} />)}
-        </div>
-      </div>
+      <Blog14 heading={m.blog_more_posts()} posts={blogCards(related)} feature={false} level={3} className="py-0" />
     </section>
   )}
   <ContactBand />

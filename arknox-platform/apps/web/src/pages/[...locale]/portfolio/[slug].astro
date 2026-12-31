@@ -39,7 +39,7 @@ const schema = {
 <Base title={`${item.title} | ${site.name}`} description={description} englishContent={english} alternates={item.languages} image={item.images[0].src}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <article>
-    <header class="border-b border-line bg-linear-to-b from-tint/70 to-page">
+    <header class="border-b border-border bg-surface">
       <div class="wrap py-12 md:py-16">
         <a href={localePath('/portfolio')} class="inline-flex items-center gap-2 text-sm text-muted hover:text-accent"><Icon name="arrow-left" class="size-4 rtl:-scale-x-100" />{m.portfolio_heading()}</a>
         {item.client && <p class="mt-6 font-semibold text-accent"><bdi>{item.client}</bdi></p>}
@@ -60,7 +60,7 @@ const schema = {
             {item.tags.map((tag) => <li class="rounded-full bg-surface px-3 py-1 text-sm text-muted"><bdi>{tag}</bdi></li>)}
           </ul>
         )}
-        {item.link && <a href={item.link} rel="noopener noreferrer" class="btn-primary mt-8">{m.portfolio_visit()}<Icon name="arrow-up-right" class="size-5 rtl:-scale-x-100" /></a>}
+        {item.link && <a href={item.link} rel="noopener noreferrer" class="mt-8 inline-flex h-12 items-center gap-2 rounded-lg bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90">{m.portfolio_visit()}<Icon name="arrow-up-right" class="size-5 rtl:-scale-x-100" /></a>}
       </div>
     </div>
   </article>
