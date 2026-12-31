@@ -15,8 +15,8 @@ Code ready 25 Dec 2026; none of it has run against Supabase or Google Cloud. Pla
 ## Keep-alive
 
 Supabase pauses a free project after 7 days of low activity. Cloud Scheduler calls
-`POST /internal/schedules/keepalive` (OIDC, definition in `infra/scheduler/arknox-keepalive.json`,
-see `jobs-schedule.md`). The route runs `select 1` and nothing else, so it stays cheap and adds
+`GET /internal/keepalive` (OIDC, definition in `infra/scheduler/arknox-keepalive.json`,
+see `jobs-schedule.md`). The route reads the database size and nothing else, so it stays cheap and adds
 no rows. The route name is the contract with the backend agent: if it is renamed, change the
 `path` in that JSON file. The hourly `sweep` and the daily dump also touch the database, so
 three things keep it awake.
@@ -40,8 +40,7 @@ DATABASE_URL='<session pooler url>' scripts/db/dump-to-gcs.sh arknox-db-backups
 - Local test without upload: `scripts/db/dump-to-gcs.sh x --no-upload <dir>`.
 - A log-based alert on the line `WARNING: database size` (and on a failed job) sends the email.
 
-The container image for the Cloud Run Job (Postgres client plus `gcloud`) is still to write.
-Until then run the script by hand from Cloud Shell, which has both tools.
+The container image for the Cloud Run Job (Postgres 17 client plus `gcloud`) is `infra/backup/Dockerfile`, built with `infra/backup/cloudbuild.yaml` into `arknox/db-dump`.
 
 ## Size monitor
 

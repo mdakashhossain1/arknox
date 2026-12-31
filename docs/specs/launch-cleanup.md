@@ -34,6 +34,8 @@ Tick a box only after checking the real production result. Context: `deploy-deci
 
 ## 3. Keys and secrets: test to live
 
+- [ ] `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true` is set on Cloud Run (31 Dec 2026) only because the Razorpay keys in Secret Manager (`arknox-razorpay-key-id`, `arknox-razorpay-key-secret`) are TEST keys, and `RAZORPAY_ENABLED` is false. When live keys go in: add new secret versions, remove this variable (`gcloud run services update arknox-api --remove-env-vars RAZORPAY_ALLOW_TEST_IN_PRODUCTION`), set `RAZORPAY_ALLOW_LIVE=true`, add `RAZORPAY_WEBHOOK_SECRET`, then `RAZORPAY_ENABLED=true`.
+
 - [ ] Razorpay: `apps/api/config/production.yaml` lines 176 to 188. Needs `RAZORPAY_ENABLED=true`,
   live `RAZORPAY_KEY_ID`/`SECRET`/`WEBHOOK_SECRET` from Secret Manager, `RAZORPAY_ALLOW_LIVE=true`,
   and `RAZORPAY_ALLOW_TEST_IN_PRODUCTION` unset. `rzp_test_` keys are refused by

@@ -1,0 +1,12 @@
+substitutions:
+  _IMAGE: asia-south1-docker.pkg.dev/arknox-prod/arknox/api
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "--tag", "${_IMAGE}:${_TAG}", "--tag", "${_IMAGE}:latest", "."]
+images:
+  - ${_IMAGE}:${_TAG}
+  - ${_IMAGE}:latest
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 3600s

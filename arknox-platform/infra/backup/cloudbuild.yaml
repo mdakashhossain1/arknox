@@ -1,0 +1,9 @@
+substitutions:
+  _IMAGE: asia-south1-docker.pkg.dev/arknox-prod/arknox/db-dump
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "--file", "infra/backup/Dockerfile", "--tag", "${_IMAGE}:latest", "."]
+images:
+  - ${_IMAGE}:latest
+options:
+  logging: CLOUD_LOGGING_ONLY

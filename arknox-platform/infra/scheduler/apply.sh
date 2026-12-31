@@ -19,7 +19,7 @@ esac
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-project="${PROJECT:-youtube-embedder-495514}"
+project="${PROJECT:-arknox-prod}"
 location="${LOCATION:-asia-south1}"
 api_url="${API_URL:-https://arknox-api-PLACEHOLDER-el.a.run.app}"
 api_url="${api_url%/}"

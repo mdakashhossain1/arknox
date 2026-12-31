@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM rust:1.100-slim-bookworm AS builder
 WORKDIR /usr/src
 COPY . .
@@ -74,4 +75,4 @@ ENTRYPOINT ["/usr/app/arknox_api-cli"]
 # is no queue worker and no QUEUE_URL. To run the Loco queue worker too, for example locally
 # with JOBS_DELIVERY=loco and QUEUE_URL set:
 #   docker run ... <image> start --server-and-worker
-CMD ["start", "--server"]
+CMD ["start"]

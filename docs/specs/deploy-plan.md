@@ -3,13 +3,13 @@
 Planning only (25 Dec 2026). Nothing below has been run; no cloud resource was created or
 changed while writing it. It follows `deploy-hardening.md` (limits and checklist), `jobs.md`
 (Cloud Tasks and Scheduler) and `staff-auth.md` (admin proxy). Names such as `arknox.in`,
-`app.arknox.in` and `admin.arknox.in` are assumptions until the owner confirms them (Q1).
+`app.arknox.in`, `admin.arknox.in` and `api.arknox.in` are the owner's decided hosts (`deploy-decisions.md`, A1). Where this file and `deploy-decisions.md` or `jobs-schedule.md` disagree, those two are the truth (reconciled 31 Dec 2026).
 
 Owner decisions (final): API on a new Cloud Run service in GCP project
-`youtube-embedder-495514`, region `asia-south1` (Mumbai), scale to zero first; Supabase free
+`arknox-prod` (number 568328165708), region `asia-south1` (Mumbai), scale to zero first; Supabase free
 plan (Mumbai, plain Postgres); website, panel and admin static on Cloudflare; production runs
-no queue worker. The existing service `youtube-embedder-arknox-git` (asia-southeast1) and its
-Scheduler job `embedr-tick` are never touched.
+no queue worker. The existing service `youtube-embedder-arknox-git` (asia-southeast1), its secrets and its
+Scheduler job `embedr-tick` are never touched; Arknox secrets all carry the `arknox-` prefix.
 
 ## 1. Architecture
 
@@ -19,6 +19,8 @@ Visitor ──> Cloudflare edge (DNS proxy, WAF, rate-limit rules, cache rules, 
               ├─ app.arknox.in        Worker "arknox-panel": static React + /api/* forwarded
               └─ admin.arknox.in      Worker "arknox-admin": static React + /api/* forwarded
                                          (Cloudflare Access in front, optional)
+              ├─ api.arknox.in        Worker "arknox-edge" (apps/edge): API host for webhooks
+              │                       (Razorpay) and any direct client; adds the same headers
                      │  adds: x-origin-secret, x-client-ip (=cf-connecting-ip),
                      │        x-client-country (=cf-ipcountry); admin also x-admin-proxy-secret
                      ▼
@@ -28,7 +30,8 @@ Cloud Run service "arknox-api" (asia-south1, min 0, max 3, one Rust container, n
    │  └── mail ─────────> SMTP provider
    ▲
    ├── Cloud Tasks queue "arknox-jobs"  ─ POST /internal/jobs/{pid}        (Google OIDC)
-   └── Cloud Scheduler: arknox-daily, arknox-monthly, arknox-sweep ─ POST /internal/schedules/{name}
+   └── Cloud Scheduler: arknox-daily, arknox-monthly, arknox-sweep (POST /internal/schedules/{name}),
+   │                    arknox-keepalive (GET /internal/keepalive)
 Cloud Scheduler "arknox-db-backup" ──> Cloud Run Job "arknox-db-dump" ──> bucket "arknox-db-backups"
 Cloud Run Job "arknox-migrate" (same image, `db migrate`) runs before each release.
 Cloud Build builds the image ──> Artifact Registry "arknox" (asia-south1) ──> deploy
@@ -47,7 +50,7 @@ mechanism as the panel and admin, one tool (`wrangler`) for all three.
 
 `Owner` = the owner in a browser or with their own login. `Us` = commands we run from the
 terminal once the owner has approved that step. Every step names its check and its undo.
-Placeholders: `PROJECT=youtube-embedder-495514`, `REGION=asia-south1`.
+Placeholders: `PROJECT=arknox-prod`, `REGION=asia-south1`.
 
 ### Phase A, accounts and database
 
@@ -64,21 +67,21 @@ Placeholders: `PROJECT=youtube-embedder-495514`, `REGION=asia-south1`.
 | :-- | :-- | :-- | :-- |
 | B1 | Owner | Billing: create budget alerts on the project at 50, 90 and 100 percent of Rs 1,500 a month to an inbox the owner reads. | Budget appears in Billing > Budgets. |
 | B2 | Us | Enable only the missing API: `gcloud services enable cloudtasks.googleapis.com --project $PROJECT`. | `gcloud services list --enabled` shows it. Undo: `services disable`. |
-| B3 | Us | Service accounts: `arknox-api` (runtime) and `arknox-jobs` (the identity Google signs tokens as). Roles below. | `gcloud iam service-accounts list`. |
+| B3 | Us | Service accounts: `arknox-api` (runtime), `arknox-scheduler` (the identity Google signs Scheduler and Cloud Tasks tokens as) and `arknox-backup` (dump job). Roles below. | `gcloud iam service-accounts list`. |
 | B4 | Owner + Us | Secrets: `gcloud secrets create NAME --replication-policy=user-managed --locations=asia-south1` then the owner pastes each value through `gcloud secrets versions add NAME --data-file=-` (stdin, no file, no shell history) or the Secret Manager page. Names in Section 3. | `gcloud secrets list` shows every name; versions: 1 each. |
 | B5 | Us | Artifact Registry: `gcloud artifacts repositories create arknox --repository-format=docker --location=$REGION` plus a cleanup policy keeping the last 5 versions. | `repositories describe` works. |
 | B6 | Us | Build the first image in Cloud Build (Section 6). | Build succeeds; image digest listed; the Dockerfile's own proof step (three languages compile offline) passed. |
 | B7 | Us | Cloud Run Job `arknox-migrate` from that image: command `/usr/app/arknox_api-cli`, args `db,migrate`, secrets `DATABASE_URL`, `QUEUE_URL`, all other env the config needs. Execute it once. | Job exit 0; in Supabase Table Editor the tables and `loco_sessions` exist. |
 | B8 | Us | Create `arknox-api` (settings in Section 4) with `--no-traffic` first, unauthenticated invoker, `JOBS_DELIVERY=loco` and the Cloud Tasks variables empty. | Revision Ready; startup probe passes; the app starts (it refuses to start on a bad setting, and the log names it). |
 | B9 | Us | Read the service URL (`gcloud run services describe arknox-api --format='value(status.url)'`). Update env `API_URL` and `CLOUD_TASKS_AUDIENCE` to that URL (same value, no trailing slash); move traffic to 100. | `curl -i $URL/_health` answers 200 (confirm Loco's built-in route name, Q9). A request without `x-origin-secret` answers 403 `origin_not_allowed`. |
-| B10 | Us | Cloud Tasks: `gcloud tasks queues create arknox-jobs --location=$REGION --max-attempts=5 --min-backoff=10s --max-backoff=3600s --max-doublings=6 --max-dispatches-per-second=5 --max-concurrent-dispatches=5`. Grant `arknox-api` `roles/cloudtasks.enqueuer` on the queue and `roles/iam.serviceAccountUser` on `arknox-jobs`. | `queues describe` shows 5 attempts. |
-| B11 | Us | Scheduler (Mumbai), all with OIDC as `arknox-jobs`, audience `<API_URL>/schedules`, URI `<API_URL>/internal/schedules/<name>`, POST, attempt deadline 120s, retry 3: `arknox-daily` `30 2 * * *` Asia/Kolkata (Q6), `arknox-monthly` `0 3 1 * *`, `arknox-sweep` `7 * * * *`. Grant `arknox-jobs` `roles/run.invoker` on `arknox-api`. | `gcloud scheduler jobs run arknox-sweep` once; Admin > Operations shows the sweep as Finished (or `schedule_runs` row in the database). |
-| B12 | Us | Switch to Cloud Tasks: set `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT` (the `arknox-jobs` address) and redeploy. | App starts (it refuses with any one missing). Send a test account mail from the panel: the task shows in the queue and the job ends `done` in Operations. |
+| B10 | Us | Cloud Tasks: `gcloud tasks queues create arknox-jobs --location=$REGION --max-attempts=5 --min-backoff=10s --max-backoff=3600s --max-doublings=6 --max-dispatches-per-second=5 --max-concurrent-dispatches=5`. Grant `arknox-api` `roles/cloudtasks.enqueuer` on the queue and `roles/iam.serviceAccountUser` on `arknox-scheduler`. | `queues describe` shows 5 attempts. |
+| B11 | Us | Scheduler (Mumbai), all with OIDC as `arknox-scheduler`, audience `<API_URL>/schedules`, attempt deadline 180s, retry 3 (definitions in `infra/scheduler`, applied by `apply.sh`): `arknox-daily` `30 2 * * *` Asia/Kolkata, `arknox-monthly` `0 3 1 * *`, `arknox-sweep` `15 * * * *` (POST `/internal/schedules/<name>`), `arknox-keepalive` `45 * * * *` (GET `/internal/keepalive`, `select 1` and the database size), and `arknox-db-backup` (Section 8): five jobs. `arknox-scheduler` needs no IAM role, because the service allows unauthenticated calls and the app checks the token. | `gcloud scheduler jobs run arknox-sweep` once; Admin > Operations shows the sweep as Finished (or `schedule_runs` row in the database). |
+| B12 | Us | Switch to Cloud Tasks: set `JOBS_DELIVERY=cloud_tasks`, `CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT` (the `arknox-scheduler` address) and redeploy. | App starts (it refuses with any one missing). Send a test account mail from the panel: the task shows in the queue and the job ends `done` in Operations. |
 | B13 | Us | Backups: bucket, dump job and its Scheduler entry (Section 8). | A dump file exists in the bucket; the restore drill (Section 8) passes once before launch. |
 
 IAM, least privilege. `arknox-api`: `secretmanager.secretAccessor` per secret (not project
-wide), `cloudtasks.enqueuer` on the queue. `arknox-jobs`: `run.invoker` on `arknox-api` only,
-plus `iam.serviceAccountTokenCreator` for the Cloud Tasks and Scheduler service agents on it.
+wide), `cloudtasks.enqueuer` on the queue. `arknox-scheduler`: no role of its own (the app checks its token and audience);
+the Cloud Tasks and Scheduler service agents sign as it.
 Dump job account `arknox-backup`: `storage.objectCreator` on the backup bucket, access to the
 one DB-URL secret. The Cloud Build account: `run.admin` scoped to the three resources,
 `artifactregistry.writer`, and `iam.serviceAccountUser` on `arknox-api`.
@@ -104,32 +107,33 @@ Razorpay goes on (test keys never in production; separate staging, Q7).
 
 ## 3. Secrets (names only)
 
-Secret Manager, project `youtube-embedder-495514`, replication in `asia-south1`, mounted as
+Secret Manager, project `arknox-prod`, replication in `asia-south1`, mounted as
 env on the service. Values are never in the repo, the chat or Cloud Run's plain env list.
 
 | Name | Used for |
 | :-- | :-- |
 | `DATABASE_URL` | Supabase session-pooler URL. |
 | `QUEUE_URL` | Not needed with `JOBS_DELIVERY=cloud_tasks` (built, T2): leave it unset and the app starts with no queue. Required only with `JOBS_DELIVERY=loco`, same value as `DATABASE_URL`; the app refuses to start with `loco` and no `QUEUE_URL`. |
-| `SESSION_SECRET` | Signs the session cookie. 64+ random bytes. |
+| `SESSION_SECRET` | Stored as `arknox-session-secret`. Signs the session cookie. 64+ random bytes. |
 | `ADMIN_PROXY_SECRET` | 32+ characters; the admin Worker sends it; admin routes answer 404 without it. |
 | `ORIGIN_SECRET` | Built (T1). 32+ characters; our Workers send it in `x-origin-secret`. The app refuses to start on Cloud Run (`K_SERVICE` set) without it, and with a shorter one anywhere in production. |
 | `STAFF_SECRET_KEY_ID`, `STAFF_SECRET_KEY` | Encrypts staff TOTP secrets. Also `STAFF_SECRET_KEY_OLD_ID`, `STAFF_SECRET_KEY_OLD` only during rotation. Losing the key locks staff out of codes: keep an offline copy. |
 | `MAILER_USER`, `MAILER_PASSWORD` | SMTP login. |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Token limited to the one private bucket. |
 | `CONTENT_DEPLOY_HOOK` | Secret URL that rebuilds the website. |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Created only when payments go live. |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Test keys only until payments go live (`RAZORPAY_ENABLED=false` at launch). Live keys additionally need `RAZORPAY_ALLOW_LIVE=true`; test keys in production need `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true`, which must be removed when live keys go in (`launch-cleanup.md`). |
 | `CLOUDFLARE_API_TOKEN` | Used by Cloud Build to deploy Workers. |
 
 Plain env (not secret): `HOST`, `PANEL_URL`, `ADMIN_URL`, `API_URL`, `JOBS_DELIVERY`,
 `CLOUD_TASKS_PROJECT`, `_LOCATION`, `_QUEUE`, `_SERVICE_ACCOUNT`, `_AUDIENCE`,
 `CLIENT_IP_HEADER`, `CLIENT_COUNTRY_HEADER`, `MAILER_HOST`, `MAILER_PORT`, `R2_BUCKET`,
 `R2_ENDPOINT`, `REQUEST_TIMEOUT_MS`, `LOG_LEVEL`, `DB_*`, `DB_AUTO_MIGRATE=false`,
-`RAZORPAY_ENABLED=false`.
+`RAZORPAY_ENABLED=false`, `RAZORPAY_ALLOW_LIVE` (default false), `RAZORPAY_ALLOW_TEST_IN_PRODUCTION`.
+In Secret Manager the names are `arknox-` plus the lower-case name with dashes, for example `arknox-session-secret`; the live list is in `deploy-state.md`.
 
 Cloudflare: Worker secrets `ORIGIN_SECRET` (panel, admin), `ADMIN_PROXY_SECRET` (admin only);
 the Turnstile keys live in the database through the admin screen, not in any secret store.
-`production.yaml` mentions `JWT_SECRET` in its header, but no key reads it (confirm, Q9).
+No `JWT_SECRET` exists: sessions use `SESSION_SECRET`.
 Rotate: add a new Secret Manager version, redeploy, disable the old version after a day.
 
 ## 4. Cloud Run settings
@@ -250,7 +254,7 @@ vCPU-seconds, 360,000 GiB-seconds, 2 million requests a month, applied as a Tier
 | Cloud Run API | Rs 0 to 250 | Rs 700 to 1,300 | Min 1, 1 vCPU, 1 GiB idle: 2,592,000 s x $0.000005 = $12.96 (Rs 1,100) before the free-tier credit of about $5 (Rs 425) plus active time. Instance-based at min 1 would be about $52 (Rs 4,400) and is not chosen. |
 | Cloud Run jobs (migrate, dump) | Rs 0 | Rs 0 | Seconds a month, inside free tier. |
 | Cloud Tasks | Rs 0 | Rs 0 | First 1 million operations free (unverified, Q10). |
-| Cloud Scheduler | about Rs 17 | about Rs 17 | 3 free jobs per billing account; the existing `embedr-tick` uses one, we add 4 (daily, monthly, sweep, backup): 2 paid at $0.10 (unverified). |
+| Cloud Scheduler | about Rs 17 | about Rs 17 | 3 free jobs per billing account; the existing `embedr-tick` uses one, we add 5 (daily, monthly, sweep, keepalive, backup): 3 paid at $0.10 (unverified). |
 | Secret Manager | about Rs 70 | about Rs 70 | About 20 secret versions, 6 free, then $0.06 each (unverified). |
 | Artifact Registry | Rs 0 to 25 | Rs 0 to 25 | About 1 GB per image x 5, 0.5 GB free, then $0.10 per GB (unverified). |
 | Cloud Storage backups | Rs 5 to 15 | Rs 5 to 15 | 30 daily dumps, small, Mumbai standard. |
@@ -276,18 +280,15 @@ client of the same major version as the Supabase server, plus the Google CLI) ru
 `pg_dump --format=custom --no-owner "$DATABASE_URL"` over the session pooler, gzip is built
 in, writes `gs://arknox-db-backups/daily/YYYY-MM-DD.dump`, prints the file size and the
 database size. Cloud Scheduler `arknox-db-backup` triggers it at 03:30 Asia/Kolkata through
-the Cloud Run Jobs API, as `arknox-backup`.
+the Cloud Run Jobs API, as `arknox-backup`. The image is built from `infra/backup/Dockerfile`.
 
 **Bucket.** Created in `asia-south1`, uniform access, no public access, object versioning
 off, lifecycle: delete `daily/` after 35 days; copy the first of each month to `monthly/`
 (kept 12 months). A second copy to a bucket in another account or region is Q12. Access
 logs and the dump job's failure (non-zero exit) raise a Cloud Monitoring alert by email;
-a log-based alert also fires when the database size printed exceeds 300 MB.
+a log-based alert also fires on the dump script's `WARNING: database size` line, which prints from 400 MB (`DB_SIZE_WARN_MB`); `scripts/db/size-monitor.sql` shows a notice from 300 MB.
 
-**Keep-alive.** Supabase pauses a free project after 7 days of low activity. The hourly
-`arknox-sweep` queries the `jobs` table and writes a `schedule_runs` row, so it touches the
-database every hour and doubles as the keep-alive; no separate job is needed. If the sweep is
-ever disabled, add a Scheduler job calling a read-only route. The dump job also connects daily.
+**Keep-alive.** Supabase pauses a free project after 7 days of low activity. A separate Scheduler job `arknox-keepalive` (hourly at :45, `GET /internal/keepalive`, OIDC) runs `select 1` and reads the database size; it writes nothing. The hourly sweep (:15) and the daily dump also touch the database.
 
 **Restore drill** (before launch, then every quarter; Us, owner watches):
 1. Download the newest dump. 2. Create a scratch local Postgres (Docker) or a throwaway
@@ -326,7 +327,7 @@ use the SQL in `deploy-hardening.md` (`bot_check_staff_required = false`) throug
 SQL editor. Jobs keep running: Tasks and Scheduler call Cloud Run directly.
 
 **If the disk limit nears.** Supabase free: 500 MB billing quota, and the 2 GB disk goes
-read-only at 95 percent. Alert at 300 MB (above). Cheap relief first: the 90-day jobs
+read-only at 95 percent. Notice from 300 MB, warning from 400 MB (above). Cheap relief first: the 90-day jobs
 clean-up and activity-log archives already delete old rows; check `loco_sessions` and
 `audit_logs` growth.
 
@@ -342,8 +343,8 @@ back, and move the dump job to the new URL.
 
 | Limit (Supabase docs, per the owner) | Our answer |
 | :-- | :-- |
-| 500 MB billing quota; 2 GB disk read-only at 95 percent | 300 MB alert; Cloud SQL trigger above. |
-| Pause after 7 days of low activity | Hourly sweep touches the database. |
+| 500 MB billing quota; 2 GB disk read-only at 95 percent | Notice at 300 MB, warning at 400 MB; Cloud SQL trigger above. |
+| Pause after 7 days of low activity | Hourly keep-alive job (and the sweep and dump) touch the database. |
 | No automatic backups | Daily dump, retention, restore drill. |
 | Connection limits (direct is IPv6 only; pooler pool size small, Q4) | Session-mode pooler, `DB_MAX_CONNECTIONS` 4, max-instances 3. |
 | Shared compute | Expect slower heavy queries; PDF and report routes are paged already. |

@@ -3,8 +3,8 @@
   "description": "Hourly keep-alive: runs select 1 so the free Supabase project is never paused",
   "schedule": "45 * * * *",
   "timeZone": "Asia/Kolkata",
-  "httpMethod": "POST",
-  "path": "/internal/schedules/keepalive",
+  "httpMethod": "GET",
+  "path": "/internal/keepalive",
   "audienceSuffix": "/schedules",
   "attemptDeadline": "180s",
   "retry": {
