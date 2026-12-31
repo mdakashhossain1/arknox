@@ -1,0 +1,128 @@
+---
+import ContactBand from '../../../components/ContactBand.astro';
+import Icon from '../../../components/Icon.astro';
+import FaqList from '../../../components/service/FaqList.astro';
+import FeatureGrid from '../../../components/service/FeatureGrid.astro';
+import SectionHead from '../../../components/service/SectionHead.astro';
+import ServiceHero from '../../../components/service/ServiceHero.astro';
+import StepList from '../../../components/service/StepList.astro';
+import { ids } from '../../../data/company';
+import { landingLive } from '../../../data/landing';
+import { panelUrl } from '../../../data/site';
+import { localePath, localePaths } from '../../../i18n';
+import Base from '../../../layouts/Base.astro';
+import { m } from '../../../paraglide/messages';
+import Marked from '../../../components/Marked.astro';
+
+export const getStaticPaths = localePaths;
+
+const checks = [m.builder_check1(), m.builder_check2(), m.builder_check3()];
+const steps = [
+  { title: m.builder_s1_t(), text: m.builder_s1_x() },
+  { title: m.builder_s2_t(), text: m.builder_s2_x() },
+  { title: m.builder_s3_t(), text: m.builder_s3_x() },
+  { title: m.builder_s4_t(), text: m.builder_s4_x() },
+  { title: m.builder_s5_t(), text: m.builder_s5_x() },
+  { title: m.builder_s6_t(), text: m.builder_s6_x() },
+];
+const reasons = [
+  { icon: 'magic', title: m.builder_w1_t(), text: m.builder_w1_x() },
+  { icon: 'chat', title: m.builder_w2_t(), text: m.builder_w2_x() },
+  { icon: 'edit', title: m.builder_w3_t(), text: m.builder_w3_x() },
+  { icon: 'rocket', title: m.builder_w4_t(), text: m.builder_w4_x() },
+  { icon: 'database', title: m.builder_w5_t(), text: m.builder_w5_x() },
+  { icon: 'globe', title: m.builder_w6_t(), text: m.builder_w6_x() },
+];
+const questions = [
+  { question: m.builder_faq1_q(), answer: m.builder_faq1_a() },
+  { question: m.builder_faq2_q(), answer: m.builder_faq2_a() },
+  { question: m.builder_faq3_q(), answer: m.builder_faq3_a() },
+];
+const abs = (path: string) => new URL(path, Astro.site).href;
+const url = abs(localePath('/services/website-builder'));
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Service', '@id': `${url}#service`, name: m.builder_eyebrow(), description: m.builder_description(), url, provider: { '@id': ids.organization }, serviceType: 'AI website builder' },
+    { '@type': 'FAQPage', mainEntity: questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })) },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: m.blog_home(), item: abs(localePath('/')) },
+        { '@type': 'ListItem', position: 2, name: m.nav_services(), item: abs(localePath('/services')) },
+        { '@type': 'ListItem', position: 3, name: m.builder_eyebrow(), item: url },
+      ],
+    },
+  ],
+};
+const bubble = 'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm';
+---
+
+<Base title={m.builder_title()} description={m.builder_description()} noindex={!landingLive}>
+  <Fragment slot="head">
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  </Fragment>
+
+  <ServiceHero eyebrow={m.builder_eyebrow()} title={m.builder_h()} lead={m.builder_lead()} primary={{ label: m.builder_cta_start(), href: panelUrl('/register') }} secondary={{ label: m.builder_cta_how(), href: '#how' }} />
+
+  <section class="wrap pb-16 md:pb-24" aria-labelledby="builder-example">
+    <div class="mx-auto max-w-3xl rounded-3xl bg-card p-6 shadow-lg ring-1 shadow-black/6.5 ring-accent/40 sm:p-8">
+      <p id="builder-example" class="text-xs font-bold tracking-wide text-accent uppercase">{m.builder_prompt_label()}</p>
+      <p class="mt-3 text-lg">{m.builder_prompt()}</p>
+      <p class="mt-4 text-sm text-muted">{m.builder_examples()}</p>
+    </div>
+    <ul class="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-2 font-semibold">
+      {checks.map((item) => <li class="flex items-center gap-2"><Icon name="check" class="size-5 text-accent" />{item}</li>)}
+    </ul>
+  </section>
+
+  <section aria-labelledby="builder-demo" class="section bg-tint/60">
+    <div class="wrap">
+      <SectionHead id="builder-demo" title={m.builder_demo_h()} lead={m.builder_demo_lead()} />
+      <div class="mx-auto mt-12 max-w-5xl overflow-hidden rounded-3xl bg-card shadow-xl ring-1 shadow-black/10 ring-border-illustration" role="img" aria-label={m.builder_demo_note()}>
+        <div class="flex items-center gap-3 bg-night px-5 py-3.5 text-sm text-on-night">
+          <span class="flex gap-1.5" aria-hidden="true"><span class="size-3 rounded-full bg-red-400"></span><span class="size-3 rounded-full bg-amber-400"></span><span class="size-3 rounded-full bg-green-400"></span></span>
+          <span class="font-medium">{m.builder_demo_title()}</span>
+          <span class="ms-auto rounded-full bg-accent px-3 py-1 text-xs font-semibold text-on-accent">{m.builder_s6_t()}</span>
+        </div>
+        <div class="grid md:grid-cols-[0.85fr_1.15fr]">
+          <div class="flex flex-col gap-3 bg-tint/60 p-5">
+            <p class="text-xs font-bold tracking-wide text-accent uppercase">{m.builder_demo_chat()}</p>
+            <p class:list={[bubble, 'self-end bg-deep text-on-deep']}>{m.builder_demo_m1()}</p>
+            <p class:list={[bubble, 'bg-card ring-1 ring-accent/40']}>{m.builder_demo_m2()}</p>
+            <p class:list={[bubble, 'self-end bg-deep text-on-deep']}>{m.builder_demo_m3()}</p>
+            <p class:list={[bubble, 'bg-card ring-1 ring-accent/40']}>{m.builder_demo_m4()}</p>
+            <p class="mt-2 rounded-xl bg-card px-4 py-3 text-sm text-muted ring-1 ring-border-illustration">{m.builder_demo_ask()}</p>
+          </div>
+          <div class="p-5">
+            <div class="overflow-hidden rounded-2xl bg-amber-50 text-green-950">
+              <div class="flex justify-between px-5 py-3 text-xs"><span class="font-bold">{m.builder_demo_site()}</span></div>
+              <div class="bg-green-900 px-6 py-12 text-center text-amber-50">
+                <p class="font-display text-2xl sm:text-3xl">{m.builder_demo_hero()}</p>
+                <p class="mt-2 text-sm">{m.builder_demo_sub()}</p>
+                <span class="mt-5 inline-block rounded-full bg-amber-50 px-5 py-2 text-sm font-semibold text-green-900">{m.builder_demo_button()}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 p-5" aria-hidden="true"><span class="h-16 rounded-lg bg-amber-100"></span><span class="h-16 rounded-lg bg-amber-200"></span><span class="h-16 rounded-lg bg-amber-100"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-4 text-center text-sm text-muted">{m.builder_demo_note()}</p>
+    </div>
+  </section>
+
+  <div id="how"><StepList id="builder-how" title={m.builder_how_h()} lead={m.builder_how_lead()} steps={steps} /></div>
+  <FeatureGrid id="builder-why" title={m.builder_why_h()} lead={m.builder_why_lead()} items={reasons} />
+
+  <section aria-labelledby="builder-db" class="wrap pb-16 md:pb-24">
+    <div class="rounded-[1.75rem] bg-night p-6 text-on-night ring-1 ring-on-night/10 sm:p-10 lg:p-14">
+      <p class="text-xs font-bold tracking-wide text-bright uppercase">{m.builder_db_eyebrow()}</p>
+      <h2 id="builder-db" class="section-title mt-3 max-w-2xl [&_.text-accent]:text-bright"><Marked text={m.builder_db_h()} /></h2>
+      <p class="mt-4 max-w-2xl text-on-night/70">{m.builder_db_text()}</p>
+      <a href="#how" class="tk-btn-primary mt-8 h-11 px-6">{m.builder_cta_how()}</a>
+    </div>
+  </section>
+
+  <FaqList id="builder-faq" title={m.builder_faq_h()} lead={m.builder_faq_lead()} items={questions} />
+  <ContactBand />
+</Base>
