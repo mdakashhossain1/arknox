@@ -185,11 +185,17 @@ describe("edge worker", () => {
     });
     const { fetcher } = recorder(() => new Response(body));
     const response = await handle(new Request("https://api.test/x"), env, fetcher);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     const reader = (response.body as ReadableStream<Uint8Array>).getReader();
     expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
     release();
     expect(new TextDecoder().decode((await reader.read()).value)).toBe("second");
+  });
+
+  it("replaces a bare max-age that Cloudflare added", async () => {
+    const { fetcher } = recorder(() => new Response("{}", { headers: { "cache-control": "max-age=14400" } }));
+    const response = await handle(new Request("https://api.test/x"), env, fetcher);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("keeps the origin's own cache-control and status", async () => {

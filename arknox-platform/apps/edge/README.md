@@ -12,7 +12,7 @@ What it does on every request:
   the country from `cf-ipcountry`, under the names in `CLIENT_IP_HEADER` and
   `CLIENT_COUNTRY_HEADER` (must equal the API service's settings of the same names);
 - streams request and response bodies, passes cookies and every `Set-Cookie`, never follows
-  redirects, and adds `cache-control: no-store` when the API sent none;
+  redirects, and adds `cache-control: private, no-store` when the API sent none;
 - refuses bodies over `MAX_BODY_BYTES` (12 MiB, above the API's 11 MiB upload limit) with
   `413 {"code":"payload_too_large"}`, and over `WEBHOOK_MAX_BODY_BYTES` (64 KiB, the API's own
   limit) on `/api/v1/webhooks/*`;
@@ -24,7 +24,7 @@ token. That route must never be routed through this Worker, and the Worker block
 mistake in the route table cannot open it. Do not put the `run.app` URL in any public DNS.
 
 Also set a Cloudflare cache rule of "bypass cache" for the API host; the Worker sends
-`cache-control: no-store` and `cf.cacheTtl: 0`, but a dashboard rule is the second lock.
+`cache-control: private, no-store` and `cf.cacheTtl: 0`, but a dashboard rule is the second lock.
 
 ## Local checks
 

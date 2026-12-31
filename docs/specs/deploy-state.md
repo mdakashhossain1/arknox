@@ -1,11 +1,11 @@
 # Deploy state
 
-Non-secret facts only. Project `arknox-prod` (568328165708). Updated 31 Dec 2026 (draft, being filled during the first release).
+Non-secret facts only. Project `arknox-prod` (568328165708). Updated 31 Dec 2026 (API, database, jobs and backups section by the API agent).
 
 ## API
 
 - Cloud Run service `arknox-api`, region `asia-south1`, URL `https://arknox-api-568328165708.asia-south1.run.app` (no trailing slash). Min instances 0, max 3.
-- Every request except `/internal/*`, `/_ping`, `/_health`, `/_readiness` needs the header `x-origin-secret` (Secret Manager `arknox-origin-secret`; the same value was handed to the edge agent in a local file).
+- Every request except `/internal/*`, `/_ping`, `/_health`, `/_readiness` needs the header `x-origin-secret` (Secret Manager `arknox-origin-secret`).
 - Public hosts: `HOST=https://api.arknox.in`, `PANEL_URL=https://app.arknox.in`, `ADMIN_URL=https://admin.arknox.in`. No DNS record was created or changed.
 
 ## Edge, static apps and Turnstile (31 Dec 2026, edge agent)
@@ -28,3 +28,30 @@ Non-secret. Cloudflare account `c31283b936271d5006a3ff717d0dafc7`, zone `arknox.
 - Cloudflare Web Analytics injects `static.cloudflareinsights.com/beacon.min.js`; the CSP blocks it (console noise only). Turn off Web Analytics for the zone or add the host to `script-src`.
 
 Rollback: `npx wrangler rollback` in the app folder (`apps/edge` with `--env admin` for the admin copy, `apps/panel`, `apps/admin`, `apps/web`). To take a host offline, delete its route or DNS record; the API stays closed because it needs the origin secret. The apex and `www` cutover is in `cutover.md` and has not been run.
+
+## API runtime (31 Dec 2026)
+
+- Image `asia-south1-docker.pkg.dev/arknox-prod/arknox/api:<git sha>` (Artifact Registry repo `arknox`, built by Cloud Build from a clean `git archive`; see `apps/api/cloudbuild.yaml`). Runtime service account `arknox-api`. 1 vCPU, 1 GiB, concurrency 20, timeout 60 s, gen2, startup probe `/_health`, args `start` (server only, no worker; Loco has no `--server` flag, the Dockerfile CMD is `start`).
+- Env: `JOBS_DELIVERY=cloud_tasks` (queue `arknox-jobs`), `DB_MAX_CONNECTIONS=4`, `DB_MIN_CONNECTIONS=0`, `DB_AUTO_MIGRATE=false`, `RAZORPAY_ENABLED=false`, `RAZORPAY_ALLOW_TEST_IN_PRODUCTION=true` (remove with live keys, see `launch-cleanup.md`).
+- Cloud Run Jobs: `arknox-migrate` (same image, args `db,migrate`; run once, 49 migrations, 82 public tables; can also run `task,staff_owner,email:<address>`), `arknox-db-dump` (image `arknox/db-dump`, runs as `arknox-backup`).
+- Cloud Tasks queue `arknox-jobs`. Scheduler (asia-south1): `arknox-daily`, `arknox-monthly`, `arknox-sweep` (:15), `arknox-keepalive` (:45, GET `/internal/keepalive`), `arknox-contact-purge` (daily 03:15), `arknox-db-backup` (03:30 IST, starts `arknox-db-dump`). `/internal/keepalive` was checked with a real Google token (200) and refused without one (403).
+- Backup bucket `gs://arknox-db-backups` (asia-south1, private, lifecycle from `infra/backup/lifecycle.json`); first dump written and verified.
+- Service accounts: `arknox-api` (secretAccessor on its secrets, `cloudtasks.enqueuer` on the queue, `serviceAccountUser` on `arknox-scheduler`), `arknox-scheduler` (no roles; signs Scheduler and Cloud Tasks tokens), `arknox-backup` (secretAccessor on `arknox-database-url`, `storage.objectCreator` and `objectViewer` on the bucket, `run.invoker` on `arknox-db-dump`).
+- Secrets (names only): `arknox-database-url`, `arknox-queue-url` (not used), `arknox-session-secret`, `arknox-admin-proxy-secret`, `arknox-origin-secret`, `arknox-staff-secret-key` (key id `k1`), `arknox-mailer-user`, `arknox-mailer-password`, `arknox-razorpay-key-id`, `arknox-razorpay-key-secret` (TEST keys), plus the edge agent's `arknox-turnstile-secret`. No `JWT_SECRET` exists in the code.
+- The first Owner invite link is in a private local file (not in git), valid 24 hours; the Owner address used is the Google account `arknoxindia@gmail.com`.
+- Roll back: `gcloud run services update-traffic arknox-api --region asia-south1 --project arknox-prod --to-revisions=<previous revision>=100`; pause jobs with `gcloud scheduler jobs pause <name> --location asia-south1 --project arknox-prod`.
+
+## Still missing (owner)
+
+- Private file storage: `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` are placeholders (`unset`), so uploads and stored documents will fail until an R2 bucket and token exist (Secret Manager `arknox-r2-*`).
+- `RAZORPAY_WEBHOOK_SECRET` (payments stay off until set; live keys later).
+- `CONTENT_DEPLOY_HOOK` (website rebuild) is unset.
+- Mail: SMTP login is the legacy Hostinger mailbox (`smtp.hostinger.com:465`); the sender row in Admin > Mail and SPF/DKIM/DMARC are owner tasks (`deploy-decisions.md`, 7).
+- Offline copy of `arknox-staff-secret-key` (included in the private setup file).
+- Monitoring alerts (failed dump job, database size warning) are not created yet.
+
+Edge fixes after release QA (31 Dec 2026):
+- Cloudflare's Browser Cache TTL (14400) was added to Worker subrequest answers that had no Cache-Control, so signed-in GETs were cached by browsers. The edge Worker now replaces a bare `max-age=N` with `private, no-store` (the API's own policy is kept). A cache rule "Arknox staging cache" (bypass cache, respect origin browser TTL for `/api/*` on the four hosts) is also in place.
+- Redirect rule "Arknox staging https redirect": 301 to https on the four staging hosts only.
+- `new.arknox.in/api/v1/platform` (exact path, no query string) is routed to the API besides `/api/v1/public/*`.
+- Configuration rule "Arknox staging config" turns off Web Analytics injection (`disable_rum`) for the four hosts only; the zone-wide setting is unchanged.

@@ -9,7 +9,8 @@
   "routes": [
     { "pattern": "api.arknox.in", "custom_domain": true },
     { "pattern": "app.arknox.in/api/*", "zone_name": "arknox.in" },
-    { "pattern": "new.arknox.in/api/v1/public/*", "zone_name": "arknox.in" }
+    { "pattern": "new.arknox.in/api/v1/public/*", "zone_name": "arknox.in" },
+    { "pattern": "new.arknox.in/api/v1/platform", "zone_name": "arknox.in" }
   ],
 
   "vars": {

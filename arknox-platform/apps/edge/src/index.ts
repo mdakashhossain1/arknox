@@ -154,8 +154,10 @@ export async function handle(
   }
 
   const response = new Response(upstream.body, upstream);
-  if (!response.headers.has("cache-control")) {
-    response.headers.set("cache-control", "no-store");
+  // Cloudflare adds a bare `max-age=<Browser Cache TTL>` to cacheable subrequest answers that had none.
+  const cacheControl = response.headers.get("cache-control");
+  if (cacheControl === null || /^max-age=\d+$/.test(cacheControl)) {
+    response.headers.set("cache-control", "private, no-store");
   }
   return response;
 }
