@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type RefObject } from 'react'
 import { Input } from '@/components/ui/input'
-import { addThroughGateway } from '../balance/razorpay'
+import { addThroughGateway } from '../balance/gateway'
 import { balanceSource } from '../balance/source'
 import type { Wallet } from '../balance/types'
 import { amountText, amountValue } from '../digits'

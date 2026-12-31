@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type RefObject } from 'react'
-import { payThroughGateway } from '../balance/razorpay'
+import { payThroughGateway } from '../balance/gateway'
 import { balanceSource } from '../balance/source'
 import { formatMoney, isolate } from '../format'
 import { m } from '../paraglide/messages'

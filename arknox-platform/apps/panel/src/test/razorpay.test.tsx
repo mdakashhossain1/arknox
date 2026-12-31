@@ -8,10 +8,10 @@ import {
   addThroughGateway,
   CONFIRM_EVERY_MS,
   CONFIRM_FOR_MS,
-  openCheckout,
   payThroughGateway,
   waitForPaid,
-} from '../balance/razorpay'
+} from '../balance/gateway'
+import { openCheckout } from '../balance/razorpay'
 import { balanceSource } from '../balance/source'
 import type { GatewayOrder, Wallet } from '../balance/types'
 import { formatMoney } from '../format'

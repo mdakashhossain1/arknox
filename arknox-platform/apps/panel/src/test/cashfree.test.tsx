@@ -2,8 +2,8 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
-import { Abandoned, CONFIRM_EVERY_MS, hasCheckout, payThroughGateway } from '../balance/razorpay'
 import { openCashfreeCheckout } from '../balance/cashfree'
+import { Abandoned, CONFIRM_EVERY_MS, hasCheckout, payThroughGateway } from '../balance/gateway'
 import { balanceSource } from '../balance/source'
 import type { GatewayOrder, Wallet } from '../balance/types'
 import { formatMoney } from '../format'
@@ -56,21 +56,37 @@ afterEach(() => {
 
 test('Cashfree opens its window with the order session and the mode, and a payment is only "done"', async () => {
   const opened = stubCashfree({ paymentDetails: { paymentMessage: 'ok' } })
-  expect(await openCashfreeCheckout(order(), 'Arknox')).toBe('done')
+  expect(await openCashfreeCheckout(order())).toBe('done')
   expect(opened).toEqual([{ mode: 'sandbox', session: 'session_fake1' }])
   stubCashfree({ error: { message: 'closed' } })
-  expect(await openCashfreeCheckout(order(), 'Arknox')).toBe('closed')
+  expect(await openCashfreeCheckout(order())).toBe('closed')
   stubCashfree({ redirect: true })
-  expect(await openCashfreeCheckout(order(), 'Arknox')).toBe('closed')
+  expect(await openCashfreeCheckout(order())).toBe('pending')
+  stubCashfree({})
+  expect(await openCashfreeCheckout(order())).toBe('closed')
+})
+
+test('a UPI or redirect result is not a closed window: the panel asks the server until it is paid', async () => {
+  stubCashfree({ redirect: true })
+  const confirming = vi.fn()
+  const outcome = await payThroughGateway(
+    'cashfree',
+    () => Promise.resolve(order()),
+    () => Promise.resolve(order(true)),
+    'Arknox',
+    { confirming, wait: () => Promise.resolve() },
+  )
+  expect(outcome).toBe('paid')
+  expect(confirming).toHaveBeenCalledOnce()
 })
 
 test('an order without a session or a known mode opens nothing', async () => {
   const opened = stubCashfree({})
-  await expect(openCashfreeCheckout({ ...order(), session: undefined }, 'Arknox')).rejects.toThrow()
-  await expect(openCashfreeCheckout({ ...order(), mode: 'staging' }, 'Arknox')).rejects.toThrow()
+  await expect(openCashfreeCheckout({ ...order(), session: undefined })).rejects.toThrow()
+  await expect(openCashfreeCheckout({ ...order(), mode: 'staging' })).rejects.toThrow()
   const stopped = new AbortController()
   stopped.abort()
-  await expect(openCashfreeCheckout(order(), 'Arknox', stopped.signal)).rejects.toBeInstanceOf(Abandoned)
+  await expect(openCashfreeCheckout(order(), stopped.signal)).rejects.toBeInstanceOf(Abandoned)
   expect(opened).toHaveLength(0)
 })
 

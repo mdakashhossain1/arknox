@@ -41,14 +41,14 @@ const isMode = (mode: string | undefined): mode is Mode => mode === 'sandbox' ||
 
 /**
  * Opens Cashfree's window for `order`, unless `signal` says the dialog closed meanwhile. Answers
- * `done` when Cashfree reports a finished attempt and `closed` when the client closes the window
- * or the attempt failed. Either way the server's webhook decides whether money arrived.
+ * `done` when Cashfree reports a finished attempt, `pending` when the payment continues outside
+ * the window (a UPI app, a redirect) and `closed` when the client closes it or the attempt
+ * failed. Either way the server's webhook decides whether money arrived.
  */
 export async function openCashfreeCheckout(
   order: GatewayOrder,
-  _name: string,
   signal?: AbortSignal,
-): Promise<'done' | 'closed'> {
+): Promise<'done' | 'pending' | 'closed'> {
   const { session, mode } = order
   if (!session || !isMode(mode)) throw new Error('Cashfree order has no checkout session')
   await loadCashfree()
@@ -56,5 +56,7 @@ export async function openCashfreeCheckout(
   const Cashfree = window.Cashfree
   if (!Cashfree) throw new Error('Cashfree checkout is missing')
   const result = await Cashfree({ mode }).checkout({ paymentSessionId: session, redirectTarget: '_modal' })
-  return result.paymentDetails && !result.error ? 'done' : 'closed'
+  if (result.error) return 'closed'
+  if (result.paymentDetails) return 'done'
+  return result.redirect ? 'pending' : 'closed'
 }
