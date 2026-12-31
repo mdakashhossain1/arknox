@@ -1,20 +1,71 @@
 ---
+import { company, ids, longDate, origin } from '../data/company';
+import { fillLegal, legalDoc, legalDocs, legalVersion, tableOfContents } from '../data/legal';
+import { localePath } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { m } from '../paraglide/messages';
-import { baseLocale, getLocale } from '../paraglide/runtime';
+import { baseLocale, getLocale, locales } from '../paraglide/runtime';
 import PageHeader from './PageHeader.astro';
 
 interface Props {
-  title: string;
+  slug: string;
   pageTitle: string;
-  body: string;
 }
 
-const { title, pageTitle, body } = Astro.props;
-const translated = getLocale() !== baseLocale;
+const { slug, pageTitle } = Astro.props;
+const title = legalDoc(slug)?.title() ?? '';
+const locale = getLocale();
+
+const english = import.meta.glob('../content/legal/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const translated = import.meta.glob('../content/legal/*/*.html', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const source = (code: string) => (code === baseLocale ? english[`../content/legal/${slug}.html`] : translated[`../content/legal/${code}/${slug}.html`]);
+
+const isTranslation = locale !== baseLocale && source(locale) !== undefined;
+const raw = source(locale) ?? source(baseLocale);
+const body = fillLegal(raw);
+const contents = tableOfContents(body);
+const alternates = locales.filter((code) => source(code) !== undefined);
+const updated = new Date().toISOString();
+const shownLocale = isTranslation ? locale : baseLocale;
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  '@id': `${origin}${localePath(`/${slug}`, shownLocale)}#webpage`,
+  url: `${origin}${localePath(`/${slug}`, shownLocale)}`,
+  name: title,
+  inLanguage: shownLocale,
+  dateModified: updated,
+  version: legalVersion,
+  isPartOf: { '@id': ids.website },
+  publisher: { '@id': ids.organization },
+  about: { '@type': 'Organization', name: company.name },
+};
+const note = locale === baseLocale ? undefined : isTranslation ? m.legal_translation_note() : m.legal_english_only();
 ---
 
-<Base title={pageTitle} description={m.legal_description({ title })} englishContent>
-  <PageHeader title={title} lead={translated ? m.legal_english_only() : undefined} />
-  <article class="prose-legal wrap max-w-3xl py-12" lang="en" dir="ltr" set:html={body} />
+<Base title={pageTitle} description={m.legal_description({ title })} englishContent={!isTranslation} alternates={alternates}>
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
+  <PageHeader title={title} lead={note} />
+  <div class="wrap max-w-3xl py-12">
+    <p class="text-sm text-muted">{m.legal_version({ version: legalVersion })} · {m.legal_last_updated({ date: longDate(updated, locale) })}</p>
+    {contents.length > 0 && (
+      <nav aria-label={m.legal_contents()} class="mt-6 rounded-2xl border border-line p-5">
+        <p class="font-semibold">{m.legal_contents()}</p>
+        <ol class="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
+          {contents.map((item) => (
+            <li><a class="underline" href={`#${item.id}`}>{item.text}</a></li>
+          ))}
+        </ol>
+      </nav>
+    )}
+    <article class="prose-legal" lang={isTranslation ? locale : baseLocale} dir={isTranslation && locale === 'ar' ? 'rtl' : 'ltr'} set:html={body} />
+    <nav aria-label={m.legal_other_documents()} class="mt-12 border-t border-line pt-6">
+      <p class="font-semibold">{m.legal_other_documents()}</p>
+      <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        {legalDocs.filter((doc) => doc.slug !== slug).map((doc) => (
+          <li><a class="underline" href={localePath(`/${doc.slug}`)}>{doc.title()}</a></li>
+        ))}
+      </ul>
+    </nav>
+  </div>
 </Base>

@@ -1,0 +1,9 @@
+---
+import LegalPage from '../../components/LegalPage.astro';
+import { localePaths } from '../../i18n';
+import { m } from '../../paraglide/messages';
+
+export const getStaticPaths = localePaths;
+---
+
+<LegalPage slug="cookies" pageTitle={m.title_cookies()} />
