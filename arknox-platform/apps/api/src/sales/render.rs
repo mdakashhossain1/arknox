@@ -381,8 +381,7 @@ pub(crate) fn pdf_error(err: &PdfError) -> Error {
     use axum::http::StatusCode;
     let status = match *err {
         PdfError::Unsupported(_) => StatusCode::BAD_REQUEST,
-        PdfError::Busy => StatusCode::SERVICE_UNAVAILABLE,
-        PdfError::Unavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
+        PdfError::Busy | PdfError::Unavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
         PdfError::Failed { .. } => StatusCode::INTERNAL_SERVER_ERROR,
     };
     let mut detail = loco_rs::controller::ErrorDetail::new(err.code(), err.code());
