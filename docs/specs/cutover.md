@@ -133,3 +133,16 @@ To activate (reversible, no record is added or deleted):
 
 To restore: delete the two routes, then set the same nine records back to **DNS only** (ids above). Hostinger answers again
 within about 5 minutes. The cutover steps above later replace the proxied records with the placeholder `192.0.2.1` records.
+
+### Maintenance page ACTIVE since 31 Dec 2026, 12:36 India time (about 07:06 UTC)
+
+Owner approved ("take the site offline now"). Done: the nine records above set to Proxied (nothing added or deleted), routes
+`arknox.in/*` and `www.arknox.in/*` added to `arknox-maintenance` (routes are in `apps/maintenance/wrangler.jsonc`).
+Verified at Cloudflare: https and http, apex and `www`, deep paths all answer 503 with `Retry-After: 3600`, `no-store`, `noindex`.
+Resolvers that cached the old addresses keep showing Hostinger for up to a few minutes. MX, SPF, DKIM, DMARC, CAA, the tunnel,
+`ftp`, `youtube-embedder` and the api/app/admin/new hosts were not touched. The Hostinger site and its data are untouched behind the page.
+
+Restore the old site (about 5 minutes):
+1. `apps/maintenance/wrangler.jsonc`: remove the `routes` block and run `npx wrangler deploy` (or delete both routes in the dashboard).
+2. Set the nine record ids from the snapshot back to DNS only (API: PATCH `/zones/96a60024a115417d0cd9f1359a339a25/dns_records/<id>` with `{"proxied": false}`).
+3. Check `curl -sI -A "Mozilla/5.0" https://arknox.in/` answers 200 from Hostinger.

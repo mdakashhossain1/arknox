@@ -3,5 +3,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
-  "preview_urls": false
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "arknox.in/*", "zone_name": "arknox.in" },
+    { "pattern": "www.arknox.in/*", "zone_name": "arknox.in" }
+  ]
 }
