@@ -95,7 +95,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 <Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
   <SeasonLook>
     <Banners banners={banners} />
-    <p data-greeting="new-year" hidden class="wrap pt-6 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
+    <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
     <Hero192
       badge={{ text: m.hero_badge(), announcement: m.hero_badge_link(), url: localePath('/certificate') }}
       heading={plain(m.home_h1())}

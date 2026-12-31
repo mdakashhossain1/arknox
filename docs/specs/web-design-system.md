@@ -69,3 +69,28 @@ Looked at on 1 Jan 2027, one line per decision.
 - Capability statement as a plain printable document, with GeM seller profile fields (MSME verification, registration certificates, financial and technical details) as the checklist of what buyers ask for: gem.gov.in vendor validation policy and seller guide. GeM publishes no capability statement template.
 - Leadership on one page, away from the main navigation, beside company proof: Infosys, TCS and Cloudflare keep leadership under a Company group.
 - Mega footer with Solutions, Who we serve, Resources, Company and policies: AWS, Zoho and Infosys footers.
+
+## Shadcnblocks Pro blocks
+
+Licence: Shadcnblocks Pro lifetime, single user. The repository must stay private and the block source must not be redistributed. The API key lives only in `apps/web/.env.local` (git-ignored).
+
+Add a block with `npx shadcn@latest add @shadcnblocks/<id> --overwrite`, then run `node ../../scripts/port-block.mjs <file>` from `apps/web`. The codemod fixes the cn import, container, colour tokens, logical classes, Hugeicons and CDN images. Text, photos and links are passed in as props from Paraglide. Blocks render without a client directive, so no React JS ships.
+
+| Block ID | Used for |
+| :--- | :--- |
+| footer19 | Site footer |
+| hero192 | Home hero and the compact page header |
+| trust-strip3 | Registration strip on home |
+| feature203 | Who we serve, scope of work |
+| services12 | Services on home |
+| process1 | How we work |
+| feature276 | Reasons, how it works, empty states |
+| stats5 | Facts on home |
+| compliance5 | Registrations and documents |
+| cta10 | Contact and government bands |
+| blog14 | Blog, portfolio and store lists |
+| faq7 | FAQ sections (native details) |
+| timeline10 | About timeline (static rewrite) |
+| about1 | About intro (rewritten in block style) |
+
+Hand-written in block style because no block fits: `service-detail`, `team-profile`. The header keeps its own menu; navbar3 needs Radix and inline styles, which the CSP forbids.

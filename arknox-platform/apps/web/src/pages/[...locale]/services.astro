@@ -95,7 +95,7 @@ const otherItems = others.map((item) => ({ title: item.title(), summary: item.su
     </div>
   </div>
 
-  <Feature203 heading={m.scope_h()} description={m.scope_lead()} cards={scopeCards} />
+  <Feature203 heading={plain(m.scope_h())} description={m.scope_lead()} cards={scopeCards} />
 
   <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
