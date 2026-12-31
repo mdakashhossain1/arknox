@@ -5,6 +5,7 @@ mod attention;
 mod auth;
 pub mod billing;
 mod birthdays;
+mod contact;
 mod content;
 mod google_sign_in;
 mod internal;

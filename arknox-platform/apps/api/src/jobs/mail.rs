@@ -61,6 +61,12 @@ impl NewJob {
         Self::naming(Kind::MailOrganizationInvitation, "invitation", invitation)
     }
 
+    /// Tells the support address about one stored contact message.
+    #[must_use]
+    pub fn contact_message(message: Uuid) -> Self {
+        Self::naming(Kind::MailContactMessage, "message", message)
+    }
+
     /// Tells a staff member that the code step is locked, and until when.
     #[must_use]
     pub fn staff_code_locked(staff: Uuid) -> Self {
@@ -202,4 +208,8 @@ pub(super) async fn store_order(ctx: &AppContext, args: &Value) -> Result<()> {
 
 pub(super) async fn new_country(ctx: &AppContext, args: &Value) -> Result<()> {
     crate::activity::sign_ins::deliver(ctx, named(args, "signIn")?).await
+}
+
+pub(super) async fn contact_message(ctx: &AppContext, args: &Value) -> Result<()> {
+    crate::contact::deliver_email(ctx, named(args, "message")?).await
 }

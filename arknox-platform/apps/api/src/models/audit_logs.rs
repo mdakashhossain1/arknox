@@ -144,6 +144,7 @@ const STAFF_ACTIONS: &[&str] = &[
     "activity_retention_changed",
     "sms_daily_limit",
     "lockouts_repeated",
+    "contact_message_handled",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and

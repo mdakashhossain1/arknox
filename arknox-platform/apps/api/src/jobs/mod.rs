@@ -131,10 +131,12 @@ pub enum Kind {
     ActivityDelete,
     /// Tells a client about a sign-in from a new country, named by its row.
     MailNewCountry,
+    /// Tells the support address about a website contact message, named by its row.
+    MailContactMessage,
 }
 
 impl Kind {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -159,6 +161,7 @@ impl Kind {
         Self::ActivityArchive,
         Self::ActivityDelete,
         Self::MailNewCountry,
+        Self::MailContactMessage,
     ];
 
     #[must_use]
@@ -188,6 +191,7 @@ impl Kind {
             Self::ActivityArchive => "activity.archive",
             Self::ActivityDelete => "activity.delete",
             Self::MailNewCountry => "mail.new_country",
+            Self::MailContactMessage => "mail.contact_message",
         }
     }
 
@@ -228,6 +232,7 @@ impl Kind {
                 Box::pin(archives::delete(ctx, mail::named(args, "archive")?)).await
             }
             Self::MailNewCountry => mail::new_country(ctx, args).await,
+            Self::MailContactMessage => mail::contact_message(ctx, args).await,
         }
     }
 

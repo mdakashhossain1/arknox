@@ -19,6 +19,7 @@ pub mod certificates;
 pub mod client_profiles;
 pub mod client_sign_ins;
 pub mod company_profile;
+pub mod contact_messages;
 pub mod content_banners;
 pub mod content_categories;
 pub mod content_faq_groups;

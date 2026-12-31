@@ -3,6 +3,7 @@ pub mod api_key_auth;
 pub mod attention;
 pub mod auth;
 pub mod billing;
+pub mod contact;
 pub mod content;
 pub mod google;
 pub mod internal;

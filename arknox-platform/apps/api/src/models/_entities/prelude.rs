@@ -61,3 +61,4 @@ pub use super::staff::Entity as Staff;
 pub use super::staff_backup_codes::Entity as StaffBackupCodes;
 pub use super::staff_sessions::Entity as StaffSessions;
 pub use super::users::Entity as Users;
+pub use super::contact_messages::Entity as ContactMessages;
