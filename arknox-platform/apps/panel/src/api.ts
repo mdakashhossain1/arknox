@@ -24,6 +24,9 @@ export type Organization = { pid: string; name: string; role: 'owner' | 'admin' 
 export type ApiKey = { pid: string; name: string; prefix: string; last_used_at: string | null }
 export type IssuedKey = { key: string; details: ApiKey }
 
+/** A request found the session ended: the app shows the sign-in screen once, without reloading. */
+export const sessionEndedEvent = 'arknox:session-ended'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string | undefined
@@ -91,8 +94,7 @@ function errorMessage(path: string, method: string, status: number, code?: strin
 /** What a refused request answers, as an error to show. */
 async function refusal(path: string, method: string, response: Response) {
   const data = await response.json().catch(() => null)
-  // An ended session: reloading shows the sign-in screen instead of a dead dashboard.
-  if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.location.reload()
+  if (response.status === 401 && path !== '/auth/login' && path !== '/auth/current') window.dispatchEvent(new Event(sessionEndedEvent))
   const code = typeof data?.error === 'string' ? data.error : undefined
   // Maintenance started while the panel was open: the gate reads the status again.
   if (code === 'maintenance') window.dispatchEvent(new Event(maintenanceEvent))

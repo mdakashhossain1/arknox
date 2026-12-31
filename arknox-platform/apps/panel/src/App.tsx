@@ -3,7 +3,7 @@ import { createBrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useN
 import { RouterProvider } from 'react-router/dom'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { api, ApiError, errorText, type User } from './api'
+import { api, ApiError, errorText, sessionEndedEvent, type User } from './api'
 import { AuthShell } from './auth/AuthShell'
 import { ForgotPassword } from './auth/ForgotPassword'
 import { Join } from './auth/Join'
@@ -70,8 +70,12 @@ function Screens() {
   const load = useCallback(() => {
     api<User>('/auth/current').then(
       (user) => setSession({ user }),
-      (failure) =>
-        setSession(failure instanceof ApiError && failure.status === 401 ? { user: null } : { failure }),
+      (failure) => {
+        if (failure instanceof ApiError && failure.status === 401) {
+          forgetSession()
+          setSession({ user: null })
+        } else setSession({ failure })
+      },
     )
   }, [])
   useEffect(load, [load])
@@ -84,6 +88,15 @@ function Screens() {
     window.addEventListener('pageshow', onPageShow)
     return () => window.removeEventListener('pageshow', onPageShow)
   }, [load])
+
+  useEffect(() => {
+    const onSessionEnded = () => {
+      forgetSession()
+      setSession((last) => (last && 'user' in last && last.user ? { user: null } : last))
+    }
+    window.addEventListener(sessionEndedEvent, onSessionEnded)
+    return () => window.removeEventListener(sessionEndedEvent, onSessionEnded)
+  }, [])
 
   const setUser = (user: User) => setSession({ user })
 
