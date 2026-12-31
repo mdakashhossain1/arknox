@@ -1,0 +1,69 @@
+---
+import { directionOf } from '../../data/blog';
+import type { PortfolioItem } from '../../data/content';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import { getLocale } from '../../paraglide/runtime';
+import Icon from '../Icon.astro';
+
+interface Props {
+  items: PortfolioItem[];
+}
+
+const { items } = Astro.props;
+const locale = getLocale();
+const arrow = 'flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-page text-ink transition hover:border-accent hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-line disabled:hover:text-ink';
+---
+
+<div data-carousel>
+  <div class="flex justify-end gap-2">
+    <button type="button" data-prev aria-label={m.carousel_prev()} class={arrow}><Icon name="arrow-left" class="size-5 rtl:-scale-x-100" /></button>
+    <button type="button" data-next aria-label={m.carousel_next()} class={arrow}><Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></button>
+  </div>
+  <div data-track style="container-type:inline-size" role="region" aria-label={m.carousel_label()} tabindex="0" class="mt-4 snap-x snap-mandatory overflow-x-auto scroll-smooth pb-4 [scrollbar-width:thin] motion-reduce:scroll-auto">
+  <ul class="flex w-max min-w-full gap-4">
+    {items.map((item, index) => {
+      const other = item.lang !== locale;
+      return (
+        <li class="w-[82cqw] shrink-0 snap-start sm:w-[calc(50cqw-0.5rem)] lg:w-[calc(33.333cqw-0.75rem)]">
+          <article class="relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-page transition focus-within:border-accent hover:border-accent">
+            <img src={item.images[0].src} alt="" width="640" height="480" loading="lazy" decoding="async" class="aspect-[4/3] w-full bg-surface object-cover" />
+            <div class="flex flex-1 flex-col p-6" lang={other ? item.lang : undefined} dir={other ? directionOf(item.lang) : undefined}>
+              {item.client && <p class="text-sm font-semibold text-accent"><bdi>{item.client}</bdi></p>}
+              <h3 class="mt-1 font-display text-xl"><a href={localePath(`/portfolio/${item.slug}`)} class="after:absolute after:inset-0 focus:outline-none">{item.title}</a></h3>
+              {item.description && <p class="mt-2 line-clamp-3 text-muted">{item.description}</p>}
+            </div>
+          </article>
+        </li>
+      );
+    })}
+  </ul>
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-carousel]')) {
+    const track = root.querySelector<HTMLElement>('[data-track]')!;
+    const prev = root.querySelector<HTMLButtonElement>('[data-prev]')!;
+    const next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+    const rtl = getComputedStyle(track).direction === 'rtl';
+
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth - 1;
+      const at = Math.abs(track.scrollLeft);
+      prev.disabled = at <= 1;
+      next.disabled = at >= max;
+    };
+    const step = (forward: boolean) => {
+      const item = track.querySelector('li')!;
+      const width = item.getBoundingClientRect().width + 16;
+      track.scrollBy({ left: (forward ? 1 : -1) * (rtl ? -1 : 1) * width });
+    };
+
+    prev.addEventListener('click', () => step(false));
+    next.addEventListener('click', () => step(true));
+    track.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  }
+</script>

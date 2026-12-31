@@ -1,0 +1,128 @@
+---
+import { services } from '../../data/services';
+import { localePath } from '../../i18n';
+import { m } from '../../paraglide/messages';
+import Icon from '../Icon.astro';
+---
+
+<div data-service-tabs class="grid items-center gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-12">
+  <div role="tablist" aria-orientation="vertical" aria-label={m.services_heading()} data-tablist hidden class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 lg:mx-0 lg:grid lg:overflow-visible lg:px-0 lg:pb-0">
+    {services.map((service, index) => (
+      <button
+        type="button"
+        role="tab"
+        id={`service-tab-${index}`}
+        aria-controls={`service-panel-${index}`}
+        aria-selected={index === 0 ? 'true' : 'false'}
+        tabindex={index === 0 ? 0 : -1}
+        class="group flex shrink-0 cursor-pointer items-center gap-3 rounded-full border border-line bg-page px-4 py-2.5 text-start font-display text-base whitespace-nowrap text-ink transition aria-selected:border-accent aria-selected:text-accent lg:border-0 lg:bg-transparent lg:px-0 lg:py-2 lg:text-xl"
+      >
+        <span class="size-3 shrink-0 rounded-full border-2 border-accent bg-transparent group-aria-selected:bg-accent lg:size-3.5"></span>
+        {service.title()}
+      </button>
+    ))}
+  </div>
+
+  <div data-stage class="stage grid">
+    {services.map((service, index) => (
+      <article
+        role="tabpanel"
+        id={`service-panel-${index}`}
+        aria-labelledby={`service-tab-${index}`}
+        data-pos={index}
+        class="card flex flex-col rounded-3xl border border-line bg-page p-6 shadow-lg sm:p-9"
+      >
+        <div class="flex items-center gap-4">
+          <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={service.icon} class="size-8" /></span>
+          <h3 class="font-display text-3xl leading-tight sm:text-4xl">{service.title()}</h3>
+        </div>
+        <p class="mt-5 text-lg font-semibold">{service.summary()}</p>
+        {'stack' in service && service.stack && (
+          <ul class="mt-4 flex flex-wrap gap-2" aria-label={m.services_stack()}>
+            {service.stack.slice(0, 5).map((item) => <li class="rounded-full bg-surface px-3 py-1 text-sm font-medium text-muted"><bdi>{item}</bdi></li>)}
+          </ul>
+        )}
+        <a href={localePath('/services')} data-ledge class="mt-auto inline-flex items-center gap-2 pt-6 font-bold text-accent hover:underline">
+          {m.services_learn_more()}<span class="sr-only">{' '}{service.title()}</span><Icon name="arrow-right" class="size-5 rtl:-scale-x-100" />
+        </a>
+      </article>
+    ))}
+  </div>
+</div>
+
+<style>
+  .stage {
+    padding-block-end: 3rem;
+  }
+  .card {
+    grid-area: 1 / 1;
+  }
+  [data-ready] .card {
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+  }
+  [data-ready] .card[data-offset='0'] {
+    z-index: 3;
+  }
+  [data-ready] .card[data-offset='1'] {
+    z-index: 2;
+    transform: translateY(1.5rem) scale(0.95);
+  }
+  [data-ready] .card[data-offset='2'] {
+    z-index: 1;
+    transform: translateY(3rem) scale(0.9);
+  }
+  [data-ready] .card:not([data-offset='0']) > * {
+    opacity: 0;
+  }
+  [data-ready] .card[data-offset='hidden'] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .card:not([data-offset]) {
+    margin-block-end: 1.5rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-ready] .card {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-service-tabs]')) {
+    const list = root.querySelector<HTMLElement>('[data-tablist]')!;
+    const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const cards = [...stage.querySelectorAll<HTMLElement>('.card')];
+
+    const show = (active: number) => {
+      tabs.forEach((tab, index) => {
+        tab.setAttribute('aria-selected', String(index === active));
+        tab.tabIndex = index === active ? 0 : -1;
+      });
+      cards.forEach((card, index) => {
+        const offset = (index - active + cards.length) % cards.length;
+        card.dataset.offset = offset < 3 ? String(offset) : 'hidden';
+        card.inert = offset !== 0;
+        card.toggleAttribute('aria-hidden', offset !== 0);
+      });
+    };
+
+    list.hidden = false;
+    root.dataset.ready = '';
+    show(0);
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => show(index));
+      tab.addEventListener('keydown', (event) => {
+        const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+        const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+        if (!forward && !backward && event.key !== 'Home' && event.key !== 'End') return;
+        event.preventDefault();
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (forward ? 1 : -1) + tabs.length) % tabs.length;
+        show(next);
+        tabs[next].focus();
+      });
+    });
+  }
+</script>

@@ -1,15 +1,26 @@
 ---
+import { Image } from 'astro:assets';
+import momo from '@fontsource/momo-trust-display/files/momo-trust-display-latin-400-normal.woff2?url';
+import gst from '../../assets/images/gs.jpeg';
+import msme from '../../assets/images/msm.jpeg';
 import Cite from '../../components/Cite.astro';
 import Sources from '../../components/Sources.astro';
-import ContactBand from '../../components/ContactBand.astro';
 import Icon from '../../components/Icon.astro';
+import Marked from '../../components/Marked.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import Banners from '../../components/content/Banners.astro';
 import PostCard from '../../components/content/PostCard.astro';
-import { showTestimonials } from '../../data/company';
 import TestimonialCard from '../../components/content/TestimonialCard.astro';
+import HeroOrbit from '../../components/home/HeroOrbit.astro';
+import ProjectCarousel from '../../components/home/ProjectCarousel.astro';
+import ServiceTabs from '../../components/home/ServiceTabs.astro';
+import Stats from '../../components/home/Stats.astro';
+import { directionOf } from '../../data/blog';
+import { showTestimonials } from '../../data/company';
 import { content } from '../../data/content';
-import { services } from '../../data/services';
+import { faqs } from '../../data/faqs';
+import { panelUrl, site } from '../../data/site';
+import { brandIcon, technologies } from '../../data/technologies';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
@@ -17,116 +28,151 @@ import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
+const locale = getLocale();
 const proofs = ['gst', 'udyam', 'iso'] as const;
-const { banners, posts, testimonials } = await content(getLocale());
+const { banners, posts, testimonials, portfolio, faq } = await content(locale);
+
+const steps = [m.step_analysis(), m.step_planning(), m.step_sprints(), m.step_deploy()];
 
 const reasons = [
-  [m.reason_team(), m.reason_team_text()],
-  [m.reason_time(), m.reason_time_text()],
-  [m.reason_quality(), m.reason_quality_text()],
-  [m.reason_ownership(), m.reason_ownership_text()],
-  [m.reason_support(), m.reason_support_text()],
+  ['users', m.reason_team(), m.reason_team_text()],
+  ['clock', m.reason_time(), m.reason_time_text()],
+  ['tasks', m.reason_quality(), m.reason_quality_text()],
+  ['shield-user', m.reason_ownership(), m.reason_ownership_text()],
+  ['headset', m.reason_support(), m.reason_support_text()],
 ];
 
-const process = [
-  [m.step_analysis(), m.step_analysis_text()],
-  [m.step_planning(), m.step_planning_text()],
-  [m.step_resources(), m.step_resources_text()],
-  [m.step_sprints(), m.step_sprints_text()],
-  [m.step_testing(), m.step_testing_text()],
-  [m.step_deploy(), m.step_deploy_text()],
-  [m.step_support(), m.step_support_text()],
-];
-
-const technologies = ['Flutter', 'React', 'Rust', 'Kotlin', 'Swift', 'Java', 'Python', 'Node.js', 'PHP', 'Laravel', 'Angular', 'Vue.js', 'Ruby on Rails', 'WordPress', 'Docker', 'AWS', 'Git', 'AI'];
-
-const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-2 bg-surface', 'md:col-span-4 bg-surface', 'md:col-span-3 bg-surface', 'md:col-span-3 bg-tint'];
+const questions = (faq.length ? faq.flatMap((group) => group.items) : faqs.map((item) => ({ lang: locale, question: item.question(), answer: item.answer() }))).slice(0, 6);
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: questions.map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
+};
+const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
+const tiles = technologies.map((tech) => ({ ...tech, body: brandIcon(tech.icon) }));
+const section = 'py-16 md:py-24';
 ---
 
-<Base
-  title={m.home_title()}
-  description={m.home_description()}
-  feed={posts.length > 0}
->
+<Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
+  <link slot="head" rel="preload" href={momo} as="font" type="font/woff2" crossorigin />
   <SeasonLook>
     <Banners banners={banners} />
-    <section class="wrap grid items-center gap-12 py-16 md:grid-cols-[1.5fr_1fr] md:py-24">
-      <div class="relative">
-        <p data-greeting="new-year" hidden class="absolute start-0 bottom-full mb-2 text-lg font-bold text-accent">{m.season_new_year()}</p>
-        <h1 class="text-4xl leading-tight font-extrabold tracking-tight md:text-5xl">
-          {m.home_heading()}
-        </h1>
-        <p class="mt-5 max-w-xl text-lg text-muted">{m.home_lead()}</p>
-        <div class="mt-8 flex flex-wrap gap-3">
-          <a href={localePath('/contact')} data-ledge class="btn-primary">{m.contact_us()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-          <a href={localePath('/services')} data-ledge class="btn-ghost bg-page">{m.see_services()}</a>
+    <section class="relative overflow-hidden bg-gradient-to-b from-tint to-page pt-12 pb-6 sm:pt-16">
+      <div class="wrap text-center">
+        <div class="relative mx-auto max-w-4xl">
+          <p data-greeting="new-year" hidden class="absolute inset-x-0 bottom-full mb-2 text-lg font-bold text-accent">{m.season_new_year()}</p>
+          <h1 class="font-display text-4xl leading-[1.15] sm:text-5xl lg:text-[4rem]"><Marked text={m.home_h1()} /></h1>
         </div>
+        <p class="mx-auto mt-5 max-w-2xl text-lg text-muted">{m.home_lead()}</p>
+        <ol aria-label={m.home_process()} class="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
+          {steps.map((step, index) => (
+            <li class="relative pt-6 text-sm font-semibold sm:text-base">
+              <span aria-hidden="true" class="absolute start-1/2 top-0 size-3.5 -translate-x-1/2 rounded-full bg-accent ring-4 ring-tint rtl:translate-x-1/2"></span>
+              {index < steps.length - 1 && <span aria-hidden="true" class="absolute start-1/2 top-[0.4375rem] hidden h-px w-full bg-accent/30 sm:block"></span>}
+              {step}
+            </li>
+          ))}
+        </ol>
       </div>
-      <ul class="grid gap-3">
-        {services.filter((service) => 'platforms' in service).map((service) => (
-          <li>
-            <a href={localePath('/services')} data-ledge class="flex items-center gap-4 rounded-lg border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-accent">
-              <Icon name={service.icon} class="size-9 text-accent" />
-              <span>
-                <span class="block font-bold">{service.title()}</span>
-                <span class="block text-sm text-muted"><bdi>{service.platforms!.join(', ')}</bdi></span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <div class="mt-6 sm:mt-8">
+        <HeroOrbit />
+      </div>
     </section>
   </SeasonLook>
 
-  <section class="wrap py-16">
-    <h2 class="h2">{m.home_build()}</h2>
-    <ul class="mt-10 grid gap-4 md:grid-cols-6">
-      {services.map((service, i) => (
-        <li class:list={['reveal rounded-lg p-7', span[i]]}>
-          <Icon name={service.icon} class="size-8 text-accent" />
-          <h3 class="mt-4 text-xl font-bold">{service.title()}</h3>
-          <p class="mt-2 max-w-md text-muted">{service.summary()}</p>
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  <section class="wrap grid gap-10 py-16 md:grid-cols-[1fr_1.6fr]">
-    <div class="md:sticky md:top-24 md:self-start">
-      <h2 class="h2">{m.home_why()}</h2>
-      <p class="mt-3 text-muted">{m.home_why_lead()}</p>
+  <section aria-labelledby="certified" class="wrap py-8">
+    <div class="grid items-center gap-6 rounded-3xl bg-tint p-6 md:grid-cols-[1fr_auto] md:p-8">
+      <div>
+        <h2 id="certified" class="font-display text-2xl">{m.home_certified()}</h2>
+        <p class="mt-2 max-w-2xl text-muted">{m.home_certified_text()}{proofs.map((id) => <Cite id={id} sources={proofs} />)}</p>
+        <a href={localePath('/certificate')} class="mt-3 inline-flex items-center gap-2 font-bold text-accent hover:underline">{m.view_certificates()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+      </div>
+      <div class="flex flex-wrap gap-4">
+        <Image src={gst} alt="GST" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-20 w-40 rounded-xl bg-white object-contain" />
+        <Image src={msme} alt="MSME" width={160} height={80} format="webp" quality={80} loading="lazy" class="h-20 w-40 rounded-xl bg-white object-contain" />
+      </div>
     </div>
-    <dl class="grid gap-8 sm:grid-cols-2">
-      {reasons.map(([title, text]) => (
-        <div class="reveal">
-          <dt class="text-lg font-bold">{title}</dt>
-          <dd class="mt-2 text-muted">{text}</dd>
-        </div>
-      ))}
-    </dl>
+  </section>
+  <Sources sources={proofs} />
+
+  <section id="services" aria-labelledby="services-heading" class:list={['wrap', section]}>
+    <div class="rounded-[2rem] bg-tint p-6 sm:rounded-[2.5rem] sm:p-10 lg:p-14">
+      <div class="max-w-xl">
+        <h2 id="services-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_services_h()} /></h2>
+        <p class="mt-4 text-lg text-muted">{m.home_services_lead()}</p>
+      </div>
+      <div class="mt-10">
+        <ServiceTabs />
+      </div>
+    </div>
   </section>
 
-  <section class="bg-surface py-16">
+  <section aria-labelledby="why-heading" class="overflow-hidden pb-16 md:pb-24">
     <div class="wrap">
-      <h2 class="h2">{m.home_process()}</h2>
-    <ol class="mt-10 grid gap-x-4 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-      {process.map(([title, text], i) => (
-        <li class="border-t-4 border-accent pt-4">
-          <span class="text-2xl font-extrabold text-accent">{i + 1}</span>
-          <h3 class="mt-2 font-bold">{title}</h3>
-          <p class="mt-1 text-muted">{text}</p>
-        </li>
-      ))}
-    </ol>
+      <div class="text-center">
+        <h2 id="why-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_why_h()} /></h2>
+        <p class="mt-4 text-lg text-muted">{m.home_why_lead()}</p>
+      </div>
+      <ul class="mt-12 grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-5 lg:pb-0">
+        {reasons.map(([icon, title, text]) => (
+          <li class="reveal lg:[&:nth-child(2)]:mt-8 lg:[&:nth-child(3)]:mt-16 lg:[&:nth-child(4)]:mt-24 lg:[&:nth-child(5)]:mt-32">
+            <div class="h-full rounded-[1.6rem] border-2 border-accent bg-page p-6 text-center shadow-[0_0_1.1rem_-0.2rem] shadow-accent/40">
+              <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-tint text-accent"><Icon name={icon} class="size-9" /></span>
+              <h3 class="mt-5 font-display text-xl leading-snug">{title}</h3>
+              <p class="mt-3 text-muted">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   </section>
 
-  <section class="wrap py-16 text-center">
-    <h2 class="h2">{m.home_tech()}</h2>
-    <ul class="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-3">
-      {technologies.map((name) => <li class="rounded-lg border border-line px-4 py-2 font-medium">{name}</li>)}
-    </ul>
+  <section aria-labelledby="tech-heading" class:list={['bg-gradient-to-b from-page via-tint to-page', section]}>
+    <div class="wrap grid items-center gap-12 lg:grid-cols-2">
+      <div>
+        <h2 id="tech-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_tech_h()} /></h2>
+        <p class="mt-5 max-w-md text-lg text-muted">{m.home_tech_lead()}</p>
+        <ul class="mt-6 flex flex-wrap gap-3">
+          {[m.tech_chip_proven(), m.tech_chip_secure()].map((label, index) => (
+            <li class="flex items-center gap-2 rounded-xl bg-accent/10 px-3 py-2 font-bold">
+              <span class="flex size-8 items-center justify-center rounded-lg bg-page text-accent"><Icon name={index === 0 ? 'check' : 'shield'} class="size-5" /></span>{label}
+            </li>
+          ))}
+        </ul>
+        <a href={localePath('/contact')} data-ledge class="btn mt-8 gap-3 rounded-2xl bg-deep px-7 py-4 text-lg text-on-deep hover:opacity-90">{m.tech_cta()}<Icon name="arrow-right" class="size-6 rtl:-scale-x-100" /></a>
+      </div>
+      <ul class="mx-auto grid w-full max-w-md grid-flow-dense grid-cols-4 gap-3 sm:gap-4 lg:max-w-lg lg:grid-cols-5">
+        {tiles.map((tech) => (
+          <li
+            class:list={[
+              'reveal flex aspect-square items-center justify-center rounded-2xl border bg-page shadow-md sm:rounded-3xl',
+              tech.featured ? 'col-span-2 row-span-2 col-start-2 row-start-2 border-accent text-accent shadow-[0_0_2.5rem_-0.5rem] shadow-accent/50 lg:col-start-3' : 'border-line text-muted',
+            ]}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-1/2" set:html={tech.body} />
+            <span class="sr-only">{tech.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   </section>
+
+  {portfolio.length > 0 && (
+    <section aria-labelledby="projects-heading" class:list={['wrap', section]}>
+      <div class="text-center">
+        <h2 id="projects-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_projects_h()} /></h2>
+        <p class="mt-4 text-lg text-muted">{m.home_projects_lead()}</p>
+      </div>
+      <div class="mt-8">
+        <ProjectCarousel items={portfolio.slice(0, 9)} />
+      </div>
+      <div class="mt-8 text-center">
+        <a href={localePath('/portfolio')} data-ledge class="btn gap-3 rounded-full bg-deep px-8 py-4 font-display text-xl font-normal text-on-deep hover:opacity-90">{m.home_projects_all()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
+      </div>
+    </section>
+  )}
+
+  <Stats />
 
   {showTestimonials && testimonials.length > 0 && (
     <section class="bg-surface py-16">
@@ -143,9 +189,9 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
   )}
 
   {posts.length > 0 && (
-    <section class="wrap py-16">
+    <section class="wrap pb-16 md:pb-24">
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <h2 class="h2">{m.home_blog()}</h2>
+        <h2 class="font-display text-3xl sm:text-4xl">{m.home_blog()}</h2>
         <a href={localePath('/blog')} class="btn-ghost">{m.home_blog_all()}</a>
       </div>
       <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -154,20 +200,48 @@ const span = ['md:col-span-4 bg-tint', 'md:col-span-2 bg-surface', 'md:col-span-
     </section>
   )}
 
-  <section class="wrap py-16">
-    <div class="reveal grid items-center gap-8 border-y border-line py-10 md:grid-cols-[1fr_auto]">
+  <section id="faq" aria-labelledby="faq-heading" class:list={['bg-tint', section]}>
+    <div class="wrap grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
       <div>
-        <h2 class="h2">{m.home_certified()}</h2>
-        <p class="mt-3 max-w-xl text-muted">{m.home_certified_text()}{proofs.map((id) => <Cite id={id} sources={proofs} />)}</p>
-        <a href={localePath('/certificate')} class="btn-ghost mt-6">{m.view_certificates()}</a>
+        <h2 id="faq-heading" class="font-display text-4xl leading-tight sm:text-5xl lg:text-6xl"><Marked text={m.home_faq_h()} /></h2>
+        <p class="mt-4 max-w-md text-lg">{m.home_faq_lead()}</p>
+        <div class="mt-8 rounded-3xl bg-page p-6 shadow-sm sm:p-8">
+          <h3 class="font-display text-2xl">{m.faq_custom_title()}</h3>
+          <p class="mt-2 text-muted">{m.faq_custom_text()}</p>
+          <div class="mt-5 flex flex-wrap gap-3">
+            <a href={localePath('/contact')} data-ledge class="btn-primary">{m.contact_us()}</a>
+            <a href={`https://wa.me/${site.whatsapp}`} rel="noopener" class="btn-ghost"><Icon name="whatsapp-logo" />{m.cta_whatsapp()}</a>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap gap-4">
-        <img src="/assets/images/gs.jpeg" alt="GST" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />
-        <img src="/assets/images/msm.jpeg" alt="MSME" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg bg-white object-contain" />
+      <div>
+        <div class="space-y-3">
+          {questions.map((item, index) => (
+            <details name="home-faq" open={index === 0} class="group rounded-[1.2rem] border border-transparent bg-page px-5 py-4 transition open:border-accent open:shadow-[0_0_0.9rem_-0.2rem] open:shadow-accent/40 sm:px-6" {...other(item.lang)}>
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold sm:text-xl [&::-webkit-details-marker]:hidden">
+                {item.question}
+                <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-deep text-on-deep">
+                  <Icon name="plus" class="size-5 group-open:hidden" /><Icon name="minus" class="hidden size-5 group-open:block" />
+                </span>
+              </summary>
+              <p class="mt-3 whitespace-pre-line text-muted">{item.answer}</p>
+            </details>
+          ))}
+        </div>
+        <a href={localePath('/faq')} class="mt-6 inline-flex items-center gap-2 font-bold text-accent hover:underline">{m.faq_all()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
       </div>
     </div>
   </section>
-  <Sources sources={proofs} />
 
-  <ContactBand />
+  <section aria-labelledby="cta-heading" class="bg-deep py-16 text-center text-on-deep md:py-20">
+    <div class="wrap">
+      <h2 id="cta-heading" class="font-display text-3xl sm:text-5xl">{m.home_cta_h()}</h2>
+      <p class="mt-3 text-xl font-semibold text-on-deep/90">{m.home_cta_text()}</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href={panelUrl('/register')} data-ledge class="btn-primary px-8 py-3.5 font-display text-xl font-normal">{m.nav_get_started()}</a>
+        <a href={localePath('/contact')} class="btn rounded-lg border border-on-deep/40 px-8 py-3.5 hover:border-bright">{m.contact_us()}</a>
+      </div>
+    </div>
+  </section>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>
