@@ -37,6 +37,8 @@ pub mod leads;
 pub mod mail_connections;
 pub mod mail_purposes;
 pub mod mail_senders;
+pub mod mcp_calls;
+pub mod mcp_tokens;
 pub mod memberships;
 pub mod oauth_identities;
 pub mod organization_invitations;

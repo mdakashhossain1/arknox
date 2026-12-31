@@ -40,6 +40,8 @@ pub use super::leads::Entity as Leads;
 pub use super::mail_connections::Entity as MailConnections;
 pub use super::mail_purposes::Entity as MailPurposes;
 pub use super::mail_senders::Entity as MailSenders;
+pub use super::mcp_calls::Entity as McpCalls;
+pub use super::mcp_tokens::Entity as McpTokens;
 pub use super::memberships::Entity as Memberships;
 pub use super::oauth_identities::Entity as OauthIdentities;
 pub use super::organization_invitations::Entity as OrganizationInvitations;

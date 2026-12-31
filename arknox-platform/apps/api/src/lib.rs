@@ -23,6 +23,7 @@ pub mod input_guard;
 pub mod jobs;
 pub mod mail_caps;
 pub mod mailers;
+pub mod mcp;
 pub mod members;
 pub mod models;
 pub mod money;

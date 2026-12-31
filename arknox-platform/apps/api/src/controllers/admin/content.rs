@@ -272,18 +272,18 @@ async fn order_categories(
 
 // Posts
 
-struct PostFields {
-    slug: String,
-    texts: Value,
-    category_id: Option<i64>,
-    tags: Value,
-    cover_file_id: Option<i64>,
-    author: String,
-    published: bool,
-    publish_at: Option<DateTimeWithTimeZone>,
+pub(crate) struct PostFields {
+    pub(crate) slug: String,
+    pub(crate) texts: Value,
+    pub(crate) category_id: Option<i64>,
+    pub(crate) tags: Value,
+    pub(crate) cover_file_id: Option<i64>,
+    pub(crate) author: String,
+    pub(crate) published: bool,
+    pub(crate) publish_at: Option<DateTimeWithTimeZone>,
 }
 
-async fn post_fields(
+pub(crate) async fn post_fields(
     txn: &DatabaseTransaction,
     input: &PostInput,
     other: Option<i64>,

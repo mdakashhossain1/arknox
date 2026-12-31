@@ -6,6 +6,7 @@ pub mod billing;
 pub mod contact;
 pub mod content;
 pub mod internal;
+pub mod mcp;
 pub mod members;
 pub mod oauth;
 pub mod organizations;

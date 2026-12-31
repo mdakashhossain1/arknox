@@ -158,6 +158,7 @@ impl Hooks for App {
                 ctx,
                 rate_limit::apply_api_keys(ctx, controllers::api_key_auth::routes()),
             ))
+            .add_route(rate_limit::apply_api_keys(ctx, controllers::mcp::routes()))
             .add_routes(controllers::admin::routes(ctx))
             .add_route(controllers::internal::routes())
             .add_route(controllers::webhooks::routes())

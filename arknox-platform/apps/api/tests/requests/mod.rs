@@ -10,6 +10,7 @@ mod contact;
 mod content;
 mod internal;
 pub mod mailbox;
+mod mcp;
 mod members;
 mod oauth_sign_in;
 mod organizations;

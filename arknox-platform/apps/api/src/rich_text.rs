@@ -12,7 +12,7 @@ use ammonia::{Builder, UrlRelative};
 pub const MAX_LENGTH: usize = 100_000;
 
 /// The tags the editor produces.
-const TAGS: [&str; 12] = [
+pub const ALLOWED_TAGS: [&str; 12] = [
     "p",
     "br",
     "h2",
@@ -32,7 +32,7 @@ fn cleaner() -> &'static Builder<'static> {
     CLEANER.get_or_init(|| {
         let mut builder = Builder::empty();
         builder
-            .tags(TAGS.into_iter().collect::<HashSet<_>>())
+            .tags(ALLOWED_TAGS.into_iter().collect::<HashSet<_>>())
             .tag_attributes(HashMap::from([("a", HashSet::from(["href"]))]))
             .generic_attributes(HashSet::new())
             .url_schemes(HashSet::from(["http", "https", "mailto"]))
@@ -59,7 +59,7 @@ pub fn clean(html: &str) -> String {
 pub fn is_rich(text: &str) -> bool {
     text.split('<').skip(1).any(|rest| {
         let name = rest.strip_prefix('/').unwrap_or(rest);
-        TAGS.iter().any(|tag| {
+        ALLOWED_TAGS.iter().any(|tag| {
             name.strip_prefix(tag)
                 .is_some_and(|after| after.starts_with(['>', ' ', '/']))
         })

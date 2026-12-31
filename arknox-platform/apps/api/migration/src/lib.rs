@@ -53,6 +53,7 @@ mod m20261231_000601_contact_messages;
 mod m20261231_000701_oauth_providers;
 mod m20261231_000801_cashfree_gateway;
 mod m20261231_000802_gateway_order_key_per_organization;
+mod m20270101_000001_mcp_tokens;
 
 pub struct Migrator;
 
@@ -112,6 +113,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261231_000701_oauth_providers::Migration),
             Box::new(m20261231_000801_cashfree_gateway::Migration),
             Box::new(m20261231_000802_gateway_order_key_per_organization::Migration),
+            Box::new(m20270101_000001_mcp_tokens::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -17,6 +17,7 @@ pub mod exchange_rates;
 pub mod gateway_payments;
 pub mod jobs;
 pub mod leads;
+pub mod mcp;
 pub mod overview;
 pub mod payments;
 pub mod platform;
@@ -208,6 +209,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             jobs::routes(ctx),
             content::routes(ctx),
             content_items::routes(ctx),
+            mcp::routes(ctx),
             services::routes(ctx),
             store::routes(ctx),
             activity::routes(ctx),

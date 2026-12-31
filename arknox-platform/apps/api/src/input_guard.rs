@@ -18,6 +18,8 @@ use crate::controllers::coded_error;
 
 /// Staff routes set their own larger limits and answer their own 413 to admitted sessions.
 const STAFF_PREFIX: &str = "/api/v1/admin/";
+/// The MCP endpoint takes base64 images, so it has its own, larger limit.
+const MCP_PATH: &str = "/api/v1/mcp";
 
 /// The largest JSON body; the same as `limit_payload` in the configuration.
 pub const JSON_BODY_LIMIT: usize = 1024 * 1024;
@@ -70,7 +72,7 @@ pub async fn guard(request: Request, next: Next) -> Response {
         .get(CONTENT_LENGTH)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<usize>().ok());
-    let staff = request.uri().path().starts_with(STAFF_PREFIX);
+    let staff = request.uri().path().starts_with(STAFF_PREFIX) || request.uri().path() == MCP_PATH;
     let oversize = declared.is_some_and(|length| length > JSON_BODY_LIMIT);
     if staff && oversize {
         return next.run(request).await;
