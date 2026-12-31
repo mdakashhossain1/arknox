@@ -194,6 +194,7 @@ export const actionLabel: Record<AuditAction, () => string> = {
   lead_created: m.action_lead_created,
   lead_updated: m.action_lead_updated,
   lead_file_changed: m.action_lead_file_changed,
+  contact_message_handled: m.action_contact_message_handled,
   quotation_issued: m.action_quotation_issued,
   quotation_withdrawn: m.action_quotation_withdrawn,
   quotation_accepted: m.action_quotation_accepted,

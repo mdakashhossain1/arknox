@@ -91,6 +91,7 @@ export const auditActions = [
   'lead_created',
   'lead_updated',
   'lead_file_changed',
+  'contact_message_handled',
   'quotation_issued',
   'quotation_withdrawn',
   'quotation_accepted',
@@ -722,7 +723,22 @@ export interface GatewayPaymentApi {
   markPaymentRefunded(pid: string, refund: string, code: string): Promise<void>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, GatewayPaymentApi, OpsApi {
+export type ContactStatus = 'new' | 'handled'
+export const contactStatuses: readonly ContactStatus[] = ['new', 'handled']
+export const contactServices = ['App Development', 'Web Development', 'Source Code Purchase', 'Consultation', 'Other'] as const
+export type ContactMessageSummary = { pid: string; name: string; email: string; service: string; status: ContactStatus; createdAt: string }
+export type ContactMessage = ContactMessageSummary & { phone: string; message: string; country?: string; handledAt?: string }
+export type ContactQuery = { status?: ContactStatus; page: number }
+export type ContactPage = { items: ContactMessageSummary[]; total: number; page: number; pageSize: number }
+
+/** Messages from the website contact form; Owner and Support. */
+export interface ContactApi {
+  contactMessages(query: ContactQuery): Promise<ContactPage>
+  contactMessage(pid: string): Promise<ContactMessage>
+  handleContactMessage(pid: string): Promise<ContactMessage>
+}
+
+export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, GatewayPaymentApi, OpsApi, ContactApi {
   saveTaxRate(rate: number): Promise<void>
   settings(): Promise<Settings>
   saveMaintenance(input: Maintenance): Promise<void>

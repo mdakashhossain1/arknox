@@ -24,6 +24,7 @@ const PostEditor = lazy(() => import('./pages/content/PostEditor').then((module)
 const Clients = lazy(() => import('./pages/clients/Clients').then((module) => ({ default: module.Clients })))
 const Builder = lazy(() => import('./pages/sales/Builder').then((module) => ({ default: module.Builder })))
 const LeadPage = lazy(() => import('./pages/sales/LeadPage').then((module) => ({ default: module.LeadPage })))
+const Messages = lazy(() => import('./pages/Messages').then((module) => ({ default: module.Messages })))
 const Leads = lazy(() => import('./pages/sales/Leads').then((module) => ({ default: module.Leads })))
 const QuotationPage = lazy(() => import('./pages/sales/QuotationPage').then((module) => ({ default: module.QuotationPage })))
 const Quotations = lazy(() => import('./pages/sales/Quotations').then((module) => ({ default: module.Quotations })))
@@ -116,6 +117,7 @@ function Screens() {
           <Route path="sales/quotations/new" element={<Builder />} />
           <Route path="sales/quotations/:pid" element={<QuotationPage />} />
           <Route path="sales/quotations/:pid/edit" element={<Builder />} />
+          <Route path="messages" element={<Messages />} />
           <Route path="projects" element={<Projects />} />
           <Route path="projects/:pid" element={<ProjectDetail />} />
           <Route path="services" element={<Services />} />

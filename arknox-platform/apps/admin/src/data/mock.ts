@@ -12,6 +12,7 @@ import {
   type OrganizationSummary,
   type Staff,
   type OpsApi,
+  type ContactApi,
   type GatewayPaymentApi,
   type RateHoldApi,
   type StaffApi,
@@ -306,7 +307,7 @@ const sales = salesApi({
   mail: () => settings.mail,
 })
 
-export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi | keyof RateHoldApi | keyof GatewayPaymentApi | keyof OpsApi> = {
+export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi | keyof RateHoldApi | keyof GatewayPaymentApi | keyof OpsApi | keyof ContactApi> = {
   ...sales,
   ...hosting,
   ...balances,

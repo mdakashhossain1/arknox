@@ -55,6 +55,7 @@ const kindLabel: Record<string, () => string> = {
   'activity.archive': m.job_kind_activity_archive,
   'activity.delete': m.job_kind_activity_delete,
   'mail.new_country': m.job_kind_mail_new_country,
+  'mail.contact_message': m.job_kind_mail_contact_message,
 }
 /** A kind this screen does not know yet is named plainly, never by its code. */
 const jobKindLabel = (kind: string) => (kindLabel[kind] ?? m.job_kind_other)()

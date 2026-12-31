@@ -4,6 +4,7 @@ import {
   CloudServerIcon,
   Folder01Icon,
   Home01Icon,
+  Mail01Icon,
   Invoice01Icon,
   Money03Icon,
   News01Icon,
@@ -31,6 +32,7 @@ export const pages = (role: StaffRole) => [
         { to: '/hosting', label: m.nav_hosting, icon: CloudServerIcon },
       ]
     : []),
+  ...(can(role, 'support_actions') ? [{ to: '/messages', label: m.nav_messages, icon: Mail01Icon }] : []),
   ...(can(role, 'manage_staff') ? [{ to: '/staff', label: m.nav_staff, icon: UserShield01Icon }] : []),
   ...(can(role, 'manage_content') ? [{ to: '/content', label: m.nav_content, icon: News01Icon }] : []),
   { to: '/audit', label: m.nav_audit, icon: Audit01Icon },
