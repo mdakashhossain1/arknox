@@ -14,15 +14,18 @@ use serde_json::json;
 use crate::{
     billing::{
         self,
-        deposits::{self, Credit, RAZORPAY},
+        deposits::{self, Credit, CASHFREE, RAZORPAY},
     },
+    cashfree,
     controllers::coded_error,
     models::gateway_orders,
-    razorpay,
+    razorpay::{self, Captured, Reversal},
     settings::Settings,
 };
 
 const SIGNATURE: &str = "x-razorpay-signature";
+const CASHFREE_SIGNATURE: &str = "x-webhook-signature";
+const CASHFREE_TIMESTAMP: &str = "x-webhook-timestamp";
 /// Razorpay's events are a few kilobytes; a larger body is refused before it is hashed.
 const BODY_LIMIT: usize = 64 * 1024;
 
@@ -63,55 +66,111 @@ async fn razorpay_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> 
             "invalid_signature",
         ));
     }
-    if let Some(reversal) = razorpay::reversal(body) {
+    handled(
+        ctx,
+        RAZORPAY,
+        razorpay::reversal(body),
+        razorpay::captured(body),
+    )
+    .await
+}
+
+/// Cashfree's webhook, answered like Razorpay's: 200 for any signed event that needs no credit.
+async fn cashfree_webhook(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response> {
+    billing::notices::sending(&ctx, cashfree_event(&ctx, &headers, &body)).await
+}
+
+async fn cashfree_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> Result<Response> {
+    let settings = Settings::load(&ctx.config)?;
+    let settings = settings
+        .cashfree(&ctx.environment)
+        .ok_or_else(invalid_signature)?;
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+    };
+    if !cashfree::is_signed(
+        settings.secret_key(),
+        header(CASHFREE_TIMESTAMP),
+        body,
+        header(CASHFREE_SIGNATURE),
+    ) {
+        return Err(invalid_signature());
+    }
+    handled(
+        ctx,
+        CASHFREE,
+        cashfree::reversal(body),
+        cashfree::captured(body),
+    )
+    .await
+}
+
+/// What a signed event does: a refund or dispute is only recorded for staff, a captured
+/// payment is credited once, and anything else is acknowledged.
+async fn handled(
+    ctx: &AppContext,
+    gateway: &str,
+    reversal: Option<Reversal>,
+    payment: Option<Captured>,
+) -> Result<Response> {
+    if let Some(reversal) = reversal {
         let txn = ctx.db.begin().await?;
-        let ours = deposits::flag_reversal(&txn, RAZORPAY, &reversal).await?;
+        let ours = deposits::flag_reversal(&txn, gateway, &reversal).await?;
         txn.commit().await?;
         if ours {
             // The balance keeps any money it was given; staff see that in Approvals and decide.
-            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay reported a refund or dispute; recorded");
+            tracing::warn!(gateway, payment = %reversal.payment, event = %reversal.event, "refund or dispute reported; recorded");
         } else {
-            tracing::warn!(payment = %reversal.payment, event = %reversal.event, "razorpay refund or dispute for an unknown payment");
+            tracing::warn!(gateway, payment = %reversal.payment, event = %reversal.event, "refund or dispute for an unknown payment");
         }
         return format::json(json!({}));
     }
-    let Some(payment) = razorpay::captured(body) else {
+    let Some(payment) = payment else {
         return format::json(json!({}));
     };
     let credited = async {
         let txn = ctx.db.begin().await?;
-        let credit = deposits::credit(&txn, RAZORPAY, &payment).await?;
+        let credit = deposits::credit(&txn, gateway, &payment).await?;
         txn.commit().await?;
         Ok::<_, Error>(credit)
     };
     let credit = credited.await.inspect_err(|err| {
-        // Razorpay will send it again; until then the client's money is not shown.
+        // The gateway will send it again; until then the client's money is not shown.
         tracing::error!(
+            gateway,
             order = %payment.order,
             payment = %payment.payment,
             error = %err,
-            "razorpay payment could not be credited"
+            "payment could not be credited"
         );
     })?;
     match credit {
         Credit::Credited => {
             // The money is kept whatever happens here; the daily auto-pay retries a bill.
-            if let Err(err) = pay_due(ctx, &payment.order).await {
+            if let Err(err) = pay_due(ctx, gateway, &payment.order).await {
                 tracing::error!(order = %payment.order, error = %err, "auto-pay after a deposit failed");
             }
         }
         Credit::Repeated => {}
         Credit::UnknownOrder => {
-            tracing::warn!(order = %payment.order, "razorpay payment for an unknown order");
+            tracing::warn!(gateway, order = %payment.order, "payment for an unknown order");
         }
         Credit::Mismatch | Credit::SecondPayment => {
             // Money was taken that the balance does not show; it is in the audit log for
             // staff to refund or credit.
             tracing::error!(
+                gateway,
                 order = %payment.order,
                 payment = %payment.payment,
                 outcome = ?credit,
-                "razorpay payment not credited"
+                "payment not credited"
             );
         }
     }
@@ -119,9 +178,9 @@ async fn razorpay_event(ctx: &AppContext, headers: &HeaderMap, body: &Bytes) -> 
 }
 
 /// Runs auto-pay for the organization that opened `order`, in its own transaction.
-async fn pay_due(ctx: &AppContext, order: &str) -> Result<()> {
+async fn pay_due(ctx: &AppContext, gateway: &str, order: &str) -> Result<()> {
     let Some(order) =
-        gateway_orders::Model::find_by_gateway_order(&ctx.db, RAZORPAY, order, false).await?
+        gateway_orders::Model::find_by_gateway_order(&ctx.db, gateway, order, false).await?
     else {
         return Ok(());
     };
@@ -132,8 +191,14 @@ async fn pay_due(ctx: &AppContext, order: &str) -> Result<()> {
 }
 
 pub fn routes() -> Routes {
-    Routes::new().prefix("/api/v1/webhooks").add(
-        "/razorpay",
-        post(razorpay_webhook).layer(DefaultBodyLimit::max(BODY_LIMIT)),
-    )
+    Routes::new()
+        .prefix("/api/v1/webhooks")
+        .add(
+            "/razorpay",
+            post(razorpay_webhook).layer(DefaultBodyLimit::max(BODY_LIMIT)),
+        )
+        .add(
+            "/cashfree",
+            post(cashfree_webhook).layer(DefaultBodyLimit::max(BODY_LIMIT)),
+        )
 }

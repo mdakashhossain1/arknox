@@ -20,10 +20,11 @@ use crate::{
     activity::{self, Entry, Event, Origin, Person},
     billing::{
         self,
-        deposits::{self, ForProject, NewOrder, RAZORPAY},
+        deposits::{self, ForProject, NewOrder, CASHFREE, RAZORPAY},
         receipts::{self, ReportQuery},
         transfers::{self, Report},
     },
+    cashfree,
     dtos::{
         billing::{
             AutoPay, CreatedResponse, GatewayOrderInput, GatewayOrderResponse, PaymentReportQuery,
@@ -36,7 +37,7 @@ use crate::{
     models::{gateway_orders, instalments, organizations, payment_allocations, projects, users},
     range::{Input, Range, RangeResponse, Rules},
     razorpay,
-    settings::{Razorpay, Settings},
+    settings::{Cashfree, Razorpay, Settings},
     staff_access::not_found,
     views::billing as views,
 };
@@ -59,8 +60,8 @@ async fn projects(
 ) -> Result<Response> {
     let organization = organization(&ctx, &pid, &user).await?;
     let settings = Settings::load(&ctx.config)?;
-    let razorpay = settings.razorpay(&ctx.environment);
-    format::json(views::panel_projects(&ctx.db, organization.id, razorpay).await?)
+    let gateways = views::Gateways::of(&settings, &ctx.environment);
+    format::json(views::panel_projects(&ctx.db, organization.id, gateways).await?)
 }
 
 #[debug_handler]
@@ -83,9 +84,9 @@ async fn balance(
     )
     .await?;
     let bounds = range.bounds(&ctx.db).await?;
-    let razorpay = Settings::load(&ctx.config)?;
-    let razorpay = razorpay.razorpay(&ctx.environment);
-    format::json(views::wallet(&ctx.db, organization.id, razorpay, &range, &bounds).await?)
+    let settings = Settings::load(&ctx.config)?;
+    let gateways = views::Gateways::of(&settings, &ctx.environment);
+    format::json(views::wallet(&ctx.db, organization.id, gateways, &range, &bounds).await?)
 }
 
 #[derive(Deserialize)]
@@ -135,11 +136,11 @@ async fn auto_pay(
         )
         .await?;
         txn.commit().await?;
-        let razorpay = Settings::load(&ctx.config)?;
-        let razorpay = razorpay.razorpay(&ctx.environment);
+        let settings = Settings::load(&ctx.config)?;
+        let gateways = views::Gateways::of(&settings, &ctx.environment);
         let range = Range::resolve(&ctx.db, Input::default(), Rules::LIST).await?;
         let bounds = range.bounds(&ctx.db).await?;
-        format::json(views::wallet(&ctx.db, organization.id, razorpay, &range, &bounds).await?)
+        format::json(views::wallet(&ctx.db, organization.id, gateways, &range, &bounds).await?)
     })
     .await
 }
@@ -191,25 +192,90 @@ async fn read(
     format::json(json!({}))
 }
 
-/// Razorpay's settings, or `not_found` while it is turned off.
-fn razorpay_settings(ctx: &AppContext) -> Result<Razorpay> {
-    Settings::load(&ctx.config)?
-        .razorpay(&ctx.environment)
-        .cloned()
-        .ok_or_else(not_found)
+/// The settings of a gateway that is turned on.
+enum Gateway {
+    Razorpay(Razorpay),
+    Cashfree(Cashfree),
 }
 
-fn order_response(order: &gateway_orders::Model, key_id: &str) -> GatewayOrderResponse {
-    GatewayOrderResponse {
+impl Gateway {
+    fn takes(&self, currency: &str) -> bool {
+        match self {
+            Self::Razorpay(settings) => settings.takes(currency),
+            Self::Cashfree(settings) => settings.takes(currency),
+        }
+    }
+
+    fn amounts(&self, currency: &str) -> Option<std::ops::RangeInclusive<i64>> {
+        match self {
+            Self::Razorpay(settings) => settings.amounts(currency),
+            Self::Cashfree(settings) => settings.amounts(currency),
+        }
+    }
+
+    const fn name(&self) -> &'static str {
+        match self {
+            Self::Razorpay(_) => RAZORPAY,
+            Self::Cashfree(_) => CASHFREE,
+        }
+    }
+}
+
+/// The settings of the gateway named `name`, or `not_found` while it is turned off. An
+/// name of a gateway that is off, or an unknown one, is `invalid_request` once any gateway is on.
+fn gateway_settings(ctx: &AppContext, name: &str) -> Result<Gateway> {
+    let settings = Settings::load(&ctx.config)?;
+    let razorpay = settings.razorpay(&ctx.environment).cloned();
+    let cashfree = settings.cashfree(&ctx.environment).cloned();
+    let any_on = razorpay.is_some() || cashfree.is_some();
+    let found = match name {
+        RAZORPAY => razorpay.map(Gateway::Razorpay),
+        CASHFREE => cashfree.map(Gateway::Cashfree),
+        _ => None,
+    };
+    found.ok_or_else(|| {
+        if any_on {
+            invalid_request()
+        } else {
+            not_found()
+        }
+    })
+}
+
+/// The order as the panel needs it to open its checkout. The checkout session goes out only
+/// while Cashfree's order is unpaid and the caller asks for it.
+fn order_response(
+    ctx: &AppContext,
+    order: &gateway_orders::Model,
+    with_session: bool,
+) -> Result<GatewayOrderResponse> {
+    let settings = Settings::load(&ctx.config)?;
+    let (key_id, mode) = if order.gateway == CASHFREE {
+        let on = settings.cashfree(&ctx.environment);
+        (
+            on.map_or_default(|cashfree| cashfree.app_id.trim().to_owned()),
+            on.map(|cashfree| cashfree.environment.trim().to_owned()),
+        )
+    } else {
+        let on = settings.razorpay(&ctx.environment);
+        (on.map_or_default(|razorpay| razorpay.key_id.clone()), None)
+    };
+    let unpaid = order.paid_at.is_none();
+    Ok(GatewayOrderResponse {
         pid: order.pid.to_string(),
         gateway: order.gateway.clone(),
-        key_id: key_id.to_owned(),
+        key_id,
         order: order.gateway_order.clone(),
         amount: order.amount,
         currency: order.currency.clone(),
-        paid: order.paid_at.is_some(),
+        paid: !unpaid,
         paid_at: order.paid_at.map(timestamp),
-    }
+        session: order
+            .gateway_session
+            .clone()
+            .filter(|_| with_session && unpaid),
+        mode,
+    })
 }
 
 /// Opens an order at the gateway for money to add to the balance. Nothing is credited
@@ -222,11 +288,8 @@ async fn open_order(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<GatewayOrderInput>,
 ) -> Result<Response> {
-    let settings = razorpay_settings(&ctx)?;
+    let settings = gateway_settings(&ctx, &input.gateway)?;
     let organization = organization(&ctx, &pid, &user).await?;
-    if input.gateway != RAZORPAY {
-        return Err(invalid_request());
-    }
     if !settings.takes(&input.currency) {
         return Err(billing::invalid("invalid_currency"));
     }
@@ -239,7 +302,7 @@ async fn open_order(
     let new = NewOrder {
         organization_id: organization.id,
         by_pid: user.pid,
-        gateway: RAZORPAY,
+        gateway: settings.name(),
         amount: input.amount,
         currency: &input.currency,
         key,
@@ -250,18 +313,30 @@ async fn open_order(
 
 /// Answers the order already kept for this request, or opens one at the gateway and keeps
 /// it. The gateway is called outside any transaction, so no lock waits on the network.
-async fn opened(ctx: &AppContext, settings: &Razorpay, new: &NewOrder<'_>) -> Result<Response> {
+async fn opened(ctx: &AppContext, settings: &Gateway, new: &NewOrder<'_>) -> Result<Response> {
     if let Some(order) = deposits::repeated(&ctx.db, new).await? {
-        return format::json(order_response(&order, &settings.key_id));
+        return format::json(order_response(ctx, &order, true)?);
     }
     deposits::check_room(&ctx.db, new.organization_id).await?;
     let order_pid = Uuid::new_v4();
-    let opened =
-        razorpay::create_order(settings, new.amount, new.currency, &order_pid.to_string()).await?;
+    let (gateway_order, session) = match settings {
+        Gateway::Razorpay(settings) => {
+            let opened =
+                razorpay::create_order(settings, new.amount, new.currency, &order_pid.to_string())
+                    .await?;
+            (opened.id, None)
+        }
+        Gateway::Cashfree(settings) => {
+            let id = cashfree::order_id(order_pid);
+            let opened = cashfree::create_order(settings, &id, new.amount, new.currency).await?;
+            (opened.id, Some(opened.session))
+        }
+    };
     let txn = ctx.db.begin().await?;
-    let order = deposits::keep_order(&txn, new, order_pid, &opened.id).await?;
+    let order =
+        deposits::keep_order(&txn, new, order_pid, &gateway_order, session.as_deref()).await?;
     txn.commit().await?;
-    format::json(order_response(&order, &settings.key_id))
+    format::json(order_response(ctx, &order, true)?)
 }
 
 /// Opens an order at the gateway to pay one of the organization's projects. The webhook
@@ -278,15 +353,12 @@ async fn open_project_order(
     IdempotencyKey(key): IdempotencyKey,
     Body(input): Body<ProjectGatewayOrderInput>,
 ) -> Result<Response> {
-    let settings = razorpay_settings(&ctx)?;
+    let settings = gateway_settings(&ctx, &input.gateway)?;
     let organization = organization(&ctx, &pid, &user).await?;
     let project = projects::Model::find_by_pid(&ctx.db, path_pid(&project)?)
         .await?
         .filter(|project| project.organization_id == organization.id)
         .ok_or_else(not_found)?;
-    if input.gateway != RAZORPAY {
-        return Err(invalid_request());
-    }
     if input.currency != project.currency || !settings.takes(&input.currency) {
         return Err(billing::invalid("invalid_currency"));
     }
@@ -301,7 +373,7 @@ async fn open_project_order(
     let new = NewOrder {
         organization_id: organization.id,
         by_pid: user.pid,
-        gateway: RAZORPAY,
+        gateway: settings.name(),
         amount: input.amount,
         currency: &input.currency,
         key,
@@ -312,7 +384,7 @@ async fn open_project_order(
     };
     // A repeat answers the order it opened, even if the project was paid meanwhile.
     if let Some(order) = deposits::repeated(&ctx.db, &new).await? {
-        return format::json(order_response(&order, &settings.key_id));
+        return format::json(order_response(&ctx, &order, true)?);
     }
     // A completed project takes no more online payments; an on-hold one still does.
     if project.status == "completed" {
@@ -353,15 +425,12 @@ async fn order_status(
     State(ctx): State<AppContext>,
     Path((pid, order)): Path<(String, String)>,
 ) -> Result<Response> {
-    let key_id = Settings::load(&ctx.config)?
-        .razorpay(&ctx.environment)
-        .map_or_default(|settings| settings.key_id.clone());
     let organization = organization(&ctx, &pid, &user).await?;
     let order =
         gateway_orders::Model::find_in_organization(&ctx.db, organization.id, path_pid(&order)?)
             .await?
             .ok_or_else(not_found)?;
-    format::json(order_response(&order, &key_id))
+    format::json(order_response(&ctx, &order, false)?)
 }
 
 /// The money a form names, in minor units; anything else is `invalid_amount`.

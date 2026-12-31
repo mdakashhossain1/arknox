@@ -22,7 +22,7 @@ use crate::{
     models::{_entities::recurring_services, balance_entries, billing_profiles, billing_settings},
     money::tax,
     staff_access::not_found,
-    views::billing::{balances, panel_projects},
+    views::billing::{balances, panel_projects, Gateways},
 };
 
 /// A payment due within this many days is worth a reminder.
@@ -288,7 +288,7 @@ async fn service_items<C: ConnectionTrait>(
 /// Every item the organization has now, in the order to show them.
 async fn items<C: ConnectionTrait>(db: &C, organization_id: i64) -> Result<Vec<Item>> {
     let today = billing_settings::Model::today(db).await?;
-    let projects = panel_projects(db, organization_id, None).await?;
+    let projects = panel_projects(db, organization_id, Gateways::default()).await?;
     let history = balance_entries::Model::history(db, organization_id).await?;
     let money: BTreeMap<String, i64> = balances(&history)
         .into_iter()

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use chrono::{Months, NaiveDate};
-use loco_rs::prelude::*;
+use loco_rs::{environment::Environment, prelude::*};
 use sea_orm::{FromQueryResult, QueryOrder, QuerySelect, Statement, Value};
 use uuid::Uuid;
 
@@ -14,10 +14,11 @@ use crate::{
             BalanceSummaryResponse, BankTransferResponse, BillingOverviewResponse,
             BucketNetResponse, ChangeResponse, ChargedResponse, ClientBalanceResponse,
             ClientResponse, CurrencyRevenueResponse, DueItemResponse, DueTotalResponse,
-            FromBalanceResponse, HistoryItemResponse, InstalmentResponse, MessageResponse,
-            MonthNetResponse, NotificationResponse, PaidResponse, PanelChangeResponse,
-            PanelInstalmentResponse, PanelProjectResponse, PaymentResponse, ProjectPageResponse,
-            ProjectResponse, ProjectSummaryResponse, RevenueResponse, StatusCounts, WalletResponse,
+            FromBalanceResponse, GatewayOffer, HistoryItemResponse, InstalmentResponse,
+            MessageResponse, MonthNetResponse, NotificationResponse, PaidResponse,
+            PanelChangeResponse, PanelInstalmentResponse, PanelProjectResponse, PaymentResponse,
+            ProjectPageResponse, ProjectResponse, ProjectSummaryResponse, RevenueResponse,
+            StatusCounts, WalletResponse,
         },
         staff::{timestamp, MoneyResponse},
     },
@@ -28,7 +29,7 @@ use crate::{
         receipts,
     },
     range::{Bounds, Bucket, Range},
-    settings::Razorpay,
+    settings::{Cashfree, Razorpay, Settings},
     store::orders::Paid,
 };
 
@@ -191,6 +192,74 @@ fn entries_in(
         .into_iter()
         .filter(|entry| bounds.holds(entry.created_at.to_utc()))
         .collect()
+}
+
+/// The online gateways that are turned on, with their settings. Listed Cashfree first: the
+/// first one is the client's default.
+#[derive(Clone, Copy, Default)]
+pub struct Gateways<'a> {
+    pub razorpay: Option<&'a Razorpay>,
+    pub cashfree: Option<&'a Cashfree>,
+}
+
+impl<'a> Gateways<'a> {
+    #[must_use]
+    pub fn of(settings: &'a Settings, environment: &Environment) -> Self {
+        Self {
+            razorpay: settings.razorpay(environment),
+            cashfree: settings.cashfree(environment),
+        }
+    }
+
+    fn each(&self) -> Vec<(&'static str, Vec<String>)> {
+        let mut on = Vec::new();
+        if let Some(settings) = self.cashfree {
+            on.push((deposits::CASHFREE, settings.currencies().collect()));
+        }
+        if let Some(settings) = self.razorpay {
+            on.push((deposits::RAZORPAY, settings.currencies().collect()));
+        }
+        on
+    }
+
+    fn names(&self) -> Vec<String> {
+        self.each()
+            .into_iter()
+            .map(|(name, _)| name.to_owned())
+            .collect()
+    }
+
+    /// Every currency some gateway takes, once.
+    fn currencies(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for (_, currencies) in self.each() {
+            for currency in currencies {
+                if !all.contains(&currency) {
+                    all.push(currency);
+                }
+            }
+        }
+        all
+    }
+
+    fn offers(&self) -> Vec<GatewayOffer> {
+        self.each()
+            .into_iter()
+            .map(|(gateway, currencies)| GatewayOffer {
+                gateway: gateway.to_owned(),
+                currencies,
+            })
+            .collect()
+    }
+
+    /// The gateways that take `currency`.
+    fn taking(&self, currency: &str) -> Vec<String> {
+        self.each()
+            .into_iter()
+            .filter(|(_, currencies)| currencies.iter().any(|code| code == currency))
+            .map(|(name, _)| name.to_owned())
+            .collect()
+    }
 }
 
 /// The gateway that brought a deposit, read from its `source_key` (`razorpay:pay_X`).
@@ -356,12 +425,12 @@ pub async fn balance_summaries<C: ConnectionTrait>(db: &C) -> Result<Vec<Balance
 /// # Errors
 ///
 /// On a database error.
-/// `razorpay` is Razorpay's settings while it is on; the wallet then offers it for adding
-/// money in its currencies.
+/// `gateways` are the online gateways that are on; the wallet offers them for adding money
+/// in their currencies.
 pub async fn wallet<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
-    razorpay: Option<&Razorpay>,
+    gateways: Gateways<'_>,
     range: &Range,
     bounds: &Bounds,
 ) -> Result<WalletResponse> {
@@ -372,8 +441,9 @@ pub async fn wallet<C: ConnectionTrait>(
         range: range.response("created_at", None),
         summary: balance_summary(&history, bounds),
         auto_pay: auto_pay(db, organization_id).await?,
-        gateways: razorpay.map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
-        gateway_currencies: razorpay.map_or_default(|settings| settings.currencies().collect()),
+        gateways: gateways.names(),
+        gateway_currencies: gateways.currencies(),
+        gateway_offers: gateways.offers(),
         international: false,
         deposits: super::transfers::panel_deposits(db, organization_id).await?,
         billing_day: billing_settings::Model::today(db).await?.to_string(),
@@ -1342,12 +1412,12 @@ pub async fn overview<C: ConnectionTrait>(
 /// # Errors
 ///
 /// On a database error.
-/// `razorpay` is Razorpay's settings while it is on; a project offers it only in the
+/// `gateways` are the online gateways that are on; a project offers each only in the
 /// currencies it takes.
 pub async fn panel_projects<C: ConnectionTrait>(
     db: &C,
     organization_id: i64,
-    razorpay: Option<&Razorpay>,
+    gateways: Gateways<'_>,
 ) -> Result<Vec<PanelProjectResponse>> {
     let projects = projects::Model::of_organization(db, organization_id).await?;
     let records = Records::load(db, &projects).await?;
@@ -1383,11 +1453,11 @@ pub async fn panel_projects<C: ConnectionTrait>(
             agreed_at: timestamp(project.created_at),
             initial_amount: project.initial_amount,
             tax_basis_points: project.tax_rate_bp,
-            gateways: razorpay
-                .filter(|settings| {
-                    project.status != "completed" && settings.takes(&project.currency)
-                })
-                .map_or_default(|_| vec![deposits::RAZORPAY.to_owned()]),
+            gateways: if project.status == "completed" {
+                Vec::new()
+            } else {
+                gateways.taking(&project.currency)
+            },
             international: false,
             transfers: transfers.remove(&project.id).unwrap_or_default(),
             changes: records

@@ -5,6 +5,7 @@ pub mod app;
 pub mod attention;
 pub mod billing;
 pub mod birthdays;
+pub mod cashfree;
 pub mod clients;
 pub mod company;
 pub mod contact;

@@ -112,6 +112,8 @@ pub struct WalletResponse {
     pub gateways: Vec<String>,
     /// The currencies money can be added in through `gateways`.
     pub gateway_currencies: Vec<String>,
+    /// Each gateway that is on, with the currencies it takes.
+    pub gateway_offers: Vec<GatewayOffer>,
     pub international: bool,
     /// Bank transfers to the balance that wait for staff, and those rejected in the last
     /// 30 days.
@@ -120,6 +122,13 @@ pub struct WalletResponse {
     /// Today in the company's billing time zone, so the screens judge "due" and "overdue" as
     /// the server does, not by the browser's date.
     pub billing_day: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayOffer {
+    pub gateway: String,
+    pub currencies: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -720,6 +729,14 @@ pub struct GatewayOrderResponse {
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paid_at: Option<String>,
+    /// Cashfree's checkout session for an unpaid order; Razorpay's checkout needs none.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
+    /// `sandbox` or `production` for a Cashfree order, which its checkout needs.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
 }
 
 /// A published exchange rate held for staff.
@@ -1150,7 +1167,33 @@ pub struct ReceiptQuery {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentSettingsResponse {
+    pub cashfree: CashfreeStatus,
     pub razorpay: RazorpayStatus,
+}
+
+/// What the API host has set for Cashfree. Never a secret or a secret's length.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CashfreeStatus {
+    pub on: bool,
+    /// `sandbox` or `production`; missing while off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
+    pub live_allowed: bool,
+    /// The app id's last four characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_id_end: Option<String>,
+    pub secret_key_set: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook_url: Option<String>,
+    pub webhook_path: String,
+    pub events: Vec<String>,
+    pub currencies: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number")]
+    pub max_amount: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_credited: Option<String>,
 }
 
 /// What the API host has set for Razorpay. Never a secret or a secret's length.

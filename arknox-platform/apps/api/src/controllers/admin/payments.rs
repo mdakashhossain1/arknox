@@ -9,9 +9,10 @@ use loco_rs::prelude::*;
 use sea_orm::{prelude::DateTimeWithTimeZone, FromQueryResult, Statement};
 
 use crate::{
-    billing::deposits::RAZORPAY,
+    billing::deposits::{CASHFREE, RAZORPAY},
+    cashfree,
     dtos::{
-        billing::{PaymentSettingsResponse, RazorpayStatus},
+        billing::{CashfreeStatus, PaymentSettingsResponse, RazorpayStatus},
         staff::timestamp,
     },
     razorpay::{CAPTURED_EVENTS, REVERSAL_EVENTS},
@@ -21,12 +22,14 @@ use crate::{
 
 /// Where Razorpay sends its events, below the API's own address.
 pub const WEBHOOK_PATH: &str = "/api/v1/webhooks/razorpay";
+pub const CASHFREE_WEBHOOK_PATH: &str = "/api/v1/webhooks/cashfree";
 /// How many characters of the key id are shown.
 const KEY_END: usize = 4;
 
 #[derive(FromQueryResult)]
 struct History {
     last_credited: Option<DateTimeWithTimeZone>,
+    cashfree_last_credited: Option<DateTimeWithTimeZone>,
     uncredited: i64,
     project_unpaid: i64,
 }
@@ -34,6 +37,7 @@ struct History {
 const HISTORY: &str = r"
 SELECT
     (SELECT max(paid_at) FROM gateway_orders WHERE gateway = $1) AS last_credited,
+    (SELECT max(paid_at) FROM gateway_orders WHERE gateway = $2) AS cashfree_last_credited,
     (SELECT count(*) FROM gateway_uncredited WHERE status = 'waiting') AS uncredited,
     (SELECT count(*) FROM audit_logs
      WHERE action = 'gateway_project_unpaid'
@@ -61,7 +65,7 @@ async fn show(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<R
     let history = History::find_by_statement(Statement::from_sql_and_values(
         ctx.db.get_database_backend(),
         HISTORY,
-        [RAZORPAY.into()],
+        [RAZORPAY.into(), CASHFREE.into()],
     ))
     .one(&ctx.db)
     .await?
@@ -71,6 +75,7 @@ async fn show(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<R
         .jobs
         .cloud_tasks()
         .map(|tasks| tasks.api_url.trim_end_matches('/').to_owned());
+    let cashfree_url = api_url.clone();
     let razorpay = settings.razorpay(&ctx.environment);
     let status = RazorpayStatus {
         on: razorpay.is_some(),
@@ -91,7 +96,27 @@ async fn show(_current: CurrentStaff, State(ctx): State<AppContext>) -> Result<R
         uncredited: history.uncredited,
         project_unpaid_30d: history.project_unpaid,
     };
-    format::json(PaymentSettingsResponse { razorpay: status })
+    let cashfree_on = settings.cashfree(&ctx.environment);
+    let cashfree_status = CashfreeStatus {
+        on: cashfree_on.is_some(),
+        mode: cashfree_on.map(|config| config.environment.trim().to_owned()),
+        live_allowed: settings.cashfree.allow_live,
+        app_id_end: cashfree_on.and_then(|config| key_end(&config.app_id)),
+        secret_key_set: cashfree_on.is_some_and(|config| !config.secret_key().is_empty()),
+        webhook_url: cashfree_url.map(|url| format!("{url}{CASHFREE_WEBHOOK_PATH}")),
+        webhook_path: CASHFREE_WEBHOOK_PATH.to_owned(),
+        events: cashfree::EVENTS
+            .iter()
+            .map(|event| (*event).to_owned())
+            .collect(),
+        currencies: cashfree_on.map_or_else(Vec::new, |config| config.currencies().collect()),
+        max_amount: cashfree_on.map(|config| config.max_amount),
+        last_credited: history.cashfree_last_credited.map(timestamp),
+    };
+    format::json(PaymentSettingsResponse {
+        cashfree: cashfree_status,
+        razorpay: status,
+    })
 }
 
 #[must_use]

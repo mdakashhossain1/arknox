@@ -1,6 +1,7 @@
 mod access;
 mod autopay;
 mod balances;
+mod cashfree;
 mod converted;
 mod mail;
 mod panel;

@@ -26,6 +26,7 @@ use crate::{
 };
 
 pub const RAZORPAY: &str = "razorpay";
+pub const CASHFREE: &str = "cashfree";
 
 /// An order to open: who asks, how much, and the request's idempotency key.
 #[derive(Clone, Copy)]
@@ -93,9 +94,9 @@ pub async fn check_room<C: ConnectionTrait>(db: &C, organization_id: i64) -> Res
     Ok(())
 }
 
-/// Keeps an order the gateway opened as `gateway_order`. When the same request was kept
-/// meanwhile, that one is answered and this gateway order is left unused (an unpaid
-/// order expires at the gateway).
+/// Keeps an order the gateway opened as `gateway_order`, with the checkout `session` the
+/// gateway gave for it, if it gives one. When the same request was kept meanwhile, that one
+/// is answered and this gateway order is left unused (an unpaid order expires at the gateway).
 ///
 /// # Errors
 ///
@@ -105,6 +106,7 @@ pub async fn keep_order(
     new: &NewOrder<'_>,
     pid: Uuid,
     gateway_order: &str,
+    session: Option<&str>,
 ) -> Result<gateway_orders::Model> {
     billing_profiles::Model::lock(txn, new.organization_id).await?;
     if let Some(order) = repeated(txn, new).await? {
@@ -115,6 +117,7 @@ pub async fn keep_order(
         organization_id: Set(new.organization_id),
         gateway: Set(new.gateway.to_owned()),
         gateway_order: Set(gateway_order.to_owned()),
+        gateway_session: Set(session.map(str::to_owned)),
         currency: Set(new.currency.to_owned()),
         amount: Set(new.amount),
         request_key: Set(new.key),

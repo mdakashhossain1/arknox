@@ -369,7 +369,7 @@ async fn reopen_until(
         return Ok(reopened);
     }
     // Nothing staff wrote: their note stays with this row and its audit.
-    let reason = format!("Razorpay {} {}", row.kind, row.reference);
+    let reason = format!("{} {} {}", row.gateway, row.kind, row.reference);
     let reason = reason.as_str();
     let own = project_payments::Entity::find()
         .filter(project_payments::Column::SourceKey.eq(source_key(row, &row.payment)))

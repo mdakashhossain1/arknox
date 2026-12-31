@@ -8,7 +8,7 @@ use loco_rs::prelude::*;
 use super::billing::{balance_lines, directory};
 use crate::{
     billing::{
-        deposits::RAZORPAY,
+        deposits::{CASHFREE, RAZORPAY},
         reversals::{self, TakeBack},
         uncredited,
     },
@@ -49,13 +49,20 @@ pub async fn uncredited<C: ConnectionTrait>(db: &C) -> Result<Vec<UncreditedPaym
         .into_iter()
         .map(|entry| (entry.id, entry.amount))
         .collect();
-    // Razorpay is the only gateway.
-    let back = uncredited::taken_back(
-        db,
-        RAZORPAY,
-        rows.iter().map(|row| row.payment.clone()).collect(),
-    )
-    .await?;
+    let mut back = HashMap::new();
+    for gateway in [RAZORPAY, CASHFREE] {
+        let payments: Vec<String> = rows
+            .iter()
+            .filter(|row| row.gateway == gateway)
+            .map(|row| row.payment.clone())
+            .collect();
+        if payments.is_empty() {
+            continue;
+        }
+        for (payment, taken) in uncredited::taken_back(db, gateway, payments).await? {
+            back.insert((gateway.to_owned(), payment), taken);
+        }
+    }
     let clients = directory(
         db,
         Some(rows.iter().map(|row| row.organization_id).collect()),
@@ -74,7 +81,7 @@ pub async fn uncredited<C: ConnectionTrait>(db: &C) -> Result<Vec<UncreditedPaym
         } else {
             None
         };
-        let back = back.get(&row.payment);
+        let back = back.get(&(row.gateway.clone(), row.payment.clone()));
         shown.push(UncreditedPaymentResponse {
             pid: row.pid.to_string(),
             client: client.clone(),

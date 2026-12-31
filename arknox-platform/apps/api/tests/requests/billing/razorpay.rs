@@ -52,7 +52,7 @@ pub(super) enum Mode {
 pub(super) struct Seen(Arc<Mutex<Vec<(String, Value)>>>);
 
 impl Seen {
-    fn calls(&self) -> Vec<(String, Value)> {
+    pub(super) fn calls(&self) -> Vec<(String, Value)> {
         self.0.lock().unwrap().clone()
     }
 }

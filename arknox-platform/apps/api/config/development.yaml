@@ -137,6 +137,18 @@ settings:
     allow_test: <%= get_env(name="RAZORPAY_ALLOW_TEST_IN_PRODUCTION", default="false") %>
     currencies: "<%= get_env(name="RAZORPAY_CURRENCIES", default="") %>"
     max_amount: <%= get_env(name="RAZORPAY_MAX_AMOUNT", default="50000000") %>
+  # Cashfree, the second payment gateway. Off unless CASHFREE_ENABLED=true; CASHFREE_ENVIRONMENT is
+  # sandbox or production. Production Cashfree keys need CASHFREE_ALLOW_LIVE=true.
+  # Cashfree signs webhooks with the secret key.
+  cashfree:
+    enabled: <%= get_env(name="CASHFREE_ENABLED", default="false") %>
+    app_id: "<%= get_env(name="CASHFREE_APP_ID", default="") %>"
+    secret_key: "<%= get_env(name="CASHFREE_SECRET_KEY", default="") %>"
+    environment: "<%= get_env(name="CASHFREE_ENVIRONMENT", default="sandbox") %>"
+    allow_live: <%= get_env(name="CASHFREE_ALLOW_LIVE", default="false") %>
+    allow_test: <%= get_env(name="CASHFREE_ALLOW_TEST_IN_PRODUCTION", default="false") %>
+    currencies: "<%= get_env(name="CASHFREE_CURRENCIES", default="") %>"
+    max_amount: <%= get_env(name="CASHFREE_MAX_AMOUNT", default="50000000") %>
   staff_keys:
     id: "<%= get_env(name="STAFF_SECRET_KEY_ID", default="") %>"
     key: "<%= get_env(name="STAFF_SECRET_KEY", default="") %>"

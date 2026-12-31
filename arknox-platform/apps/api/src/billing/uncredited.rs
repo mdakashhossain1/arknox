@@ -14,8 +14,9 @@ use sea_orm::{
     QuerySelect, Statement,
 };
 
-use super::{conflict, invalid, post, with_balances, Actor, Posting};
+use super::{conflict, deposits::CASHFREE, invalid, post, with_balances, Actor, Posting};
 use crate::{
+    cashfree,
     models::{
         audit_logs, billing_profiles, gateway_orders, gateway_reversals,
         gateway_uncredited::{self, CREDITED, REFUNDED, WAITING},
@@ -241,10 +242,15 @@ pub async fn refunded(
     refund: &str,
 ) -> Result<()> {
     let refund = refund.trim();
-    if !is_id(refund, "rfnd_") {
+    let row = waiting(txn, pid).await?;
+    let valid = if row.gateway == CASHFREE {
+        cashfree::is_id(refund)
+    } else {
+        is_id(refund, "rfnd_")
+    };
+    if !valid {
         return Err(invalid("invalid_refund"));
     }
-    let row = waiting(txn, pid).await?;
     let used = gateway_uncredited::Entity::find()
         .filter(gateway_uncredited::Column::Gateway.eq(row.gateway.as_str()))
         .filter(gateway_uncredited::Column::Refund.eq(refund))

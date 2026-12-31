@@ -58,6 +58,9 @@ pub struct Settings {
     /// Razorpay, the first payment gateway. Off unless turned on; see `razorpay()`.
     #[serde(default)]
     pub razorpay: Razorpay,
+    /// Cashfree, the second payment gateway. Off unless turned on; see `cashfree()`.
+    #[serde(default)]
+    pub cashfree: Cashfree,
     /// Where tokens of the bot check (Cloudflare Turnstile) are verified. Tests point it at
     /// a local stand-in; the keys themselves are set in the admin.
     #[serde(default = "turnstile_verify_url")]
@@ -314,6 +317,142 @@ impl Razorpay {
     }
 }
 
+/// Cashfree, the second payment gateway: keys, mode and limits.
+///
+/// Like Razorpay, it takes sandbox credentials only unless `allow_live` is set, and production
+/// takes sandbox ones only with `allow_test`. Cashfree signs its webhooks with the same secret
+/// key the API is called with, so there is no separate webhook secret.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Cashfree {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub app_id: String,
+    pub secret_key: Option<Hidden>,
+    /// `sandbox` or `production`: the Cashfree environment the keys belong to.
+    #[serde(default)]
+    pub environment: String,
+    #[serde(default)]
+    pub allow_live: bool,
+    #[serde(default)]
+    pub allow_test: bool,
+    /// Overrides Cashfree's API address, without a trailing slash. Tests point it at a local
+    /// stand-in; empty uses the address of `environment`.
+    #[serde(default)]
+    pub api_url: String,
+    #[serde(default)]
+    pub currencies: String,
+    #[serde(default = "razorpay_max_amount")]
+    pub max_amount: i64,
+}
+
+pub const CASHFREE_SANDBOX_API: &str = "https://sandbox.cashfree.com/pg";
+pub const CASHFREE_PRODUCTION_API: &str = "https://api.cashfree.com/pg";
+const CASHFREE_APP_ID_LENGTH: usize = 64;
+
+impl Default for Cashfree {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            app_id: String::new(),
+            secret_key: None,
+            environment: String::new(),
+            allow_live: false,
+            allow_test: false,
+            api_url: String::new(),
+            currencies: String::new(),
+            max_amount: razorpay_max_amount(),
+        }
+    }
+}
+
+impl Cashfree {
+    #[must_use]
+    pub fn secret_key(&self) -> &str {
+        set(self.secret_key.as_ref().map(|secret| &secret.0)).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn is_production(&self) -> bool {
+        self.environment.trim() == "production"
+    }
+
+    /// The API's address: the override, else the one of the chosen environment.
+    #[must_use]
+    pub fn base_url(&self) -> &str {
+        let url = self.api_url.trim();
+        if !url.is_empty() {
+            url
+        } else if self.is_production() {
+            CASHFREE_PRODUCTION_API
+        } else {
+            CASHFREE_SANDBOX_API
+        }
+    }
+
+    /// The currencies orders may be opened in, upper case.
+    pub fn currencies(&self) -> impl Iterator<Item = String> + '_ {
+        self.currencies
+            .split(',')
+            .map(|code| code.trim().to_ascii_uppercase())
+            .filter(|code| !code.is_empty())
+    }
+
+    #[must_use]
+    pub fn takes(&self, currency: &str) -> bool {
+        self.currencies().any(|code| code == currency)
+    }
+
+    /// The amounts an order may have in `currency`: from one unit of it to `max_amount`.
+    #[must_use]
+    pub fn amounts(&self, currency: &str) -> Option<std::ops::RangeInclusive<i64>> {
+        let unit = 10_i64.checked_pow(crate::money::minor_digits(currency)?)?;
+        Some(unit..=self.max_amount)
+    }
+
+    fn problem(&self, environment: &Environment) -> Option<&'static str> {
+        let app_id = self.app_id.trim();
+        let mode = self.environment.trim();
+        let secret = self.secret_key();
+        if app_id.is_empty()
+            || app_id.len() > CASHFREE_APP_ID_LENGTH
+            || !app_id.chars().all(|c| c.is_ascii_alphanumeric())
+        {
+            Some("with CASHFREE_ENABLED=true, set CASHFREE_APP_ID to a Cashfree app id")
+        } else if mode != "sandbox" && mode != "production" {
+            Some("CASHFREE_ENVIRONMENT is sandbox or production")
+        } else if mode == "production" && !self.allow_live {
+            Some("CASHFREE_ENVIRONMENT is production; only sandbox keys are taken unless CASHFREE_ALLOW_LIVE=true")
+        } else if mode == "sandbox" && !self.allow_test && *environment == Environment::Production {
+            Some(
+                "CASHFREE_ENVIRONMENT is sandbox; production takes sandbox keys only with \
+                 CASHFREE_ALLOW_TEST_IN_PRODUCTION=true, because test payments fill real \
+                 balances. Use a separate staging host and database for test mode",
+            )
+        } else if secret.is_empty() {
+            Some("with CASHFREE_ENABLED=true, set CASHFREE_SECRET_KEY")
+        } else if (mode == "sandbox" && secret.starts_with("cfsk_ma_prod_"))
+            || (mode == "production" && secret.starts_with("cfsk_ma_test_"))
+        {
+            Some("CASHFREE_SECRET_KEY belongs to the other Cashfree environment than CASHFREE_ENVIRONMENT")
+        } else if self.currencies().next().is_none()
+            || self
+                .currencies()
+                .any(|code| crate::money::minor_digits(&code).is_none())
+        {
+            Some("CASHFREE_CURRENCIES takes currency codes from the allow-list, comma separated")
+        } else if !(1..=crate::money::MAX_OPERATION).contains(&self.max_amount) {
+            Some("CASHFREE_MAX_AMOUNT is out of range")
+        } else if matches!(environment, Environment::Production)
+            && !self.base_url().starts_with("https://")
+        {
+            Some("set cashfree.api_url to an https URL")
+        } else {
+            None
+        }
+    }
+}
+
 /// How background jobs are delivered. See `docs/specs/jobs.md`.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct JobSettings {
@@ -526,7 +665,21 @@ impl Settings {
                 "razorpay.api_url (RAZORPAY_API_URL)",
             )?;
         }
+        if settings.cashfree.enabled && !settings.cashfree.api_url.trim().is_empty() {
+            trimmed_url(
+                &mut settings.cashfree.api_url,
+                "cashfree.api_url (CASHFREE_API_URL)",
+            )?;
+        }
         Ok(settings)
+    }
+
+    /// Cashfree's settings when it is turned on and they are complete; `None` keeps every
+    /// Cashfree route answering 404.
+    #[must_use]
+    pub fn cashfree(&self, environment: &Environment) -> Option<&Cashfree> {
+        (self.cashfree.enabled && self.cashfree.problem(environment).is_none())
+            .then_some(&self.cashfree)
     }
 
     /// Razorpay's settings when it is turned on and they are complete; `None` keeps every
@@ -578,6 +731,11 @@ impl Settings {
         }
         if self.razorpay.enabled {
             if let Some(problem) = self.razorpay.problem(environment) {
+                return Err(Error::Message(problem.to_owned()));
+            }
+        }
+        if self.cashfree.enabled {
+            if let Some(problem) = self.cashfree.problem(environment) {
                 return Err(Error::Message(problem.to_owned()));
             }
         }
@@ -759,5 +917,49 @@ mod cloud_run_tests {
         assert!(settings("", "loco")
             .check_queue(&Environment::Test, false)
             .is_ok());
+    }
+
+    fn cashfree(environment: &str, secret: &str) -> Cashfree {
+        Cashfree {
+            enabled: true,
+            app_id: "TEST10fakeapp".to_owned(),
+            secret_key: Some(Hidden(secret.to_owned())),
+            environment: environment.to_owned(),
+            currencies: "INR".to_owned(),
+            ..Cashfree::default()
+        }
+    }
+
+    #[test]
+    fn cashfree_takes_sandbox_keys_only_and_production_needs_a_flag() {
+        let test = Environment::Test;
+        let production = Environment::Production;
+        let sandbox = cashfree("sandbox", "cfsk_ma_test_x");
+        assert!(sandbox.problem(&test).is_none());
+        assert!(sandbox.problem(&production).is_some());
+        let allowed = Cashfree {
+            allow_test: true,
+            ..sandbox.clone()
+        };
+        assert!(allowed.problem(&production).is_none());
+        assert_eq!(sandbox.base_url(), CASHFREE_SANDBOX_API);
+
+        let live = cashfree("production", "cfsk_ma_prod_x");
+        assert!(live.problem(&test).is_some());
+        let live = Cashfree {
+            allow_live: true,
+            ..live
+        };
+        assert!(live.problem(&test).is_none());
+        assert_eq!(live.base_url(), CASHFREE_PRODUCTION_API);
+
+        assert!(cashfree("sandbox", "cfsk_ma_prod_x")
+            .problem(&test)
+            .is_some());
+        assert!(cashfree("production", "cfsk_ma_test_x")
+            .problem(&test)
+            .is_some());
+        assert!(cashfree("sandbox", "").problem(&test).is_some());
+        assert!(cashfree("", "cfsk_ma_test_x").problem(&test).is_some());
     }
 }

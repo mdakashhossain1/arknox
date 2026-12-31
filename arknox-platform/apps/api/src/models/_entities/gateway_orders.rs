@@ -27,6 +27,7 @@ pub struct Model {
     pub balance_entry_id: Option<i64>,
     pub project_id: Option<i64>,
     pub instalment_id: Option<i64>,
+    pub gateway_session: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
