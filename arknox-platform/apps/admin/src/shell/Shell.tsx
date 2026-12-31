@@ -17,6 +17,7 @@ import { AppSidebar } from './AppSidebar'
 import { Find } from './Find'
 import { showsSampleData } from './sample'
 import { SessionGuard } from './SessionGuard'
+import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
 
 const sidebarKey = 'arknox.admin.sidebar'
@@ -85,6 +86,7 @@ export function Shell() {
                 <Icon icon={Search01Icon} />
               </Button>
               {sample && <SampleBadge />}
+              <ThemeToggle />
               <UserMenu />
             </div>
           </div>
