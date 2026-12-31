@@ -1,6 +1,6 @@
 # Cutover: apex and www from Hostinger to the new website
 
-Status: written 31 Dec 2026, **not executed**. Only the owner runs this, after the new site has been
+Status: **executed 31 Dec 2026** (see "Executed" at the end). Written 31 Dec 2026 before it ran. Only the owner runs this, after the new site has been
 checked on `https://new.arknox.in`. Nothing here touches mail records.
 
 ## What changes and what never does
@@ -146,3 +146,19 @@ Restore the old site (about 5 minutes):
 1. `apps/maintenance/wrangler.jsonc`: remove the `routes` block and run `npx wrangler deploy` (or delete both routes in the dashboard).
 2. Set the nine record ids from the snapshot back to DNS only (API: PATCH `/zones/96a60024a115417d0cd9f1359a339a25/dns_records/<id>` with `{"proxied": false}`).
 3. Check `curl -sI -A "Mozilla/5.0" https://arknox.in/` answers 200 from Hostinger.
+
+## Executed (31 Dec 2026, owner approved "put the site live")
+
+State before: apex and www were proxied (Hostinger addresses behind) and routed to the `arknox-maintenance` Worker.
+Website built from a clean `git archive` of HEAD with `ARKNOX_API_URL=https://api.arknox.in` (tests 16/16, build and redirect check ok, 66 pages).
+
+Done:
+- `arknox-web` deployed (version 65bd9414). Routes `arknox.in/*` (id 86a7323265294ad18862900c307ee766) and `www.arknox.in/*` (id a58088254cdc4aedb864b5acf27f12b4) re-pointed from `arknox-maintenance` to `arknox-web`. The maintenance Worker still exists.
+- `arknox-api-edge` deployed (version 33aff006) with `arknox.in/api/v1/public/*` and `www.arknox.in/api/v1/public/*`.
+- Ruleset "Arknox staging https redirect" got two rules: `www.arknox.in` to `https://arknox.in` 301 keeping path and query, and apex http to https 301.
+- DNS: the 4 A and 4 AAAA at the apex and the `www` CNAME were deleted; `A arknox.in 192.0.2.1` and `A www 192.0.2.1`, both proxied, were added. MX, SPF, TXT, CAA, DKIM, `_dmarc`, `ftp`, tunnel, `youtube-embedder`, `api`, `app`, `admin`, `new` untouched.
+
+Rollback (old records, all were proxied before the cutover; ids above in the snapshot are now gone, recreate by value):
+1. Delete `A arknox.in 192.0.2.1` and `A www 192.0.2.1`; recreate the 4 A and 4 AAAA at the apex and the CNAME `www` to `www.arknox.in.cdn.hstgr.net` (values in the table at the top), proxied.
+2. Point both routes back to `arknox-maintenance` (PUT `/zones/{zone}/workers/routes/{id}` with `script`) or delete them to serve Hostinger directly.
+3. Optionally delete the two new redirect rules.
