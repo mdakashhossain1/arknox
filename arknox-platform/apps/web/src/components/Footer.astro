@@ -43,8 +43,8 @@ const groups = footerLinks.map((group, index) =>
   </div>
   <div class="wrap flex flex-col items-center gap-5 overflow-hidden border-t border-line pt-10 pb-12">
     <div role="img" aria-label={site.name} data-logo class="relative inline-flex size-20 shrink-0 sm:size-24"><img src="/assets/images/log.svg" alt="" width="96" height="96" class="size-full" /></div>
-    <svg viewBox={`0 0 ${wordmark.columns} ${wordmark.rows}`} aria-hidden="true" focusable="false" data-wordmark class="dm w-full max-w-64 text-muted sm:max-w-96">
-      {wordmark.dots.map((dot) => <circle cx={dot.x + 0.5} cy={dot.y + 0.5} r="0.36" fill="currentColor" class={dot.on ? 'dm-on' : 'dm-off'} data-x={dot.on ? dot.x : undefined} />)}
+    <svg viewBox={`0 0 ${wordmark.columns} ${wordmark.rows}`} aria-hidden="true" focusable="false" data-wordmark class="dm w-full max-w-80 text-ink sm:max-w-[28rem]">
+      {wordmark.dots.map((dot) => <circle cx={dot.x + 0.5} cy={dot.y + 0.5} r="0.44" fill="currentColor" class={dot.on ? 'dm-on' : 'dm-off'} data-x={dot.on ? dot.x : undefined} />)}
     </svg>
   </div>
   <p class="wrap pb-8 text-sm text-muted"><bdi dir="ltr">&copy; 2024-{new Date().getFullYear()} Arknox.</bdi> {m.footer_rights()}</p>

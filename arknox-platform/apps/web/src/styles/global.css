@@ -218,11 +218,11 @@
 }
 
 .dm-on {
-  opacity: 0.6;
+  opacity: 0.8;
 }
 
 .dm-off {
-  opacity: 0.06;
+  opacity: 0.09;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -238,6 +238,6 @@
 }
 
 @keyframes dm-glow {
-  0%, 100% { opacity: 0.6; }
+  0%, 100% { opacity: 0.8; }
   45% { opacity: 1; }
 }
