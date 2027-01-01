@@ -11,7 +11,6 @@ import seal_gdpr from '../../assets/seal-gdpr.webp';
 import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
 import PrinciplesBento from '../../components/PrinciplesBento.astro';
-import { Timeline10 } from '../../components/timeline10';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
 import Icon from '../../components/Icon.astro';
@@ -20,7 +19,7 @@ import { company, monthYear } from '../../data/company';
 import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
 import { photo } from '../../data/photos';
-import { documentDate, documentList, documents } from '../../data/documents';
+import { documents } from '../../data/documents';
 import { services } from '../../data/services';
 import { site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
@@ -66,8 +65,6 @@ const heroStats = [
   { value: count(locales.length), label: m.stat_languages() },
 ];
 
-const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.iso));
-const phases = events.map((doc) => ({ date: documentDate(doc.date.iso, locale), title: doc.title(), description: doc.issuer(), tag: doc.id === 'trademark' ? m.about_founded_tag() : undefined }));
 const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   const doc = documents[id];
   return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
@@ -115,8 +112,6 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     steps={[m.process_1_t(), m.process_2_t(), m.process_3_t(), m.process_4_t()]}
     reasons={[['users', m.reason_team()], ['clock', m.reason_time()], ['tasks', m.reason_quality()], ['shield-user', m.reason_ownership()], ['headset', m.reason_support()]].map(([icon, title]) => ({ icon, title }))}
   />
-
-  <Timeline10 eyebrow={m.about_journey()} heading={plain(m.about_timeline_h())} description={m.about_trust_text()} phases={phases} />
 
   <Compliance4
     badge={m.c4_badge()}
