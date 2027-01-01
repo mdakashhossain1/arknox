@@ -9,3 +9,7 @@
 .claude/settings.local.json
 **/project.inlang/cache/
 __pycache__/
+
+# local secrets
+KEY.MD
+key.md
