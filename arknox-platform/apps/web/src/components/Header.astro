@@ -7,7 +7,6 @@ import { m } from '../paraglide/messages';
 import { getLocale, locales } from '../paraglide/runtime';
 import Icon from './Icon.astro';
 import Photo from './Photo.astro';
-import NavMenu from './NavMenu.astro';
 
 const current = pagePath(Astro.url.pathname);
 const locale = getLocale();
@@ -17,108 +16,185 @@ const hasBlog = (await content(locale)).posts.length > 0;
 const resources = resourceLinks.filter((item) => !('needsBlog' in item) || hasBlog);
 const company = companyLinks.filter((item) => !('footerOnly' in item));
 const mobile = [
-  { heading: m.nav_solutions(), items: [{ href: '/services', label: m.nav_all_services }] },
+  { heading: m.nav_solutions(), items: [{ href: '/services', label: m.nav_all_services }, ...services.map((entry) => ({ href: `/services#${entry.slug}`, label: entry.title }))] },
   { heading: m.nav_who(), items: audiences.map((item) => ({ href: item.href, label: item.title })) },
   { heading: m.nav_resources(), items: resources },
   { heading: m.nav_company(), items: company },
 ] as { heading: string; items: readonly { href: string; label: () => string }[] }[];
-const core = services.slice(0, 3);
-const other = services.slice(3);
-const groups = [
-  { heading: m.nav_core_services(), items: core },
-  { heading: m.nav_other_services(), items: other },
-];
-const link = 'flex h-8 items-center gap-1 whitespace-nowrap rounded-md px-4 text-sm font-medium text-muted transition-colors duration-150 hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-ink/5 aria-[current=page]:text-ink';
+const trigger = 'group inline-flex h-9 w-max cursor-pointer items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium outline-none transition-[color,box-shadow] hover:bg-surface focus:bg-surface focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 aria-[current=page]:bg-surface/50 data-[state=open]:bg-surface/50 data-[state=open]:hover:bg-surface';
+const item = 'group flex flex-row items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-surface/60 focus:bg-surface/60';
+const tile = 'flex size-8 shrink-0 items-center justify-center rounded-md bg-surface p-1.5 transition-colors group-hover:bg-surface/80';
+const label = 'mb-3 text-xs font-semibold tracking-wide text-foreground uppercase rtl:tracking-normal rtl:normal-case';
+const hint = 'mb-4 text-sm font-normal text-muted-foreground';
+const mobileRow = 'flex w-full items-center border-b border-border px-8 py-7 text-start transition-colors hover:bg-surface/60';
+const audienceItems = audiences.map((entry) => ({ href: entry.href, label: entry.title, icon: entry.icon }));
+const lists = [
+  { key: 'resources', heading: m.nav_resources(), text: m.nav_d_resources(), items: resources },
+  { key: 'company', heading: m.nav_company(), text: m.nav_d_company(), items: company },
+] as const;
+const isGroupCurrent = (items: readonly { href: string }[]) => items.some((entry) => current === entry.href.split('#')[0] || current.startsWith(`${entry.href.split('#')[0]}/`));
 const isCurrent = (href: string) => current === href || (href === '/blog' && current.startsWith('/blog/'));
 ---
-
 <div class="bg-night-deep text-xs print:hidden text-on-night/80">
   <div class="wrap flex items-center justify-between gap-4 py-1.5">
     <a href={`mailto:${site.email}`} class="flex items-center gap-1.5 rounded-sm hover:text-on-night hover:underline"><Icon name="envelope-simple" class="size-3.5" />{site.email}</a>
     <a href={`tel:${site.tel}`} class="flex items-center gap-1.5 rounded-sm hover:text-on-night hover:underline"><Icon name="phone" class="size-3.5" /><bdi dir="ltr">{site.phone}</bdi></a>
   </div>
 </div>
-<header data-site-header class="print:hidden sticky top-0 z-30 px-2 pt-2 lg:pt-3">
-  <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 rounded-2xl border border-transparent px-3 shadow-md ring-1 shadow-transparent ring-transparent transition-[max-width,background-color,box-shadow,padding,backdrop-filter] duration-500 ease-in-out in-data-scrolled:bg-page in-data-scrolled:shadow-black/8 in-data-scrolled:ring-ink/5 lg:grid lg:h-[3.75rem] lg:grid-cols-[1fr_auto_1fr] lg:gap-6">
-    <a href={localePath('/')} class="flex items-center gap-2.5 font-display text-xl tracking-tight transition-[padding] duration-500 lg:in-data-scrolled:px-2">
-      <span data-logo class="relative inline-flex size-8 shrink-0"><img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-full" /></span>
-      {site.name}
-    </a>
+<header data-site-header class="print:hidden sticky top-0 z-100 w-full self-start bg-background py-4">
+  <div class="wrap">
+    <nav data-nav aria-label={m.nav_main()} class="relative min-w-full">
+      <div class="relative z-110 flex w-full items-center justify-between gap-12 bg-background">
+        <a href={localePath('/')} class="flex items-center gap-2.5 font-display text-xl tracking-tight">
+          <span data-logo class="relative inline-flex size-8 shrink-0"><img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-full" /></span>
+          {site.name}
+        </a>
 
-    <nav aria-label={m.nav_main()} class="hidden items-center gap-1 lg:flex">
-      <details class="group" name="header-menu">
-        <summary class={`${link} cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-current={isCurrent('/services') ? 'page' : undefined}>
-          {m.nav_solutions()}<Icon name="chevron-down" class="size-3.5 opacity-75 transition group-open:rotate-180" />
-        </summary>
-        <div class="absolute start-1/2 top-full mt-2 w-[min(62rem,calc(100vw-3rem))] -translate-x-1/2 rounded-2xl border border-line bg-card p-6 shadow-float rtl:translate-x-1/2">
-          <div class="grid grid-cols-[1fr_1fr_17rem] gap-x-8 gap-y-6">
-            {groups.map(({ heading, items }) => (
-              <div>
-                <p class="px-3 text-xs font-bold tracking-wide text-muted uppercase">{heading}</p>
-                <ul class="mt-2 grid gap-1">
-                  {items.map((item) => (
-                    <li>
-                      <a href={localePath(`/services#${item.slug}`)} class="group flex items-start gap-3 rounded-xl p-3 hover:bg-tint">
-                        <span class="icon-tile size-10"><Icon name={item.icon} class="size-5" /></span>
-                        <span class="min-w-0">
-                          <span class="block font-bold">{item.title()}</span>
-                          <span class="mt-0.5 line-clamp-2 block text-sm text-muted">{item.summary()}</span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <a href={localePath('/contact')} class="group block h-fit overflow-hidden rounded-xl bg-night-deep">
-              <Photo name="service-web" alt="" ratio="4/3" shape="none" plate={false} />
-              <span class="block p-4 text-on-night">
-                <span class="block font-bold">{m.tech_cta()}</span>
-                <span class="mt-1 inline-flex items-center gap-1 text-sm text-on-night/80">{m.contact_us()}<Icon name="arrow-right" class="size-4 transition-transform group-hover:translate-x-1 rtl:-scale-x-100" /></span>
-              </span>
-            </a>
-          </div>
-          <a href={localePath('/services')} class="mt-4 inline-flex items-center gap-2 px-3 font-bold text-accent hover:underline">{m.nav_all_services()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
-        </div>
-      </details>
-      <NavMenu label={m.nav_who()} items={audiences.map((item) => ({ href: item.href, label: item.title, icon: item.icon }))} current={current} summaryClass={link} wide />
-      <NavMenu label={m.nav_resources()} items={resources} current={current} summaryClass={link} />
-      <NavMenu label={m.nav_company()} items={company} current={current} summaryClass={link} />
-      <a href={localePath('/contact')} aria-current={isCurrent('/contact') ? 'page' : undefined} class={link}>{m.nav_contact()}</a>
-    </nav>
-
-    <div class="ms-auto flex items-center gap-1 lg:gap-2">
-      <details class="relative" name="header-menu">
-        <summary class="flex cursor-pointer list-none rounded-lg p-2 text-muted hover:text-ink [&::-webkit-details-marker]:hidden" aria-label={m.language()}><Icon name="globe" class="size-6" /></summary>
-        <ul class="absolute end-0 mt-2 grid w-40 rounded-2xl border border-line bg-card p-2 shadow-float">
-          {languages.map((item) => (
-            <li>
-              <a href={localePath(target, item.code)} hreflang={item.code} lang={item.code} aria-current={locale === item.code ? 'true' : undefined} class:list={['block rounded-lg px-3 py-2 hover:bg-surface aria-[current=true]:text-accent', locale !== item.code && 'font-system']}>
-                {item.name}
-              </a>
-            </li>
+        <ul class="group hidden flex-1 list-none items-center justify-center gap-1 lg:flex">
+          <li><button type="button" data-trigger="solutions" aria-expanded="false" aria-current={isCurrent('/services') ? 'page' : undefined} class={trigger}>{m.nav_solutions()}<Icon name="chevron-down" class="relative top-px ms-1 size-3 transition duration-300 group-data-[state=open]:rotate-180" /></button></li>
+          <li><button type="button" data-trigger="who" aria-expanded="false" aria-current={isGroupCurrent(audienceItems) ? 'page' : undefined} class={trigger}>{m.nav_who()}<Icon name="chevron-down" class="relative top-px ms-1 size-3 transition duration-300 group-data-[state=open]:rotate-180" /></button></li>
+          {lists.map((list) => (
+            <li><button type="button" data-trigger={list.key} aria-expanded="false" aria-current={isGroupCurrent(list.items) ? 'page' : undefined} class={trigger}>{list.heading}<Icon name="chevron-down" class="relative top-px ms-1 size-3 transition duration-300 group-data-[state=open]:rotate-180" /></button></li>
           ))}
+          <li><a href={localePath('/contact')} aria-current={isCurrent('/contact') ? 'page' : undefined} class={trigger}>{m.nav_contact()}</a></li>
         </ul>
-      </details>
-      <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex cursor-pointer rounded-lg p-2 text-muted hover:text-ink"><Icon name="moon" class="theme-moon size-6" /><Icon name="sun" class="theme-sun size-6" /></button>
-      <a href={panelUrl('/login')} class="tk-btn-ghost ms-2 hidden h-8 px-3 text-xs md:inline-flex">{m.nav_sign_in()}</a>
-      <a href={panelUrl('/register')} class="tk-btn-primary hidden h-8 px-3 text-xs md:inline-flex">{m.nav_get_started()}</a>
-      <details class="relative lg:hidden" name="header-menu">
-        <summary class="flex cursor-pointer list-none rounded-lg p-2 [&::-webkit-details-marker]:hidden" aria-label={m.nav_menu()}><Icon name="list" class="size-6" /></summary>
-        <nav aria-label={m.nav_main()} class="absolute end-0 mt-2 grid max-h-[calc(100dvh-6rem)] w-64 overflow-y-auto rounded-2xl border border-line bg-card p-2 shadow-float">
-          <a href={localePath('/')} aria-current={current === '/' ? 'page' : undefined} class="rounded-lg px-3 py-2.5 hover:bg-surface aria-[current=page]:text-accent">{m.nav_home()}</a>
-          {mobile.map((group) => (
-            <div class="mt-1 border-t border-line pt-1">
-              <p class="px-3 pt-2 text-xs font-bold tracking-wide text-muted uppercase rtl:tracking-normal rtl:normal-case">{group.heading}</p>
-              {group.items.map((item) => <a href={localePath(item.href)} aria-current={current === item.href ? 'page' : undefined} class="block rounded-lg px-3 py-2 hover:bg-surface aria-[current=page]:text-accent">{item.label()}</a>)}
+
+        <div class="hidden items-center gap-2 lg:flex">
+          <details class="relative" name="header-menu">
+            <summary class="flex size-9 cursor-pointer list-none items-center justify-center rounded-md hover:bg-surface [&::-webkit-details-marker]:hidden" aria-label={m.language()}><Icon name="globe" class="size-5" /></summary>
+            <ul class="absolute end-0 mt-2 grid w-40 rounded-md border border-border bg-card p-2 shadow-float">
+              {languages.map((entry) => (
+                <li>
+                  <a href={localePath(target, entry.code)} hreflang={entry.code} lang={entry.code} aria-current={locale === entry.code ? 'true' : undefined} class:list={['block rounded-md px-3 py-2 hover:bg-surface aria-[current=true]:text-accent', locale !== entry.code && 'font-system']}>
+                    {entry.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex size-9 cursor-pointer items-center justify-center rounded-md hover:bg-surface"><Icon name="moon" class="theme-moon size-5" /><Icon name="sun" class="theme-sun size-5" /></button>
+          <a href={panelUrl('/login')} class="inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium hover:bg-surface">{m.nav_sign_in()}</a>
+          <a href={panelUrl('/register')} class="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">{m.nav_get_started()}</a>
+        </div>
+
+        <div class="flex items-center gap-4 lg:hidden">
+          <button type="button" data-mobile-toggle aria-label={m.nav_menu()} aria-expanded="false" class="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-background hover:bg-surface">
+            <Icon name="list" class="size-4 in-aria-expanded:hidden" /><Icon name="close" class="hidden size-4 in-aria-expanded:block" />
+          </button>
+        </div>
+      </div>
+
+      <div data-viewport class="nav-viewport absolute start-1/2 top-full z-50 hidden -translate-x-1/2 justify-center rtl:translate-x-1/2">
+        <div class="relative mt-1.5 overflow-hidden rounded-md border border-border bg-card text-foreground shadow-float">
+          <div data-panel="solutions" hidden class="box-border min-w-[900px] p-0">
+            <div class="box-border flex justify-between gap-5 px-5 py-4">
+              <a href={localePath('/services')} class="block w-1/3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1">
+                <div class={label}>{m.nav_solutions()}</div>
+                <div class={hint}>{m.nav_d_solutions()}</div>
+                <div class="overflow-clip rounded-md border border-border">
+                  <Photo name="service-web" alt="" ratio="16/9" shape="none" plate={false} />
+                </div>
+              </a>
+              <div class="max-w-[760px] min-w-0 flex-1">
+                <div class="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-2">
+                  {services.map((entry) => (
+                    <a href={localePath(`/services#${entry.slug}`)} class="group block rounded-md px-3 py-2.5 transition-colors hover:bg-surface/60 focus:bg-surface/60">
+                      <div class="mb-1.5 flex size-9 items-center justify-center rounded-md bg-surface p-2 transition-colors group-hover:bg-surface/80"><Icon name={entry.icon} class="size-[18px]" /></div>
+                      <div class="mb-1 text-base font-medium text-foreground">{entry.title()}</div>
+                      <div class="line-clamp-2 text-sm font-normal text-muted-foreground">{entry.summary()}</div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div data-panel="who" hidden class="min-w-[900px] p-5">
+            <div class="flex justify-between gap-5">
+              <div class="w-1/2 max-w-[510px]">
+                <div class={label}>{m.nav_who()}</div>
+                <div class={hint}>{m.nav_d_who()}</div>
+                <div class="grid grid-cols-2 gap-1">
+                  {audienceItems.map((entry) => (
+                    <a href={localePath(entry.href)} class={item}>
+                      <div class={tile}><Icon name={entry.icon} class="size-3.5" /></div>
+                      <div class="text-sm font-medium text-foreground">{entry.label()}</div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+              <a href={localePath('/contact')} class="group block flex-1 self-start rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1">
+                <div class="flex w-full min-w-0 flex-col overflow-clip rounded-lg border border-border">
+                  <div class="relative w-full overflow-clip rounded-t-lg">
+                    <Photo name="portfolio-b" alt="" ratio="16/9" shape="none" plate={false} />
+                  </div>
+                  <div class="flex flex-col p-4 xl:p-5">
+                    <div class="mb-2 text-lg font-semibold text-foreground">{m.tech_cta()}</div>
+                    <div class="text-sm font-normal text-muted-foreground">{m.home_services_lead()}</div>
+                  </div>
+                </div>
+              </a>
+            </div>
+          </div>
+
+          {lists.map((list) => (
+            <div data-panel={list.key} hidden class="w-max p-5">
+              <div>
+                <div class={label}>{list.heading}</div>
+                <div class={hint}>{list.text}</div>
+                <div class="space-y-1">
+                  {list.items.map((entry) => (
+                    <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class={item}>
+                      <span class={tile}><Icon name="arrow-up-right" class="size-3.5" /></span>
+                      <div class="text-sm font-medium text-foreground">{entry.label()}</div>
+                    </a>
+                  ))}
+                </div>
+              </div>
             </div>
           ))}
-          <a href={localePath('/contact')} aria-current={current === '/contact' ? 'page' : undefined} class="mt-1 rounded-lg border-t border-line px-3 py-2.5 hover:bg-surface aria-[current=page]:text-accent">{m.nav_contact()}</a>
-          <a href={panelUrl('/login')} class="mt-1 rounded-lg border-t border-line px-3 py-2.5 hover:bg-surface md:hidden">{m.nav_sign_in()}</a>
-          <a href={panelUrl('/register')} class="tk-btn-primary mt-1 h-10 md:hidden">{m.nav_get_started()}</a>
-        </nav>
-      </details>
-    </div>
+        </div>
+      </div>
+
+      <div data-mobile hidden class="fixed inset-0 top-[72px] z-100 flex flex-col overflow-hidden border-t border-border bg-card text-foreground lg:hidden">
+        <div data-mobile-back hidden class="relative z-10 shrink-0 border-b border-border bg-card px-4 py-3">
+          <button type="button" data-back class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-surface"><Icon name="chevron-left" class="size-4 rtl:-scale-x-100" />{m.nav_back()}</button>
+        </div>
+        <div class="relative min-h-0 flex-1">
+          <div data-view="root" class="mobile-panel absolute inset-0 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-card">
+            <div>
+              {mobile.map((group, index) => (
+                <button type="button" data-open={`m${index}`} class={mobileRow}>
+                  <span class="flex-1">{group.heading}</span>
+                  <span class="shrink-0"><Icon name="chevron-right" class="size-4 rtl:-scale-x-100" /></span>
+                </button>
+              ))}
+              <a href={localePath('/contact')} class={mobileRow}><span class="flex-1">{m.nav_contact()}</span></a>
+            </div>
+            <div class="mx-8 mt-auto flex flex-col gap-4 py-12">
+              <a href={panelUrl('/login')} class="inline-flex h-10 items-center justify-center rounded-md border border-border px-6 text-sm font-medium hover:bg-surface">{m.nav_sign_in()}</a>
+              <a href={panelUrl('/register')} class="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground">{m.nav_get_started()}</a>
+              <div class="flex items-center justify-center gap-4">
+                {languages.map((entry) => (
+                  <a href={localePath(target, entry.code)} hreflang={entry.code} lang={entry.code} aria-current={locale === entry.code ? 'true' : undefined} class="text-sm aria-[current=true]:text-accent">{entry.name}</a>
+                ))}
+                <button type="button" data-theme-toggle aria-label={m.theme_toggle()} class="flex size-9 cursor-pointer items-center justify-center rounded-md hover:bg-surface"><Icon name="moon" class="theme-moon size-5" /><Icon name="sun" class="theme-sun size-5" /></button>
+              </div>
+            </div>
+          </div>
+          {mobile.map((group, index) => (
+            <div data-view={`m${index}`} hidden class="mobile-panel absolute inset-0 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-card">
+              <div class="px-8 pt-8 pb-3.5 text-xs font-semibold tracking-wide text-foreground uppercase rtl:tracking-normal rtl:normal-case">{group.heading}</div>
+              <div class="pb-16">
+                {group.items.map((entry) => (
+                  <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class="group flex w-full items-start gap-x-4 border-t border-border px-8 py-7 text-start text-base transition-colors hover:bg-surface/60 aria-[current=page]:text-accent">{entry.label()}</a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </nav>
   </div>
 </header>
 
@@ -127,40 +203,18 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
 </script>
 
 <script>
-  const bar = document.querySelector<HTMLElement>('[data-site-header]');
-  const sync = () => bar?.toggleAttribute('data-scrolled', scrollY > 8);
-  sync();
-  addEventListener('scroll', sync, { passive: true });
+  import '../scripts/header-menu';
 </script>
 
 <script>
-  document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
-    const root = document.documentElement;
-    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    root.dataset.theme = dark ? 'light' : 'dark';
-    try {
-      localStorage.setItem('arknox.theme', root.dataset.theme);
-    } catch {}
-  });
-</script>
-
-<script>
-  // The header menus are <details>: close an open one on Escape or on a tap outside it.
-  const openMenus = () => document.querySelectorAll<HTMLDetailsElement>('header details[open]');
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    for (const menu of openMenus()) {
-      const focusInside = menu.contains(document.activeElement);
-      menu.open = false;
-      if (focusInside) menu.querySelector('summary')?.focus();
-    }
-  });
-
-  document.addEventListener('click', (event) => {
-    const target = event.target;
-    for (const menu of openMenus()) {
-      if (!(target instanceof Node) || !menu.contains(target)) menu.open = false;
-    }
-  });
+  for (const toggle of document.querySelectorAll('[data-theme-toggle]')) {
+    toggle.addEventListener('click', () => {
+      const root = document.documentElement;
+      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      root.dataset.theme = dark ? 'light' : 'dark';
+      try {
+        localStorage.setItem('arknox.theme', root.dataset.theme);
+      } catch {}
+    });
+  }
 </script>

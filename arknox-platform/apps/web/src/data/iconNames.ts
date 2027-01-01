@@ -45,6 +45,9 @@ export const iconNames: Record<string, string> = {
   'chevrons-vertical': 'unfold-more',
   check: 'tick-02',
   'chevron-down': 'arrow-down-01',
+  'chevron-left': 'arrow-left-01',
+  'chevron-right': 'arrow-right-01',
+  close: 'cancel-01',
   headset: 'customer-service-02',
   minus: 'minus-sign',
   plus: 'plus-sign',
@@ -85,4 +88,4 @@ export const iconNames: Record<string, string> = {
   'whatsapp-logo': 'whatsapp',
   'x-logo': 'new-twitter',
   'youtube-logo': 'youtube',
-};
+};
