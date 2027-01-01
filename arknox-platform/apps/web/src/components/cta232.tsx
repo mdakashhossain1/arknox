@@ -20,6 +20,7 @@ interface Cta232Props {
   primary: { text: string; url: string };
   secondary: { text: string; url: string };
   cards: [Card, Card];
+  moreLabel: string;
   className?: string;
 }
 
@@ -90,7 +91,7 @@ const ThreeDMarquee = ({ images, className }: { images: string[]; className?: st
   );
 };
 
-const Cta232 = ({ badge, heading, description, images, primary, secondary, cards, className }: Cta232Props) => {
+const Cta232 = ({ badge, heading, description, images, primary, secondary, cards, moreLabel, className }: Cta232Props) => {
   return (
     <section data-cta232 className={cn("relative isolate overflow-hidden py-24 md:py-32", className)}>
       <Illustration className="left-0" />
@@ -130,17 +131,28 @@ const Cta232 = ({ badge, heading, description, images, primary, secondary, cards
                 <a href={secondary.url}>{secondary.text}</a>
               </Button>
             </div>
-            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <div className="grid gap-4 sm:grid-cols-2">
               {cards.map((card, index) => (
-                <a key={card.href + card.title} href={card.href} className="group flex items-center gap-5 px-6 py-5 transition-colors hover:bg-background">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary">
+                <a
+                  key={card.href + card.title}
+                  href={card.href}
+                  className={cn(
+                    "group relative flex flex-col gap-4 overflow-hidden rounded-3xl p-6 transition-transform hover:-translate-y-1",
+                    index === 0 ? "border border-border bg-surface" : "bg-primary text-primary-foreground",
+                  )}
+                >
+                  <HugeiconsIcon icon={icons[index]} strokeWidth={1.5} className={cn("pointer-events-none absolute -end-4 -top-4 size-28 opacity-10", index === 0 ? "text-foreground" : "text-primary-foreground")} />
+                  <span className={cn("grid size-11 place-items-center rounded-full", index === 0 ? "bg-primary text-primary-foreground" : "bg-primary-foreground text-primary")}>
                     <HugeiconsIcon icon={icons[index]} className="size-5" />
                   </span>
-                  <span className="flex flex-1 flex-col gap-0.5">
-                    <span className="text-lg font-medium tracking-tight">{card.title}</span>
-                    <span className="text-sm text-muted-foreground">{card.description}</span>
+                  <span className="flex flex-col gap-2">
+                    <span className="text-xl leading-tight font-semibold tracking-tight">{card.title}</span>
+                    <span className={cn("line-clamp-4 text-sm", index === 0 ? "text-muted-foreground" : "text-primary-foreground/85")}>{card.description}</span>
                   </span>
-                  <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:text-foreground rtl:-scale-x-100" />
+                  <span className="mt-auto flex items-center gap-2 pt-2 text-sm font-semibold">
+                    {moreLabel}
+                    <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:-scale-x-100" />
+                  </span>
                 </a>
               ))}
             </div>
