@@ -96,27 +96,30 @@ const Cta232 = ({ badge, heading, description, images, primary, secondary, cards
       <Illustration className="left-0" />
       <Illustration className="right-0 scale-x-[-1] scale-y-[-1]" />
       <div className="wrap relative z-10">
-        <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-2">
-          <div className="flex h-full flex-col justify-center bg-background py-6 pe-6">
-            <span className="text-md flex w-fit items-center gap-3 rounded-full bg-muted/60 px-5 py-1 tracking-tight">
-              <span className="size-2 rounded-full bg-foreground" />
-              {badge}
-            </span>
-            <h2 className="mt-5 max-w-xl text-5xl font-medium tracking-tighter text-balance lg:max-w-3xl lg:text-6xl">
-              {marked(heading).map((part, i) =>
-                part.mark ? (
-                  <span key={i} className="line-shadow relative z-0 inline-flex text-foreground [--shadow-color:var(--color-primary)]" data-text={part.text}>
-                    {part.text}
-                  </span>
-                ) : (
-                  <span key={i} className="text-muted-foreground/60">
-                    {part.text}
-                  </span>
-                ),
-              )}
-            </h2>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground">{description}</p>
-            <div className="mt-8 flex flex-wrap gap-4">
+        <div className="mx-auto flex max-w-4xl flex-col items-center bg-background pb-3 text-center">
+          <span className="text-md flex w-fit items-center gap-3 rounded-full bg-muted/60 px-5 py-1 tracking-tight">
+            <span className="size-2 rounded-full bg-foreground" />
+            {badge}
+          </span>
+          <h2 className="mt-5 text-5xl font-medium tracking-tighter text-balance md:text-7xl">
+            {marked(heading).map((part, i) =>
+              part.mark ? (
+                <span key={i} className="line-shadow relative z-0 inline-flex text-foreground [--shadow-color:var(--color-primary)]" data-text={part.text}>
+                  {part.text}
+                </span>
+              ) : (
+                <span key={i} className="text-muted-foreground/60">
+                  {part.text}
+                </span>
+              ),
+            )}
+          </h2>
+        </div>
+
+        <div className="mt-12 grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-5">
+          <div className="flex flex-col justify-center gap-8 bg-background py-6 pe-6">
+            <p className="max-w-xl text-lg text-muted-foreground">{description}</p>
+            <div className="flex flex-wrap gap-4">
               <Button size="lg" className="group rounded-full" asChild>
                 <a href={primary.url}>
                   {primary.text}
@@ -127,24 +130,24 @@ const Cta232 = ({ badge, heading, description, images, primary, secondary, cards
                 <a href={secondary.url}>{secondary.text}</a>
               </Button>
             </div>
+            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+              {cards.map((card, index) => (
+                <a key={card.href + card.title} href={card.href} className="group flex items-center gap-5 px-6 py-5 transition-colors hover:bg-background">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary">
+                    <HugeiconsIcon icon={icons[index]} className="size-5" />
+                  </span>
+                  <span className="flex flex-1 flex-col gap-0.5">
+                    <span className="text-lg font-medium tracking-tight">{card.title}</span>
+                    <span className="text-sm text-muted-foreground">{card.description}</span>
+                  </span>
+                  <HugeiconsIcon icon={ArrowUpRight01Icon} className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:text-foreground rtl:-scale-x-100" />
+                </a>
+              ))}
+            </div>
           </div>
           <div className="items-center justify-center">
             <ThreeDMarquee images={images} />
           </div>
-        </div>
-
-        <div className="mt-16 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {cards.map((card, index) => (
-            <a key={card.href + card.title} href={card.href} className="flex flex-col items-start gap-8 rounded-xl border border-border bg-surface px-10 py-8 transition-transform hover:-translate-y-0.5">
-              <span className="grid size-12 place-items-center rounded-lg border border-border text-primary">
-                <HugeiconsIcon icon={icons[index]} className="size-5" />
-              </span>
-              <div className="flex flex-col gap-1">
-                <h3 className="text-2xl font-medium tracking-tight md:text-3xl">{card.title}</h3>
-                <p className="text-muted-foreground">{card.description}</p>
-              </div>
-            </a>
-          ))}
         </div>
       </div>
     </section>
