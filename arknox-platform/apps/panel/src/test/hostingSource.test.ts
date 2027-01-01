@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { months } from '../hosting/months'
-import { hostingSource, toSite } from '../hosting/source'
+import { hostingSource, toSite, type ApiSite } from '../hosting/source'
 
 const bill = (over: Record<string, unknown> = {}) => ({
   pid: 'bill-pid',
@@ -16,7 +16,7 @@ const bill = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-const site = (over: Record<string, unknown> = {}) => ({
+const site = (over: Record<string, unknown> = {}): ApiSite => ({
   pid: 'site-pid',
   name: 'Shop',
   host: 'shop.example.com',
@@ -39,7 +39,7 @@ const site = (over: Record<string, unknown> = {}) => ({
   ],
   unreachable: false,
   ...over,
-})
+}) as ApiSite
 
 afterEach(() => vi.unstubAllGlobals())
 

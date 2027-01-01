@@ -29,7 +29,7 @@ type ApiMonth = {
   bill?: ApiBill
 }
 
-type ApiSite = {
+export type ApiSite = {
   pid: string
   name: string
   host: string
