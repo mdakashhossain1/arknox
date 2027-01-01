@@ -1,14 +1,15 @@
 ---
 import ContactBand from '../../components/ContactBand.astro';
-import FaqItem from '../../components/FaqItem.astro';
+import { Faq38 } from '../../components/faq38';
 import PageHeader from '../../components/PageHeader.astro';
-import Tabs from '../../components/Tabs.astro';
 import { directionOf } from '../../data/blog';
 import { content, type FaqGroup } from '../../data/content';
 import { faqs } from '../../data/faqs';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
+import { plain } from '../../data/marked';
+import { photo } from '../../data/photos';
 import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
@@ -25,43 +26,27 @@ const schema = {
   mainEntity: groups.flatMap((group) => group.items).map((faq) => ({ '@type': 'Question', name: faq.question, acceptedAnswer: { '@type': 'Answer', text: faq.answer } })),
 };
 const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
-let number = 0;
+const faqItems = groups.flatMap((group) => group.items).map((faq) => {
+  const [summary, ...rest] = faq.answer.split(/(?<=[.!?।؟])\s+/);
+  return { question: faq.question, summary, answer: rest.length ? [faq.answer] : [], ...other(faq.lang) };
+});
 ---
 
 <Base title={m.faq_title()} description={m.faq_description()}>
   <PageHeader title={m.faq_heading()} eyebrow={m.footer_faqs()} />
-  <div class="wrap max-w-4xl py-16 lg:py-24">
-    {groups.length > 1 ? (
-      <Tabs label={m.faq_heading()} items={groups.map((group, index) => ({ id: `g${index}`, label: group.name }))}>
-        {groups.map((group, index) => (
-          <Fragment slot={`g${index}`}>
-            <div class="border-t border-border">
-              {group.items.map((faq) => (
-                <FaqItem id={`faq-${++number}`} question={faq.question} answer={faq.answer} {...other(faq.lang)} />
-              ))}
-            </div>
-          </Fragment>
-        ))}
-      </Tabs>
-    ) : (
-      <div class="border-t border-border">
-        {groups[0].items.map((faq) => (
-          <FaqItem id={`faq-${++number}`} question={faq.question} answer={faq.answer} {...other(faq.lang)} />
-        ))}
-      </div>
-    )}
-  </div>
+  <Faq38
+    className="pat pat-cross"
+    heading={plain(m.home_faq_h())}
+    description={m.home_faq_lead()}
+    image={photo('support-desk').src}
+    imageAlt={m.photo_support_alt()}
+    caption={m.faq38_caption()}
+    closeLabel={m.faq38_close()}
+    items={faqItems}
+  />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <ContactBand />
+  <script>
+    import '../../scripts/faq38';
+  </script>
 </Base>
-
-<script>
-  // A link to one question (from search) opens it.
-  setTimeout(() => {
-    const target = location.hash && document.getElementById(location.hash.slice(1));
-    if (!(target instanceof HTMLDetailsElement)) return;
-    const panel = target.closest<HTMLElement>('[role=tabpanel]');
-    if (panel?.hidden) document.getElementById(panel.getAttribute('aria-labelledby')!)?.click();
-    target.open = true;
-  });
-</script>
