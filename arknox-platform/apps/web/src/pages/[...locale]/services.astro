@@ -1,6 +1,6 @@
 ---
 import { Faq7 } from '../../components/faq7';
-import { Feature203 } from '../../components/feature203';
+import Compare3 from '../../components/Compare3.astro';
 import { ServiceDetail } from '../../components/service-detail';
 import Icon from '../../components/Icon.astro';
 import ContactBand from '../../components/ContactBand.astro';
@@ -12,6 +12,7 @@ import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { brandIcon, technologies } from '../../data/technologies';
 import { ids } from '../../data/company';
+import { site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
@@ -44,10 +45,6 @@ const schema = {
 const faqItems = questions.map(([question, answer]) => ({ question, answer }));
 const scopeDo = [m.scope_do_1(), m.scope_do_2(), m.scope_do_3(), m.scope_do_4(), m.scope_do_5(), m.scope_do_6(), m.scope_do_7(), m.scope_do_8()];
 const scopeDont = [m.scope_dont_1(), m.scope_dont_2(), m.scope_dont_3()];
-const scopeCards = [
-  { title: m.scope_do_h(), description: m.scope_lead(), icon: hi('check'), href: localePath('/contact'), cta: m.contact_us(), features: scopeDo },
-  { title: m.scope_dont_h(), description: '', icon: hi('minus'), href: localePath('/contact'), cta: m.contact_us(), features: scopeDont },
-];
 const otherItems = others.map((item) => ({ title: item.title(), summary: item.summary(), href: `#${item.slug}`, icon: hi(item.icon), photo: undefined }));
 ---
 
@@ -96,7 +93,7 @@ const otherItems = others.map((item) => ({ title: item.title(), summary: item.su
     </div>
   </div>
 
-  <Feature203 heading={plain(m.scope_h())} description={m.scope_lead()} cards={scopeCards} />
+  <Compare3 heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} yes={scopeDo} no={scopeDont} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
 
   <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />

@@ -38,6 +38,7 @@ export const iconNames: Record<string, string> = {
   'arrow-right': 'arrow-right-02',
   'arrow-up-right': 'arrow-up-right-01',
   'check-circle': 'checkmark-circle-02',
+  'cross-circle': 'cancel-circle',
   dashboard: 'dashboard-square-01',
   filter: 'filter',
   invoice: 'invoice-01',

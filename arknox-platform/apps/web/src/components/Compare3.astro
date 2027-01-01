@@ -1,0 +1,51 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  heading: string;
+  description: string;
+  name: string;
+  yes: string[];
+  no: string[];
+  yesLabel: string;
+  noLabel: string;
+  action: { text: string; url: string };
+}
+
+const { heading, description, name, yes, no, yesLabel, noLabel, action } = Astro.props;
+const rows = [
+  ...yes.map((label) => ({ label, ok: true, note: yesLabel })),
+  ...no.map((label) => ({ label, ok: false, note: noLabel })),
+];
+---
+
+<section class="py-24 md:py-32">
+  <div class="wrap">
+    <div class="flex flex-col items-center gap-4">
+      <h2 class="mx-auto max-w-2xl text-center text-4xl font-semibold sm:text-5xl">{heading}</h2>
+      <p class="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">{description}</p>
+    </div>
+    <div class="mt-14 overflow-x-auto">
+      <div class="mx-auto grid min-w-[32rem] max-w-3xl grid-cols-[1.7fr_1fr]">
+        <div class="border-b border-border p-5"></div>
+        <div class="flex flex-col items-center gap-2 rounded-t-2xl border-b border-border bg-surface p-5">
+          <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
+          <p class="text-lg font-semibold">{name}</p>
+        </div>
+        {rows.map((row, index) => (
+          <>
+            <div class:list={['flex items-center gap-3 p-5 font-semibold', index < rows.length - 1 && 'border-b border-border']}>{row.label}</div>
+            <div class:list={['flex flex-col items-center justify-center gap-2 bg-surface p-5', index < rows.length - 1 && 'border-b border-border']}>
+              <Icon name={row.ok ? 'check-circle' : 'cross-circle'} class:list={['size-5', row.ok ? 'text-green-600' : 'text-red-600']} />
+              <span class="text-xs text-muted-foreground">{row.note}</span>
+            </div>
+          </>
+        ))}
+        <div class="p-5"></div>
+        <div class="flex items-center justify-center rounded-b-2xl bg-surface p-5">
+          <a href={action.url} class="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground">{action.text}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
