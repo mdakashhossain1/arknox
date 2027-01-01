@@ -22,10 +22,10 @@ interface Props {
 const { className } = Astro.props;
 const founded = company.foundingDate?.slice(0, 4);
 const registered = [
-  { name: documents.trademark.title(), caption: documents.trademark.number, seal: trademarkSeal.src, status: m.c4_s_registered(), file: documents.trademark.file, verify: documents.trademark.verify },
-  { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert(), file: documents.iso.file, verify: documents.iso.verify },
-  { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered(), file: documents.udyam.file, verify: documents.udyam.verify },
-  { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered(), file: documents.gst.file, verify: documents.gst.verify },
+  { name: documents.trademark.title(), caption: documents.trademark.number, seal: trademarkSeal.src, status: m.c4_s_registered(), file: documents.trademark.file },
+  { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert(), file: documents.iso.file },
+  { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered(), file: documents.udyam.file },
+  { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered(), file: documents.gst.file },
 ];
 const aligned = [
   { name: 'GDPR', caption: m.c4_gdpr_d(), seal: gdprSeal.src, status: m.c4_s_aligned() },
@@ -100,12 +100,6 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
                 </a>
                 <span class="text-sm font-semibold">{item.name}</span>
                 <span class="text-xs text-muted-foreground"><bdi dir="ltr">{item.caption}</bdi></span>
-                <details class="group/verify relative">
-                  <summary aria-label={m.doc_verify()} class="flex h-5 w-8 cursor-pointer list-none items-center justify-center gap-0.5 rounded-full text-muted-foreground hover:bg-surface hover:text-foreground [&::-webkit-details-marker]:hidden">
-                    <span class="size-1 rounded-full bg-current"></span><span class="size-1 rounded-full bg-current"></span><span class="size-1 rounded-full bg-current"></span>
-                  </summary>
-                  <a href={item.verify} target="_blank" rel="noopener" class="absolute start-1/2 top-6 z-10 -translate-x-1/2 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium whitespace-nowrap shadow-float hover:text-primary rtl:translate-x-1/2">{m.doc_verify_short()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-                </details>
               </div>
             ))}
           </div>
