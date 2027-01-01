@@ -1,6 +1,6 @@
 ---
 import { Blog14 } from '../../components/blog14';
-import { Compliance5 } from '../../components/compliance5';
+import { Compliance8 } from '../../components/compliance8';
 import { Cta26 } from '../../components/cta26';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
@@ -76,10 +76,8 @@ const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang
 const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item) => ({ question: item.question, answer: item.answer, ...other(item.lang) }));
 
 const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
-const proofCards = ledger.map((id) => {
-  const doc = documents[id];
-  return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
-});
+const proofLogos: Record<string, string> = { udyam: '/assets/images/msm.jpeg', gst: '/assets/images/gs.jpeg' };
+const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, logo: proofLogos[id], icon: hi('certificate'), href: localePath('/certificate') }));
 const serviceItems = services.map((item) => ({
   title: item.title(),
   summary: item.summary(),
@@ -129,7 +127,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
   />
 
-  <Compliance5 heading={m.home_certified()} description={m.home_certified_text()} proofs={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
+  <Compliance8 heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>
 
   <TrustStrip />
