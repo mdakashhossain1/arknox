@@ -108,9 +108,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
             {aligned.map((item) => (
               <div class="flex flex-col items-center gap-2 text-center">
                 <span class={badge}>{item.status}</span>
-                <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
-                <span class="text-sm font-semibold">{item.name}</span>
-                <span class="text-xs text-muted-foreground">{item.caption}</span>
+                <img src={item.seal} alt={item.name} width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
               </div>
             ))}
           </div>
