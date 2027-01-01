@@ -12,7 +12,6 @@ import { Process1 } from '../../components/process1';
 import { Integration8 } from '../../components/integration8';
 import { ServicesScroll } from '../../components/services-scroll';
 import { Resources10 } from '../../components/resources10';
-import { TrustStrip3 } from '../../components/trust-strip3';
 import { GlobeReach } from '../../components/globe-reach';
 import { globeArcs, globePlaces } from '../../data/globePlaces';
 import SeasonLook from '../../components/SeasonLook.astro';
@@ -52,14 +51,11 @@ import { brandIcon } from '../../data/technologies';
 import { toolRows } from '../../data/toolRows';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
-import gstSeal from '../../assets/seal-gst.webp';
 import avatar1 from '../../assets/hero171/avatar1.webp';
 import avatar2 from '../../assets/hero171/avatar2.webp';
 import avatar3 from '../../assets/hero171/avatar3.webp';
 import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
-import isoSeal from '../../assets/seal-iso.webp';
-import msmeSeal from '../../assets/seal-msme.webp';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 import { getLocale, locales } from '../../paraglide/runtime';
@@ -68,7 +64,6 @@ export const getStaticPaths = localePaths;
 
 const locale = getLocale();
 const proofs = ['gst', 'udyam', 'iso'] as const;
-const ledger = ['iso', 'udyam', 'gst'] as const;
 const { banners, posts, portfolio, faq } = await content(locale);
 const number = (value: number, grouped = true) => new Intl.NumberFormat(locale, { useGrouping: grouped }).format(value);
 const founded = Number(company.foundingDate?.slice(0, 4));
@@ -125,9 +120,6 @@ const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item
   return { question: item.question, summary, answer: rest.length ? [item.answer] : [], ...other(item.lang) };
 });
 
-const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
-const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
-const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
 const bySlug = Object.fromEntries(services.map((item) => [item.slug, item]));
 const canvasOrder = [
   ['web', tunnel_web.src, [Globe02Icon, Layout01Icon, CodeIcon]],
@@ -188,7 +180,6 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
       photoAlts={[m.photo_hero_alt(), '']}
     />
   </SeasonLook>
-  <TrustStrip3 certifications={ledgerPills} />
 
   <WhoWeServe />
 
