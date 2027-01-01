@@ -91,7 +91,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
       <div class="flex h-full flex-col justify-center gap-14 border border-dashed border-border bg-linear-to-tr from-foreground/10 to-background to-30% p-10 sm:p-16 lg:border-s-0 dark:from-foreground/20">
         <div>
           <p class="text-center text-2xl font-semibold">{m.home_certified()}</p>
-          <div class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-6">
+          <div class="mt-8 grid grid-cols-3 gap-x-4 gap-y-8 sm:gap-x-6">
             {registered.map((item) => (
               <div class="relative flex flex-col items-center gap-2 text-center">
                 <span class={badge}>{item.status}</span>
