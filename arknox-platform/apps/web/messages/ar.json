@@ -811,5 +811,9 @@
   "who_intro_1": "أشخاص",
   "who_intro_2": "ستحبهم،",
   "who_intro_3": "عمل",
-  "who_intro_4": "ستفخر به"
+  "who_intro_4": "ستفخر به",
+  "who_group_private": "الشركات",
+  "who_group_public": "الجهات العامة والخارج",
+  "who_all": "الكل",
+  "who_filter": "التصفية حسب الفئة"
 }

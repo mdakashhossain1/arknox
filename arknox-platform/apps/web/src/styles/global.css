@@ -1416,3 +1416,9 @@ details.faq[open]::details-content {
     animation: none;
   }
 }
+
+[data-role-list]:has(input[value='1']:checked) [data-role-group]:not([data-role-group='1']),
+[data-role-list]:has(input[value='2']:checked) [data-role-group]:not([data-role-group='2']),
+[data-role-list]:has(input[value='3']:checked) [data-role-group]:not([data-role-group='3']) {
+  display: none;
+}

@@ -1,7 +1,6 @@
 ---
 import { CareersIntro5 } from './careers-intro5';
-import { Feature203 } from './feature203';
-import { hi } from '../data/hi';
+import { Careers18 } from './careers18';
 import { audiences } from '../data/site';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
@@ -11,7 +10,12 @@ import team3 from '../assets/team/team3.webp';
 import team4 from '../assets/team/team4.webp';
 import team5 from '../assets/team/team5.webp';
 
-const cards = audiences.map((item) => ({ title: item.title(), description: item.text(), icon: hi(item.icon), href: localePath(item.href), cta: m.who_more() }));
+const role = (item: (typeof audiences)[number]) => ({ title: item.title(), summary: item.text(), type: m.who_more(), href: localePath(item.href) });
+const pick = (...ids: string[]) => audiences.filter((item) => ids.includes(item.id)).map(role);
+const groups = [
+  { team: m.who_group_private(), roles: pick('startups', 'enterprise') },
+  { team: m.who_group_public(), roles: pick('government', 'international') },
+];
 const heading = [
   { text: m.who_intro_1() },
   { text: m.who_intro_2(), label: 'amber' as const },
@@ -23,6 +27,6 @@ const photos = [team1, team2, team3, team4, team5].map((photo) => ({ src: photo.
 
 <div id="who">
   <CareersIntro5 heading={heading} photos={photos} />
-  <Feature203 description={m.who_lead()} cards={cards} className="pt-8 md:pt-12" />
+  <Careers18 heading={m.nav_who()} allLabel={m.who_all()} filterLabel={m.who_filter()} groups={groups} />
 </div>
 <script>import '../scripts/collage-intro';</script>
