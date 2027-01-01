@@ -3,6 +3,7 @@ import { Blog14 } from '../../components/blog14';
 import { Compliance8 } from '../../components/compliance8';
 import { Cta26 } from '../../components/cta26';
 import { PromoBanner2 } from '../../components/promo-banner2';
+import { Hero732 } from '../../components/hero732';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
 import { Hero171 } from '../../components/hero171';
@@ -26,6 +27,7 @@ import { documents } from '../../data/documents';
 import { faqs } from '../../data/faqs';
 import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
+import { AiChipIcon, AndroidIcon, Apple01Icon, CloudServerIcon, Database01Icon, Globe02Icon, LaptopProgrammingIcon } from '@hugeicons/core-free-icons';
 import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
@@ -66,6 +68,25 @@ const reasons = [
   ['shield-user', m.reason_ownership(), m.reason_ownership_text()],
   ['headset', m.reason_support(), m.reason_support_text()],
 ].map(([icon, title, description]) => ({ icon: hi(icon), title, description }));
+
+const tunnelFrames = [
+  { kind: 'photo' as const, photo: photo('service-web') },
+  { kind: 'icon' as const, icon: AndroidIcon, label: 'Android' },
+  { kind: 'code' as const, label: 'TypeScript', code: "export default function Page() {\n  return <h1>Hello, web</h1>;\n}" },
+  { kind: 'photo' as const, photo: photo('portfolio-c') },
+  { kind: 'icon' as const, icon: Apple01Icon, label: 'iOS' },
+  { kind: 'code' as const, label: 'Flutter', code: "Widget build(context) {\n  return Text('Welcome back',\n    style: headline);\n}" },
+  { kind: 'photo' as const, photo: photo('service-cloud') },
+  { kind: 'icon' as const, icon: Globe02Icon, label: m.service_web() },
+  { kind: 'code' as const, label: 'Rust', code: "async fn health() -> Json<Status> {\n  Json(Status { ok: true })\n}" },
+  { kind: 'photo' as const, photo: photo('service-hosting') },
+  { kind: 'icon' as const, icon: CloudServerIcon, label: m.service_cloud() },
+  { kind: 'icon' as const, icon: LaptopProgrammingIcon, label: m.service_desktop() },
+  { kind: 'photo' as const, photo: photo('portfolio-a') },
+  { kind: 'icon' as const, icon: AiChipIcon, label: m.service_ai() },
+  { kind: 'code' as const, label: 'SQL', code: "select plan, count(*)\n  from projects\n group by plan;" },
+  { kind: 'icon' as const, icon: Database01Icon, label: 'PostgreSQL' },
+];
 
 const stats = [
   ...(Number.isFinite(founded) ? [{ value: number(founded, false), label: m.stat_founded() }] : []),
@@ -123,6 +144,8 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <TrustStrip3 certifications={ledgerPills} />
 
   <WhoWeServe />
+
+  <Hero732 className="pat pat-cross" titleLines={[plain(m.home_services_h()), plain(m.hero_title())]} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} frames={tunnelFrames} />
 
   <Services12 className="pat pat-cross" heading={plain(m.home_services_h())} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} items={serviceItems} featured={2} />
 
