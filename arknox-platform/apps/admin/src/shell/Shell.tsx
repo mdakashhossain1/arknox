@@ -14,6 +14,7 @@ import { SampleBadge } from '../components/SampleBadge'
 import { m } from '../paraglide/messages'
 import { SeasonLook } from '../season/SeasonLook'
 import { AppSidebar } from './AppSidebar'
+import { NavProgress } from './NavProgress'
 import { Find } from './Find'
 import { showsSampleData } from './sample'
 import { SessionGuard } from './SessionGuard'
@@ -93,6 +94,7 @@ export function Shell() {
         </header>
         <div ref={scroller} id="content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
           <div className="flex w-full flex-col gap-6 p-4 md:p-8 2xl:px-12">
+            <NavProgress />
             <Suspense fallback={<Spinner className="mx-auto my-16 size-6" />}>
               <Outlet />
             </Suspense>

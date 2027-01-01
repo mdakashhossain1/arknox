@@ -49,6 +49,7 @@
   --color-chart-5: var(--chart-5);
   --radius-lg: 0.625rem;
 
+  --animate-nav-progress: nav-progress 1s ease-in-out infinite;
   --animate-skeleton: skeleton 2s -1s infinite linear;
   --animate-caret-blink: caret-blink 1s ease-out infinite;
   --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
@@ -56,6 +57,10 @@
   --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
   --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
 
+  @keyframes nav-progress {
+    0% { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
   @keyframes skeleton {
     to { background-position: -200% 0; }
   }
