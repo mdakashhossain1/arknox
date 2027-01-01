@@ -1,10 +1,9 @@
 ---
-import { Footer19 } from './footer19';
+import { Footer78 } from './footer78';
+import footerPrint from '../assets/footer-print.webp';
 import { content } from '../data/content';
-import { documents } from '../data/documents';
-import { hi } from '../data/hi';
 import { services } from '../data/services';
-import { audiences, companyLinks, footerLinks, panelUrl, resourceLinks, site } from '../data/site';
+import { companyLinks, panelUrl, resourceLinks, site } from '../data/site';
 import { socialLinks } from '../data/social';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
@@ -12,36 +11,51 @@ import { getLocale } from '../paraglide/runtime';
 
 const social = await socialLinks();
 const hasBlog = (await content(getLocale())).posts.length > 0;
-const policies = footerLinks[0];
-const withPath = (items: readonly { href: string; label: () => string }[]) => items.map((item) => ({ href: localePath(item.href), name: item.label() }));
-const groups = [
-  { title: m.nav_solutions(), links: withPath(services.map((item) => ({ href: `/services#${item.slug}`, label: item.title }))) },
-  { title: m.nav_who(), links: withPath(audiences.map((item) => ({ href: item.href, label: item.title }))) },
-  { title: m.nav_resources(), links: withPath(resourceLinks.filter((item) => !('needsBlog' in item) || hasBlog)) },
-  { title: m.nav_company(), links: withPath([...companyLinks, { href: '/contact', label: m.nav_contact }, { href: '/enterprise-and-government', label: m.nav_government }]) },
+const link = (href: string, label: string) => ({ href: localePath(href), label });
+const columns = [
+  {
+    title: m.nav_solutions(),
+    links: [...services.slice(0, 6).map((item) => link(`/services#${item.slug}`, item.title())), link('/services', m.nav_all_services())],
+  },
+  {
+    title: m.nav_resources(),
+    links: resourceLinks.filter((item) => !('needsBlog' in item) || hasBlog).map((item) => link(item.href, item.label())),
+  },
+  {
+    title: m.nav_company(),
+    links: [
+      ...companyLinks.filter((item) => !('footerOnly' in item)).map((item) => link(item.href, item.label())),
+      link('/enterprise-and-government', m.nav_government()),
+      link('/contact', m.nav_contact()),
+    ],
+  },
+  {
+    title: m.contact_us(),
+    links: [
+      { href: `mailto:${site.email}`, label: site.email },
+      { href: `tel:${site.tel}`, label: site.phone, dir: 'ltr' as const },
+      { href: `https://wa.me/${site.whatsapp}`, label: m.cta_whatsapp() },
+      { href: panelUrl('/login'), label: m.footer_client_login() },
+    ],
+  },
 ];
-const contacts = [
-  { href: `mailto:${site.email}`, label: site.email, icon: hi('envelope-simple') },
-  { href: `tel:${site.tel}`, label: site.phone, icon: hi('phone'), dir: 'ltr' as const },
-  { href: `https://wa.me/${site.whatsapp}`, label: m.cta_whatsapp(), icon: hi('whatsapp-logo') },
-  { href: panelUrl('/login'), label: m.footer_client_login(), icon: hi('user') },
-  { href: site.playStore, label: m.footer_android(), icon: hi('google-play-logo') },
+const legal = [
+  link('/privacy', m.footer_privacy()),
+  link('/terms', m.footer_terms()),
+  link('/refund-cancellation-policy', m.footer_refund()),
+  link('/cookies', m.legal_cookies()),
 ];
 ---
 
-<Footer19
+<Footer78
   brand={site.name}
-  home={localePath('/')}
+  brandHref={localePath('/')}
   logo="/assets/images/log.svg"
-  tagline={m.home_lead()}
-  proofsTitle={m.home_certified()}
-  proofs={(['iso', 'udyam', 'gst'] as const).map((id) => ({ label: documents[id].title(), issuer: documents[id].issuer(), number: documents[id].number, href: localePath('/certificate'), seal: { iso: { main: 'ISO', sub: '9001:2015' }, udyam: { main: 'MSME', sub: 'UDYAM' }, gst: { main: 'GST', sub: 'INDIA' } }[id] }))}
-  socials={social.map((item) => ({ label: item.label, href: item.href, icon: hi(item.icon) }))}
-  groups={groups}
-  contactTitle={m.contact_us()}
-  contacts={contacts}
-  policiesTitle={policies.title()}
-  policies={withPath(policies.links)}
-  copyright={`© 2024-${new Date().getFullYear()} Arknox. ${m.footer_rights()}`}
-  backToTop={m.back_to_top()}
+  description={m.home_lead()}
+  action={{ label: m.nav_get_started(), href: panelUrl('/register') }}
+  columns={columns}
+  company={`© 2024-${new Date().getFullYear()} Arknox. ${m.footer_rights()}`}
+  legal={legal}
+  social={social.map((item) => ({ label: item.label, href: item.href }))}
+  image={{ src: footerPrint.src, alt: '' }}
 />
