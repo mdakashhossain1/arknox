@@ -2072,9 +2072,6 @@ details.faq[open]::details-content {
   }
 }
 
-.invaders-canvas {
-  mask-image: radial-gradient(ellipse 38% 55% at 92% 20%, #000 15%, transparent 100%);
-}
 
 @keyframes a44-drift {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
