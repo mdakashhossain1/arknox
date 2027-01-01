@@ -37,11 +37,29 @@ jobs:
         working-directory: arknox-platform/apps/${{ matrix.app }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 0
+      - id: changed
+        working-directory: .
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" != "push" ] || git diff --name-only "$BEFORE" HEAD | grep -qE '^(arknox-platform/scripts/|\.github/workflows/deploy-web\.yaml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" HEAD | grep -q '^arknox-platform/apps/${{ matrix.app }}/'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: arknox-platform/apps/${{ matrix.app }}/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npx wrangler deploy
+      - if: steps.changed.outputs.run == 'true'
+        run: npm ci
+      - if: steps.changed.outputs.run == 'true'
+        run: npm run build
+      - if: steps.changed.outputs.run == 'true'
+        run: npx wrangler deploy
