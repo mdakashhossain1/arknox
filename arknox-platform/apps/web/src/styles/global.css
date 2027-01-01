@@ -1818,3 +1818,25 @@ details.faq[open]::details-content {
   mask-composite: intersect;
   }
 }
+
+.f31-letter {
+  transform-box: fill-box;
+  transform: translateY(100%);
+  opacity: 0;
+}
+[data-brand-mark][data-in] .f31-letter {
+  animation: f31-rise 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+[data-brand-mark][data-in] .f31-l0 { animation-delay: 0.10s; }
+[data-brand-mark][data-in] .f31-l1 { animation-delay: 0.15s; }
+[data-brand-mark][data-in] .f31-l2 { animation-delay: 0.20s; }
+[data-brand-mark][data-in] .f31-l3 { animation-delay: 0.25s; }
+[data-brand-mark][data-in] .f31-l4 { animation-delay: 0.30s; }
+[data-brand-mark][data-in] .f31-l5 { animation-delay: 0.35s; }
+@keyframes f31-rise {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  .f31-letter { transform: none; opacity: 1; animation: none; }
+}

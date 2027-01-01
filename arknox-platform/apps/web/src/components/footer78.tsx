@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { brandMark as mark } from "@/data/brandMark";
 
 interface FooterLink {
   label: string;
@@ -21,11 +22,10 @@ interface Footer78Props {
   company: string;
   legal: FooterLink[];
   social: FooterLink[];
-  image: { src: string; alt: string };
   className?: string;
 }
 
-const Footer78 = ({ brand, brandHref, logo, description, action, columns, company, legal, social, image, className }: Footer78Props) => {
+const Footer78 = ({ brand, brandHref, logo, description, action, columns, company, legal, social, className }: Footer78Props) => {
   return (
     <section className={cn(className)}>
       <footer>
@@ -84,15 +84,16 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
           </div>
         </div>
 
-        <div className="relative h-72 md:h-[28rem]">
-          <div aria-hidden className="f78-arch pointer-events-none absolute inset-0">
-            <img src={image.src} alt={image.alt} width="1672" height="941" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_40%]" />
+        <div className="relative h-72 overflow-hidden md:h-[30rem]">
+          <div aria-hidden className="f78-arch pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,var(--color-primary),transparent_70%)]">
+            <canvas data-footer-shader hidden className="size-full" />
           </div>
-          <div className="absolute inset-x-0 bottom-4 mx-auto w-[calc(100%-2rem)] max-w-[75rem] px-6 md:bottom-10 md:px-10">
-            <canvas data-footer-shader data-text={brand} hidden aria-hidden className="font-serif aspect-[4.4/1] w-full" />
-            <p data-footer-fallback aria-hidden className="font-serif text-center text-[22vw] leading-none font-bold tracking-tight text-primary md:text-[12rem]">
-              {brand}
-            </p>
+          <div className="absolute inset-x-0 bottom-0 mx-auto w-[calc(100%-2rem)] max-w-[75rem] px-6 md:px-10">
+            <svg data-brand-mark viewBox={mark.viewBox} role="img" aria-label={brand} className="block w-full overflow-visible text-foreground">
+              {mark.paths.map((d, i) => (
+                <path key={i} d={d} fill="currentColor" className={cn("f31-letter", `f31-l${i}`)} />
+              ))}
+            </svg>
           </div>
         </div>
       </footer>

@@ -1,6 +1,5 @@
 ---
 import { Footer78 } from './footer78';
-import footerPrint from '../assets/footer-print.webp';
 import { content } from '../data/content';
 import { services } from '../data/services';
 import { companyLinks, panelUrl, resourceLinks, site } from '../data/site';
@@ -57,7 +56,6 @@ const legal = [
   company={`© 2024-${new Date().getFullYear()} Arknox. ${m.footer_rights()}`}
   legal={legal}
   social={social.map((item) => ({ label: item.label, href: item.href }))}
-  image={{ src: footerPrint.src, alt: '' }}
 />
 
 <script>import '../scripts/footer-shader';</script>
