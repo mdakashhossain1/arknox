@@ -857,5 +857,11 @@
   "svc_tag_2": "Build",
   "svc_tag_3": "Launch",
   "tools_h": "Tools and plugins we use",
-  "tools_lead": "Languages, frameworks, databases, cloud services and plugins we build with."
+  "tools_lead": "Languages, frameworks, databases, cloud services and plugins we build with.",
+  "wb_other": "Other companies",
+  "wb_arknox": "With Arknox",
+  "wb_you": "Your result",
+  "wb_h": "Other companies vs *Arknox*",
+  "wb_lead": "What you can expect from us, and what is often missing elsewhere.",
+  "wb_see": "See our services"
 }

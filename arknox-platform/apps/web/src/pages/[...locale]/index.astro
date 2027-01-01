@@ -5,7 +5,7 @@ import { Cta26 } from '../../components/cta26';
 import { PromoBanner2 } from '../../components/promo-banner2';
 import { Hero732 } from '../../components/hero732';
 import { Faq7 } from '../../components/faq7';
-import { Feature276 } from '../../components/feature276';
+import { Hero768 } from '../../components/hero768';
 import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
 import { Integration8 } from '../../components/integration8';
@@ -91,7 +91,7 @@ const reasons = [
   ['tasks', m.reason_quality(), m.reason_quality_text()],
   ['shield-user', m.reason_ownership(), m.reason_ownership_text()],
   ['headset', m.reason_support(), m.reason_support_text()],
-].map(([icon, title, description]) => ({ icon: hi(icon), title, description }));
+].map(([icon, title, description]) => ({ icon: hi(icon), title, text: description }));
 
 const tunnelFrames = [
   { kind: 'image' as const, src: tunnel_web.src },
@@ -210,7 +210,19 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   <Process1 className="pat pat-grid" heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
 
-  <Feature276 className="pat pat-cross-end" label={m.home_why()} heading={plain(m.home_why_h())} description={m.home_why_lead()} features={reasons} />
+  <Hero768
+    className="pat pat-cross-end"
+    label={m.home_why()}
+    heading={plain(m.wb_h())}
+    description={m.wb_lead()}
+    primaryLabel={m.nav_get_started()}
+    primaryHref={localePath('/contact')}
+    secondaryLabel={m.wb_see()}
+    secondaryHref={localePath('/services')}
+    tags={[m.svc_tag_1(), m.svc_tag_2(), m.svc_tag_3()]}
+    columns={[m.wb_other(), m.wb_arknox(), m.wb_you()]}
+    cards={reasons}
+  />
 
   <Resources10 className="pat pat-glow-bottom"
     publisher={site.name}
