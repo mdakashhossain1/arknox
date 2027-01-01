@@ -6,6 +6,7 @@ import { localePath, pagePath } from '../i18n';
 import { m } from '../paraglide/messages';
 import { getLocale, locales } from '../paraglide/runtime';
 import Icon from './Icon.astro';
+import Photo from './Photo.astro';
 import NavMenu from './NavMenu.astro';
 
 const current = pagePath(Astro.url.pathname);
@@ -49,15 +50,15 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
         <summary class={`${link} cursor-pointer list-none [&::-webkit-details-marker]:hidden`} aria-current={isCurrent('/services') ? 'page' : undefined}>
           {m.nav_solutions()}<Icon name="chevron-down" class="size-3.5 opacity-75 transition group-open:rotate-180" />
         </summary>
-        <div class="absolute start-1/2 top-full mt-2 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 rounded-2xl border border-line bg-card p-6 shadow-float rtl:translate-x-1/2">
-          <div class="grid grid-cols-2 gap-x-8 gap-y-6">
+        <div class="absolute start-1/2 top-full mt-2 w-[min(62rem,calc(100vw-3rem))] -translate-x-1/2 rounded-2xl border border-line bg-card p-6 shadow-float rtl:translate-x-1/2">
+          <div class="grid grid-cols-[1fr_1fr_17rem] gap-x-8 gap-y-6">
             {groups.map(({ heading, items }) => (
               <div>
                 <p class="px-3 text-xs font-bold tracking-wide text-muted uppercase">{heading}</p>
                 <ul class="mt-2 grid gap-1">
                   {items.map((item) => (
                     <li>
-                      <a href={localePath('/services')} class="group flex items-start gap-3 rounded-xl p-3 hover:bg-tint">
+                      <a href={localePath(`/services#${item.slug}`)} class="group flex items-start gap-3 rounded-xl p-3 hover:bg-tint">
                         <span class="icon-tile size-10"><Icon name={item.icon} class="size-5" /></span>
                         <span class="min-w-0">
                           <span class="block font-bold">{item.title()}</span>
@@ -69,6 +70,13 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
                 </ul>
               </div>
             ))}
+            <a href={localePath('/contact')} class="group block h-fit overflow-hidden rounded-xl bg-night-deep">
+              <Photo name="service-web" alt="" ratio="4/3" class="transition-transform duration-500 group-hover:scale-105" />
+              <span class="block p-4 text-on-night">
+                <span class="block font-bold">{m.tech_cta()}</span>
+                <span class="mt-1 inline-flex items-center gap-1 text-sm text-on-night/80">{m.contact_us()}<Icon name="arrow-right" class="size-4 transition-transform group-hover:translate-x-1 rtl:-scale-x-100" /></span>
+              </span>
+            </a>
           </div>
           <a href={localePath('/services')} class="mt-4 inline-flex items-center gap-2 px-3 font-bold text-accent hover:underline">{m.nav_all_services()}<Icon name="arrow-right" class="size-5 rtl:-scale-x-100" /></a>
         </div>
