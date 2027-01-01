@@ -41,7 +41,6 @@ const errors = JSON.stringify({
   invalid: m.contact_invalid(),
   rejected: m.contact_try_again(),
 });
-const stepTitles = [m.contact_service(), m.contact_step_details(), m.contact_message()];
 const limited = m.contact_limited({ wait: '{wait}' });
 ---
 
@@ -53,33 +52,8 @@ const limited = m.contact_limited({ wait: '{wait}' });
           <h1 class="text-5xl leading-[0.95] font-semibold tracking-[-0.04em] text-balance md:text-7xl">{m.contact_heading()}</h1>
           <p class="mt-6 max-w-md text-base text-pretty text-muted-foreground md:text-lg">{m.contact_lead()}</p>
           <div class="mt-10 md:mt-12">
-            <ol class="mb-10 flex items-start" data-progress aria-hidden="true">
-              {stepTitles.map((title, index) => (
-                <>
-                  {index > 0 && <li class="mt-4 h-1.5 grow rounded-full bg-surface"><span data-bar class="block h-full w-0 rounded-full bg-primary transition-[width] duration-500 ease-in-out"></span></li>}
-                  <li class="flex w-16 flex-col items-center gap-2 text-center">
-                    <span data-dot class="z-10 flex size-9 items-center justify-center rounded-full bg-surface text-sm font-semibold text-muted-foreground tabular-nums transition-colors duration-300">{index + 1}</span>
-                    <span class="text-xs font-medium text-muted-foreground">{title}</span>
-                  </li>
-                </>
-              ))}
-            </ol>
             <form id="contact-form" class="grid gap-6" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()} data-tender={TENDER}>
               <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
-              <div data-step class="grid gap-6">
-              <fieldset class="grid gap-3">
-                <legend class="mb-3 text-sm font-medium">{m.contact_service()}</legend>
-                <div class="flex flex-wrap gap-2">
-                  {services.map(([value, label], index) => (
-                    <label class="cursor-pointer">
-                      <input type="radio" name="service" value={value} required={index === 0} class="peer sr-only" />
-                      <span class="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-3 peer-focus-visible:ring-primary/30">{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              </div>
-              <div data-step class="grid gap-6" hidden>
               <div class="grid gap-2">
                 <label for="contact-name" class="text-sm font-medium">{m.contact_name()}</label>
                 <input id="contact-name" class="h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" />
@@ -94,18 +68,24 @@ const limited = m.contact_limited({ wait: '{wait}' });
                   <input id="contact-phone" class="h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" />
                 </div>
               </div>
-              </div>
-              <div data-step class="grid gap-6" hidden>
+              <fieldset class="grid gap-3">
+                <legend class="mb-3 text-sm font-medium">{m.contact_service()}</legend>
+                <div class="flex flex-wrap gap-2">
+                  {services.map(([value, label], index) => (
+                    <label class="cursor-pointer">
+                      <input type="radio" name="service" value={value} required={index === 0} class="peer sr-only" />
+                      <span class="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-3 peer-focus-visible:ring-primary/30">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div class="grid gap-2">
                 <label for="contact-message" class="text-sm font-medium">{m.contact_message()}</label>
                 <textarea id="contact-message" class="min-h-32 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none transition-colors focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" name="message" rows="5" required maxlength="1000"></textarea>
               </div>
               <div id="contact-botcheck" hidden></div>
-              </div>
-              <div class="flex gap-3">
-                <button type="button" data-prev hidden class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-surface px-6 text-sm font-medium transition-colors hover:bg-surface/70"><Icon name="chevron-left" class="size-4 rtl:-scale-x-100" />{m.nav_back()}</button>
-                <button type="button" data-next class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-all ease-in-out hover:gap-4 hover:bg-foreground/85">{m.contact_step_next()}<Icon name="chevron-right" class="size-4 rtl:-scale-x-100" /></button>
-                <button type="submit" hidden class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-foreground/85"><span data-label>{m.contact_send()}</span><Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" /></button>
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <button type="submit" class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-foreground/85"><span data-label>{m.contact_send()}</span><Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" /></button>
               </div>
               <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
                 <p id="contact-status-text" class="rounded-2xl bg-surface p-5 font-medium"></p>
@@ -163,42 +143,6 @@ const limited = m.contact_limited({ wait: '{wait}' });
     if (form) {
       const tender = form.dataset.tender ?? '';
       if (new URLSearchParams(location.search).get('topic') === 'tender') form.querySelector<HTMLInputElement>(`input[name="service"][value="${tender}"]`)!.checked = true;
-      const steps = [...form.querySelectorAll<HTMLElement>('[data-step]')];
-      const dots = [...document.querySelectorAll<HTMLElement>('[data-dot]')];
-      const bars = [...document.querySelectorAll<HTMLElement>('[data-bar]')];
-      const prev = form.querySelector<HTMLButtonElement>('[data-prev]')!;
-      const next = form.querySelector<HTMLButtonElement>('[data-next]')!;
-      const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-      let current = 0;
-      const go = (index: number) => {
-        current = index;
-        steps.forEach((step, i) => (step.hidden = i !== index));
-        dots.forEach((dot, i) => {
-          dot.classList.toggle('bg-foreground', i <= index);
-          dot.classList.toggle('text-background', i <= index);
-          dot.classList.toggle('bg-surface', i > index);
-          dot.classList.toggle('text-muted-foreground', i > index);
-        });
-        bars.forEach((bar, i) => (bar.style.width = i < index ? '100%' : '0%'));
-        prev.hidden = index === 0;
-        next.hidden = index === steps.length - 1;
-        submit.hidden = index !== steps.length - 1;
-      };
-      const advance = () => {
-        const fieldsInStep = [...steps[current].querySelectorAll<HTMLInputElement>('input, textarea')];
-        for (const input of fieldsInStep) if (!input.reportValidity()) return;
-        go(current + 1);
-      };
-      next.addEventListener('click', advance);
-      prev.addEventListener('click', () => go(current - 1));
-      form.addEventListener('submit', (event) => {
-        if (current < steps.length - 1) {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          advance();
-        }
-      });
-      go(0);
       const status = form.querySelector<HTMLElement>('#contact-status')!;
       const text = form.querySelector<HTMLElement>('#contact-status-text')!;
       const link = form.querySelector<HTMLAnchorElement>('#contact-whatsapp')!;
@@ -307,7 +251,6 @@ const limited = m.contact_limited({ wait: '{wait}' });
           const field = fieldOfCode(code);
           const input = field ? form.elements.namedItem(field) : null;
           if (input instanceof HTMLElement) {
-            go(steps.findIndex((step) => step.contains(input)));
             input.setAttribute('aria-invalid', 'true');
             input.focus();
           }
