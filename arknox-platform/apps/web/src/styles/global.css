@@ -1904,3 +1904,21 @@ details.faq[open]::details-content {
 @media (prefers-reduced-motion: reduce) {
   .op-rise, .op-fade { animation: none; }
 }
+
+.g-word { transform: translateY(110%); animation: g-word 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.g-w0 { animation-delay: 0.1s; } .g-w1 { animation-delay: 0.16s; } .g-w2 { animation-delay: 0.22s; } .g-w3 { animation-delay: 0.28s; }
+.g-w4 { animation-delay: 0.34s; } .g-w5 { animation-delay: 0.4s; } .g-w6 { animation-delay: 0.46s; } .g-w7 { animation-delay: 0.52s; }
+.g-w8 { animation-delay: 0.58s; } .g-w9 { animation-delay: 0.64s; } .g-w10 { animation-delay: 0.7s; } .g-w11 { animation-delay: 0.76s; }
+.g-rise { animation: op-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.g-rise-1 { animation-delay: 0.5s; }
+.g-rise-2 { animation-delay: 0.6s; }
+@keyframes g-word { to { transform: none; } }
+.g-label { opacity: 0; }
+.g-label[data-hub] { opacity: 1; }
+[data-globe][data-hover] .g-label[data-hub] { opacity: 0; }
+.g-av[data-show] .g-label, [data-globe][data-hover] .g-av[data-show] .g-label[data-hub] { opacity: 1; }
+.g-av[data-dim] > div { opacity: 0.3; }
+.g-av[data-show] .g-img { outline: 2px solid var(--color-foreground); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .g-word, .g-rise { animation: none; transform: none; }
+}

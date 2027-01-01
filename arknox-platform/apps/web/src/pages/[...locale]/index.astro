@@ -13,7 +13,8 @@ import { Integration8 } from '../../components/integration8';
 import { ServicesScroll } from '../../components/services-scroll';
 import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
-import MapReach from '../../components/MapReach.astro';
+import { GlobeReach } from '../../components/globe-reach';
+import { globeArcs, globeCredits, globePlaces } from '../../data/globePlaces';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
 import Sources from '../../components/Sources.astro';
@@ -173,6 +174,9 @@ const onePlatformImages: Record<string, string> = {
   cloud: tunnel_cloud.src,
   ai: tunnel_ai.src,
 };
+const globeImageFiles = import.meta.glob<{ src: string }>('../../assets/globe/*.webp', { eager: true, import: 'default' });
+const globeImages = Object.fromEntries(Object.entries(globeImageFiles).map(([path, image]) => [path.split('/').pop()!.replace('.webp', ''), image.src]));
+const regionName = new Intl.DisplayNames([getLocale()], { type: 'region' });
 const serviceItems = services.map((item) => ({
   title: item.title(),
   summary: item.summary(),
@@ -266,7 +270,19 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
   />
 
-  <MapReach heading={m.map_h()} description={m.map_lead()} />
+  <GlobeReach
+    heading={plain(m.map_h())}
+    description={m.map_lead()}
+    primaryLabel={m.nav_get_started()}
+    primaryHref={localePath('/contact')}
+    secondaryLabel={m.wb_see()}
+    secondaryHref={localePath('/services')}
+    creditsLabel={m.globe_credits()}
+    credits={globeCredits.map((credit) => ({ ...credit }))}
+    places={globePlaces.map((place) => ({ name: place.hub ? `${regionName.of(place.code)} · ${m.map_base()}` : (regionName.of(place.code) ?? place.code), landmark: m[place.landmark](), image: globeImages[place.image], hub: Boolean(place.hub) }))}
+    geo={JSON.stringify(globePlaces.map((place) => ({ lat: place.lat, lon: place.lon, hub: Boolean(place.hub) })))}
+    arcs={JSON.stringify(globeArcs)}
+  />
 
   <Compliance8 className="pat pat-grid" heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>
@@ -333,6 +349,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     import '../../scripts/collage-parallax';
     import '../../scripts/services-scroll';
     import '../../scripts/one-platform';
+    import '../../scripts/globe';
   </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>

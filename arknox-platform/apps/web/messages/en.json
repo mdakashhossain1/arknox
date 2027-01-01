@@ -870,5 +870,13 @@
   "op_hub": "Arknox",
   "op_you": "You",
   "op_count": "Services in one place",
-  "op_note": "One team, one contract, one place to ask"
+  "op_note": "One team, one contract, one place to ask",
+  "globe_in": "Taj Mahal",
+  "globe_us": "Statue of Liberty",
+  "globe_gb": "Big Ben",
+  "globe_ae": "Burj Khalifa",
+  "globe_sg": "Marina Bay Sands",
+  "globe_au": "Sydney Opera House",
+  "globe_za": "Table Mountain",
+  "globe_credits": "Photo credits"
 }
