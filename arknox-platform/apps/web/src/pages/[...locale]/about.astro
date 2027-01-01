@@ -87,17 +87,9 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
 
   <OurStory6
     chapters={[
-      { digits: '01', items: [{ year: '01', title: story[0].title, tagline: m.nav_about(), text: story[0].text, image: teamOne, alt: m.photo_about_alt() }] },
-      { digits: '02', items: [{ year: '02', title: story[1].title, tagline: m.nav_about(), text: story[1].text, image: teamTwo, alt: m.photo_about_alt() }] },
-      {
-        digits: '03',
-        items: [
-          { year: '01', title: story[2].title, tagline: m.process_1_t(), text: m.process_1_x(), image: teamThree, alt: m.photo_about_alt() },
-          { year: '02', title: story[2].title, tagline: m.process_2_t(), text: m.process_2_x() },
-          { year: '03', title: story[2].title, tagline: m.process_3_t(), text: m.process_3_x() },
-          { year: '04', title: story[2].title, tagline: m.process_4_t(), text: m.process_4_x() },
-        ],
-      },
+      { digits: '01', items: [{ year: '01', title: story[0].title, text: story[0].text, image: teamOne, alt: m.photo_about_alt() }] },
+      { digits: '02', items: [{ year: '02', title: story[1].title, text: story[1].text, image: teamTwo, alt: m.photo_about_alt() }] },
+      { digits: '03', items: [{ year: '03', title: story[2].title, text: story[2].text, image: teamThree, alt: m.photo_about_alt() }] },
     ]}
   />
 
