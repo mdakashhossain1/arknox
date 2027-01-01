@@ -1,11 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { ActivityEvent, ActivityMonth } from '../data'
 import { formatDateTime } from '../format'
 import { m } from '../paraglide/messages'
 import { open, prepare, serve } from './server'
 
 prepare()
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-25T12:00:00Z'))
+})
+afterAll(() => vi.useRealTimers())
 
 const screenSize = (wide: boolean) => {
   window.matchMedia = (query) =>
