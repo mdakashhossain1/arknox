@@ -33,7 +33,7 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
           <div className="grid gap-12 px-6 pt-16 pb-12 md:grid-cols-[1.3fr_repeat(4,1fr)] md:px-10">
             <div className="flex flex-col items-start gap-5">
               <a href={brandHref} aria-label={brand} className="group/logo flex items-center gap-2 text-[1.35rem] font-semibold tracking-[-0.04em]">
-                <img src={logo} alt="" width="32" height="32" className="size-8 shrink-0" />
+                <span data-logo className="relative inline-flex size-8 shrink-0"><img src={logo} alt="" width="32" height="32" className="size-full" /></span>
                 <span>{brand}</span>
               </a>
               <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">{description}</p>
