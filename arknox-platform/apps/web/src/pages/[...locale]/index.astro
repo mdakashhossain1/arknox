@@ -164,18 +164,8 @@ const canvasServices = canvasOrder.map(([slug, image, icons]) => ({
   image,
   icons: [...icons] as [IconSvgElement, IconSvgElement, IconSvgElement],
 }));
-const onePlatformImages: Record<string, string> = {
-  mobile: tunnel_mobile.src,
-  web: tunnel_web.src,
-  desktop: tunnel_desktop.src,
-  design: photo('portfolio-b').src,
-  seo: tunnel_seo.src,
-  software: tunnel_business.src,
-  whatsapp: tunnel_social.src,
-  hosting: tunnel_hosting.src,
-  cloud: tunnel_cloud.src,
-  ai: tunnel_ai.src,
-};
+const onePlatformFiles = import.meta.glob<{ src: string }>('../../assets/onepf/*.webp', { eager: true, import: 'default' });
+const onePlatformImages: Record<string, string> = Object.fromEntries(Object.entries(onePlatformFiles).map(([path, image]) => [path.split('/').pop()!.replace('.webp', ''), image.src]));
 const globeImageFiles = import.meta.glob<{ src: string }>('../../assets/globe/*.webp', { eager: true, import: 'default' });
 const globeImages = Object.fromEntries(Object.entries(globeImageFiles).map(([path, image]) => [path.split('/').pop()!.replace('.webp', ''), image.src]));
 const dashFiles = import.meta.glob<{ src: string }>('../../assets/dash/*.webp', { eager: true, import: 'default' });
