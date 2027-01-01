@@ -15,6 +15,7 @@ pub mod content_items;
 pub mod email;
 pub mod exchange_rates;
 pub mod gateway_payments;
+pub mod hosting;
 pub mod jobs;
 pub mod leads;
 pub mod mcp;
@@ -210,6 +211,7 @@ pub fn routes(ctx: &AppContext) -> Vec<Routes> {
             content::routes(ctx),
             content_items::routes(ctx),
             mcp::routes(ctx),
+            hosting::routes(ctx),
             services::routes(ctx),
             store::routes(ctx),
             activity::routes(ctx),

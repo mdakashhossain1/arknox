@@ -16,6 +16,8 @@ use crate::{models::_entities::hosting_sites, secrets::Keyring};
 pub const CHART_DAYS: u32 = 30;
 /// A client page refreshes answers older than this.
 pub const FRESH_SECONDS: i64 = 300;
+/// A site that failed is not asked again by a page view for this long.
+pub const RETRY_SECONDS: i64 = 60;
 
 /// The current month's numbers and the chart, as kept in `hosting_sites.usage`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -32,6 +34,16 @@ pub struct Details {
 pub fn is_stale(site: &Site) -> bool {
     site.cached_at
         .is_none_or(|at| (Utc::now() - at.with_timezone(&Utc)).num_seconds() > FRESH_SECONDS)
+}
+
+/// Whether a page view should read the site again: its answers are old, and it did not fail
+/// a moment ago.
+#[must_use]
+pub fn due_for_refresh(site: &Site) -> bool {
+    let tried_lately = site
+        .cache_failed_at
+        .is_some_and(|at| (Utc::now() - at.with_timezone(&Utc)).num_seconds() < RETRY_SECONDS);
+    site.status == "active" && is_stale(site) && !tried_lately
 }
 
 /// Asks the site's monitor and keeps what it answers. A part that fails keeps its earlier
