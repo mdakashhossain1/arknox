@@ -30,13 +30,7 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
     <section className={cn(className)}>
       <footer>
         <div className="relative mx-auto w-[calc(100%-2rem)] max-w-[75rem] border-t border-border">
-          <div className="px-6 pt-12 md:px-10 md:pt-16">
-            <canvas data-footer-shader data-text={brand} hidden aria-hidden className="font-serif aspect-[4.4/1] w-full" />
-            <p data-footer-fallback aria-hidden className="font-serif text-center text-[22vw] leading-none font-bold tracking-tight text-primary md:text-[12rem]">
-              {brand}
-            </p>
-          </div>
-          <div className="grid gap-12 px-6 pt-12 pb-12 md:grid-cols-[1.3fr_repeat(4,1fr)] md:px-10">
+          <div className="grid gap-12 px-6 pt-16 pb-12 md:grid-cols-[1.3fr_repeat(4,1fr)] md:px-10">
             <div className="flex flex-col items-start gap-5">
               <a href={brandHref} aria-label={brand} className="group/logo flex items-center gap-2 text-[1.35rem] font-semibold tracking-[-0.04em]">
                 <img src={logo} alt="" width="32" height="32" className="size-8 shrink-0" />
@@ -90,8 +84,16 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
           </div>
         </div>
 
-        <div aria-hidden className="f78-arch pointer-events-none relative h-56 md:h-96">
-          <img src={image.src} alt={image.alt} width="1672" height="941" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_40%]" />
+        <div className="relative h-72 md:h-[28rem]">
+          <div aria-hidden className="f78-arch pointer-events-none absolute inset-0">
+            <img src={image.src} alt={image.alt} width="1672" height="941" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_40%]" />
+          </div>
+          <div className="absolute inset-x-0 bottom-4 mx-auto w-[calc(100%-2rem)] max-w-[75rem] px-6 md:bottom-10 md:px-10">
+            <canvas data-footer-shader data-text={brand} hidden aria-hidden className="font-serif aspect-[4.4/1] w-full" />
+            <p data-footer-fallback aria-hidden className="font-serif text-center text-[22vw] leading-none font-bold tracking-tight text-primary md:text-[12rem]">
+              {brand}
+            </p>
+          </div>
         </div>
       </footer>
     </section>
