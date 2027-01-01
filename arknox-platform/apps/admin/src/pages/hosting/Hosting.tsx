@@ -10,9 +10,8 @@ import { PageHeader } from '../../components/PageHeader'
 import { SearchInput } from '../../components/SearchInput'
 import { EmptyState, LoadFailure } from '../../components/states'
 import { BillingBadge, ConnectionBadge } from '../../components/status'
-import { api } from '../../data'
-import type { SiteSummary } from '../../data/hosting'
-import { formatDueDate, formatMoney, formatNumber, formatRelative, formatList } from '../../format'
+import { hostingApi, summarize, type SiteSummary } from '../../data/hosting'
+import { formatDueDate, formatMoney, formatRelative } from '../../format'
 import { m } from '../../paraglide/messages'
 import { can } from '../../permissions'
 import { useStaff } from '../../session'
@@ -26,13 +25,11 @@ export function Hosting() {
   return can(staff.role, 'billing') ? <List canEdit={can(staff.role, 'manage_settings')} /> : <NotFound />
 }
 
-const host = (site: SiteSummary) => new URL(site.url).host
-
 function Name({ site }: { site: SiteSummary }) {
   return (
     <span className="flex min-w-0 flex-col">
       <Link to={`/hosting/${site.pid}`} className="truncate font-medium hover:underline">
-        <bdi dir="ltr">{host(site)}</bdi>
+        <bdi dir="ltr">{site.host}</bdi>
       </Link>
       <span className="truncate text-muted-foreground text-xs">{site.client}</span>
     </span>
@@ -60,32 +57,19 @@ function Unpaid({ site }: { site: SiteSummary }) {
           {m.hosting_part_paid_short()}
         </Badge>
       )}
-      {site.awaiting > 0 && (
-        <Badge size="sm" variant="info">
-          {m.hosting_awaiting_approval()}
-        </Badge>
-      )}
       {site.unconfirmed > 0 && (
         <Badge size="sm" variant="warning">
           {m.hosting_unconfirmed_short()}
         </Badge>
       )}
-    </span>
-  )
-}
-
-function Received({ site }: { site: SiteSummary }) {
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span className="tabular-nums">{site.syncedAt ? formatMoney(site.received, site.currency) : '—'}</span>
-      {site.balance.length > 0 && (
-        <Badge size="sm" variant="info" className="h-auto max-w-full whitespace-normal py-0.5 text-start">
-          {m.balance_of_client({ amount: formatList(site.balance.map((item) => formatMoney(item.amount, item.currency))) })}
+      {site.differences > 0 && (
+        <Badge size="sm" variant="error">
+          {m.hosting_differences_short()}
         </Badge>
       )}
-      {site.unrecorded > 0 && (
-        <Badge size="sm" variant="warning">
-          {m.hosting_unrecorded({ count: formatNumber(site.unrecorded) })}
+      {site.status === 'paused' && (
+        <Badge size="sm" variant="secondary">
+          {m.hosting_paused()}
         </Badge>
       )}
     </span>
@@ -97,20 +81,19 @@ function List({ canEdit }: { canEdit: boolean }) {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
-  const { data, error, reload } = useLoad(api.hostingSites, 'hosting')
+  const { data, error, reload } = useLoad(async () => (await hostingApi.hostingSites()).map(summarize), 'hosting')
 
   const needle = search.trim().toLocaleLowerCase()
-  const rows = data?.filter((site) => `${site.client} ${site.url}`.toLocaleLowerCase().includes(needle))
-  const money = (amount: number, site: SiteSummary) => <span className="tabular-nums">{site.syncedAt ? formatMoney(amount, site.currency) : '—'}</span>
+  const rows = data?.filter((site) => `${site.client} ${site.host}`.toLocaleLowerCase().includes(needle))
+  const running = (site: SiteSummary) => <span className="tabular-nums">{site.syncedAt ? formatMoney(site.runningUsd, 'USD') : '—'}</span>
   const synced = (site: SiteSummary) => (site.syncedAt ? formatRelative(site.syncedAt) : m.hosting_never_synced())
 
   const columns: ColumnDef<SiteSummary>[] = [
-    { id: 'site', accessorFn: host, header: m.hosting_site(), cell: ({ row }) => <Name site={row.original} /> },
+    { id: 'site', accessorFn: (site) => site.host, header: m.hosting_site(), cell: ({ row }) => <Name site={row.original} /> },
     { id: 'connection', accessorKey: 'connection', header: m.hosting_connection(), cell: ({ row }) => <ConnectionBadge state={row.original.connection} /> },
     { id: 'billing', accessorFn: (site) => (site.billing.state === 'clear' ? '9' : site.billing.dueBy), header: m.hosting_payment_state(), cell: ({ row }) => <Payment site={row.original} /> },
-    { id: 'running', accessorKey: 'running', header: m.hosting_running(), cell: ({ row }) => money(row.original.running, row.original) },
+    { id: 'running', accessorKey: 'runningUsd', header: m.hosting_running(), cell: ({ row }) => running(row.original) },
     { id: 'unpaid', accessorKey: 'unpaid', header: m.hosting_unpaid(), cell: ({ row }) => <Unpaid site={row.original} /> },
-    { id: 'received', accessorKey: 'received', header: m.hosting_received(), cell: ({ row }) => <Received site={row.original} /> },
     { id: 'syncedAt', accessorFn: (site) => site.syncedAt ?? '', header: m.hosting_last_sync(), cell: ({ row }) => synced(row.original) },
   ]
 
@@ -151,11 +134,10 @@ function List({ canEdit }: { canEdit: boolean }) {
                 <ConnectionBadge state={site.connection} />
               </div>
               {site.syncedAt && <Payment site={site} />}
-              <dl className="grid grid-cols-3 gap-2 text-xs">
+              <dl className="grid grid-cols-2 gap-2 text-xs">
                 {[
-                  { label: m.hosting_running(), value: money(site.running, site) },
+                  { label: m.hosting_running(), value: running(site) },
                   { label: m.hosting_unpaid(), value: <Unpaid site={site} /> },
-                  { label: m.hosting_received(), value: <Received site={site} /> },
                 ].map((item) => (
                   <div key={item.label} className="flex min-w-0 flex-col gap-0.5">
                     <dt className="text-muted-foreground">{item.label}</dt>

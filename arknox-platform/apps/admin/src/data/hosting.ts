@@ -1,125 +1,78 @@
-import type { Money } from './balance'
 import { minorUnits, taxOf, today } from './projectMath'
-import type { Client, PaymentMethod, Secret } from './types'
+import { request } from './staffApi'
+import type { Client } from './types'
+
+// Hosted sites and their bills on the real API (docs/specs/hosting.md). The monitor keeps the
+// invoices; a bill made here is an instalment of the site's project.
 
 export type SiteConnection = 'healthy' | 'unhealthy' | 'unreachable'
-export type HostingInvoiceStatus = 'accumulating' | 'pending' | 'unpaid' | 'paid'
+export type HostingInvoiceStatus = 'accumulating' | 'pending' | 'unpaid' | 'paid' | 'other'
 export type Period = { year: number; month: number }
+export type HostingState = 'not_billed' | 'unpaid' | 'partly_paid' | 'paid' | 'removed'
+export const siteStatuses = ['active', 'paused'] as const
+export type SiteStatus = (typeof siteStatuses)[number]
+export type DifferenceKind = 'paid_here_unpaid_there' | 'paid_there_unpaid_here' | 'paid_there_no_bill'
 
-export type HostingInvoice = Period & {
-  status: HostingInvoiceStatus
-  paidAt?: string
-  total: number
-  baseRent: number
-  requestCount: number
-  freeQuota: number
-  overageRequests: number
-  overageAmount: number
-  totalTimeMs: number
-  avgResponseMs: number
-  r2Overage: number
-  r2Storage: number
-  r2ClassA: number
-  r2ClassB: number
-  redisAmount: number
-  redisCommand: number
-  redisStorage: number
-}
-
-export type Cover = Period & { amount: number }
-
-export type HostingPayment = {
-  covers: Cover[]
+export type HostingBill = {
   pid: string
-  number: string
-  date: string
-  amount: number
-  localTax: number
-  taxRate: number
-  method: PaymentMethod
-  reference?: string
-  by: string
-  charged: { amount: number; expected: number; currency: string; rate: number }
-  extra: number
-}
-
-export type HostingTransfer = {
-  pid: string
-  periods: Period[]
-  amount: number
+  instalmentPid: string
   currency: string
-  rate: number
-  taxRate: number
-  reference: string
-  submittedAt: string
-  status: 'pending' | 'approved' | 'rejected'
-  received?: number
-  reason?: string
-  decidedBy?: string
-  decidedAt?: string
+  amount: number
+  taxRateBp: number
+  gross: number
+  paid: number
+  paidGross: number
+  paidAt?: string
+  dueOn?: string
+  usd: number
+  rateMicros: number
+  rateSource: string
+  ratedAt: string
+  remotePaidAt?: string
+  mismatch?: DifferenceKind
 }
 
-export type HostingTransferRow = HostingTransfer & { sitePid: string; url: string; client: string }
+export type HostingMonth = Period & {
+  status: HostingInvoiceStatus
+  state: HostingState
+  totalUsd: number
+  baseRentUsd?: number
+  overageUsd?: number
+  storageUsd?: number
+  requestCount?: number
+  bill?: HostingBill
+}
 
 export type HostingSite = {
   pid: string
-  client: Client
+  name: string
+  host: string
   url: string
-  token: Secret
+  client: Client
   currency: string
+  rateMicros?: number
+  taxRateBp: number
   graceDays: number
-  clientCurrency: string
-  connection: SiteConnection
-  pingMs?: number
-  syncedAt?: string
+  status: SiteStatus
+  projectPid?: string
+  health?: { status: 'healthy' | 'unhealthy' | 'unknown'; pingMs?: number }
+  usage?: { year: number; month: number; requestCount: number; avgResponseMs?: number; totalTimeMs?: number }
   daily: { date: string; requestCount: number }[]
-  r2?: { storageGbUsed: number; withinFreeTier: boolean }
-  redis?: { enabled: boolean; commandsUsed: number; total: number; commandCost: number; peakGbUsed: number; storageCost: number }
-  invoices: HostingInvoice[]
-  payments: HostingPayment[]
-  transfers: HostingTransfer[]
+  current?: HostingMonth
+  history: HostingMonth[]
+  cachedAt?: string
+  unreachable: boolean
+  billingFrom: string
+  reconciledAt?: string
+  differences: (Period & { kind: DifferenceKind })[]
 }
 
-export type HostingSiteView = HostingSite & { taxRate: number; balance: Money[] }
-
-export type SiteSummary = Pick<HostingSite, 'pid' | 'url' | 'currency' | 'connection' | 'syncedAt'> & {
-  client: string
-  running: number
-  unpaid: number
-  received: number
-  unconfirmed: number
-  unrecorded: number
-  partPaid: number
-  balance: Money[]
-  awaiting: number
-  billing: Billing
-}
+export type NewSite = { clientPid: string; name: string; monitorUrl: string; secret: string; currency: string; billingFrom?: string }
+export type SiteEdit = { name: string; monitorUrl: string; status: SiteStatus; secret?: string }
 
 export type Billing =
   | { state: 'clear' }
   | { state: 'grace' | 'stopped'; dueBy: string; daysLeft: number; months: number; amount: number }
-
-export type SiteInput = { pid?: string; clientPid: string; url: string; token?: string }
-export type HostingPaymentInput = Period & {
-  method: PaymentMethod
-  date: string
-  reference: string
-  currency: string
-  received: number
-}
-
-export interface HostingApi {
-  hostingSites(): Promise<SiteSummary[]>
-  hostingSite(pid: string): Promise<HostingSiteView>
-  testConnection(input: { pid?: string; url: string; token?: string }): Promise<{ status: SiteConnection; pingMs: number }>
-  saveSite(input: SiteInput): Promise<string>
-  syncSite(pid: string): Promise<void>
-  exchangeRate(currency: string): Promise<number>
-  recordHostingPayment(pid: string, input: HostingPaymentInput): Promise<void>
-  retryMarkPaid(pid: string, period: Period): Promise<void>
-  hostingTransfers(): Promise<HostingTransferRow[]>
-  decideHostingTransfer(pid: string, decision: 'approved' | 'rejected', reason?: string, received?: number, code?: string): Promise<void>
-}
 
 export const convert = (amount: number, from: string, to: string, rate: number) => Math.round((amount / minorUnits(from)) * rate * minorUnits(to))
 
@@ -131,73 +84,109 @@ export function charge(usd: number, currency: string, rate: number, taxRate: num
 
 export const samePeriod = (a: Period, b: Period) => a.year === b.year && a.month === b.month
 
-export const pendingTransferFor = (site: HostingSite, invoice: Period) =>
-  site.transfers.find((transfer) => transfer.status === 'pending' && transfer.periods.some((period) => samePeriod(period, invoice)))
+export const periodKey = ({ year, month }: Period) => `${year}-${String(month).padStart(2, '0')}`
 
-export const isDue = (invoice: HostingInvoice) => invoice.status === 'pending' || invoice.status === 'unpaid'
-
+/** The last day a month may be paid: the grace days of the month after it. */
 export const dueBy = (period: Period, graceDays: number) => new Date(Date.UTC(period.year, period.month, graceDays)).toISOString().slice(0, 10)
 
-const sum = (items: { total: number }[]) => items.reduce((total, item) => total + item.total, 0)
-
-export const coveredUsd = (site: HostingSite, period: Period) =>
-  site.payments.reduce((total, payment) => total + payment.covers.reduce((part, cover) => part + (samePeriod(cover, period) ? cover.amount : 0), 0), 0)
-
-export const balanceOf = (site: HostingSite, invoice: HostingInvoice) =>
-  invoice.status === 'paid' ? 0 : Math.max(0, invoice.total - coveredUsd(site, invoice))
-
-export const isPartPaid = (site: HostingSite, invoice: HostingInvoice) => coveredUsd(site, invoice) > 0 && balanceOf(site, invoice) > 0
-
-export const unconfirmedMonths = (site: HostingSite) =>
-  site.invoices.filter((invoice) => invoice.status !== 'paid' && coveredUsd(site, invoice) > 0 && balanceOf(site, invoice) === 0)
-
-export function allocate(bills: Cover[], received: number, currency: string, rate: number, taxRate: number) {
-  const usdFor = (local: number) => Math.floor((local / minorUnits(currency) / rate / (1 + taxRate / 10_000)) * minorUnits('USD') + 1e-6)
-  const covers: Cover[] = []
-  let left = received
-  let expected = 0
-  let tax = 0
-  for (const bill of bills) {
-    const full = charge(bill.amount, currency, rate, taxRate)
-    expected += full.total
-    if (left >= full.total) {
-      covers.push(bill)
-      left -= full.total
-      tax += full.tax
-    } else if (left > 0) {
-      covers.push({ ...bill, amount: Math.min(usdFor(left), bill.amount - 1) })
-      left = 0
-    }
-  }
-  const usd = covers.reduce((total, cover) => total + cover.amount, 0)
-  const applied = received - left
-  const localTax = applied === expected ? tax : applied - Math.round((applied * 10_000) / (10_000 + taxRate))
-  return { covers, usd, expected, extra: left, short: Math.max(0, expected - received), localTax }
+export function connectionOf(site: Pick<HostingSite, 'health' | 'unreachable' | 'cachedAt'>): SiteConnection {
+  if (site.unreachable || (!site.health && !site.cachedAt)) return 'unreachable'
+  return site.health?.status === 'healthy' ? 'healthy' : 'unhealthy'
 }
 
-export function billingOf(site: HostingSite): Billing {
-  const due = site.invoices.filter(isDue)
-  if (due.length === 0) return { state: 'clear' }
-  const first = due.map((invoice) => dueBy(invoice, site.graceDays)).sort()[0]!
-  const daysLeft = Math.round((Date.parse(first) - Date.parse(today())) / 86_400_000)
+/** What a month still costs with tax: its bill, or an estimate at today's rate while it has none. */
+export function owedOn(site: HostingSite, month: HostingMonth) {
+  if (month.bill) return Math.max(0, month.bill.gross - month.bill.paidGross)
+  if (!site.rateMicros) return 0
+  const { total } = charge(month.totalUsd, site.currency, site.rateMicros / 1_000_000, site.taxRateBp)
+  return total
+}
+
+/** A month the site still shows as unpaid and that was not paid in full here. */
+export const isOwed = (month: HostingMonth) => (month.status === 'unpaid' || month.status === 'pending') && month.state !== 'paid'
+
+export function billingOf(site: HostingSite, now = today()): Billing {
+  const owed = site.history.filter(isOwed)
+  const oldest = [...owed].sort((a, b) => periodKey(a).localeCompare(periodKey(b)))[0]
+  if (!oldest) return { state: 'clear' }
+  const by = dueBy(oldest, site.graceDays)
+  const daysLeft = Math.round((Date.parse(by) - Date.parse(now)) / 86_400_000)
   return {
-    state: daysLeft >= 0 ? 'grace' : 'stopped',
-    dueBy: first,
+    state: by < now ? 'stopped' : 'grace',
+    dueBy: by,
     daysLeft: Math.max(0, daysLeft),
-    months: due.length,
-    amount: due.reduce((total, invoice) => total + balanceOf(site, invoice), 0),
+    months: owed.length,
+    amount: owed.reduce((sum, month) => sum + owedOn(site, month), 0),
   }
 }
 
-export function hostingTotals(site: HostingSite) {
+/** Months paid here that the site has not been told about yet. */
+export const unconfirmed = (site: HostingSite) =>
+  site.history.filter((month) => month.bill && month.state === 'paid' && !month.bill.remotePaidAt && month.status !== 'paid')
+
+export type SiteSummary = {
+  pid: string
+  host: string
+  client: string
+  currency: string
+  status: SiteStatus
+  connection: SiteConnection
+  syncedAt?: string
+  runningUsd: number
+  unpaid: number
+  partPaid: number
+  unconfirmed: number
+  differences: number
+  billing: Billing
+}
+
+export function summarize(site: HostingSite): SiteSummary {
+  const owed = site.history.filter(isOwed)
   return {
-    running: sum(site.invoices.filter((invoice) => invoice.status === 'accumulating')),
-    unpaid: site.invoices.filter(isDue).reduce((total, invoice) => total + balanceOf(site, invoice), 0),
-    received: site.payments.reduce((total, payment) => total + payment.amount, 0),
-    partPaid: site.invoices.filter((invoice) => isPartPaid(site, invoice)).length,
-    unconfirmed: unconfirmedMonths(site).length,
-    unrecorded: site.invoices.filter((invoice) => invoice.status === 'paid' && coveredUsd(site, invoice) === 0).length,
-    awaiting: site.transfers.filter((transfer) => transfer.status === 'pending').length,
+    pid: site.pid,
+    host: site.host,
+    client: site.client.name,
+    currency: site.currency,
+    status: site.status,
+    connection: connectionOf(site),
+    syncedAt: site.cachedAt,
+    runningUsd: site.current?.totalUsd ?? 0,
+    unpaid: owed.reduce((sum, month) => sum + owedOn(site, month), 0),
+    partPaid: owed.filter((month) => month.state === 'partly_paid').length,
+    unconfirmed: unconfirmed(site).length,
+    differences: site.differences.length,
     billing: billingOf(site),
   }
+}
+
+type Wire = Omit<HostingSite, 'url' | 'status' | 'billingFrom'> & {
+  monitorUrl?: string
+  status: string
+  billingFrom?: string
+}
+
+const enc = encodeURIComponent
+const one = (pid: string) => `/hosting/${enc(pid)}`
+
+function site(wire: Wire): HostingSite {
+  return {
+    ...wire,
+    url: wire.monitorUrl ?? '',
+    status: wire.status === 'paused' ? 'paused' : 'active',
+    billingFrom: wire.billingFrom ?? '',
+    differences: wire.differences ?? [],
+  }
+}
+
+export const hostingApi = {
+  hostingSites: async (clientPid?: string) => {
+    const query = clientPid ? `?client=${enc(clientPid)}` : ''
+    return (await request<Wire[]>('GET', `/hosting${query}`)).map(site)
+  },
+  hostingSite: async (pid: string) => site(await request<Wire>('GET', one(pid))),
+  assignSite: async (input: NewSite) => (await request<{ pid: string }>('POST', '/hosting', input)).pid,
+  saveSite: async (pid: string, input: SiteEdit) => void (await request('PATCH', one(pid), input)),
+  replaceSiteSecret: async (pid: string, secret: string) => void (await request('PUT', `${one(pid)}/secret`, { secret })),
+  removeSite: async (pid: string) => void (await request('DELETE', one(pid))),
+  refreshSite: async (pid: string) => site(await request<Wire>('POST', `${one(pid)}/refresh`, {})),
 }
