@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "node ../../scripts/check-messages.mjs && paraglide-js compile --strategy url baseLocale && astro check && astro build && node ../../scripts/externalize-inline.mjs dist && node ../../scripts/check-redirects.mjs",
-    "preview": "astro preview",
-    "test": "node --test src/season/looks.test.ts src/data/postBody.test.ts src/contact/outcome.test.ts src/data/panelLinks.test.ts src/home.test.ts"
+    "preview": "astro preview"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.12",

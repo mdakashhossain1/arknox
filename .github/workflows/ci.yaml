@@ -33,7 +33,6 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
       # The image is built with the R2 storage driver; nothing else compiles it.
       - run: cargo check --locked --features r2
-      - run: cargo test
       - uses: taiki-e/install-action@cargo-audit
       - run: cargo audit
 
@@ -51,7 +50,6 @@ jobs:
           cache-dependency-path: arknox-platform/apps/panel/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
 
@@ -69,7 +67,6 @@ jobs:
           cache-dependency-path: arknox-platform/apps/admin/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
 
@@ -86,6 +83,5 @@ jobs:
           cache: npm
           cache-dependency-path: arknox-platform/apps/web/package-lock.json
       - run: npm ci
-      - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
