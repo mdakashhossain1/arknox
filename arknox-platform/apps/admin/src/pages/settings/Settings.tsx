@@ -14,6 +14,7 @@ import { NotFound } from '../NotFound'
 import { Company } from './Company'
 import { Email } from './Email'
 import { General } from './General'
+import { Identity } from './Identity'
 import { Payments } from './Payments'
 import { SignInMethods } from './SignInMethods'
 import { Tax } from './Tax'
@@ -24,6 +25,7 @@ const sections = [
   { id: 'email', label: m.settings_email, Panel: Email },
   { id: 'sign-in', label: m.settings_sign_in, Panel: SignInMethods },
   { id: 'payments', label: m.settings_payments, Panel: null },
+  { id: 'identity', label: m.settings_identity, Panel: null },
   { id: 'tax', label: m.settings_tax, Panel: Tax },
 ]
 
@@ -59,7 +61,7 @@ function Sections({ section }: { section: string }) {
           <TabsPanel key={id} value={id} className="flex flex-col gap-6 pt-4">
             {/* Payments reads the API host's settings itself, not the sample settings. */}
             {!Panel ? (
-              id === section && <Payments />
+              id === section && (id === 'identity' ? <Identity /> : <Payments />)
             ) : error ? (
               <LoadFailure error={error} onRetry={reload} />
             ) : data ? (

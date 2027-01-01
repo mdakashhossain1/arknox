@@ -52,6 +52,7 @@ const kindLabel: Record<string, () => string> = {
   'hosting.bills': m.job_kind_hosting_bills,
   'hosting.mark_paid': m.job_kind_hosting_mark_paid,
   'hosting.reconcile': m.job_kind_hosting_reconcile,
+  'kyc.reconcile': m.job_kind_kyc_reconcile,
   'mail.store_order': m.job_kind_mail_store_order,
   'mail.organization_invitation': m.job_kind_mail_organization_invitation,
   'activity.due': m.job_kind_activity_due,

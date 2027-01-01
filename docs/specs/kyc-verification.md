@@ -1004,3 +1004,59 @@ Phase 3 only improves speed and strength.
 ## 22. Decisions to record
 
 Empty. The owner's answers to section 20 are recorded here, with the date.
+
+## 23. Decided 2 Jan 2027 (owner)
+
+These decisions replace the earlier drafts where they differ. Built on branch `kyc-verification`.
+
+**Provider and India route.** APITxT (`apitxt.com`) is the provider. For India, DigiLocker
+replaces the Aadhaar OTP design: one consent at DigiLocker shares Aadhaar, PAN and driving
+licence together. Arknox sends no Aadhaar number, receives only the masked one
+(`xxxxxxxx1234`) and keeps only that. Other checks (GST, PAN, passport, driving licence, voter
+ID, CIN, PAN to GSTIN) are run by staff for a client from the admin client page; their
+returned data is stored.
+
+**Who pays.** The client is never charged. Arknox pays the provider from its prepaid credit;
+on a provider failure Arknox absorbs the cost. Reference cost per check, INR before tax:
+DigiLocker 5, PAN 5, GST 2, others 3. A refused call for low credit sets a staff-only alert in
+Settings, Identity; it clears on the next good call.
+
+**Caps and switches.** Owner-set in Settings, Identity: an enable switch (off until a key is
+saved), a daily cap over all checks (default 50), a per-person cap of starts an hour (default
+3) and how long a proof stays valid (default 60 months). A person who holds a valid proof is
+shown it and no provider call is made. A session still waiting is resumed, not started again.
+
+**Data inventory (what is stored in `kyc_verifications`).**
+
+| Item | How |
+| :--- | :--- |
+| Status, kind, provider reference, times, cost in minor units and currency, error code | Plain |
+| Masked identifier (`xxxxxxxx1234`; GSTIN and CIN in full, being business numbers; other numbers cut to their last four) | Plain |
+| Documents shared (`AADHAAR`, `PAN`, `DRIVING_LICENSE`) | Plain |
+| The provider's answer: name, date of birth, gender, address, PAN, licence data | Sealed with the staff key (XChaCha20-Poly1305), context bound to the row |
+| The DigiLocker consent link (valid 20 minutes) | Sealed, removed when the session ends |
+| Consent: text version `2027-01`, time in UTC, keyed hash of the IP | Plain, hash with the staff key |
+| Who started it, and whether staff did | Plain |
+| The provider key | Sealed, write-only, never returned, never logged |
+
+Never stored: the full Aadhaar number (every `uid` or Aadhaar field is cut to its last four
+digits before anything is saved), the OTP, any photo. **Photo: dropped.** The provider's
+base64 photo is removed before sealing; it is the heaviest and most sensitive item and is not
+needed to match a person to a name. Revisit with the lawyer (section 16) if a court needs it.
+
+**Access and audit.** Permissions are reused, not added: reading the status list needs
+`view_customers` (Support sees status only); opening an answer and running a check need the
+billing permission (Owner and Finance); settings need `manage_settings`. Every check run,
+every opening of an answer and every settings change is an audit row (`kyc_check_run`,
+`kyc_evidence_viewed`, `kyc_settings_changed`).
+
+**Jobs.** `kyc.reconcile` runs with every hourly sweep: it reads each waiting session once at
+the provider and closes those that lapsed (20 minutes plus 5 of grace) or were lost before the
+provider answered. The panel also settles a session each time its owner's page asks (at most
+once every 3 seconds).
+
+**Not built in this step.** The non-India manual route (document upload plus staff review),
+the project gate that blocks activation or first payment until a proof exists (the panel shows
+a notice on a project, the server does not yet refuse), staff Home attention items, renewal
+mails 30 and 7 days before a proof lapses, and a provider balance read (the provider has no
+balance call we use; low credit is learned from a refused call).
