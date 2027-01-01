@@ -30,7 +30,13 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
     <section className={cn(className)}>
       <footer>
         <div className="relative mx-auto w-[calc(100%-2rem)] max-w-[75rem] border-t border-border">
-          <div className="grid gap-12 px-6 pt-16 pb-12 md:grid-cols-[1.3fr_repeat(4,1fr)] md:px-10">
+          <div className="px-6 pt-12 md:px-10 md:pt-16">
+            <canvas data-footer-shader data-text={brand} hidden aria-hidden className="font-serif aspect-[4.4/1] w-full" />
+            <p data-footer-fallback aria-hidden className="font-serif text-center text-[22vw] leading-none font-bold tracking-tight text-primary md:text-[12rem]">
+              {brand}
+            </p>
+          </div>
+          <div className="grid gap-12 px-6 pt-12 pb-12 md:grid-cols-[1.3fr_repeat(4,1fr)] md:px-10">
             <div className="flex flex-col items-start gap-5">
               <a href={brandHref} aria-label={brand} className="group/logo flex items-center gap-2 text-[1.35rem] font-semibold tracking-[-0.04em]">
                 <img src={logo} alt="" width="32" height="32" className="size-8 shrink-0" />
