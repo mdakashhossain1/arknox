@@ -8,3 +8,4 @@
 !.env.example
 .claude/settings.local.json
 **/project.inlang/cache/
+__pycache__/
