@@ -92,19 +92,25 @@ const start = (canvas: HTMLCanvasElement) => {
   }).observe(canvas);
 };
 
-for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-footer-shader]')) start(canvas);
-
 const marks = document.querySelectorAll<HTMLElement>('[data-brand-mark]');
 if (marks.length > 0) {
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        (entry.target as HTMLElement).dataset.in = '';
-        observer.unobserve(entry.target);
+        const mark = entry.target as HTMLElement;
+        if (entry.isIntersecting) mark.dataset.in = '';
+        else delete mark.dataset.in;
       }
     },
-    { threshold: 0.3 },
+    { threshold: 0.35 },
   );
   for (const mark of marks) observer.observe(mark);
+}
+
+for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-footer-shader]')) {
+  try {
+    start(canvas);
+  } catch {
+    canvas.hidden = true;
+  }
 }
