@@ -1,14 +1,24 @@
 ---
+import { CareersIntro5 } from './careers-intro5';
 import { Feature203 } from './feature203';
-import { plain } from '../data/marked';
+import { marked } from '../data/marked';
 import { hi } from '../data/hi';
 import { audiences } from '../data/site';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
+import team1 from '../assets/team/team1.webp';
+import team2 from '../assets/team/team2.webp';
+import team3 from '../assets/team/team3.webp';
+import team4 from '../assets/team/team4.webp';
+import team5 from '../assets/team/team5.webp';
 
 const cards = audiences.map((item) => ({ title: item.title(), description: item.text(), icon: hi(item.icon), href: localePath(item.href), cta: m.who_more() }));
+const heading = marked(m.who_h()).map((part) => ({ text: part.text.trim(), label: part.mark }));
+const photos = [team1, team2, team3, team4, team5].map((photo) => ({ src: photo.src, alt: '' }));
 ---
 
 <div id="who">
-  <Feature203 eyebrow={m.nav_who()} heading={plain(m.who_h())} description={m.who_lead()} cards={cards} />
+  <CareersIntro5 heading={heading} photos={photos} />
+  <Feature203 description={m.who_lead()} cards={cards} className="pt-8 md:pt-12" />
 </div>
+<script>import '../scripts/collage-intro';</script>

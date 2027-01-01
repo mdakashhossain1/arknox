@@ -16,7 +16,7 @@ interface Card {
 
 interface Feature203Props {
   eyebrow?: string;
-  heading: string;
+  heading?: string;
   description?: string;
   cards: Card[];
   className?: string;
@@ -28,8 +28,8 @@ const Feature203 = ({ eyebrow, heading, description, cards, className }: Feature
       <div className="wrap">
         <div className="mx-auto mb-12 max-w-2xl text-center">
           {eyebrow && <p className="mb-3 text-sm font-semibold text-primary">{eyebrow}</p>}
-          <h2 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">{heading}</h2>
-          {description && <p className="mt-4 text-muted-foreground md:text-lg">{description}</p>}
+          {heading && <h2 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">{heading}</h2>}
+          {description && <p className={cn("text-muted-foreground md:text-lg", heading && "mt-4")}>{description}</p>}
         </div>
         <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">
           {cards.map((card) => (
