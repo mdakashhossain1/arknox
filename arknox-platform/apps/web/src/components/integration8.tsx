@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 interface Logo {
   name: string;
   body: string;
+  color: string;
 }
 
 interface Integration8Props {
@@ -12,9 +13,14 @@ interface Integration8Props {
   className?: string;
 }
 
+const isDark = (hex: string) => {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 40;
+};
+
 const Pill = ({ logo }: { logo: Logo }) => (
   <div className="flex shrink-0 items-center justify-center gap-4 rounded-full bg-surface px-5 py-2">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-5" dangerouslySetInnerHTML={{ __html: logo.body }} />
+    <svg viewBox="0 0 24 24" fill={isDark(logo.color) ? "currentColor" : `#${logo.color}`} aria-hidden="true" className="size-5" dangerouslySetInnerHTML={{ __html: logo.body }} />
     <p className="text-lg">{logo.name}</p>
   </div>
 );

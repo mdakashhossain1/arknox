@@ -52,7 +52,7 @@ import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
 import { photo } from '../../data/photos';
 import { services } from '../../data/services';
-import { brandIcon, technologies } from '../../data/technologies';
+import { brandColor, brandIcon, technologies } from '../../data/technologies';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import ctaBackground from '../../assets/cta-abstract.webp';
@@ -254,7 +254,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   />
   <Sources sources={proofs} compact />
 
-  <Integration8 className="pat pat-grid" heading={plain(m.home_tech_h())} description={m.home_tech_lead()} logos={technologies.map((tech) => ({ name: tech.name, body: brandIcon(tech.icon) }))} />
+  <Integration8 className="pat pat-grid" heading={plain(m.home_tech_h())} description={m.home_tech_lead()} logos={technologies.map((tech) => ({ name: tech.name, body: brandIcon(tech.icon), color: brandColor(tech.icon) }))} />
 
   {
     portfolio.length > 0 && (

@@ -29,3 +29,9 @@ export function brandIcon(name: string) {
   if (!icon) throw new Error(`Unknown brand icon: ${name}`);
   return icon.body;
 }
+
+const brandColors: Record<string, string> = {'flutter': '02569B', 'react': '61DAFB', 'rust': '000000', 'kotlin': '7F52FF', 'swift': 'F05138', 'openjdk': '000000', 'python': '3776AB', 'nodedotjs': '5FA04E', 'php': '777BB4', 'laravel': 'FF2D20', 'angular': '0F0F11', 'vuedotjs': '4FC08D', 'rubyonrails': 'D30001', 'wordpress': '21759B', 'docker': '2496ED', 'amazonwebservices': 'FF9900', 'git': 'F05032'};
+
+export function brandColor(name: string) {
+  return brandColors[name];
+}

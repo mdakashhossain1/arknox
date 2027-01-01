@@ -1842,7 +1842,7 @@ details.faq[open]::details-content {
 }
 
 .mq-track {
-  animation: mq-left 20s linear infinite;
+  animation: mq-left 60s linear infinite;
 }
 .mq-reverse .mq-track {
   animation-direction: reverse;
