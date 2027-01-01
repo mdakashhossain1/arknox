@@ -1,0 +1,74 @@
+---
+import type { ImageMetadata } from 'astro';
+
+interface Item {
+  year: string;
+  title: string;
+  tagline: string;
+  text: string;
+  image?: ImageMetadata;
+  alt?: string;
+}
+
+interface Chapter {
+  digits: string;
+  items: Item[];
+}
+
+interface Props {
+  heading: string;
+  chapters: Chapter[];
+}
+
+const { heading, chapters } = Astro.props;
+---
+
+<section class="py-32" data-story6>
+  <div class="space-y-13 px-5 md:space-y-25">
+    <h2 class="mx-auto max-w-140 text-center text-3xl leading-snug font-semibold tracking-tight text-balance md:text-4xl lg:text-5xl xl:max-w-160 xl:text-6xl">{heading}</h2>
+    <div class="@container relative mx-auto grid max-w-300 items-start md:grid-cols-2">
+      <div class="sticky top-0 hidden self-start md:block">
+        <div class="h-[35cqi] overflow-hidden" aria-hidden="true">
+          <div class="s6-track transition-transform duration-700 ease-in-out" data-s6-track>
+            {chapters.map((chapter) => (
+              <div class="flex h-[35cqi] items-center justify-center">
+                <div class="bg-linear-to-br from-foreground via-primary to-foreground bg-clip-text text-center text-[35cqi] leading-none font-bold text-transparent tabular-nums select-none">{chapter.digits}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div class="border-s border-foreground/40">
+        <ol class="space-y-10 ps-2.5 md:space-y-[5cqi] lg:space-y-[8cqi] lg:ps-[0.8cqi]">
+          {chapters.map((chapter, chapterIndex) => (
+            <div data-s6-chapter={chapterIndex}>
+              {chapter.items.map((item) => (
+                <li class="not-last:mb-10 md:not-last:mb-[5cqi] lg:not-last:mb-[8cqi]">
+                  <div class="space-y-5.5">
+                    <div class="flex gap-2.5 xl:gap-[1cqi]">
+                      <div class="flex-none">
+                        <span class="text-6xl leading-[0.85] font-black tabular-nums sm:text-8xl xl:text-[6cqi]">{item.year}</span>
+                      </div>
+                      <div class="flex-1">
+                        <h3 class="mb-2.5 font-bold text-primary uppercase xl:mb-[0.7cqi] xl:text-sm">{item.title}</h3>
+                        <div class="space-y-1 xl:max-w-[40cqi]">
+                          <h4 class="text-xs leading-normal font-medium xl:text-sm">{item.tagline}</h4>
+                          <p class="text-sm leading-normal text-balance text-muted-foreground">{item.text}</p>
+                        </div>
+                      </div>
+                    </div>
+                    {item.image && (
+                      <div class="overflow-hidden aspect-[1.7]">
+                        <img src={item.image.src} alt={item.alt ?? ''} width={item.image.width} height={item.image.height} loading="lazy" class="size-full object-cover object-center" />
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </div>
+          ))}
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>

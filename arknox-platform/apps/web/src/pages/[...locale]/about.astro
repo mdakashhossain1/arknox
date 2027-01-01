@@ -5,13 +5,13 @@ import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import teamOne from '../../assets/team/team1.webp';
 import teamTwo from '../../assets/team/team2.webp';
+import teamThree from '../../assets/team/team3.webp';
 import { Compliance4 } from '../../components/compliance4';
 import isoSeal from '../../assets/seal-iso.webp';
 import seal_gdpr from '../../assets/seal-gdpr.webp';
 import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
-import MissionVision from '../../components/MissionVision.astro';
-import Process12 from '../../components/Process12.astro';
+import OurStory6 from '../../components/OurStory6.astro';
 import CaseStudy15 from '../../components/CaseStudy15.astro';
 import Bento30 from '../../components/Bento30.astro';
 import ContactBand from '../../components/ContactBand.astro';
@@ -116,23 +116,25 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     photoAlt={m.photo_about_alt()}
   />
 
-  <MissionVision mission={{ title: story[0].title, text: story[0].text }} vision={{ title: story[1].title, text: story[1].text }} photoAlt={m.photo_about_alt()} />
-
-  <Process12
-    heading={story[2].title}
-    description={story[2].text}
-    ctaLabel={m.contact_us()}
-    ctaHref={localePath('/contact')}
-    stages={[
-      { when: m.process_1_t(), description: m.process_1_x() },
-      { when: m.process_2_t(), description: m.process_2_x() },
-      { when: m.process_3_t(), description: m.process_3_x() },
-      { when: m.process_4_t(), description: m.process_4_x() },
+  <OurStory6
+    heading={plain(m.about_story_h())}
+    chapters={[
+      { digits: '01', items: [{ year: '01', title: story[0].title, tagline: m.nav_about(), text: story[0].text, image: teamOne, alt: m.photo_about_alt() }] },
+      { digits: '02', items: [{ year: '02', title: story[1].title, tagline: m.nav_about(), text: story[1].text, image: teamTwo, alt: m.photo_about_alt() }] },
+      {
+        digits: '03',
+        items: [
+          { year: '01', title: story[2].title, tagline: m.process_1_t(), text: m.process_1_x(), image: teamThree, alt: m.photo_about_alt() },
+          { year: '02', title: story[2].title, tagline: m.process_2_t(), text: m.process_2_x() },
+          { year: '03', title: story[2].title, tagline: m.process_3_t(), text: m.process_3_x() },
+          { year: '04', title: story[2].title, tagline: m.process_4_t(), text: m.process_4_x() },
+        ],
+      },
     ]}
   />
 
   <CaseStudy15
-    heading={plain(m.about_story_h())}
+    heading={plain(m.home_stats_h())}
     results={[
       { value: proofs.length, label: m.stat_certificates() },
       { value: services.length, label: m.stat_services() },
@@ -181,6 +183,6 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   <script>
     import '../../scripts/about44';
     import '../../scripts/bento30';
-    import '../../scripts/process12';
+    import '../../scripts/story6';
   </script>
 </Base>
