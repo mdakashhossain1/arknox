@@ -107,7 +107,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <SeasonLook>
     <Banners banners={banners} />
 
-    <Hero171
+    <Hero171 className="pat pat-glow-top"
       heading={plain(m.hero_title())}
       description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
@@ -124,13 +124,13 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   <WhoWeServe />
 
-  <Services12 heading={plain(m.home_services_h())} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} items={serviceItems} featured={2} />
+  <Services12 className="pat pat-cross" heading={plain(m.home_services_h())} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} items={serviceItems} featured={2} />
 
-  <Process1 heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
+  <Process1 className="pat pat-grid" heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
 
-  <Feature276 label={m.home_why()} heading={plain(m.home_why_h())} description={m.home_why_lead()} features={reasons} />
+  <Feature276 className="pat pat-cross-end" label={m.home_why()} heading={plain(m.home_why_h())} description={m.home_why_lead()} features={reasons} />
 
-  <Resources10
+  <Resources10 className="pat pat-glow-bottom"
     publisher={site.name}
     edition={m.home_certified()}
     heading={plain(m.home_stats_h())}
@@ -147,7 +147,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   <MapReach heading={m.map_h()} description={m.map_lead()} />
 
-  <Compliance8 heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
+  <Compliance8 className="pat pat-grid" heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>
 
   <TrustStrip />
@@ -184,7 +184,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   {posts.length > 0 && <Blog14 heading={m.home_blog()} posts={blogCards(posts.slice(0, 4))} level={3} />}
 
-  <Faq7 heading={plain(m.home_faq_h())} lead={m.home_faq_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
+  <Faq7 className="pat pat-cross" heading={plain(m.home_faq_h())} lead={m.home_faq_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <Cta26
     heading={plain(m.band_title())}
     description={m.band_text({ phone: isolatedPhone })}
