@@ -2,6 +2,7 @@
 import { Blog14 } from '../../components/blog14';
 import { Compliance8 } from '../../components/compliance8';
 import { Cta26 } from '../../components/cta26';
+import { PromoBanner2 } from '../../components/promo-banner2';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
 import { Hero171 } from '../../components/hero171';
@@ -100,9 +101,12 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 ---
 
 <Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
+  <div slot="top" data-greeting="new-year" hidden>
+    <PromoBanner2 message={m.season_new_year()} discount={m.hero_badge()} linkText={m.nav_get_started()} link={panelUrl('/register')} />
+  </div>
   <SeasonLook>
     <Banners banners={banners} />
-    <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
+
     <Hero171
       heading={plain(m.hero_title())}
       description={m.home_lead()}

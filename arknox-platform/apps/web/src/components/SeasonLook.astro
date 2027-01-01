@@ -104,7 +104,7 @@ const { class: className } = Astro.props;
 
     show();
     button.hidden = false;
-    host.querySelector(`[data-greeting="${look}"]`)?.removeAttribute('hidden');
+    document.querySelector(`[data-greeting="${look}"]`)?.removeAttribute('hidden');
   }
 
   const host = document.querySelector<HTMLElement>('[data-season]');
