@@ -1,5 +1,6 @@
 import {
   Activity01Icon,
+  CloudServerIcon,
   Edit02Icon,
   Folder01Icon,
   InformationCircleIcon,
@@ -37,6 +38,7 @@ import { usePageTitle } from '../../usePageTitle'
 import { useTabInView } from '../../useTabInView'
 import { ClientBalancePanel } from '../ClientBalance'
 import { suspendAction, unsuspendAction } from '../organizationActions'
+import { ClientHosting } from '../hosting/ClientHosting'
 import { QuotationTable } from '../sales/QuotationTable'
 import { Activity, Keys, Members } from './AccountPanels'
 import { ClientDialog } from './ClientDialog'
@@ -137,6 +139,7 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
     { id: 'members', label: m.column_members(), icon: UserGroupIcon, show: !!organization, count: organization?.people.length },
     { id: 'keys', label: m.column_keys(), icon: Key01Icon, show: !!organization, count: organization?.keys.length },
     { id: 'activity', label: m.tab_activity(), icon: Activity01Icon, show: !!organization },
+    { id: 'hosting', label: m.nav_hosting(), icon: CloudServerIcon, show: billing },
     { id: 'balance', label: m.balance_title(), icon: Wallet01Icon, show: billing },
   ].filter((item) => item.show)
   const tab = tabs.find((item) => item.id === params.get('tab'))?.id ?? 'overview'
@@ -246,6 +249,11 @@ function Page({ client, organization, crumbs, billing, reload }: PageProps) {
               <Activity pid={client.pid} />
             </TabsPanel>
           </>
+        )}
+        {billing && (
+          <TabsPanel value="hosting">
+            <ClientHosting client={{ pid: client.pid, name: client.legalName, email: client.email, customer: true }} canEdit={can(staff.role, 'manage_settings')} />
+          </TabsPanel>
         )}
         {billing && (
           <TabsPanel value="balance">

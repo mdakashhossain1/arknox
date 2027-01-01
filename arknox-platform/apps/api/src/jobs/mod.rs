@@ -139,10 +139,16 @@ pub enum Kind {
     MailStoreOrderCancelled,
     /// Tells a client that the gateway reported a refund or dispute, named by row and person.
     MailGatewayReversal,
+    /// Makes the bills of hosted sites for the months the monitor lists as unpaid.
+    HostingBills,
+    /// Tells a hosted site's monitor that a paid bill is paid, named by the bill.
+    HostingMarkPaid,
+    /// Lists the months on which a hosted site's monitor and the bills here disagree.
+    HostingReconcile,
 }
 
 impl Kind {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 31] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -171,6 +177,9 @@ impl Kind {
         Self::ContactPurge,
         Self::MailStoreOrderCancelled,
         Self::MailGatewayReversal,
+        Self::HostingBills,
+        Self::HostingMarkPaid,
+        Self::HostingReconcile,
     ];
 
     #[must_use]
@@ -204,6 +213,9 @@ impl Kind {
             Self::ContactPurge => "contact.purge",
             Self::MailStoreOrderCancelled => "mail.store_order_cancelled",
             Self::MailGatewayReversal => "mail.gateway_reversal",
+            Self::HostingBills => "hosting.bills",
+            Self::HostingMarkPaid => "hosting.mark_paid",
+            Self::HostingReconcile => "hosting.reconcile",
         }
     }
 
@@ -248,6 +260,11 @@ impl Kind {
             Self::ContactPurge => crate::contact::purge(ctx).await,
             Self::MailStoreOrderCancelled => mail::store_order_cancelled(ctx, args).await,
             Self::MailGatewayReversal => mail::gateway_reversal(ctx, args).await,
+            Self::HostingBills => crate::hosting::bills::run(ctx).await,
+            Self::HostingMarkPaid => {
+                crate::hosting::bills::mark_paid(ctx, mail::named(args, "bill")?).await
+            }
+            Self::HostingReconcile => crate::hosting::bills::reconcile(ctx).await,
         }
     }
 
@@ -598,6 +615,7 @@ impl Schedule {
                 vec![
                     // Before auto-pay, so a new bill auto-pay can pay is paid the same day.
                     NewJob::new(Kind::BillingServices).unique(format!("billing.services:{today}")),
+                    NewJob::new(Kind::HostingBills).unique(format!("hosting.bills:{today}")),
                     NewJob::new(Kind::BillingAutopay).unique(format!("billing.autopay:{today}")),
                     NewJob::new(Kind::JobsCleanup).unique(format!("jobs.cleanup:{today}")),
                     // After auto-pay in the queue; a bill auto-pay pays is no longer listed
@@ -606,6 +624,8 @@ impl Schedule {
                         .unique(format!("billing.reminders:{today}")),
                     NewJob::new(Kind::Birthdays).unique(format!("birthdays:{today}")),
                     NewJob::new(Kind::ActivityDue).unique(format!("activity.due:{today}")),
+                    NewJob::new(Kind::HostingReconcile)
+                        .unique(format!("hosting.reconcile:{today}")),
                 ]
             }
             // Behind the daily run, should it have missed a month. Invoices on the 1st join

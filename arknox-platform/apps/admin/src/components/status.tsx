@@ -91,8 +91,8 @@ export function ConnectionBadge({ state }: { state: SiteConnection }) {
 }
 
 export function HostingInvoiceBadge({ status }: { status: HostingInvoiceStatus }) {
-  const variant = { accumulating: 'info', pending: 'warning', unpaid: 'warning', paid: 'success' } as const
-  const label = { accumulating: m.invoice_accumulating, pending: m.invoice_unpaid, unpaid: m.invoice_unpaid, paid: m.invoice_paid }
+  const variant = { accumulating: 'info', pending: 'warning', unpaid: 'warning', paid: 'success', other: 'secondary' } as const
+  const label = { accumulating: m.invoice_accumulating, pending: m.invoice_unpaid, unpaid: m.invoice_unpaid, paid: m.invoice_paid, other: m.hosting_state_unknown }
   return (
     <Badge variant={variant[status]}>
       {dot}

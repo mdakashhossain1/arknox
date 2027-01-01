@@ -4,9 +4,19 @@ export type Period = { year: number; month: number }
 
 export type InvoiceStatus = 'accumulating' | 'pending' | 'unpaid' | 'paid'
 
+/** The bill made here for a finished month; it is an instalment of the site's project. */
+export type MonthBill = {
+  projectPid: string | undefined
+  instalmentPid: string
+  /** What is still to pay, with tax, in the site's currency. */
+  due: number
+  settled: boolean
+}
+
 export type InvoiceSummary = {
   period: Period
   status: InvoiceStatus
+  bill?: MonthBill
   request_count: number
   base_rent_usd: number
   overage_amount: number
@@ -52,10 +62,13 @@ export type Site = {
   international: boolean
   payments: HostingPayment[]
   transfers: HostingTransfer[]
+  projectPid?: string
+  unreachable?: boolean
+  cachedAt?: string
 }
 
 export interface HostingSource {
   sites: (orgPid: string) => Promise<Site[]>
+  site: (orgPid: string, sitePid: string) => Promise<Site>
   invoice: (orgPid: string, sitePid: string, period: Period) => Promise<Invoice>
-  submitTransfer: (orgPid: string, sitePid: string, transfer: Omit<HostingTransfer, 'pid'>) => Promise<void>
 }

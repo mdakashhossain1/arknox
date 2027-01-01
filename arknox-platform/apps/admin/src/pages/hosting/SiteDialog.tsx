@@ -1,47 +1,32 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Combobox, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxPopup } from '@/components/ui/combobox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Switch } from '@/components/ui/switch'
+import { CurrencyField } from '../../components/CurrencyField'
 import { FormDialog } from '../../components/FormDialog'
 import { SecretField } from '../../components/SecretField'
 import { TextField } from '../../components/TextField'
 import { api, type Client } from '../../data'
-import type { HostingSite, SiteConnection } from '../../data/hosting'
-import { formatNumber } from '../../format'
-import { connectionLabel, errorText } from '../../labels'
+import { hostingApi, type HostingSite } from '../../data/hosting'
 import { m } from '../../paraglide/messages'
-import { errorCode, useLoad } from '../../useLoad'
+import { useLoad } from '../../useLoad'
 
-type Props = { site?: HostingSite; onClose: () => void; onSaved: (pid: string) => void }
-type Result = { ok: boolean; text: string }
+type Props = { site?: HostingSite; client?: Client; onClose: () => void; onSaved: (pid: string) => void }
 
 const validUrl = (url: string) => URL.canParse(url) && new URL(url).protocol === 'https:'
 
-export function SiteDialog({ site, onClose, onSaved }: Props) {
+export function SiteDialog({ site, client: preset, onClose, onSaved }: Props) {
   const { data: clients } = useLoad(api.clients, 'clients')
-  const [client, setClient] = useState<Client | null>(null)
+  const [client, setClient] = useState<Client | null>(preset ?? null)
+  const [name, setName] = useState(site?.name ?? '')
   const [url, setUrl] = useState(site?.url ?? '')
-  const [token, setToken] = useState<string>()
-  const [testing, setTesting] = useState(false)
-  const [result, setResult] = useState<Result>()
+  const [secret, setSecret] = useState<string>()
+  const [currency, setCurrency] = useState(site?.currency ?? 'INR')
+  const [billed, setBilled] = useState(site ? site.status === 'active' : true)
 
-  const clientPid = site?.client.pid ?? client?.pid
   const moved = !!site && validUrl(url.trim()) && new URL(url.trim()).origin !== new URL(site.url).origin
-  const secret = moved || !site ? { set: false } : site.token
-  const hasToken = token ? true : secret.set && token === undefined
-
-  async function test() {
-    setTesting(true)
-    setResult(undefined)
-    try {
-      const health = await api.testConnection({ pid: site?.pid, url: url.trim(), token })
-      const status: SiteConnection = health.status
-      setResult({ ok: status === 'healthy', text: m.hosting_test_result({ status: connectionLabel[status](), ms: formatNumber(health.pingMs) }) })
-    } catch (error) {
-      setResult({ ok: false, text: errorText[errorCode(error)]() })
-    }
-    setTesting(false)
-  }
+  const stored = !!site && !moved
+  const hasSecret = secret ? true : stored && secret === undefined
 
   return (
     <FormDialog
@@ -49,13 +34,23 @@ export function SiteDialog({ site, onClose, onSaved }: Props) {
       description={m.hosting_connection_hint()}
       submitLabel={site ? m.save() : m.hosting_add_site()}
       done={m.saved()}
-      blocked={!clientPid || !validUrl(url.trim()) || !hasToken}
+      blocked={!client || !name.trim() || !validUrl(url.trim()) || !hasSecret}
       onClose={onClose}
       onSubmit={async () => {
-        onSaved(await api.saveSite({ pid: site?.pid, clientPid: clientPid!, url: url.trim(), token: token || undefined }))
+        if (site) {
+          await hostingApi.saveSite(site.pid, {
+            name: name.trim(),
+            monitorUrl: url.trim(),
+            status: billed ? 'active' : 'paused',
+            secret: secret || undefined,
+          })
+          onSaved(site.pid)
+        } else {
+          onSaved(await hostingApi.assignSite({ clientPid: client!.pid, name: name.trim(), monitorUrl: url.trim(), secret: secret!, currency }))
+        }
       }}
     >
-      {!site && (
+      {!site && !preset && (
         <Field name="client">
           <FieldLabel>{m.column_client()}</FieldLabel>
           <Combobox items={clients ?? []} value={client} onValueChange={setClient} itemToStringLabel={(item: Client) => item.name} required>
@@ -74,6 +69,7 @@ export function SiteDialog({ site, onClose, onSaved }: Props) {
           <FieldError match="valueMissing">{m.field_required()}</FieldError>
         </Field>
       )}
+      <TextField name="name" label={m.hosting_site_name()} required autoComplete="off" value={name} onValueChange={setName} />
       <TextField
         name="url"
         label={m.hosting_url()}
@@ -85,31 +81,24 @@ export function SiteDialog({ site, onClose, onSaved }: Props) {
         autoComplete="off"
         hint={m.hosting_url_hint()}
         value={url}
-        onValueChange={(next) => {
-          setUrl(next)
-          setResult(undefined)
-        }}
+        onValueChange={setUrl}
       />
       <SecretField
         name="token"
         label={m.hosting_token()}
-        secret={secret}
-        value={token}
-        required={!secret.set}
-        onValueChange={(next) => {
-          setToken(next)
-          setResult(undefined)
-        }}
+        secret={{ set: stored }}
+        value={secret}
+        required={!stored}
+        onValueChange={setSecret}
       />
       {moved && <p className="text-sm text-warning-foreground">{m.hosting_token_again()}</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" loading={testing} disabled={!validUrl(url.trim()) || !hasToken} onClick={() => void test()}>
-          {m.hosting_test()}
-        </Button>
-        <p role="status" className={result?.ok ? 'text-sm text-success-foreground' : 'text-destructive-foreground text-sm'}>
-          {result?.text}
-        </p>
-      </div>
+      {!site && <CurrencyField name="currency" label={m.currency()} value={currency} onValueChange={setCurrency} />}
+      {site && (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          {m.hosting_active()}
+          <Switch checked={billed} onCheckedChange={setBilled} />
+        </label>
+      )}
     </FormDialog>
   )
 }

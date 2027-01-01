@@ -8,10 +8,9 @@ import { formatDay, formatMoney, formatMonth, formatNumber } from '../format'
 import type { Bill } from '../balance/forecast'
 import { useForecast } from '../balance/useForecast'
 import { months, periodKey } from '../hosting/months'
-import { hostingSource } from '../hosting/sample'
+import { hostingSource } from '../hosting/source'
 import type { Site } from '../hosting/types'
 import { m } from '../paraglide/messages'
-import { SampleNotice } from '../projects/SampleMarker'
 import { useSource } from '../projects/useSource'
 import { AskActions } from '../shell/EmptyActions'
 import { EmptyState } from '../shell/EmptyState'
@@ -23,11 +22,10 @@ import { Health, PartPaid, Standing } from './hostingParts'
 export function Hosting() {
   const { current } = usePanel()
   const { data, failed, reload } = useSource(current?.pid, hostingSource.sites)
-  const { bills } = useForecast({ hosting: true })
+  const { bills } = useForecast()
 
   return (
     <Page title={m.menu_hosting()} description={m.hosting_description({ organization: current!.name })}>
-      <SampleNotice text={m.hosting_sample_text()} />
       <p className="-mt-4 text-sm text-muted-foreground">{m.hosting_rate_note()}</p>
       {failed && <LoadFailure message={m.error_generic()} onRetry={reload} />}
       {!data && !failed && (

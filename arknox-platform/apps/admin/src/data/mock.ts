@@ -21,7 +21,6 @@ import {
 } from './types'
 import { balanceApi, balanceBook } from './mockBalance'
 import { sampleMail } from './mockMail'
-import { hostingApi } from './mockHosting'
 import { projectsApi } from './mockProjects'
 import { salesApi } from './mockSales'
 
@@ -254,19 +253,6 @@ const clients: Client[] = organizations
 
 const book = balanceBook(uuid)
 
-const hosting = hostingApi({
-  book,
-  approvedAmount,
-  reply,
-  uuid,
-  now,
-  scenario,
-  clients,
-  taxRate: () => settings.taxRate,
-  actor: () => me.name,
-  log: (entry) => record({ actor: staffActor(me), ip: '203.0.113.7', ...entry }),
-})
-
 const balances = balanceApi({
   book,
   approvedAmount,
@@ -312,7 +298,6 @@ const sales = salesApi({
 
 export const mockApi: Omit<AdminApi, keyof StaffApi | keyof MailApi | keyof AccountApi | keyof RateHoldApi | keyof GatewayPaymentApi | keyof OpsApi | keyof ContactApi> = {
   ...sales,
-  ...hosting,
   ...balances,
   ...projects,
   saveTaxRate: (rate) =>

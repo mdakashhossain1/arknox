@@ -1,5 +1,6 @@
 import { AlertCircleIcon, Clock01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDay, formatMoney, formatMonth, formatNumber } from '../format'
@@ -34,8 +35,8 @@ export function Health({ site }: { site: Site }) {
   )
 }
 
-export function Standing({ site, onPayAll }: { site: Site; onPayAll?: () => void }) {
-  const { stopped, due, owed, pending, payable, waiting, unsent, line } = months(site)
+export function Standing({ site, payTo }: { site: Site; payTo?: string }) {
+  const { stopped, due, owed, pending, payable, waiting, line } = months(site)
   const money = (value: number) => formatMoney(value, site.currency)
 
   if (stopped) {
@@ -77,8 +78,8 @@ export function Standing({ site, onPayAll }: { site: Site; onPayAll?: () => void
           </dl>
           <p className="text-sm text-muted-foreground">{m.hosting_incl_tax()}</p>
         </div>
-        {onPayAll && unsent.periods.length > 0 && (
-          <Button className="justify-self-start lg:col-span-2" onClick={onPayAll}>
+        {payTo && (
+          <Button className="justify-self-start lg:col-span-2" render={<Link to={payTo} />}>
             {m.hosting_pay_all()}
           </Button>
         )}

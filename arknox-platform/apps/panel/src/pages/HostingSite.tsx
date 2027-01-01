@@ -1,5 +1,6 @@
-import { useCallback, useId, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useCallback, useId, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -7,10 +8,9 @@ import { formatDay, formatMoney, formatMonth, formatNumber, formatPercent, forma
 import type { Line } from '../hosting/ledger'
 import { useForecast } from '../balance/useForecast'
 import { months, periodKey, toLocal, toMinor } from '../hosting/months'
-import { hostingSource, sampleBankAccount } from '../hosting/sample'
+import { hostingSource } from '../hosting/source'
 import type { HostingPayment, InvoiceSummary, Monitor, Period, Site } from '../hosting/types'
 import { m } from '../paraglide/messages'
-import { SampleNotice } from '../projects/SampleMarker'
 import { taxOn } from '../projects/totals'
 import { useSource } from '../projects/useSource'
 import { LoadFailure, NotFound, Page, Section, surface } from '../shell/Page'
@@ -19,7 +19,6 @@ import { Unreachable } from './Hosting'
 import { BalanceWill } from './BalanceWill'
 import { Health, PartPaid, Standing } from './hostingParts'
 import { MethodName } from './MethodName'
-import { PayForm, PayShell } from './PayForm'
 
 const badges = {
   running: { variant: 'info', label: m.hosting_status_running },
@@ -28,16 +27,14 @@ const badges = {
   paid: { variant: 'success', label: m.hosting_status_paid },
 } as const
 
-type Paying = { periods: Period[]; amount: number; total: number; amountUsd: number; name: string }
-
 export function HostingSite() {
   const { current } = usePanel()
   const { site: pid } = useParams()
-  const { data, failed, reload } = useSource(current?.pid, hostingSource.sites)
-  const site = data?.find((item) => item.pid === pid)
+  const load = useCallback((orgPid: string) => hostingSource.site(orgPid, pid ?? ''), [pid])
+  const { data: site, failed, cause, reload } = useSource(current?.pid, load)
   const back = { to: `/o/${current!.pid}/hosting`, label: m.menu_hosting() }
 
-  if (data && !site) return <NotFound />
+  if (failed && cause instanceof ApiError && cause.status === 404) return <NotFound />
 
   if (!site) {
     return (
@@ -56,23 +53,18 @@ export function HostingSite() {
 
   return (
     <Page title={site.address} back={back} action={<Health site={site} />}>
-      <SampleNotice text={m.hosting_sample_text()} />
       <Details key={site.pid} orgPid={current!.pid} site={site} reload={reload} />
     </Page>
   )
 }
 
 function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload: () => void }) {
-  const { bills } = useForecast({ hosting: true })
-  const { past, amount, payable, usd, pending, waiting, confirming, overdue, unsent, received, line } = months(site)
+  const { bills } = useForecast()
+  const { past, amount, payable, pending, waiting, confirming, overdue, received, line } = months(site)
   const current = site.monitor?.current
   const rows = current ? [current, ...past] : past
   const [selected, setSelected] = useState<Period | undefined>(current?.period)
-  const [paying, setPaying] = useState<Paying>()
-  const [shown, setShown] = useState(paying)
-  const [sent, setSent] = useState(false)
-  const sentNote = useRef<HTMLParagraphElement>(null)
-  if (paying && paying !== shown) setShown(paying)
+  const projectLink = (projectPid: string | undefined) => projectPid && `/o/${orgPid}/projects/${projectPid}`
   const money = (value: number) => formatMoney(value, site.currency)
 
   function settled(invoice: InvoiceSummary) {
@@ -85,7 +77,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
   return (
     <>
       {!site.monitor && <Unreachable onRetry={reload} />}
-      <Standing site={site} onPayAll={() => setPaying({ ...unsent, name: site.address })} />
+      <Standing site={site} payTo={projectLink(site.projectPid) || undefined} />
       {site.monitor && <Summary monitor={site.monitor} pending={money(pending)} />}
       {site.monitor && (
         <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -121,6 +113,9 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
                         </span>
                       )}
                       {running && <span className="text-sm text-muted-foreground">{m.hosting_running_note()}</span>}
+                      {open && !invoice.bill && (
+                        <span className="text-sm text-muted-foreground">{m.hosting_not_billed()}</span>
+                      )}
                       {confirming(invoice.period) && (
                         <span className="text-sm text-muted-foreground">{m.hosting_confirming()}</span>
                       )}
@@ -141,19 +136,11 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
                       >
                         {m.hosting_breakdown()}
                       </Button>
-                      {open && !waiting(invoice.period) && (
+                      {open && !waiting(invoice.period) && projectLink(invoice.bill?.projectPid) && (
                         <Button
                           size="sm"
                           aria-label={m.pay_named({ name: month })}
-                          onClick={() =>
-                            setPaying({
-                              periods: [invoice.period],
-                              amount: amount(invoice),
-                              total: payable(invoice),
-                              amountUsd: usd([invoice]),
-                              name: month,
-                            })
-                          }
+                          render={<Link to={projectLink(invoice.bill?.projectPid)!} />}
                         >
                           {m.pay()}
                         </Button>
@@ -179,63 +166,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
         <Received site={site} received={received} confirming={confirming} />
         {!!site.monitor?.daily.length && <Daily daily={site.monitor.daily} />}
       </div>
-      {sent && (
-        <p
-          ref={sentNote}
-          tabIndex={-1}
-          className="rounded-md text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {m.pay_reference_sample()}
-        </p>
-      )}
-      <PayShell
-        open={!!paying}
-        focusAfterSubmit={sentNote}
-        onSubmitted={() => {
-          setSent(true)
-          reload()
-        }}
-        onClose={() => setPaying(undefined)}
-      >
-        {(submitted) =>
-          shown && (
-            <PayForm
-              title={m.pay_title({ name: shown.name })}
-              dueAmount={shown.total}
-              amount={shown.amount}
-              fixedTax={shown.total - shown.amount}
-              terms={site}
-              currencyNote={m.hosting_pay_local()}
-              source={<SourceAmount site={site} amountUsd={shown.amountUsd} />}
-              onTransfer={(value, reference) =>
-                hostingSource.submitTransfer(orgPid, site.pid, {
-                  periods: shown.periods,
-                  amount: value + shown.total - shown.amount,
-                  reference,
-                })
-              }
-              onSubmitted={submitted}
-              bankAccount={sampleBankAccount}
-            />
-          )
-        }
-      </PayShell>
     </>
-  )
-}
-
-function SourceAmount({ site, amountUsd }: { site: Site; amountUsd: number }) {
-  return (
-    <div className="flex flex-col gap-1 rounded-lg bg-stage px-3 py-2 text-sm tabular-nums">
-      <p className="flex justify-between gap-4">
-        <span>{m.hosting_source_amount()}</span>
-        <bdi className="font-semibold">{formatMoney(amountUsd, 'USD')}</bdi>
-      </p>
-      <p className="flex flex-wrap items-center justify-between gap-2">
-        <bdi dir="ltr">{m.payment_rate({ from: 'USD', rate: formatRate(site.localPerUsd), to: site.currency })}</bdi>
-        <Badge variant="warning">{m.hosting_sample_rate()}</Badge>
-      </p>
-    </div>
   )
 }
 

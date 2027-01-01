@@ -16,6 +16,7 @@ pub mod dtos;
 pub mod email;
 pub mod exchange_rates;
 pub mod files;
+pub mod hosting;
 pub mod http_cache;
 pub mod identity;
 pub mod initializers;

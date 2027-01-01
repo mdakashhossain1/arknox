@@ -34,6 +34,8 @@ pub mod files;
 pub mod gateway_orders;
 pub mod gateway_reversals;
 pub mod gateway_uncredited;
+pub mod hosting_bills;
+pub mod hosting_sites;
 pub mod instalments;
 pub mod jobs;
 pub mod known_sign_ins;

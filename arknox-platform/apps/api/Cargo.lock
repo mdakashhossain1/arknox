@@ -185,6 +185,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ts-rs",
+ "url",
  "uuid",
  "validator",
  "webpki-roots",

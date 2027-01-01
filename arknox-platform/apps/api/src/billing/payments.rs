@@ -208,6 +208,8 @@ async fn insert_split_payment(
         .insert(txn)
         .await?;
     }
+    let instalment_ids: Vec<i64> = parts.iter().map(|(id, _)| *id).collect();
+    crate::hosting::bills::payment_recorded(txn, &instalment_ids).await?;
     Ok(payment)
 }
 

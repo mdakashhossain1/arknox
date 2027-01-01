@@ -19,7 +19,7 @@ use super::{
     payments, projects as project_commands, settle, Actor,
 };
 use crate::models::{
-    _entities::{project_changes, recurring_services, service_bills},
+    _entities::{hosting_bills, project_changes, recurring_services, service_bills},
     audit_logs, billing_profiles, billing_settings, instalments, organizations,
     payment_allocations, projects,
 };
@@ -436,7 +436,7 @@ pub fn changed_for(change: &project_changes::Model) -> Option<String> {
         .map(month_key)
 }
 
-/// The month each service bill among `instalment_ids` is for.
+/// The month each service or hosting bill among `instalment_ids` is for.
 ///
 /// # Errors
 ///
@@ -448,13 +448,24 @@ pub async fn bill_periods<C: ConnectionTrait>(
     if instalment_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    Ok(service_bills::Entity::find()
-        .filter(service_bills::Column::InstalmentId.eq_any(instalment_ids))
+    let mut periods: HashMap<i64, NaiveDate> = service_bills::Entity::find()
+        .filter(service_bills::Column::InstalmentId.eq_any(instalment_ids.clone()))
         .all(db)
         .await?
         .into_iter()
         .map(|bill| (bill.instalment_id, bill.period))
-        .collect())
+        .collect();
+    let hosting = hosting_bills::Entity::find()
+        .filter(hosting_bills::Column::InstalmentId.eq_any(instalment_ids))
+        .all(db)
+        .await?;
+    for bill in hosting {
+        let month = u32::try_from(bill.month).unwrap_or(1);
+        if let Some(first) = NaiveDate::from_ymd_opt(i32::from(bill.year), month, 1) {
+            periods.insert(bill.instalment_id, first);
+        }
+    }
+    Ok(periods)
 }
 
 /// A service bill's title as people read it, with its month written out in `language`.

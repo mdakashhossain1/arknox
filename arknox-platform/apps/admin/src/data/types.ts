@@ -1,7 +1,6 @@
 import { gateways, type GatewayId } from '../gateways'
 
 import type { BalanceApi, BalanceLine, Money } from './balance'
-import type { HostingApi } from './hosting'
 import type { MailApi, MailSettings } from './mail'
 import type { SalesApi } from './sales'
 
@@ -41,6 +40,11 @@ export const auditActions = [
   'service_status_changed',
   'service_deleted',
   'service_billed',
+  'hosting_site_assigned',
+  'hosting_site_updated',
+  'hosting_site_secret_replaced',
+  'hosting_site_removed',
+  'hosting_billed',
   'sign_in',
   'sign_in_failed',
   'password_reset',
@@ -260,6 +264,18 @@ export const errorCodes = [
   'organization_suspended',
   'invalid_date',
   'service_ended',
+  'invalid_monitor_url',
+  'invalid_monitor_secret',
+  'monitor_blocked',
+  'monitor_unreachable',
+  'monitor_timeout',
+  'monitor_status',
+  'monitor_too_large',
+  'monitor_malformed',
+  'monitor_rejected',
+  'secret_required',
+  'site_exists',
+  'site_billed',
   'service_billed',
   'invalid_credentials',
   'bot_check_failed',
@@ -765,7 +781,7 @@ export interface ContactApi {
   handleContactMessage(pid: string): Promise<ContactMessage>
 }
 
-export interface AdminApi extends ProjectApi, HostingApi, BalanceApi, MailApi, SalesApi, RateHoldApi, GatewayPaymentApi, OpsApi, ContactApi {
+export interface AdminApi extends ProjectApi, BalanceApi, MailApi, SalesApi, RateHoldApi, GatewayPaymentApi, OpsApi, ContactApi {
   saveTaxRate(rate: number): Promise<void>
   settings(): Promise<Settings>
   saveMaintenance(input: Maintenance): Promise<void>
