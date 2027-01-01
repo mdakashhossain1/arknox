@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AttentionStrip } from '../attention/AttentionStrip'
+import { IdentityNotice } from '../identity/Notice'
 import { m } from '../paraglide/messages'
 import { usePanel } from '../shell/panel'
 import { usePageTitle } from '../usePageTitle'
@@ -25,6 +26,7 @@ export function Home() {
           {greeting(hour)({ name: firstName })}
         </h1>
         <AttentionStrip />
+        <IdentityNotice />
         <StartHere />
         <TourRunner />
       </div>
