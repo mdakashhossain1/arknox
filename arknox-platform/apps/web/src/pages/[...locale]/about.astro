@@ -1,5 +1,4 @@
 ---
-import { About1 } from '../../components/about1';
 import { About44 } from '../../components/about44';
 import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
@@ -86,7 +85,22 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     photos={[heroPhotoTwo, teamOne, teamTwo].map((image) => ({ src: image.src, alt: '' }))}
   />
 
-  <About1 heading={plain(m.about_story_h())} sections={story} photo={photo('about-panorama')} photoAlt={m.photo_about_alt()} />
+  <OurStory6
+    heading={plain(m.about_story_h())}
+    chapters={[
+      { digits: '01', items: [{ year: '01', title: story[0].title, tagline: m.nav_about(), text: story[0].text, image: teamOne, alt: m.photo_about_alt() }] },
+      { digits: '02', items: [{ year: '02', title: story[1].title, tagline: m.nav_about(), text: story[1].text, image: teamTwo, alt: m.photo_about_alt() }] },
+      {
+        digits: '03',
+        items: [
+          { year: '01', title: story[2].title, tagline: m.process_1_t(), text: m.process_1_x(), image: teamThree, alt: m.photo_about_alt() },
+          { year: '02', title: story[2].title, tagline: m.process_2_t(), text: m.process_2_x() },
+          { year: '03', title: story[2].title, tagline: m.process_3_t(), text: m.process_3_x() },
+          { year: '04', title: story[2].title, tagline: m.process_4_t(), text: m.process_4_x() },
+        ],
+      },
+    ]}
+  />
 
   <section aria-labelledby="facts-title" class="pb-16 md:pb-24">
     <div class="wrap">
@@ -114,23 +128,6 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     customer={{ title: values[2].title, description: values[2].description }}
     support={{ icon: 'headset', label: m.reason_support() }}
     photoAlt={m.photo_about_alt()}
-  />
-
-  <OurStory6
-    heading={plain(m.about_story_h())}
-    chapters={[
-      { digits: '01', items: [{ year: '01', title: story[0].title, tagline: m.nav_about(), text: story[0].text, image: teamOne, alt: m.photo_about_alt() }] },
-      { digits: '02', items: [{ year: '02', title: story[1].title, tagline: m.nav_about(), text: story[1].text, image: teamTwo, alt: m.photo_about_alt() }] },
-      {
-        digits: '03',
-        items: [
-          { year: '01', title: story[2].title, tagline: m.process_1_t(), text: m.process_1_x(), image: teamThree, alt: m.photo_about_alt() },
-          { year: '02', title: story[2].title, tagline: m.process_2_t(), text: m.process_2_x() },
-          { year: '03', title: story[2].title, tagline: m.process_3_t(), text: m.process_3_x() },
-          { year: '04', title: story[2].title, tagline: m.process_4_t(), text: m.process_4_x() },
-        ],
-      },
-    ]}
   />
 
   <CaseStudy15
