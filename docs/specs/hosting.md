@@ -276,3 +276,33 @@ repository to the project.
   and tax. The balance is kept in US dollars and converted at the live rate when it is paid. A
   payment of the full charged amount covers the month exactly, with no rounding remainder.
 - To confirm before invoices are built: the CA's view on tax for an advance.
+
+## Build plan (decided 1 Jan 2027: pay from balance, old structure kept)
+
+The monitor keeps owning invoices and the paid flag; the platform never stores a parallel invoice.
+Each hosted site works like a monthly service (`billing/services.rs` is the template): the site
+owns one project, and each finished month becomes an instalment of that project, so paying,
+balance, bank transfer, receipts, reminders and reversals all come from the existing billing code.
+
+1. Migration: `hosting_sites` (pid, organization, name, monitor URL, secret sealed with
+   `secrets.rs`, status) and `hosting_bills` (site, year, month, USD minor units, rate with source
+   and time, tax, instalment, `remote_paid_at`, unique on site + period).
+2. `hosting.rs` monitor client: HTTPS only, no redirects, private addresses blocked, 8 s timeout,
+   size cap, typed parse of `health`, `usage`, `usage/daily`, `invoice`, `invoices`,
+   `invoice/mark-paid`. Secret sent as `X-Monitor-Token`, never returned.
+3. Daily job `hosting.bills`: for each active site, fetch `invoices`; for every past month with
+   status `unpaid` and no local bill, convert `total_usd` at the live rate, add tax per the tax
+   settings, create the instalment (as `bill_one` does) and mail the pay link.
+4. Payment hook: when such an instalment becomes paid, queue `hosting.mark_paid` on the jobs
+   outbox; it calls `invoice/mark-paid` and retries until `success`, then sets `remote_paid_at`.
+   A daily reconcile lists bills paid here but unpaid there (and the reverse) for staff.
+5. Client API (ownership checked by organization): list sites, site detail (health, usage,
+   30-day chart, current month as `accumulating`, history with pay state). Staff API: assign,
+   change URL, replace secret (write-only), remove, overview of all sites with cached answers.
+6. Panel: replace `hosting/sample.ts` with the API, keep the screens. Admin: replace
+   `mockHosting.ts`; add the site assignment dialog on the client page.
+7. Tests for the client (blocked URLs, oversize, bad JSON), idempotent billing, the mark-paid
+   outbox and ownership, before any deploy.
+
+Grace rule: days 1 to 5 are grace; the monitor stops an unpaid site after the 5th. Tax outside
+India waits for the CA (see above); until then bills carry the tax of the client's billing profile.
