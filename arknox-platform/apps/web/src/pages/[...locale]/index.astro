@@ -31,6 +31,11 @@ import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import ctaBackground from '../../assets/cta-abstract.webp';
 import gstSeal from '../../assets/seal-gst.webp';
+import avatar1 from '../../assets/hero171/avatar1.webp';
+import avatar2 from '../../assets/hero171/avatar2.webp';
+import avatar3 from '../../assets/hero171/avatar3.webp';
+import heroPhotoOne from '../../assets/hero171/photo1.webp';
+import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import isoSeal from '../../assets/seal-iso.webp';
 import msmeSeal from '../../assets/seal-msme.webp';
 import Base from '../../layouts/Base.astro';
@@ -103,11 +108,11 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
       description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
       secondary={{ text: m.contact_us(), url: localePath('/contact') }}
-      seals={[isoSeal.src, msmeSeal.src, gstSeal.src]}
+      seals={[avatar1.src, avatar2.src, avatar3.src]}
       proof={stats[2]}
       link={{ text: m.view_certificates(), url: localePath('/certificate') }}
       tile={stats[1]}
-      photos={[photo('hero-team'), photo('service-web')]}
+      photos={[heroPhotoOne, heroPhotoTwo]}
       photoAlts={[m.photo_hero_alt(), '']}
     />
   </SeasonLook>

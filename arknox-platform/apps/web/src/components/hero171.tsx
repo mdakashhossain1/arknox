@@ -1,10 +1,8 @@
-import { AudioWave01Icon, ChartIncreaseIcon, PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AudioWave01Icon, SignalFull02Icon, PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-import { Pic } from "@/components/ui/pic";
-import type { PhotoData } from "@/data/photos";
 
 interface Stat {
   value: string;
@@ -20,7 +18,7 @@ interface Hero171Props {
   proof: Stat;
   link: { text: string; url: string };
   tile: Stat;
-  photos: [PhotoData, PhotoData];
+  photos: [{ src: string }, { src: string }];
   photoAlts?: [string, string];
   className?: string;
 }
@@ -79,7 +77,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
           <div className="mx-auto">
             <div className="grid grid-cols-[4.8rem_5.625rem_10.75rem] grid-rows-[9.3rem_8.68rem_1.125rem_3.875rem] gap-[0.625rem] sm:grid-cols-[5.3rem_6.25rem_12rem] sm:grid-rows-[10.3rem_9.625rem_1.25rem_4.3rem] sm:gap-[0.8rem] xl:grid-cols-[8.5rem_10rem_19.3rem] xl:grid-rows-[16.625rem_15.5rem_1.375rem_6.9rem] xl:gap-[1.25rem] 2xl:grid-cols-[10.6rem_12.5rem_24rem] 2xl:grid-rows-[20.8rem_19.4rem_1.7rem_8.6rem] 2xl:gap-[1.6rem]">
               <div className="col-[2/-1] overflow-hidden rounded-3xl bg-surface">
-                <Pic photo={photos[0]} alt={photoAlts[0]} priority className="size-full object-cover object-center" />
+                <img src={photos[0].src} alt={photoAlts[0]} width={1200} height={800} fetchPriority="high" className="size-full object-cover object-center" />
               </div>
               <div className="col-[1/2] row-[1/2] self-end">
                   <svg
@@ -104,7 +102,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
                 <div className="p-5 xl:p-7">
                   <div className="flex gap-7">
                     <div className="text-4xl leading-none text-foreground xl:text-7xl">{tile.value}</div>
-                    <HugeiconsIcon icon={ChartIncreaseIcon} className="size-9 text-primary xl:size-14" />
+                    <HugeiconsIcon icon={SignalFull02Icon} className="size-9 text-primary xl:size-14" />
                   </div>
                   <p className="mt-3 text-xs text-foreground md:text-sm xl:mt-7 xl:text-xl">{tile.label}</p>
                 </div>
@@ -114,7 +112,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
               </div>
               <div className="relative col-[3/4] row-[2/4] rounded-3xl bg-surface">
                 <div className="h-full w-full overflow-hidden rounded-3xl">
-                  <Pic photo={photos[1]} alt={photoAlts[1]} className="size-full object-cover object-center" />
+                  <img src={photos[1].src} alt={photoAlts[1]} width={1200} height={800} className="size-full object-cover object-center" />
                 </div>
                   <svg
                     className="absolute -right-10 -bottom-20 w-12 rotate-45 fill-muted-foreground xl:-right-14 xl:-bottom-24 xl:w-16"
