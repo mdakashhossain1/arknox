@@ -16,16 +16,14 @@ interface Chapter {
 }
 
 interface Props {
-  heading: string;
   chapters: Chapter[];
 }
 
-const { heading, chapters } = Astro.props;
+const { chapters } = Astro.props;
 ---
 
-<section class="py-32" data-story6>
+<section class="py-24 md:py-32" data-story6>
   <div class="space-y-13 px-5 md:space-y-25">
-    <h2 class="mx-auto max-w-140 text-center text-3xl leading-snug font-semibold tracking-tight text-balance md:text-4xl lg:text-5xl xl:max-w-160 xl:text-6xl">{heading}</h2>
     <div class="@container relative mx-auto grid max-w-300 items-start md:grid-cols-2">
       <div class="sticky top-0 hidden self-start md:block">
         <div class="h-[35cqi] overflow-hidden" aria-hidden="true">
