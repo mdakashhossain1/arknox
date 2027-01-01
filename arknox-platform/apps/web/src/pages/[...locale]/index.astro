@@ -9,6 +9,7 @@ import { Process1 } from '../../components/process1';
 import { Services12 } from '../../components/services12';
 import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
+import MapReach from '../../components/MapReach.astro';
 import Marquee from '../../components/Marquee.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
@@ -131,6 +132,8 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     ]}
     cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
   />
+
+  <MapReach heading={m.map_h()} description={m.map_lead()} />
 
   <Compliance8 heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>

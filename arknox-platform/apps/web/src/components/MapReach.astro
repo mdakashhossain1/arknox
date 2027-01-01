@@ -1,0 +1,73 @@
+---
+import DottedMap from 'dotted-map';
+import Marked from './Marked.astro';
+import { m } from '../paraglide/messages';
+import { getLocale } from '../paraglide/runtime';
+
+interface Props {
+  heading: string;
+  description: string;
+}
+
+const { heading, description } = Astro.props;
+const map = new DottedMap({ height: 60, grid: 'diagonal' });
+const points = map.getPoints();
+const width = Math.max(...points.map((point) => point.x)) + 1;
+const height = Math.max(...points.map((point) => point.y)) + 1;
+const radius = 0.22;
+const dots = points.map((point) => `M${point.x - radius} ${point.y}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0`).join('');
+
+const flags = import.meta.glob<{ src: string }>('../assets/flags/*.svg', { eager: true, import: 'default' });
+const flagOf = (code: string) => flags[`../assets/flags/${code.toLowerCase()}.svg`]?.src ?? '';
+const regionName = new Intl.DisplayNames([getLocale()], { type: 'region' });
+const place = (code: string, lat: number, lng: number) => {
+  const pin = map.getPin({ lat, lng });
+  return { code, name: regionName.of(code) ?? code, flag: flagOf(code), x: pin?.x ?? 0, y: pin?.y ?? 0 };
+};
+const base = place('IN', 22, 79);
+const regions = [place('US', 40.7, -74), place('GB', 51.5, -0.1), place('AE', 25.2, 55.3), place('SG', 1.35, 103.8), place('AU', -33.9, 151.2), place('ZA', -26.2, 28)];
+const arcs = regions.map((region, index) => {
+  const midX = (base.x + region.x) / 2;
+  const midY = Math.min(base.y, region.y) - Math.abs(base.x - region.x) * 0.28 - 4;
+  return { ...region, d: `M${base.x} ${base.y}Q${midX} ${midY} ${region.x} ${region.y}`, index };
+});
+---
+
+<section class="py-16 md:py-24">
+  <div class="wrap">
+    <div class="mx-auto flex max-w-2xl flex-col gap-4 text-center">
+      <h2 class="text-3xl font-semibold tracking-tight text-balance md:text-5xl"><Marked text={heading} /></h2>
+      <p class="text-muted-foreground md:text-lg">{description}</p>
+    </div>
+    <div class="mt-10 overflow-hidden rounded-2xl border border-border bg-surface p-4 md:mt-14 md:p-8">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={heading.replaceAll('*', '')} class="h-auto w-full">
+        <path d={dots} class="fill-muted-foreground/35" />
+        {
+          arcs.map((arc) => (
+            <path d={arc.d} pathLength="1" fill="none" class={`map-arc map-arc-${arc.index} stroke-primary`} stroke-width="0.35" stroke-linecap="round" />
+          ))
+        }
+        {
+          regions.map((region, index) => (
+            <g>
+              <circle cx={region.x} cy={region.y} r="1.4" class={`map-pulse map-pulse-${index} fill-primary/40`} />
+              <clipPath id={`flag-${region.code}`}>
+                <circle cx={region.x} cy={region.y} r="1.35" />
+              </clipPath>
+              <image href={region.flag} x={region.x - 1.35} y={region.y - 1.35} width="2.7" height="2.7" clip-path={`url(#flag-${region.code})`} preserveAspectRatio="xMidYMid slice" />
+              <circle cx={region.x} cy={region.y} r="1.35" fill="none" class="stroke-background" stroke-width="0.35" />
+              <text x={region.x} y={region.code === 'SG' || region.code === 'AU' || region.code === 'ZA' ? region.y + 4.6 : region.y - 2.4} text-anchor="middle" stroke-width="0.7" class="fill-foreground stroke-surface text-[2.4px] font-semibold [paint-order:stroke]">{region.name}</text>
+            </g>
+          ))
+        }
+        <circle cx={base.x} cy={base.y} r="1.6" class="map-pulse fill-primary/40" />
+        <clipPath id="flag-IN">
+          <circle cx={base.x} cy={base.y} r="1.9" />
+        </clipPath>
+        <image href={base.flag} x={base.x - 1.9} y={base.y - 1.9} width="3.8" height="3.8" clip-path="url(#flag-IN)" preserveAspectRatio="xMidYMid slice" />
+        <circle cx={base.x} cy={base.y} r="1.9" fill="none" class="stroke-primary" stroke-width="0.4" />
+        <text x={base.x - 3.2} y={base.y + 1} text-anchor="end" stroke-width="0.7" class="fill-primary stroke-surface text-[2.6px] font-bold [paint-order:stroke]">{base.name} · {m.map_base()}</text>
+      </svg>
+    </div>
+  </div>
+</section>
