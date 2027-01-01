@@ -6,7 +6,7 @@ import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import teamOne from '../../assets/team/team1.webp';
 import teamTwo from '../../assets/team/team2.webp';
 import { Compliance5 } from '../../components/compliance5';
-import { Feature276 } from '../../components/feature276';
+import PrinciplesBento from '../../components/PrinciplesBento.astro';
 import { Timeline10 } from '../../components/timeline10';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
@@ -100,7 +100,7 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     </div>
   </section>
 
-  <Feature276 label={m.about_values()} heading={plain(m.about_principles_h())} features={values} />
+  <PrinciplesBento label={m.about_values()} heading={plain(m.about_principles_h())} values={values} checks={proofs.map((proof) => proof.title)} tags={[m.svc_tag_1(), m.svc_tag_2()]} photoAlt={m.photo_about_alt()} />
 
   <Timeline10 eyebrow={m.about_journey()} heading={plain(m.about_timeline_h())} description={m.about_trust_text()} phases={phases} />
 

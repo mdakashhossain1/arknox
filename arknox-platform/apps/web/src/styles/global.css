@@ -2115,3 +2115,37 @@ details.faq[open]::details-content {
   background-size: 22px 22px;
   mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 55%, transparent 100%);
 }
+
+@keyframes pb-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes pb-dot {
+  0% { offset-distance: 0%; }
+  50% { offset-distance: 100%; }
+  100% { offset-distance: 0%; }
+}
+@keyframes pb-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.pb-marquee { animation: pb-marquee 30s linear infinite; }
+.pb-marquee-reverse { animation-direction: reverse; }
+.pb-dot {
+  offset-path: path('M 4 77 C 4 77 36.7 13.5 74.4 10.7 C 115.3 7.8 114.9 79.5 155.8 77 C 185 75.3 189.8 38.1 219 36.9 C 248.2 35.6 285.4 71 285.4 71');
+  offset-rotate: 0deg;
+  animation: pb-dot 9s ease-in-out infinite;
+}
+.pb-rise { animation: pb-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pb-d0 { animation-delay: 0.1s; }
+.pb-d1 { animation-delay: 0.3s; }
+.pb-d2 { animation-delay: 0.5s; }
+.pb-float { animation: pb-float 5s ease-in-out infinite; }
+.pb-float-late { animation-delay: -2.5s; }
+@media (prefers-reduced-motion: reduce) {
+  .pb-marquee, .pb-dot, .pb-rise, .pb-float { animation: none; }
+}
