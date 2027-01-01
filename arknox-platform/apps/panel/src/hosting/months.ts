@@ -2,7 +2,7 @@ import { currencyDigits } from '../format'
 import { taxOn, today } from '../projects/totals'
 import { settle } from './ledger'
 import { periodKey } from './period'
-import type { Period, Site } from './types'
+import type { MonthBill, Period, Site } from './types'
 
 type Billing = Pick<Site, 'currency' | 'localPerUsd'>
 
@@ -21,12 +21,13 @@ export function months(site: Site, now = today()) {
   const past = [...(site.monitor?.invoices ?? [])].sort((a, b) => periodKey(b.period).localeCompare(periodKey(a.period)))
   const { lines, credits, extras } = settle(site, past)
   const line = (period: Period) => lines.get(periodKey(period))
-  const amount = (invoice: { period: Period; total_usd: number }) => {
+  type Month = { period: Period; total_usd: number; bill?: MonthBill }
+  const amount = (invoice: Month) => {
     const balance = line(invoice.period)?.balance
     return balance === undefined ? toLocal(invoice.total_usd, site) : toLocal(balance / 100, site)
   }
   const withTax = (value: number) => value + taxOn(value, site.taxBasisPoints)
-  const payable = (invoice: { period: Period; total_usd: number }) => withTax(amount(invoice))
+  const payable = (invoice: Month) => (invoice.bill ? invoice.bill.due : withTax(amount(invoice)))
   const owed = past.filter((invoice) => line(invoice.period)?.owed)
   const sum = (invoices: typeof owed, of = amount) => invoices.reduce((total, invoice) => total + of(invoice), 0)
   const usd = (invoices: typeof owed) => invoices.reduce((total, invoice) => total + (line(invoice.period)?.balance ?? 0), 0)

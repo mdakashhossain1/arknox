@@ -34,7 +34,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { m } from '../paraglide/messages'
-import { hostingSource } from '../hosting/sample'
+import { hostingSource } from '../hosting/source'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
 import { setTheme, themeLabel, themes } from '../theme'
@@ -115,7 +115,7 @@ function Results({ onDone }: { onDone: () => void }) {
       })),
     },
     {
-      value: m.find_hosting_sample(),
+      value: m.find_hosting(),
       items: (sites.data ?? []).map((site) => ({
         value: site.pid,
         label: site.address,

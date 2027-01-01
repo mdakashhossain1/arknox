@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use chrono::{DateTime, FixedOffset};
 use loco_rs::prelude::*;
 use sea_orm::QueryOrder;
 
@@ -84,11 +85,14 @@ pub async fn sites<C: ConnectionTrait>(db: &C, filter: Filter) -> Result<Vec<Sit
         .map(|row| (row.id, row))
         .collect();
     let mut covered: HashMap<i64, Covered> = HashMap::new();
+    let mut latest: HashMap<i64, DateTime<FixedOffset>> = HashMap::new();
     for row in payment_allocations::Entity::find()
         .filter(payment_allocations::Column::InstalmentId.eq_any(instalment_ids))
         .all(db)
         .await?
     {
+        let at = latest.entry(row.instalment_id).or_insert(row.created_at);
+        *at = (*at).max(row.created_at);
         let sum = covered.entry(row.instalment_id).or_default();
         *sum = sum.and(Covered {
             amount: row.amount,
@@ -108,6 +112,7 @@ pub async fn sites<C: ConnectionTrait>(db: &C, filter: Filter) -> Result<Vec<Sit
             bills: &own,
             instalments: &instalments,
             covered: &covered,
+            latest: &latest,
         };
         answer.push(site(
             &row,
@@ -128,6 +133,7 @@ struct Months<'a> {
     bills: &'a [&'a hosting_bills::Model],
     instalments: &'a HashMap<i64, instalments::Model>,
     covered: &'a HashMap<i64, Covered>,
+    latest: &'a HashMap<i64, DateTime<FixedOffset>>,
 }
 
 impl Months<'_> {
@@ -167,6 +173,9 @@ impl Months<'_> {
                 gross: gross(instalment.amount, bill.tax_rate_bp),
                 paid: paid.amount,
                 paid_gross: paid.cost(),
+                paid_at: (paid.amount > 0)
+                    .then(|| self.latest.get(&instalment.id).copied().map(timestamp))
+                    .flatten(),
                 due_on: instalment.due_on.map(|day| day.to_string()),
                 usd: bill.usd_minor,
                 rate_micros: bill.rate_micros,
@@ -496,6 +505,7 @@ mod tests {
             bills: &[],
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
+            latest: &HashMap::new(),
         };
         let client_view = site(&row(), client(), None, &months, terms(), false);
         assert_eq!(client_view.host, "shop.example.com");
@@ -516,6 +526,7 @@ mod tests {
             bills: &[],
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
+            latest: &HashMap::new(),
         };
         let shown =
             serde_json::to_string(&site(&row(), client(), None, &months, terms(), true)).unwrap();
@@ -551,6 +562,7 @@ mod tests {
             bills: &bills,
             instalments: &instalments,
             covered: &covered,
+            latest: &HashMap::new(),
         };
         let shown = site(&row(), client(), None, &months, terms(), false);
         let state = |year, month| {
@@ -576,6 +588,7 @@ mod tests {
             bills: &[],
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
+            latest: &HashMap::new(),
         };
         let shown = site(&row(), client(), None, &months, terms(), false);
         assert!(shown
@@ -591,6 +604,7 @@ mod tests {
             bills: &[],
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
+            latest: &HashMap::new(),
         };
         let mut failing = row();
         failing.cache_failed_at = Some(Utc::now().fixed_offset() + chrono::Duration::seconds(5));

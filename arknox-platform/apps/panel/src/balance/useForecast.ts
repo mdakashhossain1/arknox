@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import type { RangeParams } from '../range/describeRange'
-import { hostingSource } from '../hosting/sample'
 import type { Site } from '../hosting/types'
 import { projectsSource } from '../projects/source'
 import { useSource } from '../projects/useSource'
@@ -15,15 +14,15 @@ const SETTLE_MS = 2_000
 const noSites = async (): Promise<Site[]> => []
 
 /**
- * Hosting is still sample data, so only the hosting pages put its bills in the forecast.
- * Money pages forecast real project bills against the real balance.
+ * Forecasts the real project bills against the real balance. A hosted site's bills are
+ * instalments of its project, so they are in the project bills already.
  */
-export function useForecast({ hosting = false, range }: { hosting?: boolean; range?: RangeParams } = {}) {
+export function useForecast({ range }: { range?: RangeParams } = {}) {
   const { current } = usePanel()
   const pid = managedPid(current)
   const loadWallet = useCallback((orgPid: string) => balanceSource.wallet(orgPid, range), [range])
   const wallet = useSource(pid, loadWallet)
-  const sites = useSource(pid, hosting ? hostingSource.sites : noSites)
+  const sites = useSource(pid, noSites)
   const projects = useSource(pid, projectsSource.projects)
   const bills =
     wallet.data && sites.data && projects.data

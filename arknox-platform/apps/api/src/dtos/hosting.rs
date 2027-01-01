@@ -85,6 +85,10 @@ pub struct BillResponse {
     /// What was paid, with its tax.
     #[ts(type = "number")]
     pub paid_gross: i64,
+    /// When the latest payment was recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paid_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub due_on: Option<String>,
