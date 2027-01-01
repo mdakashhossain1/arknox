@@ -4,7 +4,7 @@ import { Download7 } from '../../components/download7';
 import { Cta26 } from '../../components/cta26';
 import { PromoBanner2 } from '../../components/promo-banner2';
 import { Hero732 } from '../../components/hero732';
-import { Faq7 } from '../../components/faq7';
+import { Faq38 } from '../../components/faq38';
 import { OnePlatform } from '../../components/one-platform';
 import { Hero768 } from '../../components/hero768';
 import { Hero171 } from '../../components/hero171';
@@ -139,7 +139,10 @@ const faqSchema = {
   mainEntity: columns.flatMap((column) => column.items).map((item) => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
 };
 const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang) } : {});
-const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item) => ({ question: item.question, answer: item.answer, ...other(item.lang) }));
+const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item) => {
+  const [summary, ...rest] = item.answer.split(/(?<=[.!?।؟])\s+/);
+  return { question: item.question, summary, answer: rest.length ? [item.answer] : [], ...other(item.lang) };
+});
 
 const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
 const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
@@ -342,7 +345,16 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   {posts.length > 0 && <Blog14 heading={m.home_blog()} posts={blogCards(posts.slice(0, 4))} level={3} />}
 
-  <Faq7 className="pat pat-cross" heading={plain(m.home_faq_h())} lead={m.home_faq_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
+  <Faq38
+    className="pat pat-cross"
+    heading={plain(m.home_faq_h())}
+    description={m.home_faq_lead()}
+    image={photo('support-desk').src}
+    imageAlt={m.photo_support_alt()}
+    caption={m.faq38_caption()}
+    closeLabel={m.faq38_close()}
+    items={faqItems}
+  />
   <Cta26
     heading={plain(m.band_title())}
     description={m.band_text({ phone: isolatedPhone })}
@@ -359,6 +371,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     import '../../scripts/services-scroll';
     import '../../scripts/one-platform';
     import '../../scripts/globe';
+    import '../../scripts/faq38';
   </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>

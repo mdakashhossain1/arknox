@@ -1922,3 +1922,7 @@ details.faq[open]::details-content {
 @media (prefers-reduced-motion: reduce) {
   .g-word, .g-rise { animation: none; transform: none; }
 }
+
+.faq-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
