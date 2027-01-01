@@ -69,7 +69,7 @@ const start = async (section: HTMLElement) => {
   let hovered = -1;
   let spin = 3.3;
   let spinVel = 0;
-  let tilt = 0.3;
+  let tilt = 0.42;
   let tiltOffset = 0;
   let time = 0.6;
   let visible = true;
@@ -81,7 +81,7 @@ const start = async (section: HTMLElement) => {
   let dragging: { x: number; last: number } | null = null;
   const pointer = { y: -9999, active: false };
 
-  const sizeFor = (i: number) => (hubs.includes(i) ? 96 : 64) * (mobile ? 0.68 : 1);
+  const sizeFor = (i: number) => (hubs.includes(i) ? 88 : 54) * (mobile ? 0.7 : 1);
   const theta = () => tilt + tiltOffset;
 
   const config = (): COBEOptions => ({
@@ -133,10 +133,10 @@ const start = async (section: HTMLElement) => {
     h = rect.height;
     mobile = w < 768;
     dpr = Math.min(2, window.devicePixelRatio || 1);
-    R = mobile ? Math.min(w * 0.64, h * 0.4) : Math.min(w * 0.36, h * 0.46);
+    R = mobile ? Math.min(w * 0.64, h * 0.4) : Math.min(w * 0.3, h * 0.4);
     S = (2 * R) / (SPHERE * GLOBE_SCALE);
     cxs = w / 2;
-    cys = h * 0.5 + R;
+    cys = h * (mobile ? 0.56 : 0.47) + R;
     arcCanvas.width = Math.round(w * dpr);
     arcCanvas.height = Math.round(h * dpr);
     arcCanvas.style.width = `${w}px`;
@@ -201,14 +201,14 @@ const start = async (section: HTMLElement) => {
       const el = avatars[i];
       if (!el) return;
       const [sx, sy, facing] = project(cv);
-      const show = facing > 0.04 && sy < h + 40;
+      const show = facing > 0.2 && sy < h + 40;
       const depth = 0.62 + 0.38 * Math.min(1, Math.max(0, facing));
       const s = sizeFor(i) * depth;
       el.style.width = `${s}px`;
       el.style.height = `${s}px`;
       el.style.transform = `translate3d(${sx - s / 2}px, ${sy - s / 2}px, 0)`;
-      el.style.opacity = show ? `${Math.min(1, (facing - 0.04) * 5)}` : '0';
-      el.style.pointerEvents = show && facing > 0.25 ? 'auto' : 'none';
+      el.style.opacity = show ? `${Math.min(1, (facing - 0.2) * 5)}` : '0';
+      el.style.pointerEvents = show && facing > 0.3 ? 'auto' : 'none';
       el.style.zIndex = `${Math.round(facing * 100)}`;
     });
   };

@@ -10,8 +10,31 @@ interface Download7Props {
   className?: string;
 }
 
-const screenPath =
-  "M32.5 15H403.5C412.5 15 419 15.2 419 24.5V879.5C419 888.8 412.5 889 403.5 889H32.5C23.5 889 17 888.8 17 879.5V24.5C17 15.2 23.5 15 32.5 15Z";
+const roundedRect = (x: number, y: number, width: number, height: number, radius: number) => {
+  const right = x + width;
+  const bottom = y + height;
+  const [a, b, c, d, e, f, g, h] = [1.5287, 1.0885, 0.8684, 0.6315, 0.3728, 0.1691, 0.0749, 0].map((ratio) => ratio * radius);
+
+  return [
+    `M${x + a} ${y}H${right - a}`,
+    `C${right - b} ${y} ${right - c} ${y + h} ${right - d} ${y + g}`,
+    `C${right - e} ${y + f} ${right - f} ${y + e} ${right - g} ${y + d}`,
+    `C${right} ${y + c} ${right} ${y + b} ${right} ${y + a}V${bottom - a}`,
+    `C${right} ${bottom - b} ${right} ${bottom - c} ${right - g} ${bottom - d}`,
+    `C${right - f} ${bottom - e} ${right - e} ${bottom - f} ${right - d} ${bottom - g}`,
+    `C${right - c} ${bottom} ${right - b} ${bottom} ${right - a} ${bottom}H${x + a}`,
+    `C${x + b} ${bottom} ${x + c} ${bottom} ${x + d} ${bottom - g}`,
+    `C${x + e} ${bottom - f} ${x + f} ${bottom - e} ${x + g} ${bottom - d}`,
+    `C${x} ${bottom - c} ${x} ${bottom - b} ${x} ${bottom - a}V${y + a}`,
+    `C${x} ${y + b} ${x} ${y + c} ${x + g} ${y + d}`,
+    `C${x + f} ${y + e} ${x + e} ${y + f} ${x + d} ${y + g}`,
+    `C${x + c} ${y} ${x + b} ${y} ${x + a} ${y}Z`,
+  ].join("");
+};
+
+const screenPath = roundedRect(17, 15, 402, 874, 62);
+const rimPath = roundedRect(2.5, 1.5, 431, 901, 76) + roundedRect(11, 10, 414, 884, 67.5);
+const bezelPath = roundedRect(7, 6, 422, 892, 71.5);
 
 const Iphone = ({ src, className }: { src: string; className?: string }) => {
   const id = useId();
@@ -46,7 +69,7 @@ const Iphone = ({ src, className }: { src: string; className?: string }) => {
           <rect x="430.5" y="262" width="5" height="104" rx="1.5" transform="rotate(180 433 314)" />
         </g>
         <path
-          d={`M62 1.5H374C414 1.5 433.5 21 433.5 64V840C433.5 883 414 902.5 374 902.5H62C22 902.5 2.5 883 2.5 840V64C2.5 21 22 1.5 62 1.5ZM55 10H381C409 10 425 26 425 56V848C425 878 409 894 381 894H55C27 894 11 878 11 848V56C11 26 27 10 55 10Z`}
+          d={rimPath}
           fill={`url(#${id}-rim)`}
           fillRule="evenodd"
           stroke="#77736c"
@@ -54,10 +77,11 @@ const Iphone = ({ src, className }: { src: string; className?: string }) => {
         />
         <path d="M2.5 92h6M427.5 92h6M2.5 812h6M427.5 812h6" stroke="#6b6861" strokeWidth="4" strokeOpacity=".7" />
         <path
-          d={`M55 6H381C412 6 429 23 429 56V848C429 881 412 898 381 898H55C24 898 7 881 7 848V56C7 23 24 6 55 6Z${screenPath}`}
+          d={bezelPath + screenPath}
           fill="#050506"
           fillRule="evenodd"
         />
+        <path d={bezelPath} stroke="#2c2b29" strokeWidth="1.5" />
         <rect x="189" y="8" width="58" height="2" rx="1" fill="#1c1c1e" />
         <rect x="155" y="29" width="126" height="37" rx="18.5" fill="#000" />
         <circle cx="262" cy="47.5" r="7" fill="#0b0c13" />
