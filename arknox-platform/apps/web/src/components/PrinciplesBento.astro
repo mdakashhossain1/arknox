@@ -4,6 +4,7 @@ import avatarOne from '../assets/hero171/avatar1.webp';
 import avatarTwo from '../assets/hero171/avatar2.webp';
 import avatarThree from '../assets/hero171/avatar3.webp';
 import teamPhoto from '../assets/team/team1.webp';
+import missionPhoto from '../assets/hero171/photo1.webp';
 import { brandIcon } from '../data/technologies';
 import { toolRows } from '../data/toolRows';
 
@@ -19,9 +20,18 @@ interface Props {
   checks: string[];
   tags: string[];
   photoAlt: string;
+  mission: Value;
+  vision: Value;
+  journey: Value;
+  stats: { value: string; label: string }[];
+  services: { title: string; icon: string }[];
+  servicesHead: Value;
+  processHead: Value;
+  steps: string[];
+  reasons: { title: string; icon: string }[];
 }
 
-const { label, heading, values, checks, tags, photoAlt } = Astro.props;
+const { label, heading, values, checks, tags, photoAlt, mission, vision, journey, stats, services, servicesHead, processHead, steps, reasons } = Astro.props;
 const [innovation, integrity, customer, collaboration, excellence] = values;
 const pillRows = [toolRows[0].slice(0, 6), toolRows[1].slice(0, 6), toolRows[2].slice(0, 6)];
 const isDark = (hex: string) => ['000000', '181717', '0A0A0A'].includes(hex.toUpperCase());
@@ -38,6 +48,82 @@ const wide = 'flex flex-col rounded-3xl border border-border/50 bg-card p-6';
     </div>
 
     <div class="mt-14 grid gap-6 lg:grid-cols-6">
+      <div class:list={[wide, 'lg:col-span-4']}>
+        <div class="px-4 pt-4">
+          <h3 class="text-2xl font-medium tracking-tight">{mission.title}</h3>
+          <p class="mt-3 max-w-xl text-lg leading-8 text-muted-foreground">{mission.description}</p>
+        </div>
+        <div class="mt-6 flex-1 overflow-hidden rounded-3xl">
+          <img src={missionPhoto.src} alt="" width={missionPhoto.width} height={missionPhoto.height} loading="lazy" class="size-full min-h-64 object-cover" />
+        </div>
+      </div>
+
+      <div class:list={[wide, 'lg:col-span-2 justify-between']}>
+        <div class="px-4 pt-4">
+          <h3 class="text-2xl font-medium tracking-tight">{journey.title}</h3>
+          <p class="mt-3 text-base leading-7 text-muted-foreground">{journey.description}</p>
+        </div>
+        <dl class="mt-6 grid gap-5 px-4 pb-4">
+          {stats.map((stat) => (
+            <div class="flex items-baseline gap-4 border-t border-border pt-4">
+              <dd class="order-1 text-5xl font-semibold tracking-tight tabular-nums">{stat.value}</dd>
+              <dt class="order-2 text-sm text-muted-foreground">{stat.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <div class:list={[card, 'lg:col-span-2']}>
+        <div class="flex aspect-8/7 items-center p-5">
+          <ul class="grid w-full grid-cols-2 gap-2.5">
+            {services.map((service) => (
+              <li class="flex items-center gap-2.5 rounded-xl border border-dashed border-border bg-surface p-2.5">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-primary"><Icon name={service.icon} class="size-4" /></span>
+                <span class="truncate text-xs font-medium">{service.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="space-y-2 p-6 pt-0">
+          <h3 class="text-2xl font-semibold tracking-tight">{servicesHead.title}</h3>
+          <p class="text-sm leading-relaxed text-muted-foreground">{servicesHead.description}</p>
+        </div>
+      </div>
+
+      <div class:list={[card, 'lg:col-span-2']}>
+        <div class="flex aspect-8/7 items-center p-6">
+          <ol class="relative grid w-full gap-4">
+            <span class="absolute start-4 top-4 bottom-4 w-px bg-border" aria-hidden="true"></span>
+            {steps.map((step, index) => (
+              <li class:list={['pb-rise relative flex items-center gap-4', `pb-d${Math.min(index, 2)}`]}>
+                <span class="z-10 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground tabular-nums">{index + 1}</span>
+                <span class="flex-1 rounded-xl bg-surface px-4 py-3 text-sm font-medium">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div class="space-y-2 p-6 pt-0">
+          <h3 class="text-2xl font-semibold tracking-tight">{processHead.title}</h3>
+          <p class="text-sm leading-relaxed text-muted-foreground">{processHead.description}</p>
+        </div>
+      </div>
+
+      <div class:list={[card, 'lg:col-span-2']}>
+        <div class="flex aspect-8/7 items-center p-6">
+          <ul class="grid w-full gap-2.5">
+            {reasons.map((reason) => (
+              <li class="flex items-center gap-3 rounded-xl bg-surface p-3">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background text-primary"><Icon name={reason.icon} class="size-4" /></span>
+                <span class="text-sm font-medium">{reason.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="space-y-2 p-6 pt-0">
+          <h3 class="text-2xl font-semibold tracking-tight">{vision.title}</h3>
+          <p class="text-sm leading-relaxed text-muted-foreground">{vision.description}</p>
+        </div>
+      </div>
       <div class:list={[card, 'lg:col-span-2']}>
         <div dir="ltr" class="flex aspect-8/7 flex-col justify-center gap-4 overflow-hidden">
           {pillRows.map((row, index) => (

@@ -5,7 +5,10 @@ import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import teamOne from '../../assets/team/team1.webp';
 import teamTwo from '../../assets/team/team2.webp';
-import { Compliance5 } from '../../components/compliance5';
+import { Compliance8 } from '../../components/compliance8';
+import gstSeal from '../../assets/seal-gst.webp';
+import isoSeal from '../../assets/seal-iso.webp';
+import msmeSeal from '../../assets/seal-msme.webp';
 import PrinciplesBento from '../../components/PrinciplesBento.astro';
 import { Timeline10 } from '../../components/timeline10';
 import ContactBand from '../../components/ContactBand.astro';
@@ -64,10 +67,12 @@ const heroStats = [
 
 const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.iso));
 const phases = events.map((doc) => ({ date: documentDate(doc.date.iso, locale), title: doc.title(), description: doc.issuer(), tag: doc.id === 'trademark' ? m.about_founded_tag() : undefined }));
+const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
 const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   const doc = documents[id];
   return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
 });
+const proofCards = (['iso', 'udyam', 'gst'] as const).map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
 ---
 
 <Base title={m.about_title()} description={m.about_description()}>
@@ -100,11 +105,21 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     </div>
   </section>
 
-  <PrinciplesBento label={m.about_values()} heading={plain(m.about_principles_h())} values={values} checks={proofs.map((proof) => proof.title)} tags={[m.svc_tag_1(), m.svc_tag_2()]} photoAlt={m.photo_about_alt()} />
+  <PrinciplesBento label={m.about_values()} heading={plain(m.about_principles_h())} values={values} checks={proofs.map((proof) => proof.title)} tags={[m.svc_tag_1(), m.svc_tag_2()]} photoAlt={m.photo_about_alt()}
+    mission={{ title: story[0].title, description: story[0].text }}
+    vision={{ title: story[1].title, description: story[1].text }}
+    journey={{ title: story[2].title, description: story[2].text }}
+    stats={heroStats}
+    services={services.map((item) => ({ title: item.title(), icon: item.icon }))}
+    servicesHead={{ title: m.nav_services(), description: m.home_services_lead() }}
+    processHead={{ title: plain(m.process_h()), description: m.process_lead() }}
+    steps={[m.process_1_t(), m.process_2_t(), m.process_3_t(), m.process_4_t()]}
+    reasons={[['users', m.reason_team()], ['clock', m.reason_time()], ['tasks', m.reason_quality()], ['shield-user', m.reason_ownership()], ['headset', m.reason_support()]].map(([icon, title]) => ({ icon, title }))}
+  />
 
   <Timeline10 eyebrow={m.about_journey()} heading={plain(m.about_timeline_h())} description={m.about_trust_text()} phases={phases} />
 
-  <Compliance5 heading={plain(m.about_trust())} description={m.about_trust_text()} proofs={proofs} cta={{ text: m.about_trust_all(), url: localePath('/certificate') }} />
+  <Compliance8 heading={plain(m.about_trust())} description={m.about_trust_text()} items={proofCards} cta={{ text: m.about_trust_all(), url: localePath('/certificate') }} />
 
   <section class="wrap pb-16 lg:pb-24">
     <a href={localePath('/leadership')} class="group flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary">
