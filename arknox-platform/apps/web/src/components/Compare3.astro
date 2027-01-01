@@ -5,20 +5,14 @@ interface Props {
   heading: string;
   description: string;
   name: string;
-  yes: string[];
-  no: string[];
+  rows: { label: string; ok: boolean; icon: string }[];
   yesLabel: string;
   noLabel: string;
   action: { text: string; url: string };
 }
 
-const { heading, description, name, yes, no, yesLabel, noLabel, action } = Astro.props;
-const yesIcons = ['browser', 'device-mobile', 'code', 'puzzle', 'cube', 'server', 'settings', 'handshake'];
-const noIcons = ['printer', 'users', 'certificate'];
-const tables = [
-  { title: yesLabel, ok: true, rows: yes.map((label, index) => ({ label, icon: yesIcons[index] ?? 'check' })) },
-  { title: noLabel, ok: false, rows: no.map((label, index) => ({ label, icon: noIcons[index] ?? 'minus' })) },
-];
+const { heading, description, name, rows, yesLabel, noLabel, action } = Astro.props;
+const last = rows.length - 1;
 ---
 
 <section class="py-24 md:py-32">
@@ -27,44 +21,37 @@ const tables = [
       <h2 class="mx-auto max-w-2xl text-center text-4xl font-semibold sm:text-5xl">{heading}</h2>
       <p class="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">{description}</p>
     </div>
-    <div class="mt-14 grid gap-14">
-      {tables.map((table, t) => (
-        <div class="overflow-x-auto">
-          <div class="mx-auto grid min-w-[32rem] max-w-4xl grid-cols-[1fr_11rem]">
-            <div class="flex items-center border-b border-border p-5">
-              <span class:list={['rounded-full border px-3 py-1 text-sm font-semibold', table.ok ? 'border-green-600/30 text-green-700' : 'border-red-600/30 text-red-700']}>{table.title}</span>
-            </div>
-            <div class="flex flex-col items-center gap-2 rounded-t-2xl border-b border-border bg-surface p-5">
-              <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
-              <p class="text-lg font-semibold">{name}</p>
-            </div>
-            {table.rows.map((row, index) => (
-              <>
-                <div class:list={['flex items-center gap-3 p-5', index < table.rows.length - 1 && 'border-b border-border']}>
-                  <Icon name={row.icon} class="size-4 shrink-0 text-primary" />
-                  <span class="text-sm font-semibold">{row.label}</span>
-                </div>
-                <div class:list={['flex items-center justify-center bg-surface p-5', index < table.rows.length - 1 && 'border-b border-border']}>
-                  <Icon name={table.ok ? 'check-circle' : 'cross-circle'} class:list={['size-6', table.ok ? 'text-green-600' : 'text-red-600']} />
-                </div>
-              </>
-            ))}
-            {t === tables.length - 1 ? (
-              <>
-                <div class="p-5"></div>
-                <div class="flex items-center justify-center rounded-b-2xl bg-surface p-5">
-                  <a href={action.url} class="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{action.text}</a>
-                </div>
-              </>
-            ) : (
-              <>
-                <div></div>
-                <div class="h-5 rounded-b-2xl bg-surface"></div>
-              </>
-            )}
-          </div>
+    <div class="mt-14 overflow-x-auto">
+      <div class="mx-auto grid min-w-[30rem] max-w-3xl grid-cols-[1fr_8.5rem_8.5rem]">
+        <div class="border-b border-border p-5"></div>
+        <div class="flex flex-col items-center gap-2 rounded-t-2xl border-b border-border bg-surface p-5">
+          <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
+          <p class="text-lg font-semibold">{name}</p>
+          <p class="text-sm font-medium text-green-700">{yesLabel}</p>
         </div>
-      ))}
+        <div class="flex flex-col items-center justify-end gap-2 border-b border-border p-5">
+          <p class="text-sm font-medium text-red-700">{noLabel}</p>
+        </div>
+        {rows.map((row, index) => (
+          <>
+            <div class:list={['flex items-center gap-3 p-5', index < last && 'border-b border-border']}>
+              <Icon name={row.icon} class="size-4 shrink-0 text-primary" />
+              <span class="font-semibold">{row.label}</span>
+            </div>
+            <div class:list={['flex items-center justify-center bg-surface p-5', index < last && 'border-b border-border']}>
+              {row.ok ? <Icon name="check-circle" class="size-6 text-green-600" /> : <span class="size-6 rounded-full border border-dashed border-border" aria-hidden="true"></span>}
+            </div>
+            <div class:list={['flex items-center justify-center p-5', index < last && 'border-b border-border']}>
+              {row.ok ? <span class="size-6 rounded-full border border-dashed border-border" aria-hidden="true"></span> : <Icon name="cross-circle" class="size-6 text-red-600" />}
+            </div>
+          </>
+        ))}
+        <div class="p-5"></div>
+        <div class="flex items-center justify-center rounded-b-2xl bg-surface p-5">
+          <a href={action.url} class="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{action.text}</a>
+        </div>
+        <div class="p-5"></div>
+      </div>
     </div>
   </div>
 </section>

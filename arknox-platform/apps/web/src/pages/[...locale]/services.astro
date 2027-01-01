@@ -43,8 +43,19 @@ const schema = {
   ],
 };
 const faqItems = questions.map(([question, answer]) => ({ question, answer }));
-const scopeDo = [m.scope_do_1(), m.scope_do_2(), m.scope_do_3(), m.scope_do_4(), m.scope_do_5(), m.scope_do_6(), m.scope_do_7(), m.scope_do_8()];
-const scopeDont = [m.scope_dont_1(), m.scope_dont_2(), m.scope_dont_3()];
+const scopeRows = ([
+  [m.scope_short_1(), true, 'browser'],
+  [m.scope_short_2(), true, 'device-mobile'],
+  [m.scope_short_3(), true, 'code'],
+  [m.scope_short_4(), true, 'puzzle'],
+  [m.scope_short_5(), true, 'cube'],
+  [m.scope_short_6(), true, 'server'],
+  [m.scope_short_7(), true, 'settings'],
+  [m.scope_short_8(), true, 'handshake'],
+  [m.scope_short_9(), false, 'printer'],
+  [m.scope_short_10(), false, 'users'],
+  [m.scope_short_11(), false, 'certificate'],
+] as const).map(([label, ok, icon]) => ({ label, ok, icon }));
 const otherItems = others.map((item) => ({ title: item.title(), summary: item.summary(), href: `#${item.slug}`, icon: hi(item.icon), photo: undefined }));
 ---
 
@@ -93,7 +104,7 @@ const otherItems = others.map((item) => ({ title: item.title(), summary: item.su
     </div>
   </div>
 
-  <Compare3 heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} yes={scopeDo} no={scopeDont} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
+  <Compare3 heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} rows={scopeRows} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
 
   <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
