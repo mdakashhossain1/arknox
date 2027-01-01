@@ -1,34 +1,31 @@
-import { useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
-import { dressLogo, undressLogo } from './logoDress'
-import { todaysLogoLook, useMoving } from './state'
+import { todaysLogoLook } from './state'
 
-/** The logo; on a look day a drawing lies over it and moves unless the person paused it. */
+const urls = import.meta.glob<string>('../assets/seasons/*-logo-*.webp', { eager: true, query: '?url', import: 'default' })
+const art = (look: string, width: number) => urls[`../assets/seasons/${look}-logo-${width}.webp`]
+
+/** The logo; on a look day the season's picture replaces it. */
 export function SeasonLogo({ className }: { className?: string }) {
   const look = todaysLogoLook()
-  const moving = useMoving()
-  const host = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    if (look) document.documentElement.dataset.motion = moving ? 'on' : 'off'
-  }, [look, moving])
-
-  useEffect(() => {
-    const element = host.current
-    if (!look || !element) return
-    let gone = false
-    void dressLogo(element, look).then(() => {
-      if (gone) undressLogo(element)
-    })
-    return () => {
-      gone = true
-      undressLogo(element)
-    }
-  }, [look])
+  const [failed, setFailed] = useState(false)
+  const shown = look && !failed && art(look, 256)
 
   return (
-    <span ref={host} className={cn('relative inline-flex shrink-0', className)}>
-      <img src="/logo-orange.svg" alt="" className="size-full" />
+    <span className={cn('relative inline-flex shrink-0', className)}>
+      <img src="/logo-orange.svg" alt="" className={cn('size-full', shown && 'invisible')} />
+      {shown && look && (
+        <img
+          src={art(look, 256)}
+          srcSet={`${art(look, 128)} 128w, ${art(look, 256)} 256w`}
+          sizes="64px"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="pointer-events-none absolute -start-[6.12%] -top-[7.91%] h-auto w-[112.67%] max-w-none"
+        />
+      )}
     </span>
   )
 }
