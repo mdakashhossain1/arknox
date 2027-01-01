@@ -7,7 +7,7 @@ import { Hero732 } from '../../components/hero732';
 import { Faq38 } from '../../components/faq38';
 import { OnePlatform } from '../../components/one-platform';
 import { Hero768 } from '../../components/hero768';
-import { About44 } from '../../components/about44';
+import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
 import { Integration8 } from '../../components/integration8';
 import { ServicesScroll } from '../../components/services-scroll';
@@ -53,8 +53,9 @@ import { toolRows } from '../../data/toolRows';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import gstSeal from '../../assets/seal-gst.webp';
-import heroTeamOne from '../../assets/team/team1.webp';
-import heroTeamTwo from '../../assets/team/team2.webp';
+import avatar1 from '../../assets/hero171/avatar1.webp';
+import avatar2 from '../../assets/hero171/avatar2.webp';
+import avatar3 from '../../assets/hero171/avatar3.webp';
 import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import isoSeal from '../../assets/seal-iso.webp';
@@ -101,9 +102,6 @@ const tunnelFrames = [
   { kind: 'image' as const, src: tunnel_hosting.src },
   { kind: 'image' as const, src: tunnel_business.src },
 ];
-
-const heroWords = plain(m.hero_title()).split(' ');
-const heroLines = [heroWords.slice(0, Math.ceil(heroWords.length / 2)).join(' '), heroWords.slice(Math.ceil(heroWords.length / 2)).join(' ')];
 
 const stats = [
   ...(Number.isFinite(founded) ? [{ value: number(founded, false), label: m.stat_founded() }] : []),
@@ -177,15 +175,17 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <SeasonLook>
     <Banners banners={banners} />
 
-    <About44 className="pat pat-glow-top"
-      lineOne={heroLines[0]}
-      lineTwo={heroLines[1]}
-      story={m.home_lead()}
-      stats={stats.slice(1).map(({ value, label }) => ({ value, label }))}
+    <Hero171 className="pat pat-glow-top"
+      heading={plain(m.hero_title())}
+      description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
       secondary={{ text: m.contact_us(), url: localePath('/contact') }}
-      centre={{ src: heroPhotoOne.src, alt: m.photo_hero_alt() }}
-      photos={[heroPhotoTwo, heroTeamOne, heroTeamTwo].map((image) => ({ src: image.src, alt: '' }))}
+      seals={[avatar1.src, avatar2.src, avatar3.src]}
+      proof={stats[2]}
+      link={{ text: m.view_certificates(), url: localePath('/certificate') }}
+      tile={{ value: stats[1].value, label: m.hero_tile_text() }}
+      photos={[heroPhotoOne, heroPhotoTwo]}
+      photoAlts={[m.photo_hero_alt(), '']}
     />
   </SeasonLook>
   <TrustStrip3 certifications={ledgerPills} />
@@ -344,7 +344,6 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     ]}
   />
   <script>
-    import '../../scripts/about44';
     import '../../scripts/collage-parallax';
     import '../../scripts/services-scroll';
     import '../../scripts/one-platform';
