@@ -28,6 +28,9 @@ import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
+import gstSeal from '../../assets/seal-gst.webp';
+import isoSeal from '../../assets/seal-iso.webp';
+import msmeSeal from '../../assets/seal-msme.webp';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
 import { getLocale, locales } from '../../paraglide/runtime';
@@ -76,7 +79,7 @@ const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang
 const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item) => ({ question: item.question, answer: item.answer, ...other(item.lang) }));
 
 const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
-const seals = { iso: { main: 'ISO', sub: '9001:2015' }, udyam: { main: 'MSME', sub: 'UDYAM' }, gst: { main: 'GST', sub: 'INDIA' } };
+const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
 const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
 const serviceItems = services.map((item) => ({
   title: item.title(),

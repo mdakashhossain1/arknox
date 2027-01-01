@@ -3,12 +3,11 @@ import { HugeiconsIcon } from "@hugeicons/react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Seal } from "@/components/seal";
 
 interface Certification {
   name: string;
   caption?: string;
-  seal: { main: string; sub: string };
+  seal: string;
   href: string;
 }
 
@@ -34,7 +33,7 @@ const Compliance8 = ({ eyebrow, heading, description, items, cta, className }: C
           {items.map((item) => (
             <li key={item.name}>
               <a href={item.href} className="group flex w-44 flex-col items-center gap-4 text-center">
-                <Seal main={item.seal.main} sub={item.seal.sub} className="size-32 transition-transform duration-300 group-hover:scale-105" />
+                <img src={item.seal} alt="" width="288" height="288" loading="lazy" className="size-32 rounded-full transition-transform duration-300 group-hover:scale-105" />
                 <span className="flex flex-col gap-1">
                   <span className="font-medium">{item.name}</span>
                   {item.caption && <span className="text-xs tracking-wide text-muted-foreground">{item.caption}</span>}
