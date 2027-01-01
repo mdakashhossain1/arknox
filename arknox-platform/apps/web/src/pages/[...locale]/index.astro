@@ -1,7 +1,7 @@
 ---
 import { Blog14 } from '../../components/blog14';
 import { Compliance5 } from '../../components/compliance5';
-import { Cta10 } from '../../components/cta10';
+import { Cta26 } from '../../components/cta26';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
 import { Hero157 } from '../../components/hero157';
@@ -9,7 +9,6 @@ import { Process1 } from '../../components/process1';
 import { Services12 } from '../../components/services12';
 import { Stats5 } from '../../components/stats5';
 import { TrustStrip3 } from '../../components/trust-strip3';
-import ContactBand from '../../components/ContactBand.astro';
 import Marquee from '../../components/Marquee.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
@@ -27,7 +26,7 @@ import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
 import { photo } from '../../data/photos';
 import { services } from '../../data/services';
-import { panelUrl } from '../../data/site';
+import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
@@ -122,14 +121,6 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <p class="sr-only">{proofs.join(' ')}</p>
 
   <TrustStrip />
-  <Cta10
-    heading={plain(m.home_gov_h())}
-    description={m.home_gov_text()}
-    actions={[
-      { text: m.nav_government(), url: localePath('/enterprise-and-government') },
-      { text: m.home_gov_tender(), url: `${localePath('/contact')}?topic=tender`, variant: 'outline' },
-    ]}
-  />
   <Sources sources={proofs} compact />
 
   <section id="tech" aria-labelledby="tech-heading" class="border-y border-border bg-card py-10">
@@ -164,6 +155,17 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   {posts.length > 0 && <Blog14 heading={m.home_blog()} posts={blogCards(posts.slice(0, 4))} level={3} />}
 
   <Faq7 heading={plain(m.home_faq_h())} lead={m.home_faq_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
-  <ContactBand />
+  <Cta26
+    heading={plain(m.band_title())}
+    description={m.band_text({ phone: isolatedPhone })}
+    photo={photo('support-desk')}
+    photoAlt={m.photo_support_alt()}
+    primary={{ text: m.contact_us(), url: localePath('/contact') }}
+    secondary={{ text: m.call_now(), url: `tel:${site.tel}` }}
+    cards={[
+      { title: m.nav_government(), description: m.home_gov_text(), href: localePath('/enterprise-and-government') },
+      { title: m.home_gov_tender(), description: m.who_government_text(), href: `${localePath('/contact')}?topic=tender` },
+    ]}
+  />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>
