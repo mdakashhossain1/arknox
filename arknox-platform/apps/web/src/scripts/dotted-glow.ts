@@ -1,3 +1,5 @@
+export {};
+
 const radius = 1.2;
 const gap = 6;
 const speedMin = 0.2;

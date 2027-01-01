@@ -1,48 +1,15 @@
 ---
 import ComplianceSuite from '../../components/ComplianceSuite.astro';
-import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import { documentDate, documentList } from '../../data/documents';
 import { localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
-import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
-const locale = getLocale();
-const logos: Record<string, string> = { udyam: 'msm.jpeg', gst: 'gs.jpeg' };
 ---
 
 <Base title={m.certificate_title()} description={m.certificate_description()}>
   <PageHeader title={m.certificate_heading()} lead={m.certificate_lead()} eyebrow={m.footer_certificates()} />
   <ComplianceSuite />
-  <div class="wrap max-w-4xl pb-16 lg:pb-24">
-    <ul class="space-y-6">
-      {documentList.map((item) => (
-        <li id={item.id} class="scroll-mt-28 rounded-xl border border-border bg-card p-7 md:p-8">
-          <div class="flex flex-wrap items-start justify-between gap-6">
-            <div class="max-w-md">
-              <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-tint text-primary"><Icon name="certificate" class="size-5" /></span>
-              <h2 class="text-2xl font-semibold tracking-tight">{item.title()}</h2>
-              <p class="mt-2 text-muted-foreground">{item.proves()}</p>
-            </div>
-            {logos[item.id] && <img src={`/assets/images/${logos[item.id]}`} alt="" width="160" height="80" loading="lazy" class="h-20 w-40 rounded-lg border border-border bg-white object-contain" />}
-          </div>
-          <dl class="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
-            {item.number && <div><dt class="font-semibold">{m.doc_label_number()}</dt><dd class="text-muted-foreground"><bdi dir="ltr">{item.number}</bdi></dd></div>}
-            <div><dt class="font-semibold">{item.date.label()}</dt><dd class="text-muted-foreground">{documentDate(item.date.iso, locale)}</dd></div>
-            {item.validUntil && <div><dt class="font-semibold">{m.doc_label_valid_until()}</dt><dd class="text-muted-foreground">{documentDate(item.validUntil, locale)}</dd></div>}
-            <div><dt class="font-semibold">{m.doc_label_issuer()}</dt><dd class="text-muted-foreground">{item.issuer()}</dd></div>
-            {item.detail && <div class="sm:col-span-2"><dt class="font-semibold">{m.doc_label_detail()}</dt><dd class="text-muted-foreground">{item.detail()}</dd></div>}
-          </dl>
-          <p class="mt-5 flex flex-wrap gap-3">
-            <a href={item.file} target="_blank" rel="noopener" class="inline-flex h-11 items-center gap-2 rounded-lg border border-border px-5 font-semibold hover:border-primary"><Icon name="external" class="size-4" />{m.doc_open()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-            <a href={item.verify} target="_blank" rel="noopener" class="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"><Icon name="verified" class="size-4" />{m.doc_verify()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-          </p>
-        </li>
-      ))}
-    </ul>
-    <p class="mt-6 text-sm text-muted-foreground">{m.doc_registry_note()}</p>
-  </div>
 </Base>

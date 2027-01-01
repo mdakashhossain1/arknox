@@ -21,9 +21,9 @@ interface Props {
 const { className } = Astro.props;
 const founded = company.foundingDate?.slice(0, 4);
 const registered = [
-  { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert() },
-  { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered() },
-  { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered() },
+  { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert(), file: documents.iso.file, verify: documents.iso.verify },
+  { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered(), file: documents.udyam.file, verify: documents.udyam.verify },
+  { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered(), file: documents.gst.file, verify: documents.gst.verify },
 ];
 const aligned = [
   { name: 'GDPR', caption: m.c4_gdpr_d(), seal: gdprSeal.src, status: m.c4_s_aligned() },
@@ -91,12 +91,16 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
           <p class="text-center text-2xl font-semibold">{m.home_certified()}</p>
           <div class="mt-8 grid grid-cols-3 gap-4 sm:gap-8">
             {registered.map((item) => (
-              <a href={localePath('/certificate')} class="flex flex-col items-center gap-2 text-center">
+              <div class="flex flex-col items-center gap-2 text-center">
                 <span class={badge}>{item.status}</span>
                 <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
                 <span class="text-sm font-semibold">{item.name}</span>
                 <span class="text-xs text-muted-foreground"><bdi dir="ltr">{item.caption}</bdi></span>
-              </a>
+                <span class="flex gap-3 text-xs text-muted-foreground">
+                  <a href={item.file} target="_blank" rel="noopener" class="underline-offset-2 hover:text-foreground hover:underline">{m.doc_open()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
+                  <a href={item.verify} target="_blank" rel="noopener" class="underline-offset-2 hover:text-foreground hover:underline">{m.doc_verify()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
+                </span>
+              </div>
             ))}
           </div>
         </div>
@@ -112,7 +116,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
               </div>
             ))}
           </div>
-          <p class="mt-8 text-center text-xs text-muted-foreground">{m.c4_note()}</p>
+          <p class="mt-8 text-center text-xs text-muted-foreground">{m.c4_note()} {m.doc_registry_note()}</p>
         </div>
       </div>
     </div>
