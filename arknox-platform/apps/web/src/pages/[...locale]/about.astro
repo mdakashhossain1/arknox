@@ -103,22 +103,14 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   </section>
 
   <Bento30
-    label={m.about_values()}
-    heading={plain(m.about_principles_h())}
-    figures={[
-      { value: services.length, label: m.stat_services(), grouped: true },
-      { value: locales.length, label: m.stat_languages() },
-      { value: Number(company.foundingDate?.slice(0, 4)), label: m.stat_founded() },
-    ]}
-    certs={proofs.map((proof) => proof.title)}
-    certTitle={m.home_certified()}
-    certAction={m.view_certificates()}
-    waveIcon="tasks"
-    waveLabel={m.reason_quality()}
+    services={{ value: services.length, label: m.stat_services() }}
+    founded={{ value: Number(company.foundingDate?.slice(0, 4)), label: m.stat_founded() }}
+    languages={{ value: locales.length, label: m.stat_languages() }}
+    certified={{ title: m.home_certified(), count: proofs.length, badge: 'ISO 9001:2015', action: m.view_certificates() }}
+    quality={{ icon: 'tasks', label: m.reason_quality(), text: m.reason_quality_text() }}
     collaboration={{ title: values[3].title, description: values[3].description }}
     customer={{ title: values[2].title, description: values[2].description }}
-    supportIcon="headset"
-    supportLabel={m.reason_support()}
+    support={{ icon: 'headset', label: m.reason_support() }}
     photoAlt={m.photo_about_alt()}
   />
 
