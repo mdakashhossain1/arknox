@@ -2109,3 +2109,9 @@ details.faq[open]::details-content {
 @media (prefers-reduced-motion: reduce) {
   .a44-drift, .a44-rise, .a44-enter { animation: none; }
 }
+
+.pat-dots::before {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-foreground) 16%, transparent) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 30%, #000 55%, transparent 100%);
+}

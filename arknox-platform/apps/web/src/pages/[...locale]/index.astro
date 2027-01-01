@@ -233,7 +233,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     services={services.map((item) => ({ name: item.title(), image: onePlatformImages[item.slug] }))}
   />
 
-  <Resources10 className="pat pat-glow-bottom"
+  <Resources10 className="pat pat-dots"
     publisher={site.name}
     edition={m.home_certified()}
     heading={plain(m.home_stats_h())}
