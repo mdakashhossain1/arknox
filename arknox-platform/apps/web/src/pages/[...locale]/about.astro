@@ -10,7 +10,7 @@ import isoSeal from '../../assets/seal-iso.webp';
 import seal_gdpr from '../../assets/seal-gdpr.webp';
 import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
-import PrinciplesBento from '../../components/PrinciplesBento.astro';
+import Bento30 from '../../components/Bento30.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
 import Icon from '../../components/Icon.astro';
@@ -101,16 +101,24 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     </div>
   </section>
 
-  <PrinciplesBento label={m.about_values()} heading={plain(m.about_principles_h())} values={values} checks={proofs.map((proof) => proof.title)} tags={[m.svc_tag_1(), m.svc_tag_2()]} photoAlt={m.photo_about_alt()}
-    mission={{ title: story[0].title, description: story[0].text }}
-    vision={{ title: story[1].title, description: story[1].text }}
-    journey={{ title: story[2].title, description: story[2].text }}
-    stats={heroStats}
-    services={services.map((item) => ({ title: item.title(), icon: item.icon }))}
-    servicesHead={{ title: m.nav_services(), description: m.home_services_lead() }}
-    processHead={{ title: plain(m.process_h()), description: m.process_lead() }}
-    steps={[m.process_1_t(), m.process_2_t(), m.process_3_t(), m.process_4_t()]}
-    reasons={[['users', m.reason_team()], ['clock', m.reason_time()], ['tasks', m.reason_quality()], ['shield-user', m.reason_ownership()], ['headset', m.reason_support()]].map(([icon, title]) => ({ icon, title }))}
+  <Bento30
+    label={m.about_values()}
+    heading={plain(m.about_principles_h())}
+    figures={[
+      { value: services.length, label: m.stat_services(), grouped: true },
+      { value: locales.length, label: m.stat_languages() },
+      { value: Number(company.foundingDate?.slice(0, 4)), label: m.stat_founded() },
+    ]}
+    certs={proofs.map((proof) => proof.title)}
+    certTitle={m.home_certified()}
+    certAction={m.view_certificates()}
+    waveIcon="tasks"
+    waveLabel={m.reason_quality()}
+    collaboration={{ title: values[3].title, description: values[3].description }}
+    customer={{ title: values[2].title, description: values[2].description }}
+    supportIcon="headset"
+    supportLabel={m.reason_support()}
+    photoAlt={m.photo_about_alt()}
   />
 
   <Compliance4
@@ -149,5 +157,6 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   <ContactBand />
   <script>
     import '../../scripts/about44';
+    import '../../scripts/bento30';
   </script>
 </Base>

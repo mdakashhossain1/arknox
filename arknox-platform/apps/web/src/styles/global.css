@@ -2149,3 +2149,69 @@ details.faq[open]::details-content {
 @media (prefers-reduced-motion: reduce) {
   .pb-marquee, .pb-dot, .pb-rise, .pb-float { animation: none; }
 }
+
+@keyframes b30-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes b30-bar {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes b30-sweep {
+  0%, 100% { transform: translateX(-80px); }
+  50% { transform: translateX(110px); }
+}
+@keyframes b30-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes b30-card {
+  0% { transform: translateY(-80px) scale(0.72); opacity: 0; z-index: 10; }
+  6% { transform: translateY(-59px) scale(0.81); opacity: 1; z-index: 10; }
+  33% { transform: translateY(-59px) scale(0.81); opacity: 1; z-index: 10; }
+  39% { transform: translateY(-30px) scale(0.9); opacity: 1; z-index: 20; }
+  66% { transform: translateY(-30px) scale(0.9); opacity: 1; z-index: 20; }
+  72% { transform: translateY(0) scale(1); opacity: 1; z-index: 30; }
+  92% { transform: translateY(0) scale(1); opacity: 1; z-index: 30; }
+  99% { transform: translateX(-120%) translateY(0) rotate(-8deg); opacity: 0; z-index: 40; }
+  100% { transform: translateY(-80px) scale(0.72); opacity: 0; z-index: 10; }
+}
+.b30-in { animation: b30-in 0.6s ease-out both; }
+.b30-in-late { animation-delay: 0.1s; }
+.b30-card { animation: b30-card 8.4s ease-in-out infinite; }
+.b30-card-0 { animation-delay: 0s; }
+.b30-card-1 { animation-delay: -2.8s; }
+.b30-card-2 { animation-delay: -5.6s; }
+.b30-bars span { animation: b30-bar 0.15s both; }
+.b30-sweep { animation: b30-sweep 5s ease-in-out infinite; margin-inline-start: -4.5rem; }
+.b30-line { stroke-dasharray: 1; animation: b30-line 1.8s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .b30-in, .b30-card, .b30-bars span, .b30-sweep, .b30-line { animation: none; }
+}
+.b30-bars span:nth-child(1) { animation-delay: 0.40s; }
+.b30-bars span:nth-child(2) { animation-delay: 0.45s; }
+.b30-bars span:nth-child(3) { animation-delay: 0.50s; }
+.b30-bars span:nth-child(4) { animation-delay: 0.55s; }
+.b30-bars span:nth-child(5) { animation-delay: 0.60s; }
+.b30-bars span:nth-child(6) { animation-delay: 0.65s; }
+.b30-bars span:nth-child(7) { animation-delay: 0.70s; }
+.b30-bars span:nth-child(8) { animation-delay: 0.75s; }
+.b30-bars span:nth-child(9) { animation-delay: 0.80s; }
+.b30-bars span:nth-child(10) { animation-delay: 0.85s; }
+.b30-bars span:nth-child(11) { animation-delay: 0.90s; }
+.b30-bars span:nth-child(12) { animation-delay: 0.95s; }
+.b30-bars span:nth-child(13) { animation-delay: 1.00s; }
+.b30-bars span:nth-child(14) { animation-delay: 1.05s; }
+.b30-bars span:nth-child(15) { animation-delay: 1.10s; }
+.b30-bars span:nth-child(16) { animation-delay: 1.15s; }
+.b30-bars span:nth-child(17) { animation-delay: 1.20s; }
+.b30-bars span:nth-child(18) { animation-delay: 1.25s; }
+.b30-bars span:nth-child(19) { animation-delay: 1.30s; }
+.b30-bars span:nth-child(20) { animation-delay: 1.35s; }
+.b30-bars span:nth-child(21) { animation-delay: 1.40s; }
+.b30-bars span:nth-child(22) { animation-delay: 1.45s; }
+.b30-bars span:nth-child(23) { animation-delay: 1.50s; }
+.b30-bars span:nth-child(24) { animation-delay: 1.55s; }
+.b30-bars span:nth-child(25) { animation-delay: 1.60s; }
+.b30-bars span:nth-child(26) { animation-delay: 1.65s; }

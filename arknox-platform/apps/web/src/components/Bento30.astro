@@ -1,0 +1,168 @@
+---
+import Icon from './Icon.astro';
+import avatarOne from '../assets/hero171/avatar1.webp';
+import avatarTwo from '../assets/hero171/avatar2.webp';
+import avatarThree from '../assets/hero171/avatar3.webp';
+import teamPhoto from '../assets/hero171/photo1.webp';
+
+interface Value {
+  title: string;
+  description: string;
+}
+
+interface Figure {
+  value: number;
+  label: string;
+  grouped?: boolean;
+}
+
+interface Props {
+  label: string;
+  heading: string;
+  figures: Figure[];
+  certs: string[];
+  certTitle: string;
+  certAction: string;
+  waveIcon: string;
+  waveLabel: string;
+  collaboration: Value;
+  customer: Value;
+  supportIcon: string;
+  supportLabel: string;
+  photoAlt: string;
+}
+
+const { label, heading, figures, certs, certTitle, certAction, waveIcon, waveLabel, collaboration, customer, supportIcon, supportLabel, photoAlt } = Astro.props;
+const [services, languages, founded] = figures;
+const avatars = [avatarOne, avatarTwo, avatarThree];
+const shell = 'rounded-3xl border border-border/50 bg-card p-4';
+const wave = 'M4 77C4 77 36.7 13.5 74.4 10.7C115.3 7.8 114.9 79.5 155.8 77C185 75.3 189.8 38.1 219 36.9C248.2 35.6 285.4 71 285.4 71';
+const waveLight = 'M4 71.7C4 71.7 32 96.8 54 97.9C90 99.6 88.5 43 124 38.1C168.7 32 174 108.4 218.8 103.7C249.5 100.6 285.4 61.5 285.4 61.5';
+const ecg = 'M0 24.6H41L57.6 18.1L65.6 24.6L75.1 7.1H79.2L82.7 37.7H89.2L93.2 21.1H103.7L112.7 24.6H175.3L183.4 18.1H191.8L193.2 24.6H199.1L204.3 1.2H210.3L212.2 35.2H218.2L226.6 21.1H232.8L237.2 24.6H310.8L316.2 21.1H322L329.6 24.6L337.7 5H342.9L347.8 35.2H351.8L357.6 21.1L445 18.1';
+---
+
+<section class="py-24 md:py-32">
+  <div class="wrap">
+    <div class="mx-auto mb-14 max-w-2xl text-center">
+      <span class="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-muted-foreground">{label}</span>
+      <h2 class="mt-4 text-4xl font-semibold tracking-tight text-balance md:text-5xl">{heading}</h2>
+    </div>
+
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-32">
+        <div class="flex flex-col gap-4 lg:col-span-10">
+          <div class={shell}>
+            <div class="b30-in @container aspect-15/8 overflow-hidden rounded-xl">
+              <div class="flex h-full flex-col px-9 pt-7">
+                <span class="text-[18cqw] leading-none font-normal tracking-tight tabular-nums"><span data-count={services.value} data-grouped={services.grouped ? '' : undefined}>{services.value}</span></span>
+                <p class="mt-3 max-w-[16rem] text-[5.6cqw] leading-normal text-muted-foreground">{services.label}</p>
+              </div>
+            </div>
+          </div>
+          <div class={shell}>
+            <div class="b30-in b30-in-late @container aspect-19/9 overflow-hidden rounded-xl">
+              <div class="relative h-full">
+                <span class="absolute start-8 top-7">
+                  <span class="text-[9.6cqw] tracking-tight tabular-nums"><span data-count={languages.value}>{languages.value}</span></span>
+                  <span class="text-[3.4cqw] text-muted-foreground"> {languages.label}</span>
+                </span>
+                <div dir="ltr" class="b30-bars absolute start-8 top-[5.4rem] flex gap-1">
+                  {Array.from({ length: 26 }).map((_, index) => (
+                    <span class:list={['h-11 w-1.5 rounded-full', index < 17 ? 'bg-primary' : 'bg-foreground/10']}></span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-10">
+          <div class:list={[shell, 'h-full']}>
+            <div class="@container relative h-full min-h-96 overflow-hidden rounded-xl">
+              <div class="b30-stack absolute inset-x-1 top-20 h-64">
+                {certs.map((cert, index) => (
+                  <div class:list={['b30-card absolute inset-0', `b30-card-${index}`]}>
+                    <div class="flex h-full flex-col rounded-2xl border border-border/50 bg-surface px-6 pt-5 pb-3.5">
+                      <span class="text-base font-medium tracking-tight">{certTitle}</span>
+                      <div class="mt-auto">
+                        <div class="flex items-center justify-between gap-3">
+                          <span class="text-2xl leading-tight font-medium tracking-tight">{cert}</span>
+                          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Icon name="check" class="size-4" /></span>
+                        </div>
+                        <div class="mt-3 flex h-10 items-center justify-between rounded-full border border-border/50 bg-background px-4">
+                          <span class="text-sm text-muted-foreground">{certAction}</span>
+                          <Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class:list={[shell, 'lg:col-span-12']}>
+          <div class="flex h-full w-full flex-col gap-3 select-none">
+            <div class="flex items-center gap-2.5">
+              <span class="rounded-sm bg-surface p-2 text-primary"><Icon name={waveIcon} class="size-5" /></span>
+              <span class="text-base font-medium">{waveLabel}</span>
+            </div>
+            <div class="flex-1">
+              <svg viewBox="0 0 289 109" class="h-full min-h-40 w-full overflow-visible" aria-hidden="true">
+                <path d={waveLight} fill="none" stroke="currentColor" stroke-opacity="0.1" stroke-width="9" />
+                <path d={wave} fill="none" stroke="var(--color-primary)" stroke-width="9" stroke-linecap="round" />
+                <circle class="pb-dot" r="9" cx="0" cy="0" fill="var(--color-primary)" stroke="var(--color-card)" stroke-width="3" />
+              </svg>
+            </div>
+            <div class="flex items-end justify-between">
+              <div class="flex items-baseline gap-2">
+                <span class="text-5xl font-medium tabular-nums"><span data-count={founded.value} data-plain>{founded.value}</span></span>
+                <span class="mb-0.5 text-sm font-medium text-muted-foreground">{founded.label}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-32">
+        <div class="flex flex-col rounded-3xl border border-border/50 bg-card p-6 lg:col-span-18">
+          <div class="px-4 pt-4">
+            <h3 class="text-2xl font-medium tracking-tight">{collaboration.title}</h3>
+            <p class="mt-3 max-w-md text-xl leading-8 text-muted-foreground">{collaboration.description}</p>
+          </div>
+          <div class="b30-in @container mt-6 aspect-3/2 overflow-hidden rounded-3xl">
+            <img src={teamPhoto.src} alt={photoAlt} width={teamPhoto.width} height={teamPhoto.height} loading="lazy" class="size-full object-cover" />
+          </div>
+        </div>
+
+        <div class="flex flex-col rounded-3xl border border-border/50 bg-card p-6 lg:col-span-14">
+          <div class="px-4 pt-4">
+            <h3 class="text-2xl font-medium tracking-tight">{customer.title}</h3>
+            <p class="mt-3 max-w-md text-xl leading-8 text-muted-foreground">{customer.description}</p>
+          </div>
+          <div class="@container relative mt-6 min-h-64 flex-1 overflow-hidden rounded-3xl bg-surface">
+            <div class="absolute inset-x-8 top-8 z-20 flex items-center">
+              <span class="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground"><Icon name={supportIcon} class="size-5" /></span>
+              <span class="ms-2.5 text-lg font-medium">{supportLabel}</span>
+              <span class="ms-auto flex -space-x-2 rtl:space-x-reverse">
+                {avatars.map((avatar) => (
+                  <img src={avatar.src} alt="" width="32" height="32" loading="lazy" class="size-8 rounded-full border-2 border-surface object-cover" />
+                ))}
+              </span>
+            </div>
+            <div dir="ltr" class="absolute inset-x-0 bottom-10 h-10 opacity-60">
+              <svg viewBox="0 0 445 39" fill="none" class="h-full w-full overflow-visible" aria-hidden="true"><path d={ecg} stroke="var(--color-border)" stroke-width="2.5" /></svg>
+            </div>
+            <div dir="ltr" class="absolute inset-x-0 bottom-[4.5rem] z-10 h-10">
+              <svg viewBox="0 0 445 39" fill="none" class="h-full w-full overflow-visible" aria-hidden="true"><path class="b30-line" d={ecg} pathLength="1" stroke="var(--color-primary)" stroke-width="2.5" /></svg>
+            </div>
+            <div class="b30-sweep absolute start-1/2 bottom-0 h-3/5 w-36 rounded-4xl bg-linear-to-b from-primary/30 to-transparent" aria-hidden="true">
+              <span class="absolute -bottom-3 start-1/2 top-4 w-px bg-border/50"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
