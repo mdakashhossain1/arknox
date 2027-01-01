@@ -3,11 +3,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
-import { Pic } from "@/components/ui/pic";
-import type { PhotoData } from "@/data/photos";
-
 type Frame =
-  | { kind: "photo"; photo: PhotoData }
+  | { kind: "image"; src: string }
   | { kind: "code"; label: string; code: string }
   | { kind: "icon"; icon: IconSvgElement; label: string };
 
@@ -29,7 +26,7 @@ const DELAYS = [
 const PER_SIDE = 16;
 
 const FrameFace = ({ frame }: { frame: Frame }) => {
-  if (frame.kind === "photo") return <Pic photo={frame.photo} alt="" sizes="220px" className="size-full object-cover" />;
+  if (frame.kind === "image") return <img src={frame.src} alt="" width={480} height={320} loading="lazy" decoding="async" className="size-full object-cover" />;
   if (frame.kind === "code") {
     return (
       <div className="flex size-full flex-col bg-night-deep p-3 text-on-night" dir="ltr">
