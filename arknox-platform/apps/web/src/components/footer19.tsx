@@ -3,6 +3,7 @@ import { ArrowUp01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import { cn } from "@/lib/utils";
+import { Seal } from "@/components/seal";
 
 interface FooterLink {
   name: string;
@@ -33,7 +34,7 @@ interface Footer19Props {
   logo: string;
   tagline: string;
   proofsTitle: string;
-  proofs: { label: string; issuer: string; number?: string; href: string; icon: IconSvgElement }[];
+  proofs: { label: string; issuer: string; number?: string; href: string; seal: { main: string; sub: string } }[];
   socials: Social[];
   groups: FooterGroup[];
   contactTitle: string;
@@ -128,7 +129,7 @@ const Footer19 = ({
             {proofs.map((proof) => (
               <li key={proof.label}>
                 <a href={proof.href} className="group flex items-center gap-3 text-on-night/70 transition-colors duration-200 hover:text-on-night">
-                  <HugeiconsIcon icon={proof.icon} className="size-9 shrink-0 text-primary" />
+                  <Seal main={proof.seal.main} sub={proof.seal.sub} className="size-16" />
                   <span className="text-start">
                     <span className="block font-display text-lg text-on-night">{proof.label}</span>
                     {proof.number && <span className="block text-xs tracking-wide">{proof.number}</span>}

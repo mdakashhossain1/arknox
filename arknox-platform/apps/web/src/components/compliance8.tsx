@@ -1,15 +1,14 @@
-import type { IconSvgElement } from "@hugeicons/react";
 import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Seal } from "@/components/seal";
 
 interface Certification {
   name: string;
   caption?: string;
-  logo?: string;
-  icon: IconSvgElement;
+  seal: { main: string; sub: string };
   href: string;
 }
 
@@ -31,24 +30,15 @@ const Compliance8 = ({ eyebrow, heading, description, items, cta, className }: C
           <h2 className="my-3 text-3xl font-semibold tracking-tight text-balance md:text-4xl">{heading}</h2>
           <p className="text-muted-foreground">{description}</p>
         </div>
-        <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-1 place-items-stretch gap-4 sm:grid-cols-3">
+        <ul className="mx-auto mt-12 flex max-w-4xl flex-wrap items-start justify-center gap-x-14 gap-y-10">
           {items.map((item) => (
             <li key={item.name}>
-              <a
-                href={item.href}
-                className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card p-6 text-center transition-colors duration-200 hover:border-primary"
-              >
-                <span className="flex h-20 items-center justify-center">
-                  {item.logo ? (
-                    <img src={item.logo} alt={item.name} width="160" height="80" loading="lazy" className="max-h-20 w-auto object-contain" />
-                  ) : (
-                    <span className="flex items-center gap-3 text-primary">
-                      <HugeiconsIcon icon={item.icon} className="size-12" />
-                      <span className="font-display text-xl text-foreground">{item.name}</span>
-                    </span>
-                  )}
+              <a href={item.href} className="group flex w-44 flex-col items-center gap-4 text-center">
+                <Seal main={item.seal.main} sub={item.seal.sub} className="size-32 transition-transform duration-300 group-hover:scale-105" />
+                <span className="flex flex-col gap-1">
+                  <span className="font-medium">{item.name}</span>
+                  {item.caption && <span className="text-xs tracking-wide text-muted-foreground">{item.caption}</span>}
                 </span>
-                {item.caption && <span className="text-xs tracking-wide text-muted-foreground">{item.caption}</span>}
               </a>
             </li>
           ))}

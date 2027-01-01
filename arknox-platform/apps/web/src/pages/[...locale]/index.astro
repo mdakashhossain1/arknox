@@ -76,8 +76,8 @@ const other = (lang: string) => (lang !== locale ? { lang, dir: directionOf(lang
 const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item) => ({ question: item.question, answer: item.answer, ...other(item.lang) }));
 
 const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
-const proofLogos: Record<string, string> = { udyam: '/assets/images/msm.jpeg', gst: '/assets/images/gs.jpeg' };
-const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, logo: proofLogos[id], icon: hi('certificate'), href: localePath('/certificate') }));
+const seals = { iso: { main: 'ISO', sub: '9001:2015' }, udyam: { main: 'MSME', sub: 'UDYAM' }, gst: { main: 'GST', sub: 'INDIA' } };
+const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
 const serviceItems = services.map((item) => ({
   title: item.title(),
   summary: item.summary(),

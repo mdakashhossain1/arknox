@@ -35,7 +35,7 @@ const contacts = [
   logo="/assets/images/log.svg"
   tagline={m.home_lead()}
   proofsTitle={m.home_certified()}
-  proofs={(['iso', 'udyam', 'gst'] as const).map((id) => ({ label: documents[id].title(), issuer: documents[id].issuer(), number: documents[id].number, href: localePath('/certificate'), icon: hi('certificate') }))}
+  proofs={(['iso', 'udyam', 'gst'] as const).map((id) => ({ label: documents[id].title(), issuer: documents[id].issuer(), number: documents[id].number, href: localePath('/certificate'), seal: { iso: { main: 'ISO', sub: '9001:2015' }, udyam: { main: 'MSME', sub: 'UDYAM' }, gst: { main: 'GST', sub: 'INDIA' } }[id] }))}
   socials={social.map((item) => ({ label: item.label, href: item.href, icon: hi(item.icon) }))}
   groups={groups}
   contactTitle={m.contact_us()}
