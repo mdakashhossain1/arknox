@@ -4,6 +4,7 @@ import {
   CloudServerIcon,
   Invoice01Icon,
   KanbanIcon,
+  SecurityCheckIcon,
   RepeatIcon,
   Settings01Icon,
   ShoppingBag02Icon,
@@ -32,6 +33,7 @@ const places = [
   { path: 'services', icon: RepeatIcon, label: m.menu_services },
   { path: 'store', icon: ShoppingBag02Icon, label: m.menu_store },
   { path: 'hosting', icon: CloudServerIcon, label: m.menu_hosting },
+  { path: 'identity', icon: SecurityCheckIcon, label: m.menu_identity },
   { path: 'balance', icon: Wallet01Icon, label: m.menu_balance },
   { path: 'payments', icon: Invoice01Icon, label: m.menu_payments },
 ]

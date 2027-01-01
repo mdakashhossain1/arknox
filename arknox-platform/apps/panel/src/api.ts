@@ -75,6 +75,11 @@ const byCode: Record<string, () => string> = {
   too_many_open_orders: m.error_too_many_open_orders,
   payload_too_large: m.error_too_large,
   last_sign_in_method: m.error_last_sign_in_method,
+  kyc_unavailable: m.error_kyc_unavailable,
+  kyc_daily_cap: m.error_kyc_daily_cap,
+  kyc_rate_limited: m.error_kyc_rate_limited,
+  kyc_consent_required: m.error_kyc_consent,
+  kyc_provider_unavailable: m.error_kyc_provider,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {

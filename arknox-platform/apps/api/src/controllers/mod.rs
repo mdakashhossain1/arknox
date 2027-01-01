@@ -7,6 +7,7 @@ pub mod contact;
 pub mod content;
 pub mod hosting;
 pub mod internal;
+pub mod kyc;
 pub mod mcp;
 pub mod members;
 pub mod oauth;

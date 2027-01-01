@@ -20,6 +20,7 @@ import { Balance } from './pages/Balance'
 import { Payments } from './pages/Payments'
 import { Hosting } from './pages/Hosting'
 import { HostingSite } from './pages/HostingSite'
+import { Identity } from './pages/Identity'
 import { Keys } from './pages/Keys'
 import { Members } from './pages/Members'
 import { OrganizationSettings } from './pages/OrganizationSettings'
@@ -178,6 +179,7 @@ function Screens() {
             <Route path="store/orders/:order" element={<StoreOrderPage />} />
             <Route path="hosting" element={<Hosting />} />
             <Route path="hosting/:site" element={<HostingSite />} />
+            <Route path="identity" element={<Identity />} />
             <Route path="balance" element={<Balance />} />
             <Route path="payments" element={<Payments />} />
           </Route>

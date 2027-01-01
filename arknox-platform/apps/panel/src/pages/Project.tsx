@@ -18,6 +18,7 @@ import { LoadFailure, NotFound, Page, Section, surface } from '../shell/Page'
 import { usePanel } from '../shell/panel'
 import { BalanceWill } from './BalanceWill'
 import { PayDialog, type PayTarget } from './PayDialog'
+import { IdentityNotice } from '../identity/Notice'
 import { MethodName } from './MethodName'
 import { PaymentTable } from './Payments'
 import { paymentsSource } from '../payments/source'
@@ -74,6 +75,7 @@ export function Project() {
         </Badge>
       }
     >
+      <IdentityNotice />
       <Summary project={project} onPay={payable ? () => setPaying({}) : undefined} />
       <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Payments project={project} bills={bills} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
