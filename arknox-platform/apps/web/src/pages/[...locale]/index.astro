@@ -4,7 +4,7 @@ import { Compliance8 } from '../../components/compliance8';
 import { Cta26 } from '../../components/cta26';
 import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
-import { Hero157 } from '../../components/hero157';
+import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
 import { Services12 } from '../../components/services12';
 import { Resources10 } from '../../components/resources10';
@@ -98,14 +98,17 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <SeasonLook>
     <Banners banners={banners} />
     <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
-    <Hero157
+    <Hero171
       eyebrow={m.hero_badge()}
       heading={plain(m.home_h1())}
       description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
       secondary={{ text: m.contact_us(), url: localePath('/contact') }}
-      photo={photo('hero-team')}
-      photoAlt={m.photo_hero_alt()}
+      seals={[isoSeal.src, msmeSeal.src, gstSeal.src]}
+      proof={stats[2]}
+      tiles={[stats[1], stats[3]]}
+      photos={[photo('hero-team'), photo('service-web')]}
+      photoAlts={[m.photo_hero_alt(), '']}
     />
   </SeasonLook>
   <TrustStrip3 certifications={ledgerPills} />
