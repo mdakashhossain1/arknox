@@ -7,20 +7,23 @@ import { m } from '../paraglide/messages';
 import { getLocale, locales } from '../paraglide/runtime';
 import Icon from './Icon.astro';
 import Photo from './Photo.astro';
+import { postPath } from '../data/blog';
 
 const current = pagePath(Astro.url.pathname);
 const locale = getLocale();
 const target = current === '/404' ? '/' : current;
 const languages = locales.map((code) => ({ code, name: new Intl.DisplayNames([code], { type: 'language' }).of(code) }));
-const hasBlog = (await content(locale)).posts.length > 0;
+const posts = (await content(locale)).posts;
+const hasBlog = posts.length > 0;
+const latest = posts.filter((post) => post.cover?.src).slice(0, 2);
 const resources = resourceLinks.filter((item) => !('needsBlog' in item) || hasBlog);
 const company = companyLinks.filter((item) => !('footerOnly' in item));
 const mobile = [
-  { heading: m.nav_solutions(), items: [{ href: '/services', label: m.nav_all_services }, ...services.map((entry) => ({ href: `/services#${entry.slug}`, label: entry.title }))] },
-  { heading: m.nav_who(), items: audiences.map((item) => ({ href: item.href, label: item.title })) },
+  { heading: m.nav_solutions(), items: [{ href: '/services', label: m.nav_all_services, icon: 'arrow-right' }, ...services.map((entry) => ({ href: `/services#${entry.slug}`, label: entry.title, icon: entry.icon }))] },
+  { heading: m.nav_who(), items: audiences.map((item) => ({ href: item.href, label: item.title, icon: item.icon })) },
   { heading: m.nav_resources(), items: resources },
   { heading: m.nav_company(), items: company },
-] as { heading: string; items: readonly { href: string; label: () => string }[] }[];
+] as { heading: string; items: readonly { href: string; label: () => string; icon?: string }[] }[];
 const trigger = 'group inline-flex h-9 w-max cursor-pointer items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium outline-none transition-[color,box-shadow] hover:bg-surface focus:bg-surface focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 aria-[current=page]:bg-surface/50 data-[state=open]:bg-surface/50 data-[state=open]:hover:bg-surface';
 const item = 'group flex flex-row items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-surface/60 focus:bg-surface/60';
 const tile = 'flex size-8 shrink-0 items-center justify-center rounded-md bg-surface p-1.5 transition-colors group-hover:bg-surface/80';
@@ -32,6 +35,14 @@ const lists = [
   { key: 'resources', heading: m.nav_resources(), text: m.nav_d_resources(), items: resources },
   { key: 'company', heading: m.nav_company(), text: m.nav_d_company(), items: company },
 ] as const;
+const mainServices = services.slice(0, 6);
+const moreServices = services.slice(6);
+const resourceCards = latest.length
+  ? latest.map((post) => ({ href: postPath(post.slug), title: post.title, cover: post.cover!.src, photo: '' }))
+  : [
+      { href: '/portfolio', title: m.nav_portfolio(), cover: '', photo: 'portfolio-a' },
+      { href: '/store', title: m.nav_store(), cover: '', photo: 'portfolio-b' },
+    ];
 const isGroupCurrent = (items: readonly { href: string }[]) => items.some((entry) => current === entry.href.split('#')[0] || current.startsWith(`${entry.href.split('#')[0]}/`));
 const isCurrent = (href: string) => current === href || (href === '/blog' && current.startsWith('/blog/'));
 ---
@@ -94,16 +105,28 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
                 <div class="overflow-clip rounded-md border border-border">
                   <Photo name="service-web" alt="" ratio="16/9" shape="none" plate={false} />
                 </div>
+                <div class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">{m.nav_all_services()}<Icon name="arrow-right" class="size-4 rtl:-scale-x-100" /></div>
               </a>
               <div class="max-w-[760px] min-w-0 flex-1">
                 <div class="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-2">
-                  {services.map((entry) => (
+                  {mainServices.map((entry) => (
                     <a href={localePath(`/services#${entry.slug}`)} class="group block rounded-md px-3 py-2.5 transition-colors hover:bg-surface/60 focus:bg-surface/60">
                       <div class="mb-1.5 flex size-9 items-center justify-center rounded-md bg-surface p-2 transition-colors group-hover:bg-surface/80"><Icon name={entry.icon} class="size-[18px]" /></div>
                       <div class="mb-1 text-base font-medium text-foreground">{entry.title()}</div>
                       <div class="line-clamp-2 text-sm font-normal text-muted-foreground">{entry.summary()}</div>
                     </a>
                   ))}
+                </div>
+                <div class="mt-3 border-t border-border pt-3">
+                  <div class={label}>{m.nav_more_services()}</div>
+                  <div class="grid grid-cols-2 gap-1">
+                    {moreServices.map((entry) => (
+                      <a href={localePath(`/services#${entry.slug}`)} class={item}>
+                        <div class={tile}><Icon name={entry.icon} class="size-3.5" /></div>
+                        <div class="text-sm font-medium text-foreground">{entry.title()}</div>
+                      </a>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -122,6 +145,18 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
                     </a>
                   ))}
                 </div>
+                <div class="mt-4 border-t border-border pt-4">
+                  <div class={label}>{m.nav_more_services()}</div>
+                  <div class={hint}>{m.nav_d_more()}</div>
+                  <div class="grid grid-cols-2 gap-1">
+                    {services.map((entry) => (
+                      <a href={localePath(`/services#${entry.slug}`)} class={item}>
+                        <div class={tile}><Icon name={entry.icon} class="size-3.5" /></div>
+                        <div class="text-sm font-medium text-foreground">{entry.title()}</div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
               </div>
               <a href={localePath('/contact')} class="group block flex-1 self-start rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1">
                 <div class="flex w-full min-w-0 flex-col overflow-clip rounded-lg border border-border">
@@ -137,22 +172,62 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
             </div>
           </div>
 
-          {lists.map((list) => (
-            <div data-panel={list.key} hidden class="w-max p-5">
-              <div>
-                <div class={label}>{list.heading}</div>
-                <div class={hint}>{list.text}</div>
+          <div data-panel="resources" hidden class="w-max p-5">
+            <div class="flex gap-6">
+              <div class="w-[32rem] shrink-0">
+                <div class={label}>{m.nav_resources()}</div>
+                <div class={hint}>{m.nav_d_resources()}</div>
+                <div class="grid grid-cols-2 gap-3">
+                  {resourceCards.map((card) => (
+                    <a href={localePath(card.href)} class="flex h-full flex-col overflow-clip rounded-lg border border-border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1">
+                      <div class="aspect-video w-full overflow-hidden border-b border-border">
+                        {card.cover ? <img src={card.cover} alt="" loading="lazy" class="size-full object-cover object-center" /> : <Photo name={card.photo} alt="" ratio="16/9" shape="none" plate={false} />}
+                      </div>
+                      <div class="p-4"><div class="text-base font-medium text-foreground">{card.title}</div></div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+              <div class="w-max shrink-0">
+                <div class={label}>{m.nav_resources()}</div>
+                <div class={hint}>{m.nav_d_resources()}</div>
                 <div class="space-y-1">
-                  {list.items.map((entry) => (
+                  {resources.map((entry) => (
                     <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class={item}>
-                      <span class={tile}><Icon name="arrow-up-right" class="size-3.5" /></span>
+                      <span class={tile}><Icon name={entry.icon} class="size-3.5" /></span>
                       <div class="text-sm font-medium text-foreground">{entry.label()}</div>
                     </a>
                   ))}
                 </div>
               </div>
             </div>
-          ))}
+          </div>
+
+          <div data-panel="company" hidden class="w-max p-5">
+            <div class="flex gap-6">
+              <div class="w-64 shrink-0">
+                <div class={label}>{m.nav_company()}</div>
+                <div class={hint}>{m.nav_d_company()}</div>
+                <div class="space-y-1">
+                  {company.map((entry) => (
+                    <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class={item}>
+                      <span class={tile}><Icon name={entry.icon} class="size-3.5" /></span>
+                      <div class="text-sm font-medium text-foreground">{entry.label()}</div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+              <a href={localePath('/about')} class="group block w-80 shrink-0 self-start rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-1">
+                <div class="flex w-full min-w-0 flex-col overflow-clip rounded-lg border border-border">
+                  <Photo name="office-exterior" alt="" ratio="16/9" shape="none" plate={false} />
+                  <div class="flex flex-col p-4">
+                    <div class="mb-1 text-lg font-semibold text-foreground">{m.nav_company()}</div>
+                    <div class="text-sm font-normal text-muted-foreground">{m.nav_d_company()}</div>
+                  </div>
+                </div>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -185,9 +260,10 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
           {mobile.map((group, index) => (
             <div data-view={`m${index}`} hidden class="mobile-panel absolute inset-0 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-card">
               <div class="px-8 pt-8 pb-3.5 text-xs font-semibold tracking-wide text-foreground uppercase rtl:tracking-normal rtl:normal-case">{group.heading}</div>
+              {index === 0 && <div class="mx-8 mb-4 overflow-clip rounded-md border border-border"><Photo name="service-web" alt="" ratio="16/9" shape="none" plate={false} /></div>}
               <div class="pb-16">
                 {group.items.map((entry) => (
-                  <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class="group flex w-full items-start gap-x-4 border-t border-border px-8 py-7 text-start text-base transition-colors hover:bg-surface/60 aria-[current=page]:text-accent">{entry.label()}</a>
+                  <a href={localePath(entry.href)} aria-current={current === entry.href ? 'page' : undefined} class="group flex w-full items-start gap-x-4 border-t border-border px-8 py-7 text-start text-base transition-colors hover:bg-surface/60 aria-[current=page]:text-accent">{entry.icon && <Icon name={entry.icon} class="size-6" />}<span>{entry.label()}</span></a>
                 ))}
               </div>
             </div>

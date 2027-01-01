@@ -1993,6 +1993,30 @@ details.faq[open]::details-content {
 .nav-viewport [data-panel]:not([hidden]) {
   animation: nav-panel-in 0.25s ease;
 }
+.nav-viewport [data-panel][data-motion='from-end']:not([hidden]) {
+  animation: nav-from-end 0.25s ease;
+}
+.nav-viewport [data-panel][data-motion='from-start']:not([hidden]) {
+  animation: nav-from-start 0.25s ease;
+}
+[dir='rtl'] .nav-viewport [data-panel][data-motion='from-end']:not([hidden]) {
+  animation-name: nav-from-start;
+}
+[dir='rtl'] .nav-viewport [data-panel][data-motion='from-start']:not([hidden]) {
+  animation-name: nav-from-end;
+}
+@keyframes nav-from-end {
+  from {
+    opacity: 0;
+    transform: translateX(13rem);
+  }
+}
+@keyframes nav-from-start {
+  from {
+    opacity: 0;
+    transform: translateX(-13rem);
+  }
+}
 .mobile-panel:not([hidden]) {
   animation: mobile-in 0.22s cubic-bezier(0.32, 0.72, 0, 1);
 }

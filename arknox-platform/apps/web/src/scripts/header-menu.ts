@@ -10,6 +10,7 @@ if (nav) {
   const show = (key: string | null) => {
     window.clearTimeout(timer);
     if (key === active) return;
+    const previous = active;
     active = key;
     viewport.classList.toggle('hidden', key === null);
     viewport.classList.toggle('flex', key !== null);
@@ -19,7 +20,13 @@ if (nav) {
       trigger.dataset.state = open ? 'open' : 'closed';
       trigger.setAttribute('aria-expanded', String(open));
     }
-    for (const panel of panels) panel.hidden = panel.dataset.panel !== key;
+    const from = previous === null ? -1 : triggers.findIndex((trigger) => trigger.dataset.trigger === previous);
+    const to = triggers.findIndex((trigger) => trigger.dataset.trigger === key);
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.panel !== key;
+      if (from >= 0 && to >= 0) panel.dataset.motion = to > from ? 'from-end' : 'from-start';
+      else delete panel.dataset.motion;
+    }
   };
   const later = () => {
     window.clearTimeout(timer);
