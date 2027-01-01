@@ -27,7 +27,7 @@ import { documents } from '../../data/documents';
 import { faqs } from '../../data/faqs';
 import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
-import { AndroidIcon, Apple01Icon, Certificate01Icon, GlobalIcon, SecurityCheckIcon, SecurityLockIcon } from '@hugeicons/core-free-icons';
+import { AndroidIcon, Apple01Icon } from '@hugeicons/core-free-icons';
 import tunnel_web from '../../assets/tunnel/web.webp';
 import tunnel_mobile from '../../assets/tunnel/mobile.webp';
 import tunnel_code from '../../assets/tunnel/code.webp';
@@ -46,6 +46,9 @@ import tunnel_hosting from '../../assets/tunnel/hosting.webp';
 import tunnel_game from '../../assets/tunnel/game.webp';
 import tunnel_news from '../../assets/tunnel/news.webp';
 import tunnel_business from '../../assets/tunnel/business.webp';
+import seal_gdpr from '../../assets/seal-gdpr.webp';
+import seal_ccpa from '../../assets/seal-ccpa.webp';
+import seal_soc2 from '../../assets/seal-soc2.webp';
 import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
@@ -211,10 +214,10 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
       { title: m.c4_f_host(), description: m.trust_india() },
     ]}
     certifications={[
-      { name: 'ISO 9001:2015', description: m.c4_iso_d(), status: m.c4_s_cert(), icon: Certificate01Icon },
-      { name: 'GDPR', description: m.c4_gdpr_d(), status: m.c4_s_aligned(), icon: GlobalIcon },
-      { name: 'CCPA / CPRA', description: m.c4_ccpa_d(), status: m.c4_s_aligned(), icon: SecurityLockIcon },
-      { name: 'SOC 2 (AICPA)', description: m.c4_soc_d(), status: m.c4_s_soc(), icon: SecurityCheckIcon },
+      { name: 'ISO 9001:2015', description: m.c4_iso_d(), status: m.c4_s_cert(), seal: isoSeal.src },
+      { name: 'GDPR', description: m.c4_gdpr_d(), status: m.c4_s_aligned(), seal: seal_gdpr.src },
+      { name: 'CCPA / CPRA', description: m.c4_ccpa_d(), status: m.c4_s_aligned(), seal: seal_ccpa.src },
+      { name: 'SOC 2 (AICPA)', description: m.c4_soc_d(), status: m.c4_s_soc(), seal: seal_soc2.src },
     ]}
     note={m.c4_note()}
     cta={{ text: m.view_certificates(), url: localePath('/certificate') }}

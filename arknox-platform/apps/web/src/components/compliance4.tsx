@@ -1,6 +1,5 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import type { IconSvgElement } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
 interface Feature {
@@ -12,7 +11,7 @@ interface Certification {
   name: string;
   description: string;
   status: string;
-  icon: IconSvgElement;
+  seal: string;
 }
 
 interface Compliance4Props {
@@ -57,8 +56,8 @@ const Compliance4 = ({ badge, heading, description, features, certifications, no
           <div>
             <div className="relative grid grid-cols-2 gap-4 sm:gap-6">
               {certifications.map((cert) => (
-                <div key={cert.name} className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
-                  <HugeiconsIcon icon={cert.icon} className="mx-auto my-4 size-20 text-primary" />
+                <div key={cert.name} className="group flex flex-col justify-between gap-4 rounded-2xl border border-border bg-surface p-6 sm:p-8">
+                  <img src={cert.seal} alt="" width="288" height="288" loading="lazy" className="mx-auto size-32 rounded-full transition-transform duration-300 group-hover:scale-105" />
                   <div>
                     <h4 className="font-semibold">{cert.name}</h4>
                     <p className="text-xs text-muted-foreground">{cert.description}</p>
