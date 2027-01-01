@@ -161,7 +161,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
 <Base title={m.home_title()} description={m.home_description()} feed={posts.length > 0}>
   <div slot="top" data-greeting="new-year" hidden>
-    <PromoBanner2 message={m.season_new_year()} discount={m.hero_badge()} linkText={m.nav_get_started()} link={panelUrl('/register')} />
+    <PromoBanner2 message={m.season_new_year()} />
   </div>
   <SeasonLook>
     <Banners banners={banners} />
