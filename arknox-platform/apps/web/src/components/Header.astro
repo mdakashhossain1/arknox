@@ -71,7 +71,7 @@ const isCurrent = (href: string) => current === href || (href === '/blog' && cur
               </div>
             ))}
             <a href={localePath('/contact')} class="group block h-fit overflow-hidden rounded-xl bg-night-deep">
-              <Photo name="service-web" alt="" ratio="4/3" class="transition-transform duration-500 group-hover:scale-105" />
+              <Photo name="service-web" alt="" ratio="4/3" shape="none" plate={false} />
               <span class="block p-4 text-on-night">
                 <span class="block font-bold">{m.tech_cta()}</span>
                 <span class="mt-1 inline-flex items-center gap-1 text-sm text-on-night/80">{m.contact_us()}<Icon name="arrow-right" class="size-4 transition-transform group-hover:translate-x-1 rtl:-scale-x-100" /></span>

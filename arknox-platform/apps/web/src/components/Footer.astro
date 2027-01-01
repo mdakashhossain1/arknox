@@ -1,6 +1,7 @@
 ---
 import { Footer19 } from './footer19';
 import { content } from '../data/content';
+import { documents } from '../data/documents';
 import { hi } from '../data/hi';
 import { services } from '../data/services';
 import { audiences, companyLinks, footerLinks, panelUrl, resourceLinks, site } from '../data/site';
@@ -33,7 +34,8 @@ const contacts = [
   home={localePath('/')}
   logo="/assets/images/log.svg"
   tagline={m.home_lead()}
-  proofs={[m.certificate_iso(), m.certificate_msme(), m.certificate_gst()].map((label) => ({ label, href: localePath('/certificate') }))}
+  proofsTitle={m.home_certified()}
+  proofs={(['iso', 'udyam', 'gst'] as const).map((id) => ({ label: documents[id].title(), issuer: documents[id].issuer(), number: documents[id].number, href: localePath('/certificate'), icon: hi('certificate') }))}
   socials={social.map((item) => ({ label: item.label, href: item.href, icon: hi(item.icon) }))}
   groups={groups}
   contactTitle={m.contact_us()}

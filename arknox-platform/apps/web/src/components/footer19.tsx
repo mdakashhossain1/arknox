@@ -32,7 +32,8 @@ interface Footer19Props {
   home: string;
   logo: string;
   tagline: string;
-  proofs: { label: string; href: string }[];
+  proofsTitle: string;
+  proofs: { label: string; issuer: string; number?: string; href: string; icon: IconSvgElement }[];
   socials: Social[];
   groups: FooterGroup[];
   contactTitle: string;
@@ -54,6 +55,7 @@ const Footer19 = ({
   home,
   logo,
   tagline,
+  proofsTitle,
   proofs,
   socials,
   groups,
@@ -77,18 +79,6 @@ const Footer19 = ({
               {brand}
             </a>
             <p className="max-w-xs text-sm text-on-night/70">{tagline}</p>
-            <ul className="flex flex-wrap gap-2">
-              {proofs.map((proof) => (
-                <li key={proof.label}>
-                  <a
-                    href={proof.href}
-                    className="inline-flex rounded-full border border-white/20 bg-white/5 px-3 py-1 text-xs font-medium text-on-night transition-colors hover:border-primary"
-                  >
-                    {proof.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
             <ul className="flex items-center gap-2">
               {socials.map((item) => (
                 <li key={item.label}>
@@ -132,7 +122,23 @@ const Footer19 = ({
             </ul>
           </div>
         </div>
-        <nav aria-label={policiesTitle} className="mt-14 border-t border-white/10 pt-6">
+        <div className="mt-14 flex flex-col items-center border-t border-white/10 pt-12 text-center">
+          <h2 className="text-2xl font-semibold tracking-tight text-on-night">{proofsTitle}</h2>
+          <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-6 lg:gap-14">
+            {proofs.map((proof) => (
+              <li key={proof.label}>
+                <a href={proof.href} className="group flex items-center gap-3 text-on-night/70 transition-colors duration-200 hover:text-on-night">
+                  <HugeiconsIcon icon={proof.icon} className="size-9 shrink-0 text-primary" />
+                  <span className="text-start">
+                    <span className="block font-display text-lg text-on-night">{proof.label}</span>
+                    {proof.number && <span className="block text-xs tracking-wide">{proof.number}</span>}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <nav aria-label={policiesTitle} className="mt-10 border-t border-white/10 pt-6">
           <h2 className="sr-only">{policiesTitle}</h2>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {policies.map((item) => (
@@ -152,9 +158,9 @@ const Footer19 = ({
           </a>
         </div>
       </footer>
-      <p aria-hidden="true" className="pointer-events-none -mt-6 select-none text-center font-display text-[24vw] leading-[0.8] font-semibold tracking-tight text-white/[0.04]">
-        {brand}
-      </p>
+      <div aria-hidden="true" className="pointer-events-none h-[11vw] select-none overflow-hidden">
+        <p className="text-center font-display text-[22vw] leading-[0.85] font-semibold tracking-tight text-white/[0.07] uppercase">{brand}</p>
+      </div>
     </section>
   );
 };
