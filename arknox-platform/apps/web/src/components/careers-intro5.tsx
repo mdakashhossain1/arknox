@@ -49,7 +49,7 @@ const CareersIntro5 = ({ heading, photos, className }: CareersIntro5Props) => {
     <section data-collage-intro className={cn("overflow-x-clip pt-16 pb-8 md:pt-24 md:pb-12", className)}>
       <div className="wrap">
         <div className="flex flex-col items-center gap-16 md:gap-20">
-          <h2 className="max-w-6xl text-center text-5xl leading-[1.18] font-semibold tracking-tighter text-balance md:text-7xl lg:text-8xl">
+          <h2 className="max-w-full text-center text-6xl leading-[1.15] font-semibold tracking-tighter text-balance md:text-8xl lg:text-[10.5rem]">
             {heading.map((part, index) =>
               part.label ? (
                 <Fragment key={index}>
