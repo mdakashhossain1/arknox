@@ -38,7 +38,7 @@ const OnePlatform = ({ heading, description, primaryLabel, primaryHref, secondar
 
       <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-7xl items-start px-6 pt-14 sm:pt-20 lg:items-center lg:px-10 lg:pt-0">
         <div data-op-content className="max-w-xl">
-          <h2 data-op-head className="op-rise text-[2.75rem] leading-[0.92] font-semibold tracking-[-0.05em] text-balance sm:text-6xl lg:text-[5.25rem]">
+          <h2 data-op-head className="op-rise text-4xl leading-[0.95] font-semibold tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl">
             {heading}
           </h2>
           <p className="op-rise op-rise-1 mt-5 max-w-md text-base text-pretty text-muted-foreground lg:mt-7 lg:text-lg">{description}</p>
