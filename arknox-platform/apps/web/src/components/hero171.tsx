@@ -139,7 +139,17 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
                     <div className="text-4xl leading-none text-foreground xl:text-7xl">{tile.value}</div>
                     <Signal className="h-9 w-9 text-foreground xl:h-14 xl:w-14" />
                   </div>
-                  <p className="mt-3 text-xs font-bold text-foreground/60 md:text-sm xl:mt-7 xl:text-xl">{tile.label}</p>
+                  <p className="mt-3 text-xs text-foreground md:text-sm xl:mt-7 xl:text-xl">
+                    {tile.label.split("*").map((part, index) =>
+                      index % 2 === 1 ? (
+                        <span key={part} className="font-bold text-foreground/60">
+                          {part}
+                        </span>
+                      ) : (
+                        part
+                      ),
+                    )}
+                  </p>
                 </div>
               </div>
               <div className="col-[2/3] row-[-3/-1] flex h-full w-full items-center justify-center overflow-hidden rounded-3xl bg-surface">

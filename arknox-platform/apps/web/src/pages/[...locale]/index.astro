@@ -111,7 +111,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
       seals={[avatar1.src, avatar2.src, avatar3.src]}
       proof={stats[2]}
       link={{ text: m.view_certificates(), url: localePath('/certificate') }}
-      tile={stats[1]}
+      tile={{ value: stats[1].value, label: m.hero_tile_text() }}
       photos={[heroPhotoOne, heroPhotoTwo]}
       photoAlts={[m.photo_hero_alt(), '']}
     />
