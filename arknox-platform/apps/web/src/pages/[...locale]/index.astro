@@ -1,6 +1,6 @@
 ---
 import { Blog14 } from '../../components/blog14';
-import { Compliance8 } from '../../components/compliance8';
+import { Download7 } from '../../components/download7';
 import { Cta26 } from '../../components/cta26';
 import { PromoBanner2 } from '../../components/promo-banner2';
 import { Hero732 } from '../../components/hero732';
@@ -14,7 +14,7 @@ import { ServicesScroll } from '../../components/services-scroll';
 import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
 import { GlobeReach } from '../../components/globe-reach';
-import { globeArcs, globeCredits, globePlaces } from '../../data/globePlaces';
+import { globeArcs, globePlaces } from '../../data/globePlaces';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
 import Sources from '../../components/Sources.astro';
@@ -176,6 +176,8 @@ const onePlatformImages: Record<string, string> = {
 };
 const globeImageFiles = import.meta.glob<{ src: string }>('../../assets/globe/*.webp', { eager: true, import: 'default' });
 const globeImages = Object.fromEntries(Object.entries(globeImageFiles).map(([path, image]) => [path.split('/').pop()!.replace('.webp', ''), image.src]));
+const appScreenFiles = import.meta.glob<{ src: string }>('../../assets/app/*.webp', { eager: true, import: 'default' });
+const appScreens = ['app-1', 'app-2', 'app-3'].map((name) => appScreenFiles[`../../assets/app/${name}.webp`].src);
 const regionName = new Intl.DisplayNames([getLocale()], { type: 'region' });
 const serviceItems = services.map((item) => ({
   title: item.title(),
@@ -277,14 +279,21 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     primaryHref={localePath('/contact')}
     secondaryLabel={m.wb_see()}
     secondaryHref={localePath('/services')}
-    creditsLabel={m.globe_credits()}
-    credits={globeCredits.map((credit) => ({ ...credit }))}
     places={globePlaces.map((place) => ({ name: place.hub ? `${regionName.of(place.code)} · ${m.map_base()}` : (regionName.of(place.code) ?? place.code), landmark: m[place.landmark](), image: globeImages[place.image], hub: Boolean(place.hub) }))}
     geo={JSON.stringify(globePlaces.map((place) => ({ lat: place.lat, lon: place.lon, hub: Boolean(place.hub) })))}
     arcs={JSON.stringify(globeArcs)}
   />
 
-  <Compliance8 className="pat pat-grid" heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
+  <Download7
+    className="pat pat-grid"
+    badge={m.dl_badge()}
+    heading={m.dl_h()}
+    stores={[
+      { label: m.dl_apple_l(), name: m.dl_apple(), body: brandIcon('apple'), soon: m.dl_soon() },
+      { label: m.dl_google_l(), name: m.dl_google(), body: brandIcon('googleplay'), soon: m.dl_soon() },
+    ]}
+    phones={appScreens}
+  />
   <p class="sr-only">{proofs.join(' ')}</p>
 
   <Compliance4

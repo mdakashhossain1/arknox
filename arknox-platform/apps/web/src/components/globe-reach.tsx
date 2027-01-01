@@ -16,15 +16,13 @@ interface GlobeReachProps {
   primaryHref: string;
   secondaryLabel: string;
   secondaryHref: string;
-  creditsLabel: string;
-  credits: { place: string; author: string; licence: string; url: string }[];
   places: Place[];
   geo: string;
   arcs: string;
   className?: string;
 }
 
-const GlobeReach = ({ heading, description, primaryLabel, primaryHref, secondaryLabel, secondaryHref, creditsLabel, credits, places, geo, arcs, className }: GlobeReachProps) => {
+const GlobeReach = ({ heading, description, primaryLabel, primaryHref, secondaryLabel, secondaryHref, places, geo, arcs, className }: GlobeReachProps) => {
   const words = heading.split(" ");
   return (
     <section data-globe data-globe-places={geo} data-globe-arcs={arcs} className={cn("relative isolate h-svh max-h-[1100px] min-h-[760px] w-full touch-pan-y overflow-hidden bg-background text-foreground select-none", className)}>
@@ -65,18 +63,6 @@ const GlobeReach = ({ heading, description, primaryLabel, primaryHref, secondary
           </a>
         </div>
       </div>
-
-      <p className="pointer-events-auto absolute inset-x-0 bottom-3 z-[200] px-6 text-center text-[11px] leading-snug text-muted-foreground">
-        {creditsLabel}:{" "}
-        {credits.map((credit, i) => (
-          <span key={credit.place}>
-            <a href={credit.url} rel="noopener noreferrer" className="underline-offset-2 hover:underline">
-              {credit.place} · {credit.author}, {credit.licence}
-            </a>
-            {i < credits.length - 1 ? "; " : ""}
-          </span>
-        ))}
-      </p>
     </section>
   );
 };

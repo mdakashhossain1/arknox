@@ -1,4 +1,7 @@
-type GlobePlace = { code: string; lat: number; lon: number; image: string; landmark: 'globe_in' | 'globe_us' | 'globe_gb' | 'globe_ae' | 'globe_sg' | 'globe_au' | 'globe_za'; hub?: boolean };
+import type * as messages from '../paraglide/messages.js';
+
+type GlobeKey = Extract<keyof typeof messages, `globe_${string}`>;
+type GlobePlace = { code: string; lat: number; lon: number; image: string; landmark: GlobeKey; hub?: boolean };
 
 export const globePlaces: GlobePlace[] = [
   { code: 'IN', lat: 22, lon: 79, image: 'in', landmark: 'globe_in', hub: true },
@@ -8,6 +11,24 @@ export const globePlaces: GlobePlace[] = [
   { code: 'SG', lat: 1.35, lon: 103.8, image: 'sg', landmark: 'globe_sg' },
   { code: 'AU', lat: -33.87, lon: 151.21, image: 'au', landmark: 'globe_au' },
   { code: 'ZA', lat: -33.92, lon: 18.42, image: 'za', landmark: 'globe_za' },
+  { code: 'FR', lat: 48.86, lon: 2.29, image: 'fr', landmark: 'globe_fr' },
+  { code: 'EG', lat: 29.98, lon: 31.13, image: 'eg', landmark: 'globe_eg' },
+  { code: 'IT', lat: 41.89, lon: 12.49, image: 'it', landmark: 'globe_it' },
+  { code: 'GR', lat: 37.97, lon: 23.73, image: 'gr', landmark: 'globe_gr' },
+  { code: 'TR', lat: 41.01, lon: 28.97, image: 'tr', landmark: 'globe_tr' },
+  { code: 'RU', lat: 55.75, lon: 37.62, image: 'ru', landmark: 'globe_ru' },
+  { code: 'CN', lat: 40.43, lon: 116.57, image: 'cn', landmark: 'globe_cn' },
+  { code: 'JP', lat: 35.01, lon: 135.77, image: 'jp', landmark: 'globe_jp' },
+  { code: 'KH', lat: 13.41, lon: 103.87, image: 'kh', landmark: 'globe_kh' },
+  { code: 'TH', lat: 13.74, lon: 100.49, image: 'th', landmark: 'globe_th' },
+  { code: 'JO', lat: 30.33, lon: 35.44, image: 'jo', landmark: 'globe_jo' },
+  { code: 'BR', lat: -22.95, lon: -43.16, image: 'br', landmark: 'globe_br' },
+  { code: 'PE', lat: -13.16, lon: -72.55, image: 'pe', landmark: 'globe_pe' },
+  { code: 'AR', lat: -25.69, lon: -54.44, image: 'ar', landmark: 'globe_ar' },
+  { code: 'CA', lat: 43.64, lon: -79.39, image: 'ca', landmark: 'globe_ca' },
+  { code: 'NZ', lat: -44.67, lon: 167.93, image: 'nz', landmark: 'globe_nz' },
+  { code: 'ES', lat: 41.4, lon: 2.17, image: 'es', landmark: 'globe_es' },
+  { code: 'KE', lat: -3.07, lon: 37.35, image: 'ke', landmark: 'globe_ke' },
 ];
 
 export const globeArcs: [number, number][] = [
@@ -17,18 +38,42 @@ export const globeArcs: [number, number][] = [
   [0, 4],
   [0, 5],
   [0, 6],
+  [0, 7],
+  [0, 8],
+  [0, 9],
+  [0, 10],
+  [0, 11],
+  [0, 12],
+  [0, 13],
+  [0, 14],
+  [0, 15],
+  [0, 16],
+  [0, 17],
+  [0, 18],
+  [0, 19],
+  [0, 20],
+  [0, 21],
+  [0, 22],
+  [0, 23],
+  [0, 24],
+  [1, 21],
+  [21, 18],
+  [18, 20],
+  [20, 19],
   [1, 2],
-  [2, 3],
-  [3, 4],
+  [2, 7],
+  [7, 23],
+  [7, 9],
+  [9, 10],
+  [10, 11],
+  [11, 12],
+  [8, 17],
+  [17, 3],
+  [3, 24],
+  [24, 6],
+  [13, 14],
+  [14, 22],
   [4, 5],
-];
-
-export const globeCredits = [
-  { place: 'IN', title: 'Taj Mahal (Edited).jpeg', author: 'Yann, edited by Jim Carter', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Taj_Mahal_(Edited).jpeg' },
-  { place: 'US', title: 'Statue of Liberty frontal 2 crop.JPG', author: 'Daniel Schwen', licence: 'Public domain', url: 'https://commons.wikimedia.org/wiki/File:Statue_of_Liberty_frontal_2_crop.JPG' },
-  { place: 'GB', title: 'Clock Tower - Palace of Westminster, London - May 2007.jpg', author: 'Diliff', licence: 'CC BY 2.5', url: 'https://commons.wikimedia.org/wiki/File:Clock_Tower_-_Palace_of_Westminster,_London_-_May_2007.jpg' },
-  { place: 'AE', title: 'The Dubai Fountain & Burj Khalifa Pixabay.jpg', author: 'Christian Raggini', licence: 'CC0', url: 'https://commons.wikimedia.org/wiki/File:The_Dubai_Fountain_%26_Burj_Khalifa_Pixabay.jpg' },
-  { place: 'SG', title: 'Marina Bay Sands Singapore 2026 2.jpg', author: 'kallerna', licence: 'CC BY-SA 4.0', url: 'https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_Singapore_2026_2.jpg' },
-  { place: 'AU', title: 'Sydney Opera House - Dec 2008.jpg', author: 'Diliff', licence: 'CC BY-SA 3.0', url: 'https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_-_Dec_2008.jpg' },
-  { place: 'ZA', title: 'Table Mountain Cape Town.jpg', author: 'Tracy Hunter', licence: 'CC BY 2.0', url: 'https://commons.wikimedia.org/wiki/File:Table_Mountain_Cape_Town.jpg' },
+  [15, 16],
+  [16, 4],
 ];
