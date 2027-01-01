@@ -7,7 +7,7 @@ import { Feature276 } from '../../components/feature276';
 import { Hero157 } from '../../components/hero157';
 import { Process1 } from '../../components/process1';
 import { Services12 } from '../../components/services12';
-import { Stats5 } from '../../components/stats5';
+import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
 import Marquee from '../../components/Marquee.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
@@ -115,7 +115,19 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   <Feature276 label={m.home_why()} heading={plain(m.home_why_h())} description={m.home_why_lead()} features={reasons} />
 
-  <Stats5 heading={plain(m.home_stats_h())} stats={stats} />
+  <Resources10
+    publisher={site.name}
+    edition={m.home_certified()}
+    heading={plain(m.home_stats_h())}
+    description={m.home_certified_text()}
+    stats={stats}
+    photos={[
+      { photo: photo('service-web'), alt: m.photo_service_web_alt() },
+      { photo: photo('portfolio-b') },
+      { photo: photo('service-cloud'), alt: m.photo_service_cloud_alt() },
+    ]}
+    cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
+  />
 
   <Compliance5 heading={m.home_certified()} description={m.home_certified_text()} proofs={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>
