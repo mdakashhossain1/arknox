@@ -1,0 +1,48 @@
+name: Deploy Workers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - arknox-platform/apps/web/**
+      - arknox-platform/apps/panel/**
+      - arknox-platform/apps/admin/**
+      - arknox-platform/scripts/**
+      - .github/workflows/deploy-web.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-workers
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      ARKNOX_API_URL: https://api.arknox.in
+      ARKNOX_PANEL_URL: https://app.arknox.in
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        app: [web, panel, admin]
+    defaults:
+      run:
+        working-directory: arknox-platform/apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: arknox-platform/apps/${{ matrix.app }}/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx wrangler deploy
