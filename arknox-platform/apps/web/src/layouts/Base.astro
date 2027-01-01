@@ -133,7 +133,6 @@ const ogLocale = { en: 'en_US', hi: 'hi_IN', ar: 'ar' }[locale] ?? locale;
     >
       {m.skip_to_content()}
     </a>
-    <canvas data-backdrop aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 size-full print:hidden"></canvas>
     <slot name="top" />
     <Header />
     <main id="content" tabindex="-1" class="focus:outline-none"><slot /></main>

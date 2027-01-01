@@ -2073,17 +2073,6 @@ details.faq[open]::details-content {
 }
 
 .invaders-canvas {
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+  mask-image: radial-gradient(ellipse 38% 55% at 92% 20%, #000 15%, transparent 100%);
 }
 
-html {
-  background-color: var(--color-background);
-}
-body {
-  background-color: transparent;
-}
-
-main > section.bg-background,
-main > div > section.bg-background {
-  background-color: transparent;
-}
