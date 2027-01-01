@@ -1,17 +1,28 @@
 ---
-import { Cta10 } from './cta10';
-import { plain } from '../data/marked';
+import { Cta232 } from './cta232';
 import { isolatedPhone, site } from '../data/site';
 import { localePath } from '../i18n';
 import { m } from '../paraglide/messages';
+
+const dashFiles = import.meta.glob<{ src: string }>('../assets/dash/*.webp', { eager: true, import: 'default' });
+const dashNames = ['crm', 'analytics', 'seo', 'inbox', 'invoices', 'tasks', 'shop', 'server', 'cloud', 'email', 'bookings', 'support', 'hr', 'inventory', 'ai', 'appstats'];
+const images = Array.from({ length: 36 }, (_, index) => dashFiles[`../assets/dash/${dashNames[index % dashNames.length]}.webp`].src);
 ---
 
-<Cta10
-  heading={plain(m.band_title())}
+<Cta232
+  moreLabel={m.who_more()}
+  badge={m.cta_badge()}
+  heading={m.band_title()}
+  images={images}
   description={m.band_text({ phone: isolatedPhone })}
-  actions={[
-    { text: m.contact_us(), url: localePath('/contact') },
-    { text: m.call_now(), url: `tel:${site.tel}`, variant: 'outline' },
-    { text: m.cta_whatsapp(), url: `https://wa.me/${site.whatsapp}`, variant: 'outline', external: true },
+  primary={{ text: m.contact_us(), url: localePath('/contact') }}
+  secondary={{ text: m.call_now(), url: `tel:${site.tel}` }}
+  cards={[
+    { title: m.nav_government(), description: m.home_gov_text(), href: localePath('/enterprise-and-government') },
+    { title: m.home_gov_tender(), description: m.who_government_text(), href: `${localePath('/contact')}?topic=tender` },
   ]}
 />
+
+<script>
+  import '../scripts/cta232';
+</script>
