@@ -5,10 +5,11 @@ import heroPhotoOne from '../../assets/hero171/photo1.webp';
 import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import teamOne from '../../assets/team/team1.webp';
 import teamTwo from '../../assets/team/team2.webp';
-import { Compliance8 } from '../../components/compliance8';
-import gstSeal from '../../assets/seal-gst.webp';
+import { Compliance4 } from '../../components/compliance4';
 import isoSeal from '../../assets/seal-iso.webp';
-import msmeSeal from '../../assets/seal-msme.webp';
+import seal_gdpr from '../../assets/seal-gdpr.webp';
+import seal_ccpa from '../../assets/seal-ccpa.webp';
+import seal_soc2 from '../../assets/seal-soc2.webp';
 import PrinciplesBento from '../../components/PrinciplesBento.astro';
 import { Timeline10 } from '../../components/timeline10';
 import ContactBand from '../../components/ContactBand.astro';
@@ -67,12 +68,10 @@ const heroStats = [
 
 const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.iso));
 const phases = events.map((doc) => ({ date: documentDate(doc.date.iso, locale), title: doc.title(), description: doc.issuer(), tag: doc.id === 'trademark' ? m.about_founded_tag() : undefined }));
-const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
 const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   const doc = documents[id];
   return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
 });
-const proofCards = (['iso', 'udyam', 'gst'] as const).map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
 ---
 
 <Base title={m.about_title()} description={m.about_description()}>
@@ -119,7 +118,26 @@ const proofCards = (['iso', 'udyam', 'gst'] as const).map((id) => ({ name: docum
 
   <Timeline10 eyebrow={m.about_journey()} heading={plain(m.about_timeline_h())} description={m.about_trust_text()} phases={phases} />
 
-  <Compliance8 heading={plain(m.about_trust())} description={m.about_trust_text()} items={proofCards} cta={{ text: m.about_trust_all(), url: localePath('/certificate') }} />
+  <Compliance4
+    badge={m.c4_badge()}
+    heading={plain(m.trust_h())}
+    description={m.trust_lead()}
+    features={[
+      { title: m.c4_f_access(), description: m.trust_2fa() },
+      { title: m.c4_f_audit(), description: m.trust_audit() },
+      { title: m.c4_f_data(), description: m.c4_f_data_text() },
+      { title: m.c4_f_host(), description: m.trust_india() },
+    ]}
+    certifications={[
+      { name: 'ISO 9001:2015', description: m.c4_iso_d(), status: m.c4_s_cert(), seal: isoSeal.src },
+      { name: 'GDPR', description: m.c4_gdpr_d(), status: m.c4_s_aligned(), seal: seal_gdpr.src },
+      { name: 'CCPA / CPRA', description: m.c4_ccpa_d(), status: m.c4_s_aligned(), seal: seal_ccpa.src },
+      { name: 'SOC 2 (AICPA)', description: m.c4_soc_d(), status: m.c4_s_soc(), seal: seal_soc2.src },
+    ]}
+    note={m.c4_note()}
+    cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
+    secondary={{ text: m.c4_policy(), url: localePath('/privacy') }}
+  />
 
   <section class="wrap pb-16 lg:pb-24">
     <a href={localePath('/leadership')} class="group flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary">
