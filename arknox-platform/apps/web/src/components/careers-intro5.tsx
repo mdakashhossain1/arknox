@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 interface HeadingPart {
   text: string;
-  label?: boolean;
+  label?: "amber" | "primary";
 }
 
 interface CollagePhoto {
@@ -49,15 +49,15 @@ const CareersIntro5 = ({ heading, photos, className }: CareersIntro5Props) => {
     <section data-collage-intro className={cn("overflow-x-clip pt-16 pb-8 md:pt-24 md:pb-12", className)}>
       <div className="wrap">
         <div className="flex flex-col items-center gap-16 md:gap-20">
-          <h2 className="max-w-full text-center text-6xl leading-[1.15] font-semibold tracking-tighter text-balance md:text-8xl lg:text-[10.5rem]">
+          <h2 className="max-w-6xl text-center text-5xl leading-[1.18] font-semibold tracking-tighter text-balance md:text-7xl lg:text-8xl">
             {heading.map((part, index) =>
               part.label ? (
                 <Fragment key={index}>
                   <span
                     data-intro-anim
                     className={cn(
-                      "intro-label inline-block rounded-[0.14em] bg-primary px-[0.16em] pb-[0.14em] leading-none whitespace-nowrap text-white",
-                      index % 2 === 0 ? "[--r:-3deg]" : "[--r:2deg]",
+                      "intro-label inline-block rounded-[0.14em] px-[0.16em] pb-[0.14em] leading-none whitespace-nowrap",
+                      part.label === "amber" ? "bg-[#ffc53d] text-black [--r:-4deg]" : "bg-primary text-white [--r:2deg]",
                     )}
                   >
                     {part.text}
