@@ -104,7 +104,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     <Banners banners={banners} />
     <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
     <Hero171
-      heading={plain(m.home_h1())}
+      heading={plain(m.hero_title())}
       description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
       secondary={{ text: m.contact_us(), url: localePath('/contact') }}
