@@ -2,8 +2,7 @@ type P = { x: number; y: number };
 type Rect = { x: number; y: number; w: number; h: number };
 type Geo = { w: number; h: number; head: Rect; cta: Rect };
 type Leg = { kind: 'draw'; t0: number; t1: number; pts: P[] } | { kind: 'move'; t0: number; t1: number; to: P };
-type Shape = [string, Record<string, string>];
-type Service = { name: string; shapes: Shape[] };
+type Service = { name: string; image: string };
 type GNode = { id: number; x: number; y: number; vx: number; vy: number; r: number; person: number; degree: number; born: number; dying: number };
 type GEdge = { a: number; b: number; born: number; intro: boolean };
 type Spark = { e: GEdge; t: number; speed: number; from: number };
@@ -107,9 +106,9 @@ const positionAt = (start: P, legs: Leg[], t: number): P => {
 
 const buildScene = (g: Geo) => {
   const mobile = g.w < 768;
-  const meet = { x: g.w / 2, y: Math.max(28, g.head.y - (mobile ? 26 : 40)) };
-  const aStart = { x: g.w * (mobile ? 0.06 : 0.08), y: mobile ? meet.y + 22 : g.head.y + g.head.h * 0.5 };
-  const jStart = { x: g.w * 0.9, y: mobile ? meet.y + 18 : g.head.y + g.head.h * 0.35 };
+  const meet = { x: g.head.x + g.head.w / 2, y: Math.max(28, g.head.y - (mobile ? 26 : 40)) };
+  const aStart = { x: mobile ? g.w * 0.06 : Math.max(16, g.head.x - 30), y: mobile ? meet.y + 22 : g.head.y + g.head.h * 0.5 };
+  const jStart = { x: mobile ? g.w * 0.9 : g.head.x + g.head.w + 30, y: mobile ? meet.y + 18 : g.head.y + g.head.h * 0.35 };
   const aMeet = { x: meet.x - 18, y: meet.y + 4 };
   const jMeet = { x: meet.x + 18, y: meet.y - 2 };
   const amp = mobile ? 8 : 12;
@@ -168,16 +167,6 @@ const rand = (seed: number) => {
   };
 };
 
-const shapePath = ([tag, a]: Shape) => {
-  const n = (k: string) => Number(a[k] ?? 0);
-  if (tag === 'path') return new Path2D(a.d);
-  const p = new Path2D();
-  if (tag === 'circle') p.arc(n('cx'), n('cy'), n('r'), 0, Math.PI * 2);
-  else if (tag === 'ellipse') p.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, Math.PI * 2);
-  else if (tag === 'rect') p.roundRect(n('x'), n('y'), n('width'), n('height'), n('rx'));
-  return p;
-};
-
 const init = (section: HTMLElement) => {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canvas = section.querySelector<HTMLCanvasElement>('[data-op-canvas]')!;
@@ -190,7 +179,11 @@ const init = (section: HTMLElement) => {
   const youEl = section.querySelector<HTMLElement>('[data-op-you]')!;
   const inks = ['#f43f5e', '#0284c7'];
   const services: Service[] = JSON.parse(section.querySelector('[data-op-data]')!.textContent || '[]');
-  const icons = services.map((s) => s.shapes.map(shapePath));
+  const images = services.map((s) => {
+    const img = new Image();
+    img.src = s.image;
+    return img;
+  });
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -299,7 +292,6 @@ const init = (section: HTMLElement) => {
   let wall = 0;
   let fg = '#000';
   let bgColor = '#fff';
-  let accent = '#f97316';
   let font = 'sans-serif';
   let time = 0;
   let nextJoin = 1.2;
@@ -319,7 +311,6 @@ const init = (section: HTMLElement) => {
     fg = cs.color || fg;
     bgColor = cs.backgroundColor || bgColor;
     font = cs.fontFamily || font;
-    accent = cs.getPropertyValue('--color-primary').trim() || accent;
   };
   const maxNodes = () => (compact ? 52 : 96);
 
@@ -451,7 +442,11 @@ const init = (section: HTMLElement) => {
     for (const n of nodes) {
       n.vx += (cx - n.x) * 0.0032 * k;
       n.vy += (cy - n.y) * 0.0042 * k;
-      if (n.y < wall + n.r) n.vy += (wall + n.r - n.y) * 0.06 * k;
+      if (compact) {
+        if (n.y < wall + n.r) n.vy += (wall + n.r - n.y) * 0.06 * k;
+      } else if (n.x < wall + n.r) {
+        n.vx += (wall + n.r - n.x) * 0.06 * k;
+      }
       if (n.y > h - 16 - n.r) n.vy -= (n.y - (h - 16 - n.r)) * 0.06 * k;
       n.vx += (-(n.y - cy) * 0.00012 + Math.sin(time * 0.6 + n.id) * 0.02) * k;
       n.vy += ((n.x - cx) * 0.00012 + Math.cos(time * 0.5 + n.id) * 0.02) * k;
@@ -516,9 +511,9 @@ const init = (section: HTMLElement) => {
     compact = w < 1024;
     scale = compact ? Math.max(0.72, Math.min(1, w / 520)) : Math.min(1.2, Math.max(0.85, w / 1440));
     const box = content.getBoundingClientRect();
-    wall = box.bottom - rect.top + 24;
-    cx = w * 0.5;
-    cy = (wall + h) / 2;
+    wall = compact ? box.bottom - rect.top + 24 : box.right - rect.left + 48;
+    cx = compact ? w * 0.5 : (wall + w) / 2;
+    cy = compact ? (wall + h) / 2 : h * 0.5;
     if (nodes.length) {
       for (const n of nodes) {
         n.x += cx - prevCx;
@@ -545,22 +540,21 @@ const init = (section: HTMLElement) => {
     ctx.beginPath();
     ctx.arc(n.x, n.y, n.r + 3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-    ctx.fill();
-    if (n.r > 9) {
+    const img = images[n.person];
+    if (img.complete && img.naturalWidth) {
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
       ctx.save();
-      ctx.translate(n.x, n.y);
-      const s = (n.r * 1.05) / 12;
-      ctx.scale(s, s);
-      ctx.translate(-12, -12);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      for (const p of icons[n.person]) ctx.stroke(p);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, n.x - n.r, n.y - n.r, n.r * 2, n.r * 2);
       ctx.restore();
+    } else {
+      ctx.fillStyle = fg;
+      ctx.globalAlpha = alpha * 0.1;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+      ctx.fill();
     }
   };
 
@@ -775,6 +769,7 @@ const init = (section: HTMLElement) => {
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
+  images.forEach((img) => img.addEventListener('load', () => draw()));
   requestAnimationFrame(tick);
 };
 

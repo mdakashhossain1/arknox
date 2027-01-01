@@ -161,6 +161,18 @@ const canvasServices = canvasOrder.map(([slug, image, icons]) => ({
   image,
   icons: [...icons] as [IconSvgElement, IconSvgElement, IconSvgElement],
 }));
+const onePlatformImages: Record<string, string> = {
+  mobile: tunnel_mobile.src,
+  web: tunnel_web.src,
+  desktop: tunnel_desktop.src,
+  design: photo('portfolio-b').src,
+  seo: tunnel_seo.src,
+  software: tunnel_business.src,
+  whatsapp: tunnel_social.src,
+  hosting: tunnel_hosting.src,
+  cloud: tunnel_cloud.src,
+  ai: tunnel_ai.src,
+};
 const serviceItems = services.map((item) => ({
   title: item.title(),
   summary: item.summary(),
@@ -236,7 +248,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     youLabel={m.op_you()}
     countLabel={m.op_count()}
     countNote={m.op_note()}
-    services={services.map((item) => ({ name: item.title(), icon: hi(item.icon) }))}
+    services={services.map((item) => ({ name: item.title(), image: onePlatformImages[item.slug] }))}
   />
 
   <Resources10 className="pat pat-glow-bottom"

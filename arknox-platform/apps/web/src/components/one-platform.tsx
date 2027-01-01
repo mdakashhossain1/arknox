@@ -1,6 +1,5 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import type { IconSvgElement } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
 interface OnePlatformProps {
@@ -14,7 +13,7 @@ interface OnePlatformProps {
   youLabel: string;
   countLabel: string;
   countNote: string;
-  services: { name: string; icon: IconSvgElement }[];
+  services: { name: string; image: string }[];
   className?: string;
 }
 
@@ -28,42 +27,37 @@ const CursorMark = ({ name, cursor, tag }: { name: string; cursor: string; tag: 
 );
 
 const OnePlatform = ({ heading, description, primaryLabel, primaryHref, secondaryLabel, secondaryHref, tags, youLabel, countLabel, countNote, services, className }: OnePlatformProps) => {
-  const data = services.map((item) => ({
-    name: item.name,
-    shapes: item.icon.map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== "key"))]),
-  }));
+  const data = services.map(({ name, image }) => ({ name, image }));
   return (
-    <section data-onepf className={cn("relative min-h-[1180px] overflow-hidden bg-background pt-20 text-foreground md:pt-36", className)}>
+    <section data-onepf className={cn("relative min-h-[1180px] w-full overflow-hidden bg-background text-foreground lg:h-svh lg:max-h-[1100px] lg:min-h-[760px]", className)}>
       <canvas data-op-canvas aria-hidden="true" className="absolute inset-0 size-full touch-pan-y" />
       <script type="application/json" data-op-data dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replaceAll("<", "\\u003c") }} />
       <svg data-op-ink aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-visible">
         <g data-op-burst />
       </svg>
 
-      <div data-op-content className="pointer-events-none relative z-10">
-        <div className="wrap">
-          <div className="mx-auto flex max-w-4xl flex-col items-center gap-8 text-center">
-            <h2 data-op-head className="op-rise text-5xl leading-[1.05] font-semibold tracking-tighter text-balance text-foreground md:text-7xl lg:text-8xl">
-              {heading}
-            </h2>
-            <p className="op-rise op-rise-1 max-w-2xl text-lg text-muted-foreground md:text-xl">{description}</p>
-            <div className="op-rise op-rise-2 pointer-events-auto flex flex-wrap justify-center gap-3">
-              <span data-op-cta className="inline-flex">
-                <a href={primaryHref} className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-7 text-base font-semibold text-primary-foreground">
-                  {primaryLabel}
-                  <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4 rtl:rotate-180" />
-                </a>
-              </span>
-              <a href={secondaryHref} className="inline-flex h-12 items-center rounded-full border border-border px-7 text-base font-semibold">
-                {secondaryLabel}
+      <div className="pointer-events-none relative z-10 mx-auto flex h-full max-w-7xl items-start px-6 pt-14 sm:pt-20 lg:items-center lg:px-10 lg:pt-0">
+        <div data-op-content className="max-w-xl">
+          <h2 data-op-head className="op-rise text-[2.75rem] leading-[0.92] font-semibold tracking-[-0.05em] text-balance sm:text-6xl lg:text-[5.25rem]">
+            {heading}
+          </h2>
+          <p className="op-rise op-rise-1 mt-5 max-w-md text-base text-pretty text-muted-foreground lg:mt-7 lg:text-lg">{description}</p>
+          <div className="op-rise op-rise-2 pointer-events-auto mt-7 flex flex-wrap gap-3 lg:mt-9">
+            <span data-op-cta className="inline-flex">
+              <a href={primaryHref} className="inline-flex h-12 items-center gap-2 rounded-full bg-primary px-7 text-base font-semibold text-primary-foreground">
+                {primaryLabel}
+                <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} className="size-4 rtl:rotate-180" />
               </a>
-            </div>
-            <div className="op-rise op-rise-3 mt-2 flex items-end gap-4 border-t border-border pt-5">
-              <p className="text-4xl leading-none font-semibold tracking-[-0.04em] tabular-nums lg:text-6xl">{services.length}</p>
-              <div className="min-w-0 pb-0.5 text-start text-sm leading-snug lg:pb-1.5">
-                <p className="font-medium">{countLabel}</p>
-                <p className="truncate text-muted-foreground">{countNote}</p>
-              </div>
+            </span>
+            <a href={secondaryHref} className="inline-flex h-12 items-center rounded-full px-7 text-base font-semibold hover:bg-surface">
+              {secondaryLabel}
+            </a>
+          </div>
+          <div className="op-rise op-rise-3 mt-8 flex items-end gap-4 border-t border-border pt-5 lg:mt-14 lg:pt-6">
+            <p className="text-4xl leading-none font-semibold tracking-[-0.04em] tabular-nums lg:text-6xl">{services.length}</p>
+            <div className="min-w-0 pb-0.5 text-sm leading-snug lg:pb-1.5">
+              <p className="font-medium">{countLabel}</p>
+              <p className="truncate text-muted-foreground">{countNote}</p>
             </div>
           </div>
         </div>
