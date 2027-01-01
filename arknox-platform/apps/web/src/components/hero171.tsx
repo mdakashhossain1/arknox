@@ -1,5 +1,3 @@
-import { AudioWave01Icon, SignalFull02Icon, PlayIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +20,43 @@ interface Hero171Props {
   photoAlts?: [string, string];
   className?: string;
 }
+
+
+const Svg = ({ className, fill = "none", children }: { className?: string; fill?: string; children: React.ReactNode }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    {children}
+  </svg>
+);
+const Signal = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M2 20h.01" />
+    <path d="M7 20v-4" />
+    <path d="M12 20v-8" />
+    <path d="M17 20V8" />
+    <path d="M22 4v16" />
+  </Svg>
+);
+const AudioLines = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M2 10v3" />
+    <path d="M6 6v11" />
+    <path d="M10 3v18" />
+    <path d="M14 8v7" />
+    <path d="M18 5v13" />
+    <path d="M22 10v3" />
+  </Svg>
+);
+const Play = ({ className }: { className?: string }) => (
+  <Svg className={className} fill="currentColor">
+    <polygon points="6 3 20 12 6 21 6 3" />
+  </Svg>
+);
+const Plus = ({ className }: { className?: string }) => (
+  <Svg className={className}>
+    <path d="M5 12h14" />
+    <path d="M12 5v14" />
+  </Svg>
+);
 
 const flip = "text-red relative inline-block origin-[50%_0%] p-0 transition-all [transform-style:preserve-3d] group-hover:[transform:rotateX(90deg)] before:absolute before:top-full before:left-0 before:h-full before:w-full before:origin-[50%_0%] before:[transform:rotateX(-90deg)] before:p-0 before:text-center before:content-[attr(data-text)]";
 
@@ -56,7 +91,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
                     <img key={src} src={src} alt="" width={56} height={56} className="relative size-14 rounded-full border-2 border-border bg-surface object-cover" />
                   ))}
                   <div className="relative flex size-14 shrink-0 rounded-full border-2 border-border bg-background">
-                    <HugeiconsIcon icon={PlusSignIcon} className="m-auto size-4" />
+                    <Plus className="m-auto size-4 text-slate-900 dark:text-white" />
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -67,7 +102,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
               <div className="mt-8 border-s border-border ps-12">
                 <Button asChild variant="outline" size="icon" className="group flex size-14 rounded-full border border-primary transition hover:scale-110">
                   <a href={link.url} aria-label={link.text}>
-                    <HugeiconsIcon icon={PlayIcon} className="m-auto size-4 fill-primary text-primary transition" />
+                    <Play className="m-auto size-3.5 text-primary transition" />
                   </a>
                 </Button>
                 <p className="mt-4 max-w-28 text-base leading-tight font-light text-foreground/60">{link.text}</p>
@@ -102,13 +137,13 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
                 <div className="p-5 xl:p-7">
                   <div className="flex gap-7">
                     <div className="text-4xl leading-none text-foreground xl:text-7xl">{tile.value}</div>
-                    <HugeiconsIcon icon={SignalFull02Icon} className="size-9 text-primary xl:size-14" />
+                    <Signal className="h-9 w-9 text-foreground xl:h-14 xl:w-14" />
                   </div>
-                  <p className="mt-3 text-xs text-foreground md:text-sm xl:mt-7 xl:text-xl">{tile.label}</p>
+                  <p className="mt-3 text-xs font-bold text-foreground/60 md:text-sm xl:mt-7 xl:text-xl">{tile.label}</p>
                 </div>
               </div>
               <div className="col-[2/3] row-[-3/-1] flex h-full w-full items-center justify-center overflow-hidden rounded-3xl bg-surface">
-                <HugeiconsIcon icon={AudioWave01Icon} className="mx-auto size-16 text-foreground xl:size-28" />
+                <AudioLines className="mx-auto size-16 text-foreground xl:size-27" />
               </div>
               <div className="relative col-[3/4] row-[2/4] rounded-3xl bg-surface">
                 <div className="h-full w-full overflow-hidden rounded-3xl">
