@@ -31,7 +31,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
   return (
     <section className={cn("bg-background py-12 md:py-20", className)}>
       <div className="wrap">
-        <div className="flex flex-col items-center gap-20 lg:flex-row lg:items-start">
+        <div className="flex flex-col items-center gap-20 lg:flex-row lg:items-start lg:justify-between">
           <div className="max-w-[28.125rem]">
             <h1 className="text-6xl font-medium text-foreground lg:text-7xl">{heading}</h1>
             <p className="mt-6 text-lg text-muted-foreground">{description}</p>
