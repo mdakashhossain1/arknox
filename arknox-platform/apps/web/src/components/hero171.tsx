@@ -32,7 +32,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
     <section className={cn("bg-background py-12 md:py-20", className)}>
       <div className="wrap">
         <div className="flex flex-col items-center gap-20 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-[28.125rem]">
+          <div className="max-w-[28.125rem] 2xl:max-w-[38rem]">
             <h1 className="text-6xl font-medium text-foreground lg:text-7xl">{heading}</h1>
             <p className="mt-6 text-lg text-muted-foreground">{description}</p>
             <div className="mt-11 flex gap-5">
@@ -77,7 +77,7 @@ const Hero171 = ({ heading, description, cta, secondary, seals, proof, link, til
             </div>
           </div>
           <div className="mx-auto">
-            <div className="grid grid-cols-[4.8rem_5.625rem_10.75rem] grid-rows-[9.3rem_8.68rem_1.125rem_3.875rem] gap-[0.625rem] sm:grid-cols-[5.3rem_6.25rem_12rem] sm:grid-rows-[10.3rem_9.625rem_1.25rem_4.3rem] sm:gap-[0.8rem] xl:grid-cols-[8.5rem_10rem_19.3rem] xl:grid-rows-[16.625rem_15.5rem_1.375rem_6.9rem] xl:gap-[1.25rem]">
+            <div className="grid grid-cols-[4.8rem_5.625rem_10.75rem] grid-rows-[9.3rem_8.68rem_1.125rem_3.875rem] gap-[0.625rem] sm:grid-cols-[5.3rem_6.25rem_12rem] sm:grid-rows-[10.3rem_9.625rem_1.25rem_4.3rem] sm:gap-[0.8rem] xl:grid-cols-[8.5rem_10rem_19.3rem] xl:grid-rows-[16.625rem_15.5rem_1.375rem_6.9rem] xl:gap-[1.25rem] 2xl:grid-cols-[10.6rem_12.5rem_24rem] 2xl:grid-rows-[20.8rem_19.4rem_1.7rem_8.6rem] 2xl:gap-[1.6rem]">
               <div className="col-[2/-1] overflow-hidden rounded-3xl bg-surface">
                 <Pic photo={photos[0]} alt={photoAlts[0]} priority className="size-full object-cover object-center" />
               </div>

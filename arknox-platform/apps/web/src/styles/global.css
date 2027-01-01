@@ -269,7 +269,7 @@ details.faq[open]::details-content {
 
 @layer components {
   .wrap {
-    @apply mx-auto w-full max-w-[1440px] px-6 lg:px-12;
+    @apply mx-auto w-full max-w-[1760px] px-6 lg:px-12 2xl:px-16;
   }
   .btn-primary {
     @apply btn bg-accent text-on-accent shadow-[0_1px_0_rgb(255_255_255/0.25)_inset,0_8px_20px_-8px_var(--accent)] hover:opacity-90;
