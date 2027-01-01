@@ -1,0 +1,43 @@
+---
+import teamPhoto from '../assets/team/team2.webp';
+
+interface Props {
+  heading: string;
+  results: { value: number; label: string }[];
+  quote: string;
+  name: string;
+  role: string;
+  photoAlt: string;
+}
+
+const { heading, results, quote, name, role, photoAlt } = Astro.props;
+---
+
+<section class="py-24 md:py-32">
+  <div class="wrap">
+    <div class="mx-auto max-w-5xl">
+      <h2 class="text-2xl font-semibold tracking-tight md:text-3xl">{heading}</h2>
+      <dl class="mt-10 grid border-t border-border sm:grid-cols-3 md:mt-12">
+        {results.map((result) => (
+          <div class="flex flex-col gap-3 border-b border-border py-8 sm:border-b-0 sm:py-10 sm:pe-8 sm:not-first:border-s sm:not-first:ps-8">
+            <dt class="order-2 max-w-60 text-sm leading-relaxed text-muted-foreground">{result.label}</dt>
+            <dd class="order-1 text-6xl font-semibold tracking-tighter tabular-nums sm:text-5xl lg:text-7xl"><span data-count={result.value}>{result.value}</span></dd>
+          </div>
+        ))}
+      </dl>
+      <figure class="mt-12 grid gap-8 border-t border-border pt-12 md:mt-16 md:grid-cols-[auto_1fr] md:gap-12 md:pt-16">
+        <img src={teamPhoto.src} alt={photoAlt} width={teamPhoto.width} height={teamPhoto.height} loading="lazy" class="aspect-square w-28 rounded-xl object-cover md:w-40" />
+        <div class="flex flex-col gap-8">
+          <blockquote class="text-xl leading-snug font-medium tracking-tight text-balance md:text-2xl">&ldquo;{quote}&rdquo;</blockquote>
+          <figcaption class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p class="font-semibold">{name}</p>
+              <p class="text-sm text-muted-foreground">{role}</p>
+            </div>
+            <img src="/assets/images/log.svg" alt="" width="96" height="24" class="h-6 w-auto" />
+          </figcaption>
+        </div>
+      </figure>
+    </div>
+  </div>
+</section>

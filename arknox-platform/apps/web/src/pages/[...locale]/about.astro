@@ -10,6 +10,7 @@ import isoSeal from '../../assets/seal-iso.webp';
 import seal_gdpr from '../../assets/seal-gdpr.webp';
 import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
+import CaseStudy15 from '../../components/CaseStudy15.astro';
 import Bento30 from '../../components/Bento30.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
@@ -118,6 +119,19 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     customer={{ title: values[2].title, description: values[2].description }}
     supportIcon="headset"
     supportLabel={m.reason_support()}
+    photoAlt={m.photo_about_alt()}
+  />
+
+  <CaseStudy15
+    heading={plain(m.about_story_h())}
+    results={[
+      { value: proofs.length, label: m.stat_certificates() },
+      { value: services.length, label: m.stat_services() },
+      { value: locales.length, label: m.stat_languages() },
+    ]}
+    quote={m.about_vision_text()}
+    name={m.about_vision()}
+    role={site.name}
     photoAlt={m.photo_about_alt()}
   />
 
