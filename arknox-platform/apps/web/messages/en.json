@@ -855,5 +855,7 @@
   "service_hosting_text": "Domain, SSL, VPS and hosting set-up, with annual maintenance and support.",
   "svc_tag_1": "Design",
   "svc_tag_2": "Build",
-  "svc_tag_3": "Launch"
+  "svc_tag_3": "Launch",
+  "tools_h": "Tools and plugins we use",
+  "tools_lead": "Languages, frameworks, databases, cloud services and plugins we build with."
 }

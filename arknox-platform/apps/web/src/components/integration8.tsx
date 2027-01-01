@@ -9,7 +9,7 @@ interface Logo {
 interface Integration8Props {
   heading: string;
   description: string;
-  logos: Logo[];
+  rows: Logo[][];
   className?: string;
 }
 
@@ -20,7 +20,7 @@ const isDark = (hex: string) => {
 
 const Pill = ({ logo }: { logo: Logo }) => (
   <div className="flex shrink-0 items-center justify-center gap-4 rounded-full bg-surface px-5 py-2">
-    <svg viewBox="0 0 24 24" fill={isDark(logo.color) ? "currentColor" : `#${logo.color}`} aria-hidden="true" className="size-5" dangerouslySetInnerHTML={{ __html: logo.body }} />
+    <svg viewBox="0 0 24 24" fill={isDark(logo.color) ? "currentColor" : `#${logo.color}`} aria-hidden="true" className="size-5" dangerouslySetInnerHTML={{ __html: logo.body.replaceAll(" fill=\"currentColor\"", "") }} />
     <p className="text-lg">{logo.name}</p>
   </div>
 );
@@ -37,8 +37,7 @@ const Row = ({ logos, reverse }: { logos: Logo[]; reverse?: boolean }) => (
   </div>
 );
 
-const Integration8 = ({ heading, description, logos, className }: Integration8Props) => {
-  const reversed = [...logos].reverse();
+const Integration8 = ({ heading, description, rows, className }: Integration8Props) => {
   return (
     <section className={cn("py-16 md:py-24", className)}>
       <div className="wrap">
@@ -46,10 +45,9 @@ const Integration8 = ({ heading, description, logos, className }: Integration8Pr
         <p className="mx-auto mt-4 max-w-xl text-center tracking-tight text-muted-foreground/80 md:text-lg">{description}</p>
 
         <div dir="ltr" className="relative mt-12">
-          <Row logos={logos} />
-          <Row logos={logos} reverse />
-          <Row logos={reversed} />
-          <Row logos={reversed} reverse />
+          {rows.map((logos, index) => (
+            <Row key={index} logos={logos} reverse={index % 2 === 1} />
+          ))}
           <div className="pointer-events-none absolute inset-y-0 start-0 w-36 bg-gradient-to-r from-background" />
           <div className="pointer-events-none absolute inset-y-0 end-0 w-36 bg-gradient-to-l from-background" />
         </div>
