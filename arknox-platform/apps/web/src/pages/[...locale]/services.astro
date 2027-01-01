@@ -1,5 +1,5 @@
 ---
-import { Faq7 } from '../../components/faq7';
+import { Faq5 } from '../../components/faq5';
 import Compare3 from '../../components/Compare3.astro';
 import { ServiceDetail } from '../../components/service-detail';
 import Icon from '../../components/Icon.astro';
@@ -106,7 +106,7 @@ const otherItems = others.map((item) => ({ title: item.title(), summary: item.su
 
   <Compare3 badge={m.nav_services()} heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} rows={scopeRows} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
 
-  <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
+  <Faq5 badge={m.faq_badge()} heading={m.services_faq_heading()} description={m.services_lead()} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   <WhoWeServe id="services-who" />
   <ContactBand />
