@@ -5,7 +5,7 @@ import { Cta26 } from '../../components/cta26';
 import { PromoBanner2 } from '../../components/promo-banner2';
 import { Hero732 } from '../../components/hero732';
 import { Faq7 } from '../../components/faq7';
-import { Platform841 } from '../../components/platform841';
+import { OnePlatform } from '../../components/one-platform';
 import { Hero768 } from '../../components/hero768';
 import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
@@ -225,18 +225,18 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     cards={reasons}
   />
 
-  <Platform841
-    className="pat pat-grid"
-    label={m.op_label()}
+  <OnePlatform
     heading={plain(m.op_h())}
     description={m.op_lead()}
-    hub={m.op_hub()}
     primaryLabel={m.nav_get_started()}
     primaryHref={localePath('/contact')}
     secondaryLabel={m.wb_see()}
     secondaryHref={localePath('/services')}
     tags={[m.svc_tag_1(), m.svc_tag_3()]}
-    nodes={services.map((item) => ({ title: item.title(), icon: hi(item.icon), href: `${localePath('/services')}#${item.slug}` }))}
+    youLabel={m.op_you()}
+    countLabel={m.op_count()}
+    countNote={m.op_note()}
+    services={services.map((item) => ({ name: item.title(), icon: hi(item.icon) }))}
   />
 
   <Resources10 className="pat pat-glow-bottom"
@@ -320,7 +320,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <script>
     import '../../scripts/collage-parallax';
     import '../../scripts/services-scroll';
-    import '../../scripts/platform';
+    import '../../scripts/one-platform';
   </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>
