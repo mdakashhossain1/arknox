@@ -16,7 +16,7 @@ import Marquee from '../../components/Marquee.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
 import Sources from '../../components/Sources.astro';
-import TrustStrip from '../../components/TrustStrip.astro';
+import { Compliance4 } from '../../components/compliance4';
 import Banners from '../../components/content/Banners.astro';
 import ProjectCarousel from '../../components/home/ProjectCarousel.astro';
 import { blogCards } from '../../data/blogCards';
@@ -27,7 +27,7 @@ import { documents } from '../../data/documents';
 import { faqs } from '../../data/faqs';
 import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
-import { AndroidIcon, Apple01Icon } from '@hugeicons/core-free-icons';
+import { AndroidIcon, Apple01Icon, Certificate01Icon, GlobalIcon, SecurityCheckIcon, SecurityLockIcon } from '@hugeicons/core-free-icons';
 import tunnel_web from '../../assets/tunnel/web.webp';
 import tunnel_mobile from '../../assets/tunnel/mobile.webp';
 import tunnel_code from '../../assets/tunnel/code.webp';
@@ -199,7 +199,27 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <Compliance8 className="pat pat-grid" heading={m.home_certified()} description={m.home_certified_text()} items={proofCards} cta={{ text: m.view_certificates(), url: localePath('/certificate') }} />
   <p class="sr-only">{proofs.join(' ')}</p>
 
-  <TrustStrip />
+  <Compliance4
+    className="pat pat-cross"
+    badge={m.c4_badge()}
+    heading={plain(m.trust_h())}
+    description={m.trust_lead()}
+    features={[
+      { title: m.c4_f_access(), description: m.trust_2fa() },
+      { title: m.c4_f_audit(), description: m.trust_audit() },
+      { title: m.c4_f_data(), description: m.c4_f_data_text() },
+      { title: m.c4_f_host(), description: m.trust_india() },
+    ]}
+    certifications={[
+      { name: 'ISO 9001:2015', description: m.c4_iso_d(), status: m.c4_s_cert(), icon: Certificate01Icon },
+      { name: 'GDPR', description: m.c4_gdpr_d(), status: m.c4_s_aligned(), icon: GlobalIcon },
+      { name: 'CCPA / CPRA', description: m.c4_ccpa_d(), status: m.c4_s_aligned(), icon: SecurityLockIcon },
+      { name: 'SOC 2 (AICPA)', description: m.c4_soc_d(), status: m.c4_s_soc(), icon: SecurityCheckIcon },
+    ]}
+    note={m.c4_note()}
+    cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
+    secondary={{ text: m.c4_policy(), url: localePath('/privacy') }}
+  />
   <Sources sources={proofs} compact />
 
   <section id="tech" aria-labelledby="tech-heading" class="border-y border-border bg-card py-10">

@@ -829,5 +829,20 @@
   "who_group_private": "Businesses",
   "who_group_public": "Public bodies and overseas",
   "who_all": "All",
-  "who_filter": "Filter by audience"
+  "who_filter": "Filter by audience",
+  "c4_badge": "Compliance framework",
+  "c4_f_access": "Access management",
+  "c4_f_audit": "Audit logging",
+  "c4_f_data": "Data protection",
+  "c4_f_host": "Hosting",
+  "c4_f_data_text": "Encrypted in transit with HTTPS, and the database is backed up daily to a private bucket.",
+  "c4_iso_d": "Quality management system",
+  "c4_gdpr_d": "EU and UK data privacy",
+  "c4_ccpa_d": "California consumer privacy",
+  "c4_soc_d": "AICPA security and trust criteria",
+  "c4_s_cert": "Certified",
+  "c4_s_aligned": "Practices aligned, not certified",
+  "c4_s_soc": "Controls aligned, not audited",
+  "c4_note": "GDPR and CCPA are privacy laws and SOC 2 is an AICPA audit framework. We design to their principles. We hold ISO 9001:2015 and no SOC 2 report.",
+  "c4_policy": "Privacy policy"
 }
