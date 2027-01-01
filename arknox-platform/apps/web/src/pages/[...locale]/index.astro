@@ -1,7 +1,7 @@
 ---
 import { Blog14 } from '../../components/blog14';
 import { Download7 } from '../../components/download7';
-import { Cta26 } from '../../components/cta26';
+import { Cta232 } from '../../components/cta232';
 import { PromoBanner2 } from '../../components/promo-banner2';
 import { Hero732 } from '../../components/hero732';
 import { Faq38 } from '../../components/faq38';
@@ -58,7 +58,6 @@ import { brandIcon } from '../../data/technologies';
 import { toolRows } from '../../data/toolRows';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
-import ctaBackground from '../../assets/cta-abstract.webp';
 import gstSeal from '../../assets/seal-gst.webp';
 import avatar1 from '../../assets/hero171/avatar1.webp';
 import avatar2 from '../../assets/hero171/avatar2.webp';
@@ -179,6 +178,10 @@ const onePlatformImages: Record<string, string> = {
 };
 const globeImageFiles = import.meta.glob<{ src: string }>('../../assets/globe/*.webp', { eager: true, import: 'default' });
 const globeImages = Object.fromEntries(Object.entries(globeImageFiles).map(([path, image]) => [path.split('/').pop()!.replace('.webp', ''), image.src]));
+const dashFiles = import.meta.glob<{ src: string }>('../../assets/dash/*.webp', { eager: true, import: 'default' });
+const dashNames = ['crm', 'analytics', 'seo', 'inbox', 'invoices', 'tasks', 'shop', 'server', 'cloud', 'email', 'bookings', 'support', 'hr', 'inventory', 'ai', 'appstats'];
+const dashOrder = Array.from({ length: 36 }, (_, index) => dashNames[index % dashNames.length]);
+const dashImages = dashOrder.map((name) => dashFiles[`../../assets/dash/${name}.webp`].src);
 const appScreenFiles = import.meta.glob<{ src: string }>('../../assets/app/*.webp', { eager: true, import: 'default' });
 const appScreens = ['app-1', 'app-2', 'app-3'].map((name) => appScreenFiles[`../../assets/app/${name}.webp`].src);
 const regionName = new Intl.DisplayNames([getLocale()], { type: 'region' });
@@ -355,10 +358,11 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     closeLabel={m.faq38_close()}
     items={faqItems}
   />
-  <Cta26
-    heading={plain(m.band_title())}
+  <Cta232
+    badge={m.cta_badge()}
+    heading={m.band_title()}
+    images={dashImages}
     description={m.band_text({ phone: isolatedPhone })}
-    background={{ src: ctaBackground.src, width: ctaBackground.width, height: ctaBackground.height }}
     primary={{ text: m.contact_us(), url: localePath('/contact') }}
     secondary={{ text: m.call_now(), url: `tel:${site.tel}` }}
     cards={[
@@ -372,6 +376,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     import '../../scripts/one-platform';
     import '../../scripts/globe';
     import '../../scripts/faq38';
+    import '../../scripts/cta232';
   </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>

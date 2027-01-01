@@ -40,7 +40,7 @@
   "contact_us": "Contact us",
   "call_now": "Call now",
   "see_services": "See services",
-  "band_title": "Tell us what you want to build",
+  "band_title": "Tell us what you want to *build*",
   "band_text": "Consultation is free. Call {phone} or message us on WhatsApp, any time.",
   "home_title": "Arknox - Android & Website Development",
   "home_description": "Arknox designs, builds and maintains websites, mobile apps and software for startups, enterprises, public bodies and international clients.",
@@ -904,5 +904,6 @@
   "globe_es": "Sagrada Família",
   "globe_ke": "Kilimanjaro",
   "faq38_caption": "Every answer starts with a question someone asked us.",
-  "faq38_close": "Close"
+  "faq38_close": "Close",
+  "cta_badge": "Free consultation"
 }
