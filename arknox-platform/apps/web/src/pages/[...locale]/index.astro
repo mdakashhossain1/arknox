@@ -8,11 +8,11 @@ import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
 import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
+import { Integration8 } from '../../components/integration8';
 import { ServicesScroll } from '../../components/services-scroll';
 import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
 import MapReach from '../../components/MapReach.astro';
-import Marquee from '../../components/Marquee.astro';
 import SeasonLook from '../../components/SeasonLook.astro';
 import WhoWeServe from '../../components/WhoWeServe.astro';
 import Sources from '../../components/Sources.astro';
@@ -52,6 +52,7 @@ import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
 import { photo } from '../../data/photos';
 import { services } from '../../data/services';
+import { brandIcon, technologies } from '../../data/technologies';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import ctaBackground from '../../assets/cta-abstract.webp';
@@ -253,15 +254,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   />
   <Sources sources={proofs} compact />
 
-  <section id="tech" aria-labelledby="tech-heading" class="border-y border-border bg-card py-10">
-    <div class="wrap">
-      <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="tech-heading" class="text-sm font-semibold text-muted-foreground">{m.hero_logos()}</h2>
-        <a href={localePath('/services')} class="rounded-sm text-sm font-semibold text-primary hover:underline">{m.hero_logos_link()}</a>
-      </div>
-      <Marquee label={m.home_tech()} />
-    </div>
-  </section>
+  <Integration8 className="pat pat-grid" heading={plain(m.home_tech_h())} description={m.home_tech_lead()} logos={technologies.map((tech) => ({ name: tech.name, body: brandIcon(tech.icon) }))} />
 
   {
     portfolio.length > 0 && (

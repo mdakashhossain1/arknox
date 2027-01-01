@@ -1840,3 +1840,21 @@ details.faq[open]::details-content {
 @media (scripting: none), (prefers-reduced-motion: reduce) {
   .f31-letter { transform: none; opacity: 1; animation: none; }
 }
+
+.mq-track {
+  animation: mq-left 20s linear infinite;
+}
+.mq-reverse .mq-track {
+  animation-direction: reverse;
+}
+.mq:hover .mq-track {
+  animation-play-state: paused;
+}
+@keyframes mq-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mq-track { animation: none; }
+  .mq { overflow-x: auto; }
+}
