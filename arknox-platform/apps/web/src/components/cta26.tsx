@@ -1,10 +1,8 @@
 import { ArrowUpRight01Icon, BankIcon, File01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
-import type { PhotoData } from "@/data/photos";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Pic } from "@/components/ui/pic";
 
 interface Card {
   title: string;
@@ -15,8 +13,7 @@ interface Card {
 interface Cta26Props {
   heading: string;
   description: string;
-  photo: PhotoData;
-  photoAlt?: string;
+  background: { src: string; width: number; height: number };
   primary: { text: string; url: string };
   secondary?: { text: string; url: string };
   cards: [Card, Card];
@@ -25,14 +22,13 @@ interface Cta26Props {
 
 const icons = [BankIcon, File01Icon];
 
-const Cta26 = ({ heading, description, photo, photoAlt = "", primary, secondary, cards, className }: Cta26Props) => {
+const Cta26 = ({ heading, description, background, primary, secondary, cards, className }: Cta26Props) => {
   return (
     <section className={cn("py-12 md:py-16 lg:py-24", className)}>
       <div className="wrap">
         <div className="relative h-96 overflow-hidden rounded-lg border border-border">
-          <Pic photo={photo} alt={photoAlt} className="size-full object-cover" />
-          <div className="absolute inset-0 bg-radial from-background to-background/50 lg:to-transparent" />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 p-6">
+          <img src={background.src} alt="" width={background.width} height={background.height} className="size-full object-cover" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 p-6">
             <div className="flex flex-col items-center gap-3 text-center">
               <h2 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance md:text-5xl">{heading}</h2>
               <p className="max-w-3xl text-lg text-muted-foreground lg:text-xl">{description}</p>

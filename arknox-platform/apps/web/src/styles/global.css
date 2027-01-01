@@ -1204,3 +1204,58 @@ details.faq[open]::details-content {
     to { height: 0; }
   }
 }
+
+@keyframes stat-cycle {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  4%,
+  22% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  26%,
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.stat-cycle {
+  animation: stat-cycle 11.2s ease-in-out infinite backwards;
+}
+.stat-cycle:nth-child(2) {
+  animation-delay: 2.8s;
+}
+.stat-cycle:nth-child(3) {
+  animation-delay: 5.6s;
+}
+.stat-cycle:nth-child(4) {
+  animation-delay: 8.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stat-cycle {
+    animation: none;
+    opacity: 0;
+  }
+  .stat-cycle:first-child {
+    opacity: 1;
+  }
+}
+
+.collage-root:has(.finding:hover) .stat-cycle,
+.collage-root:has(.finding:focus) .stat-cycle {
+  animation: none;
+  opacity: 0;
+}
+.collage-root:has(.finding:nth-child(1):hover) .stat-cycle:nth-child(1),
+.collage-root:has(.finding:nth-child(1):focus) .stat-cycle:nth-child(1),
+.collage-root:has(.finding:nth-child(2):hover) .stat-cycle:nth-child(2),
+.collage-root:has(.finding:nth-child(2):focus) .stat-cycle:nth-child(2),
+.collage-root:has(.finding:nth-child(3):hover) .stat-cycle:nth-child(3),
+.collage-root:has(.finding:nth-child(3):focus) .stat-cycle:nth-child(3),
+.collage-root:has(.finding:nth-child(4):hover) .stat-cycle:nth-child(4),
+.collage-root:has(.finding:nth-child(4):focus) .stat-cycle:nth-child(4) {
+  opacity: 1;
+  transform: none;
+}

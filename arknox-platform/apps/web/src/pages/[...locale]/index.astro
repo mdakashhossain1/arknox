@@ -28,6 +28,7 @@ import { photo } from '../../data/photos';
 import { services } from '../../data/services';
 import { isolatedPhone, panelUrl, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
+import ctaBackground from '../../assets/cta-abstract.webp';
 import gstSeal from '../../assets/seal-gst.webp';
 import isoSeal from '../../assets/seal-iso.webp';
 import msmeSeal from '../../assets/seal-msme.webp';
@@ -120,6 +121,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     publisher={site.name}
     edition={m.home_certified()}
     heading={plain(m.home_stats_h())}
+    accent={Number.isFinite(founded) ? number(founded, false) : undefined}
     description={m.home_certified_text()}
     stats={stats}
     photos={[
@@ -171,8 +173,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <Cta26
     heading={plain(m.band_title())}
     description={m.band_text({ phone: isolatedPhone })}
-    photo={photo('support-desk')}
-    photoAlt={m.photo_support_alt()}
+    background={{ src: ctaBackground.src, width: ctaBackground.width, height: ctaBackground.height }}
     primary={{ text: m.contact_us(), url: localePath('/contact') }}
     secondary={{ text: m.call_now(), url: `tel:${site.tel}` }}
     cards={[
@@ -180,5 +181,8 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
       { title: m.home_gov_tender(), description: m.who_government_text(), href: `${localePath('/contact')}?topic=tender` },
     ]}
   />
+  <script>
+    import '../../scripts/collage-parallax';
+  </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>
