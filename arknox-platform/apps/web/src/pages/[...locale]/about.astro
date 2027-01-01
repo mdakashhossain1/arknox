@@ -1,12 +1,16 @@
 ---
 import { About1 } from '../../components/about1';
+import { About44 } from '../../components/about44';
+import heroPhotoOne from '../../assets/hero171/photo1.webp';
+import heroPhotoTwo from '../../assets/hero171/photo2.webp';
+import teamOne from '../../assets/team/team1.webp';
+import teamTwo from '../../assets/team/team2.webp';
 import { Compliance5 } from '../../components/compliance5';
 import { Feature276 } from '../../components/feature276';
 import { Timeline10 } from '../../components/timeline10';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
 import Icon from '../../components/Icon.astro';
-import PageHeader from '../../components/PageHeader.astro';
 import Sources from '../../components/Sources.astro';
 import { company, monthYear } from '../../data/company';
 import { hi } from '../../data/hi';
@@ -49,6 +53,15 @@ const story = [
   { title: m.about_journey(), text: m.about_journey_text() },
 ];
 
+const aboutWords = plain(m.about_heading()).split(' ');
+const aboutLines = aboutWords.length > 1 ? [aboutWords.slice(0, Math.ceil(aboutWords.length / 2)).join(' '), aboutWords.slice(Math.ceil(aboutWords.length / 2)).join(' ')] : [aboutWords[0], ''];
+const count = (value: number) => new Intl.NumberFormat(locale).format(value);
+const heroStats = [
+  { value: new Intl.NumberFormat(locale, { useGrouping: false }).format(Number(company.foundingDate?.slice(0, 4))), label: m.stat_founded() },
+  { value: count(services.length), label: m.stat_services() },
+  { value: count(locales.length), label: m.stat_languages() },
+];
+
 const events = [...documentList].sort((a, b) => a.date.iso.localeCompare(b.date.iso));
 const phases = events.map((doc) => ({ date: documentDate(doc.date.iso, locale), title: doc.title(), description: doc.issuer(), tag: doc.id === 'trademark' ? m.about_founded_tag() : undefined }));
 const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
@@ -58,7 +71,16 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
 ---
 
 <Base title={m.about_title()} description={m.about_description()}>
-  <PageHeader title={m.about_heading()} lead={m.about_lead()} eyebrow={m.nav_about()} />
+  <About44
+    lineOne={aboutLines[0]}
+    lineTwo={aboutLines[1]}
+    story={m.about_lead()}
+    stats={heroStats}
+    cta={{ text: m.contact_us(), url: localePath('/contact') }}
+    secondary={{ text: m.view_certificates(), url: localePath('/certificate') }}
+    centre={{ src: heroPhotoOne.src, alt: m.photo_about_alt() }}
+    photos={[heroPhotoTwo, teamOne, teamTwo].map((image) => ({ src: image.src, alt: '' }))}
+  />
 
   <About1 heading={plain(m.about_story_h())} sections={story} photo={photo('about-panorama')} photoAlt={m.photo_about_alt()} />
 
@@ -97,4 +119,7 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
 
   <Sources sources={sources} />
   <ContactBand />
+  <script>
+    import '../../scripts/about44';
+  </script>
 </Base>
