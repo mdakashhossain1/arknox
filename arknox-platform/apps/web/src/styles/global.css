@@ -1323,3 +1323,12 @@ details.faq[open]::details-content {
     animation: none;
   }
 }
+
+.outline-link.is-active {
+  border-color: var(--color-foreground);
+  color: var(--color-foreground);
+}
+.prose-legal h2,
+.prose-legal h3 {
+  scroll-margin-top: 7rem;
+}

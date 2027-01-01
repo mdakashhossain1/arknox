@@ -5,7 +5,6 @@ import { localePath } from '../i18n';
 import Base from '../layouts/Base.astro';
 import { m } from '../paraglide/messages';
 import { baseLocale, getLocale, locales } from '../paraglide/runtime';
-import PageHeader from './PageHeader.astro';
 
 interface Props {
   slug: string;
@@ -45,27 +44,41 @@ const note = locale === baseLocale ? undefined : isTranslation ? m.legal_transla
 
 <Base title={pageTitle} description={m.legal_description({ title })} englishContent={!isTranslation} alternates={alternates}>
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
-  <PageHeader title={title} lead={note} />
-  <div class="wrap max-w-3xl py-12">
-    <p class="text-sm text-muted">{m.legal_version({ version: legalVersion })} · {m.legal_last_updated({ date: longDate(updated, locale) })}</p>
-    {contents.length > 0 && (
-      <nav aria-label={m.legal_contents()} class="mt-6 rounded-2xl border border-line p-5">
-        <p class="font-semibold">{m.legal_contents()}</p>
-        <ol class="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
-          {contents.map((item) => (
-            <li><a class="underline" href={`#${item.id}`}>{item.text}</a></li>
-          ))}
-        </ol>
-      </nav>
-    )}
-    <article class="prose-legal" lang={isTranslation ? locale : baseLocale} dir={isTranslation && locale === 'ar' ? 'rtl' : 'ltr'} set:html={body} />
-    <nav aria-label={m.legal_other_documents()} class="mt-12 border-t border-line pt-6">
-      <p class="font-semibold">{m.legal_other_documents()}</p>
-      <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-        {legalDocs.filter((doc) => doc.slug !== slug).map((doc) => (
-          <li><a class="underline" href={localePath(`/${doc.slug}`)}>{doc.title()}</a></li>
-        ))}
-      </ul>
-    </nav>
-  </div>
+  <section class="py-16 md:py-24">
+    <div class="wrap">
+      <header class="border-b border-line pb-10">
+        <h1 class="text-4xl font-semibold tracking-tight md:text-5xl">{title}</h1>
+        <p class="mt-4 text-sm text-muted">{m.legal_version({ version: legalVersion })} · {m.legal_last_updated({ date: longDate(updated, locale) })}</p>
+        {note && <p class="mt-6 max-w-2xl text-lg text-muted">{note}</p>}
+      </header>
+      <div class="mt-12 grid gap-12 md:grid-cols-[14rem_1fr] lg:gap-16" data-legal-outline>
+        {contents.length > 0 && (
+          <nav aria-label={m.legal_contents()} class="md:order-none">
+            <div class="md:sticky md:top-28">
+              <p class="mb-3 text-sm font-medium">{m.legal_contents()}</p>
+              <ul class="flex flex-col border-s border-line">
+                {contents.map((item) => (
+                  <li>
+                    <a href={`#${item.id}`} class="outline-link -ms-px block border-s border-transparent py-1.5 ps-4 text-sm text-muted transition-colors hover:text-foreground">{item.text}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </nav>
+        )}
+        <div class="min-w-0 max-w-2xl">
+          <article class="prose-legal" lang={isTranslation ? locale : baseLocale} dir={isTranslation && locale === 'ar' ? 'rtl' : 'ltr'} set:html={body} />
+          <nav aria-label={m.legal_other_documents()} class="mt-12 rounded-2xl border border-line bg-surface p-6">
+            <p class="font-semibold">{m.legal_other_documents()}</p>
+            <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              {legalDocs.filter((doc) => doc.slug !== slug).map((doc) => (
+                <li><a class="underline underline-offset-4" href={localePath(`/${doc.slug}`)}>{doc.title()}</a></li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script>import '../scripts/legal-outline';</script>
 </Base>
