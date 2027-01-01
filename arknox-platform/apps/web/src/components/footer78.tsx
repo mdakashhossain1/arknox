@@ -85,7 +85,7 @@ const Footer78 = ({ brand, brandHref, logo, description, action, columns, compan
         </div>
 
         <div aria-hidden className="f78-arch pointer-events-none relative h-56 md:h-96">
-          <img src={image.src} alt={image.alt} width="1672" height="941" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_75%]" />
+          <img src={image.src} alt={image.alt} width="1672" height="941" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover object-[50%_40%]" />
         </div>
       </footer>
     </section>
