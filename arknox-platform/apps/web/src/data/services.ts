@@ -32,6 +32,10 @@ export const services = [
     uses: [m.use_utilities, m.use_productivity, m.use_security, m.use_media, m.use_custom],
   },
   { icon: 'pen-nib', slug: 'design', photo: 'portfolio-b', title: m.service_design, summary: m.service_design_text },
+  { icon: 'search', slug: 'seo', title: m.service_seo, summary: m.service_seo_text },
+  { icon: 'dashboard', slug: 'software', title: m.service_software, summary: m.service_software_text },
+  { icon: 'whatsapp-logo', slug: 'whatsapp', title: m.service_whatsapp, summary: m.service_whatsapp_text },
+  { icon: 'server', slug: 'hosting', title: m.service_hosting, summary: m.service_hosting_text },
   { icon: 'cloud', slug: 'cloud', photo: 'service-hosting', title: m.service_cloud, summary: m.service_cloud_text },
   { icon: 'brain', slug: 'ai', photo: 'service-cloud', title: m.service_ai, summary: m.service_ai_text },
 ];

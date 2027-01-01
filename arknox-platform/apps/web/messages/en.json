@@ -844,5 +844,16 @@
   "c4_s_aligned": "Practices aligned, not certified",
   "c4_s_soc": "Controls aligned, not audited",
   "c4_note": "GDPR and CCPA are privacy laws and SOC 2 is an AICPA audit framework. We design to their principles. We hold ISO 9001:2015 and no SOC 2 report.",
-  "c4_policy": "Privacy policy"
+  "c4_policy": "Privacy policy",
+  "service_seo": "SEO",
+  "service_seo_text": "Technical, on-page and off-page SEO, with Search Console and analytics reporting.",
+  "service_software": "Custom Software and ERP",
+  "service_software_text": "Business software, admin panels, APIs and integrations built around how your team works.",
+  "service_whatsapp": "WhatsApp Automation",
+  "service_whatsapp_text": "Automated replies, notifications and order updates on the WhatsApp Business platform.",
+  "service_hosting": "Hosting and Domains",
+  "service_hosting_text": "Domain, SSL, VPS and hosting set-up, with annual maintenance and support.",
+  "svc_tag_1": "Design",
+  "svc_tag_2": "Build",
+  "svc_tag_3": "Launch"
 }

@@ -27,7 +27,8 @@ import { documents } from '../../data/documents';
 import { faqs } from '../../data/faqs';
 import { hi } from '../../data/hi';
 import { plain } from '../../data/marked';
-import { AndroidIcon, Apple01Icon } from '@hugeicons/core-free-icons';
+import type { IconSvgElement } from '@hugeicons/react';
+import { AiChipIcon, AndroidIcon, Apple01Icon, BrainIcon, ChartIncreaseIcon, ChartLineData01Icon, CloudServerIcon, CodeIcon, ColorsIcon, DashboardSquare01Icon, Database01Icon, Globe02Icon, Layout01Icon, Link01Icon, Message01Icon, Notification01Icon, PaintBoardIcon, PenTool01Icon, Robot01Icon, Search01Icon, SecurityLockIcon, ServerStack01Icon, SmartPhone01Icon, TouchInteraction01Icon, WhatsappIcon, WorkflowSquare01Icon } from '@hugeicons/core-free-icons';
 import tunnel_web from '../../assets/tunnel/web.webp';
 import tunnel_mobile from '../../assets/tunnel/mobile.webp';
 import tunnel_code from '../../assets/tunnel/code.webp';
@@ -139,6 +140,24 @@ const faqItems = columns.flatMap((column) => column.items).slice(0, 7).map((item
 const ledgerPills = ledger.map((id) => ({ icon: hi('badge'), name: documents[id].title(), href: localePath('/certificate') }));
 const seals = { iso: isoSeal.src, udyam: msmeSeal.src, gst: gstSeal.src };
 const proofCards = ledger.map((id) => ({ name: documents[id].title(), caption: documents[id].number, seal: seals[id], href: localePath('/certificate') }));
+const bySlug = Object.fromEntries(services.map((item) => [item.slug, item]));
+const canvasOrder = [
+  ['web', tunnel_web.src, [Globe02Icon, Layout01Icon, CodeIcon]],
+  ['mobile', tunnel_mobile.src, [SmartPhone01Icon, TouchInteraction01Icon, Notification01Icon]],
+  ['design', photo('portfolio-b').src, [PaintBoardIcon, ColorsIcon, PenTool01Icon]],
+  ['seo', tunnel_seo.src, [Search01Icon, ChartIncreaseIcon, Link01Icon]],
+  ['software', tunnel_business.src, [DashboardSquare01Icon, Database01Icon, WorkflowSquare01Icon]],
+  ['whatsapp', tunnel_social.src, [WhatsappIcon, Message01Icon, Robot01Icon]],
+  ['hosting', tunnel_hosting.src, [ServerStack01Icon, CloudServerIcon, SecurityLockIcon]],
+  ['ai', tunnel_ai.src, [AiChipIcon, BrainIcon, ChartLineData01Icon]],
+] as const;
+const canvasServices = canvasOrder.map(([slug, image, icons]) => ({
+  title: bySlug[slug].title(),
+  summary: bySlug[slug].summary(),
+  href: `${localePath('/services')}#${slug}`,
+  image,
+  icons: [...icons] as [IconSvgElement, IconSvgElement, IconSvgElement],
+}));
 const serviceItems = services.map((item) => ({
   title: item.title(),
   summary: item.summary(),
@@ -182,10 +201,9 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     description={m.home_services_lead()}
     cta={{ text: m.nav_all_services(), url: localePath('/services') }}
     linkText={m.who_more()}
-    frameLabel={m.nav_services()}
     buttonLabel={m.nav_get_started()}
-    tags={[m.service_design(), m.service_web(), m.service_cloud()]}
-    items={serviceItems.map((item) => ({ title: item.title, summary: item.summary, href: item.href, photo: item.photo!, alt: item.title }))}
+    tags={[m.svc_tag_1(), m.svc_tag_2(), m.svc_tag_3()]}
+    items={canvasServices}
   />
 
   <Process1 className="pat pat-grid" heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />

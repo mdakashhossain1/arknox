@@ -1,16 +1,15 @@
 import { ArrowRight01Icon, CornerDownRightIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { IconSvgElement } from "@hugeicons/react";
 import { cn } from "@/lib/utils";
 
-import { Pic } from "@/components/ui/pic";
-import type { PhotoData } from "@/data/photos";
 
 interface Item {
   title: string;
   summary: string;
   href: string;
-  photo: PhotoData;
-  alt: string;
+  image: string;
+  icons: [IconSvgElement, IconSvgElement, IconSvgElement];
 }
 
 interface ServicesScrollProps {
@@ -18,7 +17,6 @@ interface ServicesScrollProps {
   description: string;
   cta: { text: string; url: string };
   linkText: string;
-  frameLabel: string;
   buttonLabel: string;
   tags: [string, string, string];
   items: Item[];
@@ -47,7 +45,7 @@ const Cursor = ({ className, cursor, tag, label }: { className: string; cursor: 
 const logoOutline = ["svc-logo-0", "svc-logo-1", "svc-logo-2"];
 const logoLeft = ["left-[8%]", "left-[36%]", "left-[64%]"];
 
-const ServicesScroll = ({ heading, description, cta, linkText, frameLabel, buttonLabel, tags, items, className }: ServicesScrollProps) => {
+const ServicesScroll = ({ heading, description, cta, linkText, buttonLabel, tags, items, className }: ServicesScrollProps) => {
   return (
     <section data-services-scroll data-step="0" className={cn("py-16 md:py-24", className)}>
       <div className="wrap">
@@ -56,7 +54,9 @@ const ServicesScroll = ({ heading, description, cta, linkText, frameLabel, butto
             <h2 className="relative w-fit text-4xl font-semibold tracking-tight text-balance lg:text-6xl">{heading}</h2>
             <p className="text-base text-foreground/60">{description}</p>
             <div dir="ltr" className="svc-canvas relative aspect-square w-full overflow-hidden rounded-2xl border border-border bg-surface bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px]">
-              <p className="absolute start-[4%] top-[3%] text-[10px] font-medium text-muted-foreground md:text-xs">{frameLabel}</p>
+              {items.map((item, index) => (
+                <p key={item.title} data-svc-s={index} className="absolute start-[4%] top-[3%] text-[10px] font-medium text-muted-foreground md:text-xs">{item.title}</p>
+              ))}
               <div className="absolute start-[4%] top-[9%] h-[87%] w-[92%] rounded-md border border-border bg-background" />
               <div className="absolute left-[56%] top-[18%] h-[5%] w-[34%] rounded-full bg-foreground/80" />
               <div className="absolute left-[56%] top-[26%] h-[5%] w-[24%] rounded-full bg-foreground/80" />
@@ -65,7 +65,13 @@ const ServicesScroll = ({ heading, description, cta, linkText, frameLabel, butto
 
               {logoOutline.map((cls, i) => (
                 <div key={cls} className={cn("absolute top-[76%] h-[9%] w-[24%]", logoLeft[i])}>
-                  <div className="size-full rounded-md bg-surface" />
+                  <div className="relative size-full rounded-md bg-surface">
+                    {items.map((item, index) => (
+                      <span key={item.title} data-svc-s={index} className="absolute inset-0 items-center justify-center text-primary">
+                        <HugeiconsIcon icon={item.icons[i]} className="size-[45%]" />
+                      </span>
+                    ))}
+                  </div>
                   <span className={cn("absolute -inset-0.5 rounded-md border-[1.5px] border-amber-500 opacity-0", cls)} />
                 </div>
               ))}
@@ -73,7 +79,7 @@ const ServicesScroll = ({ heading, description, cta, linkText, frameLabel, butto
               <div className="svc-img absolute overflow-hidden rounded-sm">
                 {items.map((item, index) => (
                   <div key={item.title} className={cn("svc-layer absolute inset-0", `svc-layer-${index}`)}>
-                    <Pic photo={item.photo} alt="" sizes="320px" className="size-full object-cover" />
+                    <img src={item.image} alt="" width={480} height={320} loading="lazy" decoding="async" className="size-full object-cover" />
                   </div>
                 ))}
               </div>
