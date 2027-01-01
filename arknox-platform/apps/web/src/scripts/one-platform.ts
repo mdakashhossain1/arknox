@@ -312,6 +312,8 @@ const init = (section: HTMLElement) => {
     bgColor = cs.backgroundColor || bgColor;
     font = cs.fontFamily || font;
   };
+  new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTheme);
   const maxNodes = () => (compact ? 52 : 96);
 
   const addNode = (person: number, near?: GNode) => {
