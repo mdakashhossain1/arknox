@@ -1,8 +1,10 @@
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import type { HostingSite } from '../../data/hosting'
 import { formatDay, formatNumber } from '../../format'
 import { m } from '../../paraglide/messages'
+
+const palette = ['var(--color-chart-1)', 'var(--color-chart-2)', 'var(--color-chart-3)', 'var(--color-chart-4)', 'var(--color-chart-5)']
 
 export function UsageChart({ daily }: { daily: HostingSite['daily'] }) {
   const rtl = document.documentElement.dir === 'rtl'
@@ -14,7 +16,11 @@ export function UsageChart({ daily }: { daily: HostingSite['daily'] }) {
         <XAxis dataKey="date" reversed={rtl} tickLine={false} axisLine={false} tickMargin={10} minTickGap={36} tickFormatter={formatDay} />
         <YAxis orientation={rtl ? 'right' : 'left'} tickLine={false} axisLine={false} width={48} tickFormatter={formatNumber} />
         <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, items) => formatDay(items[0]?.payload.date)} />} />
-        <Bar dataKey="requestCount" fill="var(--color-requestCount)" radius={4} isAnimationActive={false} />
+        <Bar dataKey="requestCount" fill="var(--color-requestCount)" radius={4} isAnimationActive={false}>
+          {daily.map((day, index) => (
+            <Cell key={day.date} fill={palette[Math.floor(index / 7) % palette.length]} />
+          ))}
+        </Bar>
       </BarChart>
     </ChartContainer>
   )

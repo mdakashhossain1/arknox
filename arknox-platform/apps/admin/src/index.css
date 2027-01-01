@@ -43,6 +43,10 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-chart-1: var(--primary);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
   --radius-lg: 0.625rem;
 
   --animate-skeleton: skeleton 2s -1s infinite linear;
@@ -93,6 +97,10 @@
   --muted-foreground: #565b66;
   --border: #e1e4e9;
   --primary: #b84300;
+  --chart-2: #0e7490;
+  --chart-3: #7c3aed;
+  --chart-4: #15803d;
+  --chart-5: #be185d;
   --primary-foreground: #ffffff;
   --accent: #fdeee4;
   --destructive: #c5122f;
@@ -122,6 +130,10 @@
   --muted-foreground: #a7adb8;
   --border: #2b2e36;
   --primary: #ff7a3d;
+  --chart-2: #22d3ee;
+  --chart-3: #a78bfa;
+  --chart-4: #4ade80;
+  --chart-5: #f472b6;
   --primary-foreground: #17100c;
   --accent: #2a1c14;
   --destructive: #ff5c74;
