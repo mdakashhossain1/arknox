@@ -99,14 +99,14 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     <Banners banners={banners} />
     <p data-greeting="new-year" hidden class="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-lg font-bold text-primary">{m.season_new_year()}</p>
     <Hero171
-      eyebrow={m.hero_badge()}
       heading={plain(m.home_h1())}
       description={m.home_lead()}
       cta={{ text: m.nav_get_started(), url: panelUrl('/register') }}
       secondary={{ text: m.contact_us(), url: localePath('/contact') }}
       seals={[isoSeal.src, msmeSeal.src, gstSeal.src]}
       proof={stats[2]}
-      tiles={[stats[1], stats[3]]}
+      link={{ text: m.view_certificates(), url: localePath('/certificate') }}
+      tile={stats[1]}
       photos={[photo('hero-team'), photo('service-web')]}
       photoAlts={[m.photo_hero_alt(), '']}
     />
