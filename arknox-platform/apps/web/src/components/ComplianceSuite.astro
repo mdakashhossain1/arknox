@@ -21,6 +21,7 @@ interface Props {
 const { className } = Astro.props;
 const founded = company.foundingDate?.slice(0, 4);
 const registered = [
+  { name: documents.trademark.title(), caption: documents.trademark.number, seal: '/assets/images/log.svg', plain: true, status: m.c4_s_registered(), file: documents.trademark.file, verify: documents.trademark.verify },
   { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert(), file: documents.iso.file, verify: documents.iso.verify },
   { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered(), file: documents.udyam.file, verify: documents.udyam.verify },
   { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered(), file: documents.gst.file, verify: documents.gst.verify },
@@ -89,17 +90,23 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
       <div class="flex h-full flex-col justify-center gap-14 border border-dashed border-border bg-linear-to-tr from-foreground/10 to-background to-30% p-10 sm:p-16 lg:border-s-0 dark:from-foreground/20">
         <div>
           <p class="text-center text-2xl font-semibold">{m.home_certified()}</p>
-          <div class="mt-8 grid grid-cols-3 gap-4 sm:gap-8">
+          <div class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-4 sm:gap-x-6">
             {registered.map((item) => (
-              <div class="flex flex-col items-center gap-2 text-center">
+              <div class="relative flex flex-col items-center gap-2 text-center">
                 <span class={badge}>{item.status}</span>
-                <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
+                <a href={item.file} target="_blank" rel="noopener" aria-label={`${item.name}: ${m.doc_open()} (${m.doc_new_tab()})`} class="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  {item.plain
+                    ? <span class="flex size-24 items-center justify-center rounded-full border border-border bg-card transition-transform hover:scale-105 sm:size-28"><img src={item.seal} alt="" width="64" height="16" class="w-14" /></span>
+                    : <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full transition-transform hover:scale-105 sm:size-28" />}
+                </a>
                 <span class="text-sm font-semibold">{item.name}</span>
                 <span class="text-xs text-muted-foreground"><bdi dir="ltr">{item.caption}</bdi></span>
-                <span class="flex gap-3 text-xs text-muted-foreground">
-                  <a href={item.file} target="_blank" rel="noopener" class="underline-offset-2 hover:text-foreground hover:underline">{m.doc_open()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-                  <a href={item.verify} target="_blank" rel="noopener" class="underline-offset-2 hover:text-foreground hover:underline">{m.doc_verify()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
-                </span>
+                <details class="group/verify relative">
+                  <summary aria-label={m.doc_verify()} class="flex h-5 w-8 cursor-pointer list-none items-center justify-center gap-0.5 rounded-full text-muted-foreground hover:bg-surface hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <span class="size-1 rounded-full bg-current"></span><span class="size-1 rounded-full bg-current"></span><span class="size-1 rounded-full bg-current"></span>
+                  </summary>
+                  <a href={item.verify} target="_blank" rel="noopener" class="absolute start-1/2 top-6 z-10 -translate-x-1/2 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium whitespace-nowrap shadow-float hover:text-primary rtl:translate-x-1/2">{m.doc_verify_short()}<span class="sr-only"> ({m.doc_new_tab()})</span></a>
+                </details>
               </div>
             ))}
           </div>
@@ -116,7 +123,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
               </div>
             ))}
           </div>
-          <p class="mt-8 text-center text-xs text-muted-foreground">{m.c4_note()} {m.doc_registry_note()}</p>
+          <p class="mt-8 text-center text-xs text-muted-foreground">{m.c4_note()}</p>
         </div>
       </div>
     </div>
