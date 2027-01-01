@@ -48,8 +48,8 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
 <section class:list={['py-24 md:py-32', className]}>
   <div class="wrap">
     <div class="relative grid lg:grid-cols-2">
-      <div class="cs-dots absolute inset-x-0 top-0 h-5" aria-hidden="true"></div>
-      <div class="cs-dots absolute inset-x-0 bottom-0 h-5" aria-hidden="true"></div>
+      <div class="cs-dots inset-x-0 top-0 h-5" data-dotted-glow aria-hidden="true"><canvas class="block size-full"></canvas></div>
+      <div class="cs-dots inset-x-0 bottom-0 h-5" data-dotted-glow aria-hidden="true"><canvas class="block size-full"></canvas></div>
 
       <div class="flex flex-col">
         <div class="border border-dashed border-border bg-linear-to-b from-foreground/10 to-background p-10 sm:p-16">
@@ -118,3 +118,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
     </div>
   </div>
 </section>
+
+<script>
+  import '../scripts/dotted-glow';
+</script>
