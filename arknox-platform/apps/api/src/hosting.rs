@@ -5,6 +5,10 @@
 //! the connection goes to the address that was checked. The site's token is sent as
 //! `X-Monitor-Token` and is never returned or logged.
 
+pub mod bills;
+pub mod cache;
+pub mod sites;
+
 use std::{
     fmt,
     net::{IpAddr, SocketAddr},
@@ -12,7 +16,7 @@ use std::{
 };
 
 use reqwest::{header::HeaderValue, redirect::Policy as Redirects, Client, Method};
-use serde::{de::DeserializeOwned, Deserialize, Deserializer};
+use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize};
 use url::{Host, Url};
 
 use crate::email::is_public;
@@ -160,7 +164,7 @@ pub fn usd_minor(value: f64) -> Option<i64> {
 }
 
 /// A dollar amount the monitor wrote as a number or as text.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Usd(pub f64);
 
 impl<'de> Deserialize<'de> for Usd {
@@ -182,7 +186,7 @@ impl<'de> Deserialize<'de> for Usd {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HealthState {
     Healthy,
@@ -191,14 +195,14 @@ pub enum HealthState {
     Unknown,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Health {
     pub status: HealthState,
     #[serde(default)]
     pub ping_ms: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Usage {
     #[serde(default)]
     pub request_count: u64,
@@ -208,18 +212,18 @@ pub struct Usage {
     pub avg_response_ms: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DailyCount {
     pub date: String,
     pub request_count: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DailyUsage {
     pub daily: Vec<DailyCount>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum InvoiceState {
     Accumulating,
@@ -243,13 +247,13 @@ impl InvoiceState {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Period {
     pub year: i32,
     pub month: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Invoice {
     pub status: InvoiceState,
     pub period: Period,
@@ -272,7 +276,7 @@ pub struct Invoice {
     pub redis_amount: Option<Usd>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InvoiceLine {
     pub period: Period,
     pub status: InvoiceState,
@@ -287,7 +291,7 @@ pub struct InvoiceLine {
     pub total_usd: Usd,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Invoices {
     pub invoices: Vec<InvoiceLine>,
 }
