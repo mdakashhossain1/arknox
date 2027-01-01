@@ -8,7 +8,7 @@ import { Faq7 } from '../../components/faq7';
 import { Feature276 } from '../../components/feature276';
 import { Hero171 } from '../../components/hero171';
 import { Process1 } from '../../components/process1';
-import { Services12 } from '../../components/services12';
+import { ServicesScroll } from '../../components/services-scroll';
 import { Resources10 } from '../../components/resources10';
 import { TrustStrip3 } from '../../components/trust-strip3';
 import MapReach from '../../components/MapReach.astro';
@@ -176,7 +176,17 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
 
   <Hero732 className="pat pat-cross" titleLines={[plain(m.home_services_h()), plain(m.hero_title())]} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} frames={tunnelFrames} />
 
-  <Services12 className="pat pat-cross" heading={plain(m.home_services_h())} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} items={serviceItems} featured={2} />
+  <ServicesScroll
+    className="pat pat-cross"
+    heading={m.home_build()}
+    description={m.home_services_lead()}
+    cta={{ text: m.nav_all_services(), url: localePath('/services') }}
+    linkText={m.who_more()}
+    frameLabel={m.nav_services()}
+    buttonLabel={m.nav_get_started()}
+    tags={[m.service_design(), m.service_web(), m.service_cloud()]}
+    items={serviceItems.map((item) => ({ title: item.title, summary: item.summary, href: item.href, photo: item.photo!, alt: item.title }))}
+  />
 
   <Process1 className="pat pat-grid" heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
 
@@ -270,6 +280,7 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   />
   <script>
     import '../../scripts/collage-parallax';
+    import '../../scripts/services-scroll';
   </script>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(faqSchema).replaceAll('<', '\\u003c')} />
 </Base>
