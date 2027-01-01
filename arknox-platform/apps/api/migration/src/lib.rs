@@ -55,6 +55,7 @@ mod m20261231_000801_cashfree_gateway;
 mod m20261231_000802_gateway_order_key_per_organization;
 mod m20270101_000001_mcp_tokens;
 mod m20270101_000010_hosting;
+mod m20270102_000010_kyc;
 
 pub struct Migrator;
 
@@ -116,6 +117,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261231_000802_gateway_order_key_per_organization::Migration),
             Box::new(m20270101_000001_mcp_tokens::Migration),
             Box::new(m20270101_000010_hosting::Migration),
+            Box::new(m20270102_000010_kyc::Migration),
             // inject-above (do not remove this comment)
         ]
     }

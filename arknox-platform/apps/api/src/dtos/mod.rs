@@ -4,6 +4,7 @@ pub mod billing;
 pub mod common;
 pub mod email;
 pub mod hosting;
+pub mod kyc;
 pub mod sales;
 pub mod staff;
 pub mod store;

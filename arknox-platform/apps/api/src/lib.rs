@@ -22,6 +22,7 @@ pub mod identity;
 pub mod initializers;
 pub mod input_guard;
 pub mod jobs;
+pub mod kyc;
 pub mod mail_caps;
 pub mod mailers;
 pub mod mcp;

@@ -39,6 +39,8 @@ pub mod hosting_sites;
 pub mod instalments;
 pub mod jobs;
 pub mod known_sign_ins;
+pub mod kyc_settings;
+pub mod kyc_verifications;
 pub mod lead_files;
 pub mod leads;
 pub mod mail_connections;

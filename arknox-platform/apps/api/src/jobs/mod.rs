@@ -145,10 +145,12 @@ pub enum Kind {
     HostingMarkPaid,
     /// Lists the months on which a hosted site's monitor and the bills here disagree.
     HostingReconcile,
+    /// Reads waiting identity-check sessions once and closes those that lapsed.
+    KycReconcile,
 }
 
 impl Kind {
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -180,6 +182,7 @@ impl Kind {
         Self::HostingBills,
         Self::HostingMarkPaid,
         Self::HostingReconcile,
+        Self::KycReconcile,
     ];
 
     #[must_use]
@@ -216,6 +219,7 @@ impl Kind {
             Self::HostingBills => "hosting.bills",
             Self::HostingMarkPaid => "hosting.mark_paid",
             Self::HostingReconcile => "hosting.reconcile",
+            Self::KycReconcile => "kyc.reconcile",
         }
     }
 
@@ -265,6 +269,7 @@ impl Kind {
                 crate::hosting::bills::mark_paid(ctx, mail::named(args, "bill")?).await
             }
             Self::HostingReconcile => crate::hosting::bills::reconcile(ctx).await,
+            Self::KycReconcile => crate::kyc::service::reconcile(ctx).await,
         }
     }
 
@@ -675,7 +680,11 @@ async fn run_schedule_jobs(ctx: &AppContext, schedule: Schedule) -> Result<usize
     if schedule == Schedule::Sweep {
         let sent = sweep(ctx).await?;
         tracing::info!(sent, "job sweep finished");
-        return Ok(sent);
+        let hour = chrono::Utc::now().format("%Y-%m-%dT%H");
+        let reconcile = NewJob::new(Kind::KycReconcile).unique(format!("kyc.reconcile:{hour}"));
+        let pid = enqueue(&ctx.db, reconcile).await?;
+        dispatch_or_log(ctx, pid).await;
+        return Ok(sent + 1);
     }
     let mut pids = Vec::new();
     for job in schedule.jobs(ctx).await? {

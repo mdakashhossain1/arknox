@@ -157,6 +157,9 @@ const STAFF_ACTIONS: &[&str] = &[
     "sms_daily_limit",
     "lockouts_repeated",
     "contact_message_handled",
+    "kyc_check_run",
+    "kyc_evidence_viewed",
+    "kyc_settings_changed",
 ];
 
 /// Stored actions about a client's money, or about the quotations, projects, services and
