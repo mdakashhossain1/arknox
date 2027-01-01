@@ -104,7 +104,7 @@ const otherItems = others.map((item) => ({ title: item.title(), summary: item.su
     </div>
   </div>
 
-  <Compare3 heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} rows={scopeRows} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
+  <Compare3 badge={m.nav_services()} heading={plain(m.scope_h())} description={m.scope_lead()} name={site.name} rows={scopeRows} yesLabel={m.scope_do_h()} noLabel={m.scope_dont_h()} action={{ text: m.contact_us(), url: localePath('/contact') }} />
 
   <Faq7 heading={m.services_faq_heading()} lead={m.services_lead()} contact={{ text: m.contact_us(), url: localePath('/contact') }} all={{ text: m.faq_all(), url: localePath('/faq') }} faqs={faqItems} />
   <script type="application/ld+json" is:inline set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />

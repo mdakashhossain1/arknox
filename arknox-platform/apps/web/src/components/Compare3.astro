@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 
 interface Props {
+  badge: string;
   heading: string;
   description: string;
   name: string;
@@ -11,44 +12,56 @@ interface Props {
   action: { text: string; url: string };
 }
 
-const { heading, description, name, rows, yesLabel, noLabel, action } = Astro.props;
+const { badge, heading, description, name, rows, yesLabel, noLabel, action } = Astro.props;
 const last = rows.length - 1;
 ---
 
-<section class="py-24 md:py-32">
+<section class="py-32">
   <div class="wrap">
     <div class="flex flex-col items-center gap-4">
+      <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-semibold">{badge}</span>
       <h2 class="mx-auto max-w-2xl text-center text-4xl font-semibold sm:text-5xl">{heading}</h2>
       <p class="mx-auto mt-2 max-w-2xl text-center text-muted-foreground">{description}</p>
     </div>
-    <div class="mt-14 overflow-x-auto">
-      <div class="mx-auto grid min-w-[30rem] max-w-3xl grid-cols-[1fr_8.5rem_8.5rem]">
+    <div class="-mx-7 overflow-x-auto">
+      <div class="mt-14 grid min-w-2xl grid-cols-3">
         <div class="border-b border-border p-5"></div>
         <div class="flex flex-col items-center gap-2 rounded-t-2xl border-b border-border bg-surface p-5">
           <img src="/assets/images/log.svg" alt="" width="32" height="32" class="size-8" />
           <p class="text-lg font-semibold">{name}</p>
-          <p class="text-sm font-medium text-green-700">{yesLabel}</p>
+          <p class="mt-1 text-center text-sm text-muted-foreground">{yesLabel}</p>
         </div>
-        <div class="flex flex-col items-center justify-end gap-2 border-b border-border p-5">
-          <p class="text-sm font-medium text-red-700">{noLabel}</p>
+        <div class="flex flex-col items-center gap-2 border-b border-border p-5">
+          <span class="flex size-8 items-center justify-center"><Icon name="cross-circle" class="size-8 text-red-600" /></span>
+          <p class="text-lg font-semibold">{noLabel}</p>
         </div>
         {rows.map((row, index) => (
           <>
-            <div class:list={['flex items-center gap-3 p-5', index < last && 'border-b border-border']}>
-              <Icon name={row.icon} class="size-4 shrink-0 text-primary" />
+            <div class:list={['flex items-center gap-2 p-5', index < last && 'border-b border-border']}>
+              <Icon name={row.icon} class="size-4 shrink-0" />
               <span class="font-semibold">{row.label}</span>
             </div>
-            <div class:list={['flex items-center justify-center bg-surface p-5', index < last && 'border-b border-border']}>
-              {row.ok ? <Icon name="check-circle" class="size-6 text-green-600" /> : <span class="size-6 rounded-full border border-dashed border-border" aria-hidden="true"></span>}
+            <div class:list={['flex flex-col items-center justify-center gap-2 bg-surface p-5', index < last && 'border-b border-border']}>
+              {row.ok ? (
+                <>
+                  <Icon name="check-circle" class="size-5 text-green-600" />
+                  <span class="text-xs text-muted-foreground">{yesLabel}</span>
+                </>
+              ) : <span class="size-5 rounded-full border border-dashed border-border" aria-hidden="true"></span>}
             </div>
-            <div class:list={['flex items-center justify-center p-5', index < last && 'border-b border-border']}>
-              {row.ok ? <span class="size-6 rounded-full border border-dashed border-border" aria-hidden="true"></span> : <Icon name="cross-circle" class="size-6 text-red-600" />}
+            <div class:list={['flex flex-col items-center justify-center gap-2 p-5', index < last && 'border-b border-border']}>
+              {row.ok ? <span class="size-5 rounded-full border border-dashed border-border" aria-hidden="true"></span> : (
+                <>
+                  <Icon name="cross-circle" class="size-5 text-red-600" />
+                  <span class="text-xs text-muted-foreground">{noLabel}</span>
+                </>
+              )}
             </div>
           </>
         ))}
         <div class="p-5"></div>
         <div class="flex items-center justify-center rounded-b-2xl bg-surface p-5">
-          <a href={action.url} class="inline-flex h-11 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">{action.text}</a>
+          <a href={action.url} class="inline-flex h-10 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{action.text}</a>
         </div>
         <div class="p-5"></div>
       </div>
