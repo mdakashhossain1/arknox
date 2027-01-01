@@ -1,6 +1,5 @@
 ---
 import Icon from '../../components/Icon.astro';
-import PageHeader from '../../components/PageHeader.astro';
 import { Pic } from '../../components/ui/pic';
 import { photo } from '../../data/photos';
 import { governmentPath, site } from '../../data/site';
@@ -46,56 +45,77 @@ const limited = m.contact_limited({ wait: '{wait}' });
 ---
 
 <Base title={m.contact_title()} description={m.contact_description({ phone: site.phone, email: site.email })}>
-  <PageHeader title={m.contact_heading()} lead={m.contact_lead()} eyebrow={m.nav_contact()} />
-  <div class="wrap grid items-start gap-8 py-12 lg:grid-cols-[1fr_1.4fr] lg:py-20">
-    <aside class="lg:sticky lg:top-28">
-      <h2 class="text-2xl font-semibold tracking-tight">{m.contact_direct()}</h2>
-      <ul class="mt-6 space-y-3">
-        {channels.map(([icon, label, value, href, ltr]) => (
-          <li>
-            <a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="group flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors duration-200 hover:border-primary">
-              <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tint text-primary"><Icon name={icon} class="size-5" /></span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-xs text-muted-foreground">{label}</span>
-                <span class="block font-semibold break-words">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</span>
-              </span>
-              <Icon name="arrow-up-right" class="size-5 shrink-0 text-muted-foreground transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary rtl:-scale-x-100" />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <a href={localePath(governmentPath)} class="group mt-6 block rounded-xl bg-surface p-4 transition-colors hover:bg-tint">
-        <span class="flex items-center gap-2 font-semibold"><Icon name="bank" class="size-5 text-primary" />{m.contact_gov_h()}</span>
-        <span class="mt-1 block text-sm text-muted-foreground">{m.contact_gov_text()}</span>
-      </a>
-      <Pic photo={photo('support-desk')} alt={m.photo_support_alt()} sizes="(min-width: 1024px) 400px, 100vw" className="mt-8 aspect-4/3 w-full rounded-xl object-cover" />
-    </aside>
-    <div class="space-y-8">
-      <div class="rounded-xl border border-border bg-card p-6 md:p-8">
-        <h2 class="mb-6 text-2xl font-semibold tracking-tight">{m.contact_send()}</h2>
-        <form id="contact-form" class="grid gap-5" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()} data-tender={TENDER}>
-          <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <label class="grid gap-2 font-medium">{m.contact_name()}<input class="field" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" /></label>
-          <div class="grid gap-5 sm:grid-cols-2">
-            <label class="grid gap-2 font-medium">{m.contact_email()}<input class="field" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" /></label>
-            <label class="grid gap-2 font-medium">{m.contact_phone()}<input class="field" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" /></label>
+  <section class="py-20 md:py-28">
+    <div class="mx-auto w-full max-w-6xl px-6 lg:px-8">
+      <div class="grid gap-12 lg:grid-cols-12 lg:gap-16">
+        <div class="lg:col-span-7">
+          <h1 class="text-5xl leading-[0.95] font-semibold tracking-[-0.04em] text-balance md:text-7xl">{m.contact_heading()}</h1>
+          <p class="mt-6 max-w-md text-base text-pretty text-muted-foreground md:text-lg">{m.contact_lead()}</p>
+          <div class="mt-10 md:mt-12">
+            <form id="contact-form" class="grid gap-6" data-whatsapp={site.whatsapp} data-saved={m.contact_saved()} data-failed={m.contact_failed()} data-limited={limited} data-errors={errors} data-sending={m.contact_sending()} data-send={m.contact_send()} data-tender={TENDER}>
+              <input class="sr-only" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+              <div class="grid gap-2">
+                <label for="contact-name" class="text-sm font-medium">{m.contact_name()}</label>
+                <input id="contact-name" class="h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" name="name" autocomplete="name" pattern=".*\S.*" required maxlength="80" />
+              </div>
+              <div class="grid gap-6 sm:grid-cols-2">
+                <div class="grid gap-2">
+                  <label for="contact-email" class="text-sm font-medium">{m.contact_email()}</label>
+                  <input id="contact-email" class="h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" type="email" name="email" dir="ltr" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" required maxlength="120" />
+                </div>
+                <div class="grid gap-2">
+                  <label for="contact-phone" class="text-sm font-medium">{m.contact_phone()}</label>
+                  <input id="contact-phone" class="h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" type="tel" name="phone" dir="ltr" autocomplete="tel" inputmode="tel" pattern="\+?[ .\(\)\-]*(\p{Nd}[ .\(\)\-]*){7,15}" required maxlength="25" />
+                </div>
+              </div>
+              <fieldset class="grid gap-3">
+                <legend class="mb-3 text-sm font-medium">{m.contact_service()}</legend>
+                <div class="flex flex-wrap gap-2">
+                  {services.map(([value, label], index) => (
+                    <label class="cursor-pointer">
+                      <input type="radio" name="service" value={value} required={index === 0} class="peer sr-only" />
+                      <span class="inline-flex h-10 items-center gap-2 rounded-full border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:ring-3 peer-focus-visible:ring-primary/30">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="grid gap-2">
+                <label for="contact-message" class="text-sm font-medium">{m.contact_message()}</label>
+                <textarea id="contact-message" class="min-h-32 w-full resize-y rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none transition-colors focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/30 md:text-sm" name="message" rows="5" required maxlength="1000"></textarea>
+              </div>
+              <div id="contact-botcheck" hidden></div>
+              <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <button type="submit" class="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-colors hover:bg-foreground/85"><span data-label>{m.contact_send()}</span><Icon name="arrow-up-right" class="size-4 rtl:-scale-x-100" /></button>
+              </div>
+              <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
+                <p id="contact-status-text" class="rounded-2xl bg-surface p-5 font-medium"></p>
+                <a id="contact-whatsapp" class="inline-flex h-10 items-center gap-2 justify-self-start rounded-full border border-border px-4 font-semibold hover:border-primary" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" class="size-4" />{m.contact_continue_whatsapp()}</a>
+              </div>
+              <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
+            </form>
           </div>
-          <label class="grid gap-2 font-medium">{m.contact_service()}
-            <select class="field" name="service" required>
-              <option value="">{m.contact_choose()}</option>
-              {services.map(([value, label]) => <option value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label class="grid gap-2 font-medium">{m.contact_message()}<textarea class="field" name="message" rows="5" required maxlength="1000"></textarea></label>
-          <div id="contact-botcheck" hidden></div>
-          <button type="submit" class="inline-flex h-12 cursor-pointer items-center justify-center gap-2 justify-self-start rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"><Icon name="envelope-simple" class="size-4" /><span data-label>{m.contact_send()}</span></button>
-          <div id="contact-status" role="status" aria-live="polite" class="grid gap-3" hidden>
-            <p id="contact-status-text" class="rounded-xl bg-tint p-4 font-medium"></p>
-            <a id="contact-whatsapp" class="inline-flex h-10 items-center gap-2 justify-self-start rounded-lg border border-border px-4 font-semibold hover:border-primary" href="#" rel="noopener" hidden><Icon name="whatsapp-logo" class="size-4" />{m.contact_continue_whatsapp()}</a>
+        </div>
+        <aside class="lg:col-span-5 lg:pt-4">
+          <div class="rounded-2xl bg-surface p-6 md:p-8 lg:sticky lg:top-24">
+            <Pic photo={photo('support-desk')} alt={m.photo_support_alt()} sizes="(min-width: 1024px) 400px, 100vw" className="aspect-4/3 w-full rounded-xl object-cover" />
+            <div class="mt-6 flex items-center gap-2.5 text-sm font-medium">
+              <span class="relative flex size-2 shrink-0"><span class="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-40 motion-reduce:animate-none"></span><span class="relative inline-flex size-2 rounded-full bg-primary"></span></span>
+              {m.contact_direct()}
+            </div>
+            <dl class="mt-8 divide-y divide-border border-y border-border text-sm">
+              {channels.map(([, label, value, href, ltr]) => (
+                <div class="flex items-center justify-between gap-4 py-4">
+                  <dt class="text-muted-foreground">{label}</dt>
+                  <dd><a href={href} rel={href.startsWith('https') ? 'noopener' : undefined} class="font-medium transition-colors hover:text-primary">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</a></dd>
+                </div>
+              ))}
+            </dl>
+            <a href={localePath(governmentPath)} class="group mt-8 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-foreground/15 bg-background px-6 text-sm font-medium transition-colors hover:bg-background/60">{m.contact_gov_h()}<Icon name="arrow-up-right" class="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 rtl:-scale-x-100" /></a>
+            <p class="mt-4 text-center text-sm text-muted-foreground">{m.contact_gov_text()}</p>
           </div>
-          <noscript><p class="text-muted">{m.contact_noscript()}</p></noscript>
-        </form>
+        </aside>
       </div>
+      <div class="mt-16 space-y-8">
       <section aria-labelledby="next-heading">
         <h2 id="next-heading" class="text-2xl font-semibold tracking-tight">{m.contact_next_h()}</h2>
         <ol class="mt-5 grid gap-4 sm:grid-cols-3">
@@ -108,8 +128,9 @@ const limited = m.contact_limited({ wait: '{wait}' });
           ))}
         </ol>
       </section>
+      </div>
     </div>
-  </div>
+  </section>
   <script>
     import { BOT_CHECK_FIELD, fieldOfCode, formatWait, outcomeOf, retryAfterSeconds } from '../../contact/outcome';
 
@@ -121,7 +142,7 @@ const limited = m.contact_limited({ wait: '{wait}' });
     const REDIRECT_DELAY = 3000;
     if (form) {
       const tender = form.dataset.tender ?? '';
-      if (new URLSearchParams(location.search).get('topic') === 'tender') form.querySelector<HTMLSelectElement>('select[name="service"]')!.value = tender;
+      if (new URLSearchParams(location.search).get('topic') === 'tender') form.querySelector<HTMLInputElement>(`input[name="service"][value="${tender}"]`)!.checked = true;
       const status = form.querySelector<HTMLElement>('#contact-status')!;
       const text = form.querySelector<HTMLElement>('#contact-status-text')!;
       const link = form.querySelector<HTMLAnchorElement>('#contact-whatsapp')!;
