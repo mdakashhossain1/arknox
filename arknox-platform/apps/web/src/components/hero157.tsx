@@ -29,16 +29,16 @@ const Hero157 = ({ eyebrow, heading, description, cta, secondary, photo, photoAl
       <div className="wrap relative z-20 mx-auto h-full w-full max-w-[85rem]">
         <div className="flex h-full w-full flex-col justify-end gap-12">
           <div className="flex max-w-[61.375rem] flex-col gap-1">
-            <p className="text-sm leading-none text-muted-foreground uppercase">{eyebrow}</p>
-            <h1 className="text-3xl leading-snug! text-foreground md:text-4xl lg:text-6xl">{heading}</h1>
+            <p className="text-sm leading-none text-white/80 uppercase">{eyebrow}</p>
+            <h1 className="text-3xl leading-snug! text-white md:text-4xl lg:text-6xl">{heading}</h1>
           </div>
           <div className="flex w-full flex-col justify-between gap-5 sm:flex-row sm:items-center">
-            <p className="max-w-[20.25rem] border-s border-muted-foreground ps-6 text-base text-muted-foreground">{description}</p>
+            <p className="max-w-[20.25rem] border-s border-white/50 ps-6 text-base text-white/85">{description}</p>
             <div className="flex shrink-0 flex-wrap gap-3">
               <Button
                 asChild
                 variant="outline"
-                className="group flex h-fit w-fit items-center gap-3 rounded-full border border-muted-foreground/40 bg-transparent px-6 py-4 text-sm text-foreground uppercase hover:bg-transparent"
+                className="group flex h-fit w-fit items-center gap-3 rounded-full border border-white/50 bg-transparent px-6 py-4 text-sm text-white hover:text-white uppercase hover:bg-transparent"
               >
                 <a href={cta.url}>
                   <span className="group-hover:underline">{cta.text}</span>
@@ -49,7 +49,7 @@ const Hero157 = ({ eyebrow, heading, description, cta, secondary, photo, photoAl
                 <Button
                   asChild
                   variant="outline"
-                  className="h-fit w-fit rounded-full border border-muted-foreground/40 bg-transparent px-6 py-4 text-sm text-foreground uppercase hover:bg-transparent hover:underline"
+                  className="h-fit w-fit rounded-full border border-white/50 bg-transparent px-6 py-4 text-sm text-white hover:text-white uppercase hover:bg-transparent hover:underline"
                 >
                   <a href={secondary.url}>{secondary.text}</a>
                 </Button>
