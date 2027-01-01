@@ -82,6 +82,9 @@ pub struct BillResponse {
     pub gross: i64,
     #[ts(type = "number")]
     pub paid: i64,
+    /// What was paid, with its tax.
+    #[ts(type = "number")]
+    pub paid_gross: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub due_on: Option<String>,
@@ -119,6 +122,14 @@ pub struct SiteResponse {
     pub monitor_url: Option<String>,
     pub client: ClientResponse,
     pub currency: String,
+    /// Units of the site's currency, in millionths, for one US dollar now; none without a rate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number", optional)]
+    pub rate_micros: Option<i64>,
+    /// The tax on a new bill, in basis points.
+    pub tax_rate_bp: i32,
+    /// Days after a month ends before the monitor stops an unpaid site.
+    pub grace_days: i64,
     /// `active` or `paused`.
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,6 +163,52 @@ pub struct SiteResponse {
     #[ts(optional)]
     pub reconciled_at: Option<String>,
     pub differences: Vec<DifferenceResponse>,
+}
+
+/// One month's invoice in full, as the monitor reports it. Dollars are in cents.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct InvoiceResponse {
+    pub year: i32,
+    pub month: u32,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paid_at: Option<String>,
+    #[ts(type = "number")]
+    pub total_usd: i64,
+    #[ts(type = "number")]
+    pub base_rent_usd: i64,
+    #[ts(type = "number")]
+    pub request_count: u64,
+    #[ts(type = "number")]
+    pub free_quota: u64,
+    #[ts(type = "number")]
+    pub overage_requests: u64,
+    #[ts(type = "number")]
+    pub overage_usd: i64,
+    pub total_time_ms: f64,
+    pub avg_response_ms: f64,
+    #[ts(type = "number")]
+    pub storage_usd: i64,
+    #[ts(type = "number")]
+    pub storage_cost_usd: i64,
+    #[ts(type = "number")]
+    pub class_a_usd: i64,
+    #[ts(type = "number")]
+    pub class_b_usd: i64,
+    #[ts(type = "number")]
+    pub cache_usd: i64,
+    #[ts(type = "number")]
+    pub cache_commands_usd: i64,
+    #[ts(type = "number")]
+    pub cache_storage_usd: i64,
+}
+
+#[derive(Debug, Deserialize, TS)]
+pub struct InvoiceQuery {
+    pub year: i32,
+    pub month: u32,
 }
 
 #[derive(Debug, Deserialize, TS)]

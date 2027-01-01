@@ -274,6 +274,20 @@ pub struct Invoice {
     pub r2_overage_amount: Option<Usd>,
     #[serde(default)]
     pub redis_amount: Option<Usd>,
+    #[serde(default)]
+    pub total_time_ms: Option<f64>,
+    #[serde(default)]
+    pub avg_response_ms: Option<f64>,
+    #[serde(default)]
+    pub r2_storage_cost: Option<Usd>,
+    #[serde(default)]
+    pub r2_class_a_cost: Option<Usd>,
+    #[serde(default)]
+    pub r2_class_b_cost: Option<Usd>,
+    #[serde(default)]
+    pub redis_command_cost: Option<Usd>,
+    #[serde(default)]
+    pub redis_storage_cost: Option<Usd>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

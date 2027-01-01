@@ -1,9 +1,16 @@
 //! A client's hosted sites: the monitor's answers and the bills made for them.
+use std::result::Result as StdResult;
+
+use axum::extract::{rejection::QueryRejection, Query};
 use loco_rs::{auth::session::CurrentUser, prelude::*};
 
-use super::{admin::path_pid, organizations::manageable_logged};
+use super::{
+    admin::{invalid_request, path_pid},
+    organizations::manageable_logged,
+};
 use crate::{
-    hosting::cache,
+    dtos::hosting::InvoiceQuery,
+    hosting::{cache, sites},
     models::{_entities::hosting_sites, billing_settings, users},
     staff_access::{self, not_found},
     views::hosting::{self as views, Filter},
@@ -61,9 +68,37 @@ async fn show(
     format::json(site)
 }
 
+/// One month's invoice in full, read from the site now.
+#[debug_handler]
+async fn invoice(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path((pid, site)): Path<(String, String)>,
+    query: StdResult<Query<InvoiceQuery>, QueryRejection>,
+) -> Result<Response> {
+    let Query(month) = query.map_err(|_| invalid_request())?;
+    if !(1..=12).contains(&month.month) || !(2000..=2200).contains(&month.year) {
+        return Err(invalid_request());
+    }
+    let organization_id = organization_id(&ctx, &pid, &user).await?;
+    let site = hosting_sites::Entity::find()
+        .filter(hosting_sites::Column::Pid.eq(path_pid(&site)?))
+        .filter(hosting_sites::Column::OrganizationId.eq(organization_id))
+        .one(&ctx.db)
+        .await?
+        .ok_or_else(not_found)?;
+    let monitor = sites::monitor(&staff_access::keys(&ctx)?, &site).map_err(sites::unavailable)?;
+    let found = monitor
+        .invoice(month.year, month.month)
+        .await
+        .map_err(sites::unavailable)?;
+    format::json(views::invoice(&found))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
         .add("/{pid}/hosting", get(list))
         .add("/{pid}/hosting/{site}", get(show))
+        .add("/{pid}/hosting/{site}/invoice", get(invoice))
 }

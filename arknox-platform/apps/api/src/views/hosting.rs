@@ -1,7 +1,7 @@
 //! What staff and clients see of hosted sites (`docs/specs/hosting.md`): the monitor's
 //! kept answers next to the bills made here.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use loco_rs::prelude::*;
 use sea_orm::QueryOrder;
@@ -10,17 +10,20 @@ use super::billing::directory;
 use crate::{
     dtos::{
         hosting::{
-            BillResponse, DayResponse, DifferenceResponse, HealthResponse, MonthResponse,
-            SiteResponse, UsageResponse,
+            BillResponse, DayResponse, DifferenceResponse, HealthResponse, InvoiceResponse,
+            MonthResponse, SiteResponse, UsageResponse,
         },
         staff::timestamp,
     },
     hosting::{
+        bills::GRACE_DAYS,
         cache::{Details, Kept},
         check_url, usd_minor, HealthState, Invoice, InvoiceLine, InvoiceState, Usd,
     },
     models::{
         _entities::{hosting_bills, hosting_sites},
+        billing_settings,
+        exchange_rates::{self, FreshRate},
         instalments, payment_allocations, projects,
     },
     money::{gross, Covered},
@@ -92,6 +95,8 @@ pub async fn sites<C: ConnectionTrait>(db: &C, filter: Filter) -> Result<Vec<Sit
             tax: row.tax,
         });
     }
+    let rates = exchange_rates::Model::fresh(db).await?;
+    let tax_rate_bp = billing_settings::Model::get(db).await?.tax_rate_bp;
     let mut answer = Vec::with_capacity(rows.len());
     for row in rows {
         let Some(client) = clients.remove(&row.organization_id) else {
@@ -109,6 +114,10 @@ pub async fn sites<C: ConnectionTrait>(db: &C, filter: Filter) -> Result<Vec<Sit
             client,
             row.project_id.and_then(|id| project_pids.get(&id)).copied(),
             &months,
+            Terms {
+                rate_micros: quote_rate(&row.currency, &rates),
+                tax_rate_bp,
+            },
             filter.staff,
         ));
     }
@@ -157,6 +166,7 @@ impl Months<'_> {
                 tax_rate_bp: bill.tax_rate_bp,
                 gross: gross(instalment.amount, bill.tax_rate_bp),
                 paid: paid.amount,
+                paid_gross: paid.cost(),
                 due_on: instalment.due_on.map(|day| day.to_string()),
                 usd: bill.usd_minor,
                 rate_micros: bill.rate_micros,
@@ -192,6 +202,33 @@ fn month_of_line(line: &InvoiceLine, months: &Months<'_>) -> MonthResponse {
     }
 }
 
+/// A month's invoice in full; a figure the monitor left out is zero.
+#[must_use]
+pub fn invoice(invoice: &Invoice) -> InvoiceResponse {
+    let dollars = |value: Option<Usd>| cents(value).unwrap_or_default();
+    InvoiceResponse {
+        year: invoice.period.year,
+        month: invoice.period.month,
+        status: invoice.status.name().to_owned(),
+        paid_at: invoice.paid_at.clone(),
+        total_usd: usd_minor(invoice.total_usd.0).unwrap_or_default(),
+        base_rent_usd: dollars(invoice.base_rent_usd),
+        request_count: invoice.request_count.unwrap_or_default(),
+        free_quota: invoice.free_quota.unwrap_or_default(),
+        overage_requests: invoice.overage_requests.unwrap_or_default(),
+        overage_usd: dollars(invoice.overage_amount),
+        total_time_ms: invoice.total_time_ms.unwrap_or_default(),
+        avg_response_ms: invoice.avg_response_ms.unwrap_or_default(),
+        storage_usd: dollars(invoice.r2_overage_amount),
+        storage_cost_usd: dollars(invoice.r2_storage_cost),
+        class_a_usd: dollars(invoice.r2_class_a_cost),
+        class_b_usd: dollars(invoice.r2_class_b_cost),
+        cache_usd: dollars(invoice.redis_amount),
+        cache_commands_usd: dollars(invoice.redis_command_cost),
+        cache_storage_usd: dollars(invoice.redis_storage_cost),
+    }
+}
+
 fn current_month(invoice: &Invoice) -> MonthResponse {
     MonthResponse {
         year: invoice.period.year,
@@ -207,11 +244,26 @@ fn current_month(invoice: &Invoice) -> MonthResponse {
     }
 }
 
+/// What a month not billed yet would cost: today's rate and tax.
+struct Terms {
+    rate_micros: Option<i64>,
+    tax_rate_bp: i32,
+}
+
+fn quote_rate(currency: &str, rates: &BTreeMap<String, FreshRate>) -> Option<i64> {
+    if currency == "USD" {
+        Some(1_000_000)
+    } else {
+        rates.get(currency).map(|fresh| fresh.rate.micros())
+    }
+}
+
 fn site(
     row: &hosting_sites::Model,
     client: crate::dtos::billing::ClientResponse,
     project: Option<Uuid>,
     months: &Months<'_>,
+    terms: Terms,
     staff: bool,
 ) -> SiteResponse {
     let kept = Kept::of(row);
@@ -305,6 +357,9 @@ fn site(
         monitor_url: staff.then(|| row.monitor_url.clone()),
         client,
         currency: row.currency.clone(),
+        rate_micros: terms.rate_micros,
+        tax_rate_bp: terms.tax_rate_bp,
+        grace_days: GRACE_DAYS,
         status: row.status.clone(),
         project_pid: project.map(|pid| pid.to_string()),
         health: health.map(|health| HealthResponse {
@@ -338,7 +393,7 @@ mod tests {
     use serde_json::json;
     use uuid::Uuid;
 
-    use super::{site, Months};
+    use super::{site, Months, Terms};
     use crate::{
         dtos::billing::ClientResponse,
         models::{
@@ -375,6 +430,13 @@ mod tests {
             reconciled_at: Some(now),
             by_pid: Uuid::nil(),
             by_name: "Staff".into(),
+        }
+    }
+
+    fn terms() -> Terms {
+        Terms {
+            rate_micros: Some(95_000_000),
+            tax_rate_bp: 1800,
         }
     }
 
@@ -435,12 +497,12 @@ mod tests {
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
         };
-        let client_view = site(&row(), client(), None, &months, false);
+        let client_view = site(&row(), client(), None, &months, terms(), false);
         assert_eq!(client_view.host, "shop.example.com");
         assert!(client_view.monitor_url.is_none());
         assert!(client_view.billing_from.is_none());
         assert!(client_view.differences.is_empty());
-        let staff_view = site(&row(), client(), None, &months, true);
+        let staff_view = site(&row(), client(), None, &months, terms(), true);
         assert_eq!(
             staff_view.monitor_url.as_deref(),
             Some("https://shop.example.com/arknox-monitor")
@@ -455,7 +517,8 @@ mod tests {
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
         };
-        let shown = serde_json::to_string(&site(&row(), client(), None, &months, true)).unwrap();
+        let shown =
+            serde_json::to_string(&site(&row(), client(), None, &months, terms(), true)).unwrap();
         assert!(!shown.to_lowercase().contains("secret"));
         assert!(!shown.contains("sealed"));
     }
@@ -489,7 +552,7 @@ mod tests {
             instalments: &instalments,
             covered: &covered,
         };
-        let shown = site(&row(), client(), None, &months, false);
+        let shown = site(&row(), client(), None, &months, terms(), false);
         let state = |year, month| {
             shown
                 .history
@@ -514,7 +577,7 @@ mod tests {
             instalments: &HashMap::new(),
             covered: &HashMap::new(),
         };
-        let shown = site(&row(), client(), None, &months, false);
+        let shown = site(&row(), client(), None, &months, terms(), false);
         assert!(shown
             .history
             .iter()
@@ -531,7 +594,27 @@ mod tests {
         };
         let mut failing = row();
         failing.cache_failed_at = Some(Utc::now().fixed_offset() + chrono::Duration::seconds(5));
-        assert!(site(&failing, client(), None, &months, false).unreachable);
-        assert!(!site(&row(), client(), None, &months, false).unreachable);
+        assert!(site(&failing, client(), None, &months, terms(), false).unreachable);
+        assert!(!site(&row(), client(), None, &months, terms(), false).unreachable);
+    }
+
+    #[test]
+    fn an_invoice_in_full_is_in_cents_with_gaps_as_zero() {
+        let parsed: crate::hosting::Invoice = serde_json::from_value(json!({
+            "status": "unpaid",
+            "period": {"year": 2026, "month": 12},
+            "total_usd": "8.50",
+            "base_rent_usd": 7,
+            "overage_amount": 1.5,
+            "request_count": 300000
+        }))
+        .unwrap();
+        let shown = super::invoice(&parsed);
+        assert_eq!(shown.status, "unpaid");
+        assert_eq!(shown.total_usd, 850);
+        assert_eq!(shown.base_rent_usd, 700);
+        assert_eq!(shown.overage_usd, 150);
+        assert_eq!(shown.storage_usd, 0);
+        assert_eq!(shown.request_count, 300_000);
     }
 }
