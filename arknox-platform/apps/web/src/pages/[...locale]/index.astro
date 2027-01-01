@@ -195,7 +195,6 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
   <Hero732 className="pat pat-cross" titleLines={[plain(m.home_services_h()), plain(m.hero_title())]} description={m.home_services_lead()} cta={{ text: m.nav_all_services(), url: localePath('/services') }} frames={tunnelFrames} />
 
   <ServicesScroll
-    className="pat pat-cross"
     heading={m.home_build()}
     description={m.home_services_lead()}
     cta={{ text: m.nav_all_services(), url: localePath('/services') }}
@@ -205,10 +204,9 @@ serviceItems.sort((a, b) => serviceOrder.findIndex((slug) => a.href.endsWith(slu
     items={canvasServices}
   />
 
-  <Process1 className="pat pat-grid" heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
+  <Process1 heading={plain(m.process_h())} description={m.process_lead()} buttonText={m.contact_us()} buttonUrl={localePath('/contact')} steps={steps} />
 
   <Hero768
-    className="pat pat-cross-end"
     label={m.home_why()}
     heading={plain(m.wb_h())}
     description={m.wb_lead()}
