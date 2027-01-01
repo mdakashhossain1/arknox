@@ -17,7 +17,7 @@ const file = (body, ext) => {
 let moved = 0;
 for (const path of walk(dist)) {
   const html = readFileSync(path, 'utf8')
-    .replace(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")([^>]*)>([\s\S]*?)<\/script>/g, (_, attrs, body) => {
+    .replace(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/(?:ld\+)?json")([^>]*)>([\s\S]*?)<\/script>/g, (_, attrs, body) => {
       moved += 1;
       return `<script${attrs} src="${file(body, 'js')}"></script>`;
     })
