@@ -11,7 +11,7 @@ import seal_gdpr from '../../assets/seal-gdpr.webp';
 import seal_ccpa from '../../assets/seal-ccpa.webp';
 import seal_soc2 from '../../assets/seal-soc2.webp';
 import OurStory6 from '../../components/OurStory6.astro';
-import CaseStudy15 from '../../components/CaseStudy15.astro';
+import { Resources10 } from '../../components/resources10';
 import Bento30 from '../../components/Bento30.astro';
 import ContactBand from '../../components/ContactBand.astro';
 import Cite from '../../components/Cite.astro';
@@ -67,6 +67,14 @@ const heroStats = [
   { value: count(locales.length), label: m.stat_languages() },
 ];
 
+const founded = Number(company.foundingDate?.slice(0, 4));
+const plainNumber = (value: number, grouped = true) => new Intl.NumberFormat(locale, { useGrouping: grouped }).format(value);
+const achievements = [
+  ...(Number.isFinite(founded) ? [{ value: plainNumber(founded, false), label: m.stat_founded() }] : []),
+  { value: plainNumber(services.length), label: m.stat_services() },
+  { value: plainNumber(company.certificates.length), label: m.stat_certificates() },
+  { value: plainNumber(locales.length), label: m.stat_languages() },
+];
 const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
   const doc = documents[id];
   return { title: doc.title(), detail: doc.issuer(), meta: doc.number, icon: hi('certificate'), href: localePath('/certificate') };
@@ -121,17 +129,20 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     photoAlt={m.photo_about_alt()}
   />
 
-  <CaseStudy15
+  <Resources10
+    className="pat pat-dots"
+    publisher={site.name}
+    edition={m.home_certified()}
     heading={plain(m.home_stats_h())}
-    results={[
-      { value: proofs.length, label: m.stat_certificates() },
-      { value: services.length, label: m.stat_services() },
-      { value: locales.length, label: m.stat_languages() },
+    accent={Number.isFinite(founded) ? plainNumber(founded, false) : undefined}
+    description={m.home_certified_text()}
+    stats={achievements}
+    photos={[
+      { photo: photo('service-web'), alt: m.photo_service_web_alt() },
+      { photo: photo('portfolio-b') },
+      { photo: photo('service-cloud'), alt: m.photo_service_cloud_alt() },
     ]}
-    quote={m.about_vision_text()}
-    name={m.about_vision()}
-    role={site.name}
-    photoAlt={m.photo_about_alt()}
+    cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
   />
 
   <Compliance4
