@@ -6,7 +6,6 @@ import { governmentPath, site } from '../../data/site';
 import { localePath, localePaths } from '../../i18n';
 import Base from '../../layouts/Base.astro';
 import { m } from '../../paraglide/messages';
-import { getLocale } from '../../paraglide/runtime';
 
 export const getStaticPaths = localePaths;
 
@@ -16,11 +15,6 @@ const channels = [
   ['whatsapp-logo', m.cta_whatsapp(), site.phone, `https://wa.me/${site.whatsapp}`, true],
   ['envelope-simple', m.contact_email(), site.email, `mailto:${site.email}`, false],
 ] as const;
-const next = [
-  [m.process_1_t(), m.process_1_x()],
-  [m.process_2_t(), m.process_2_x()],
-  [m.process_3_t(), m.process_3_x()],
-];
 
 // The values go into the WhatsApp message, which the team reads in English.
 const services = [
@@ -114,20 +108,6 @@ const limited = m.contact_limited({ wait: '{wait}' });
             <p class="mt-4 text-center text-sm text-muted-foreground">{m.contact_gov_text()}</p>
           </div>
         </aside>
-      </div>
-      <div class="mt-16 space-y-8">
-      <section aria-labelledby="next-heading">
-        <h2 id="next-heading" class="text-2xl font-semibold tracking-tight">{m.contact_next_h()}</h2>
-        <ol class="mt-5 grid gap-4 sm:grid-cols-3">
-          {next.map(([title, text], index) => (
-            <li class="rounded-xl bg-surface p-5">
-              <span class="flex size-10 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground tabular-nums">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
-              <h3 class="mt-4 font-semibold">{title}</h3>
-              <p class="mt-1 text-sm text-muted-foreground">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
       </div>
     </div>
   </section>
