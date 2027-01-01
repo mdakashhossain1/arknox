@@ -2215,3 +2215,6 @@ details.faq[open]::details-content {
 .b30-bars span:nth-child(24) { animation-delay: 1.55s; }
 .b30-bars span:nth-child(25) { animation-delay: 1.60s; }
 .b30-bars span:nth-child(26) { animation-delay: 1.65s; }
+
+[data-p12-stage].p12-lit .p12-dot { border-color: var(--color-foreground); background-color: var(--color-foreground); }
+[data-p12-stage].p12-lit .p12-body { opacity: 1; }
