@@ -29,7 +29,7 @@ const CursorMark = ({ name, cursor, tag }: { name: string; cursor: string; tag: 
 const OnePlatform = ({ heading, description, primaryLabel, primaryHref, secondaryLabel, secondaryHref, tags, youLabel, countLabel, countNote, services, className }: OnePlatformProps) => {
   const data = services.map(({ name, image }) => ({ name, image }));
   return (
-    <section data-onepf className={cn("relative min-h-[1180px] w-full overflow-hidden bg-background text-foreground lg:h-svh lg:max-h-[1100px] lg:min-h-[760px]", className)}>
+    <section data-onepf className={cn("relative isolate min-h-[1180px] w-full overflow-hidden bg-background text-foreground lg:h-svh lg:max-h-[1100px] lg:min-h-[760px]", className)}>
       <canvas data-op-canvas aria-hidden="true" className="absolute inset-0 size-full touch-pan-y" />
       <script type="application/json" data-op-data dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replaceAll("<", "\\u003c") }} />
       <svg data-op-ink aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-visible">

@@ -27,7 +27,7 @@ interface GlobeReachProps {
 const GlobeReach = ({ heading, description, primaryLabel, primaryHref, secondaryLabel, secondaryHref, creditsLabel, credits, places, geo, arcs, className }: GlobeReachProps) => {
   const words = heading.split(" ");
   return (
-    <section data-globe data-globe-places={geo} data-globe-arcs={arcs} className={cn("relative h-svh max-h-[1100px] min-h-[760px] w-full touch-pan-y overflow-hidden bg-background text-foreground select-none", className)}>
+    <section data-globe data-globe-places={geo} data-globe-arcs={arcs} className={cn("relative isolate h-svh max-h-[1100px] min-h-[760px] w-full touch-pan-y overflow-hidden bg-background text-foreground select-none", className)}>
       <div data-globe-mount aria-hidden="true" className="absolute inset-0" />
 
       <div className="absolute inset-0">
