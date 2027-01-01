@@ -9,6 +9,7 @@ import { m } from '../paraglide/messages';
 import { locales } from '../paraglide/runtime';
 import isoSeal from '../assets/seal-iso.webp';
 import msmeSeal from '../assets/seal-msme.webp';
+import trademarkSeal from '../assets/seal-trademark.webp';
 import gstSeal from '../assets/seal-gst.webp';
 import gdprSeal from '../assets/seal-gdpr.webp';
 import ccpaSeal from '../assets/seal-ccpa.webp';
@@ -21,7 +22,7 @@ interface Props {
 const { className } = Astro.props;
 const founded = company.foundingDate?.slice(0, 4);
 const registered = [
-  { name: documents.trademark.title(), caption: documents.trademark.number, seal: '/assets/images/log.svg', plain: true, status: m.c4_s_registered(), file: documents.trademark.file, verify: documents.trademark.verify },
+  { name: documents.trademark.title(), caption: documents.trademark.number, seal: trademarkSeal.src, status: m.c4_s_registered(), file: documents.trademark.file, verify: documents.trademark.verify },
   { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert(), file: documents.iso.file, verify: documents.iso.verify },
   { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered(), file: documents.udyam.file, verify: documents.udyam.verify },
   { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered(), file: documents.gst.file, verify: documents.gst.verify },
@@ -95,9 +96,7 @@ const badge = 'inline-flex items-center rounded-full border border-border bg-bac
               <div class="relative flex flex-col items-center gap-2 text-center">
                 <span class={badge}>{item.status}</span>
                 <a href={item.file} target="_blank" rel="noopener" aria-label={`${item.name}: ${m.doc_open()} (${m.doc_new_tab()})`} class="rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  {item.plain
-                    ? <span class="flex size-24 items-center justify-center rounded-full border border-border bg-card transition-transform hover:scale-105 sm:size-28"><img src={item.seal} alt="" width="64" height="16" class="w-14" /></span>
-                    : <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full transition-transform hover:scale-105 sm:size-28" />}
+                  <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full transition-transform hover:scale-105 sm:size-28" />
                 </a>
                 <span class="text-sm font-semibold">{item.name}</span>
                 <span class="text-xs text-muted-foreground"><bdi dir="ltr">{item.caption}</bdi></span>
