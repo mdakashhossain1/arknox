@@ -5,11 +5,7 @@ import heroPhotoTwo from '../../assets/hero171/photo2.webp';
 import teamOne from '../../assets/team/team1.webp';
 import teamTwo from '../../assets/team/team2.webp';
 import teamThree from '../../assets/team/team3.webp';
-import { Compliance4 } from '../../components/compliance4';
-import isoSeal from '../../assets/seal-iso.webp';
-import seal_gdpr from '../../assets/seal-gdpr.webp';
-import seal_ccpa from '../../assets/seal-ccpa.webp';
-import seal_soc2 from '../../assets/seal-soc2.webp';
+import ComplianceSuite from '../../components/ComplianceSuite.astro';
 import OurStory6 from '../../components/OurStory6.astro';
 import { Resources10 } from '../../components/resources10';
 import Bento30 from '../../components/Bento30.astro';
@@ -145,26 +141,7 @@ const proofs = sources.filter((id) => id !== 'trademark').map((id) => {
     cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
   />
 
-  <Compliance4
-    badge={m.c4_badge()}
-    heading={plain(m.trust_h())}
-    description={m.trust_lead()}
-    features={[
-      { title: m.c4_f_access(), description: m.trust_2fa() },
-      { title: m.c4_f_audit(), description: m.trust_audit() },
-      { title: m.c4_f_data(), description: m.c4_f_data_text() },
-      { title: m.c4_f_host(), description: m.trust_india() },
-    ]}
-    certifications={[
-      { name: 'ISO 9001:2015', description: m.c4_iso_d(), status: m.c4_s_cert(), seal: isoSeal.src },
-      { name: 'GDPR', description: m.c4_gdpr_d(), status: m.c4_s_aligned(), seal: seal_gdpr.src },
-      { name: 'CCPA / CPRA', description: m.c4_ccpa_d(), status: m.c4_s_aligned(), seal: seal_ccpa.src },
-      { name: 'SOC 2 (AICPA)', description: m.c4_soc_d(), status: m.c4_s_soc(), seal: seal_soc2.src },
-    ]}
-    note={m.c4_note()}
-    cta={{ text: m.view_certificates(), url: localePath('/certificate') }}
-    secondary={{ text: m.c4_policy(), url: localePath('/privacy') }}
-  />
+  <ComplianceSuite />
 
   <section class="wrap pb-16 lg:pb-24">
     <a href={localePath('/leadership')} class="group flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary">

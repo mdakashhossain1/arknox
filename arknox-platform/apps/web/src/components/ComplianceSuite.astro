@@ -1,0 +1,120 @@
+---
+import Icon from './Icon.astro';
+import { company } from '../data/company';
+import { documents } from '../data/documents';
+import { services } from '../data/services';
+import { localePath } from '../i18n';
+import { plain } from '../data/marked';
+import { m } from '../paraglide/messages';
+import { locales } from '../paraglide/runtime';
+import isoSeal from '../assets/seal-iso.webp';
+import msmeSeal from '../assets/seal-msme.webp';
+import gstSeal from '../assets/seal-gst.webp';
+import gdprSeal from '../assets/seal-gdpr.webp';
+import ccpaSeal from '../assets/seal-ccpa.webp';
+import socSeal from '../assets/seal-soc2.webp';
+
+interface Props {
+  className?: string;
+}
+
+const { className } = Astro.props;
+const founded = company.foundingDate?.slice(0, 4);
+const registered = [
+  { name: documents.iso.title(), caption: documents.iso.number, seal: isoSeal.src, status: m.c4_s_cert() },
+  { name: documents.udyam.title(), caption: documents.udyam.number, seal: msmeSeal.src, status: m.c4_s_registered() },
+  { name: documents.gst.title(), caption: documents.gst.number, seal: gstSeal.src, status: m.c4_s_registered() },
+];
+const aligned = [
+  { name: 'GDPR', caption: m.c4_gdpr_d(), seal: gdprSeal.src, status: m.c4_s_aligned() },
+  { name: 'CCPA / CPRA', caption: m.c4_ccpa_d(), seal: ccpaSeal.src, status: m.c4_s_aligned() },
+  { name: 'SOC 2 (AICPA)', caption: m.c4_soc_d(), seal: socSeal.src, status: m.c4_s_soc() },
+];
+const features = [
+  { title: m.c4_f_access(), description: m.trust_2fa() },
+  { title: m.c4_f_audit(), description: m.trust_audit() },
+  { title: m.c4_f_data(), description: m.c4_f_data_text() },
+  { title: m.c4_f_host(), description: m.trust_india() },
+];
+const facts = [
+  { value: founded ?? '', label: m.stat_founded() },
+  { value: String(services.length), label: m.stat_services() },
+  { value: String(company.certificates.length), label: m.stat_certificates() },
+  { value: String(locales.length), label: m.stat_languages() },
+].filter((fact) => fact.value);
+const badge = 'inline-flex items-center rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-medium';
+---
+
+<section class:list={['py-24 md:py-32', className]}>
+  <div class="wrap">
+    <div class="relative grid lg:grid-cols-2">
+      <div class="cs-dots absolute inset-x-0 top-0 h-5" aria-hidden="true"></div>
+      <div class="cs-dots absolute inset-x-0 bottom-0 h-5" aria-hidden="true"></div>
+
+      <div class="flex flex-col">
+        <div class="border border-dashed border-border bg-linear-to-b from-foreground/10 to-background p-10 sm:p-16">
+          <span class={badge}>{m.c4_badge()}</span>
+          <h2 class="mt-6 text-4xl font-semibold tracking-tight text-balance md:text-5xl">{plain(m.trust_h())}</h2>
+          <p class="mt-5 text-pretty text-muted-foreground md:text-lg">{m.trust_lead()}</p>
+          <div class="mt-8 flex flex-wrap gap-4">
+            <a href={localePath('/certificate')} class="inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary/90">{m.view_certificates()}</a>
+            <a href={localePath('/privacy')} class="inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-6 text-sm font-medium hover:bg-surface">{m.c4_policy()}<Icon name="chevron-right" class="size-4 rtl:-scale-x-100" /></a>
+          </div>
+        </div>
+        <div class="grid gap-10 border border-t-0 border-dashed border-border p-10 sm:p-16 md:grid-cols-2">
+          {features.map((feature) => (
+            <div class="flex flex-col gap-2">
+              <h3 class="font-semibold">{feature.title}</h3>
+              <p class="text-sm text-muted-foreground">{feature.description}</p>
+            </div>
+          ))}
+        </div>
+        <div class="flex flex-col gap-6 border border-t-0 border-dashed border-border p-10 sm:p-16">
+          <div class="flex items-center gap-3">
+            <img src="/assets/images/log.svg" alt="" width="96" height="24" class="h-6 w-auto" />
+            <span class="font-semibold">{company.name}</span>
+          </div>
+          <p class="text-sm text-muted-foreground">{m.about_lead()}</p>
+          <dl class="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            {facts.map((fact) => (
+              <div>
+                <dd class="order-1 text-3xl font-semibold tracking-tight tabular-nums">{fact.value}</dd>
+                <dt class="mt-1 text-xs text-muted-foreground">{fact.label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+
+      <div class="flex h-full flex-col justify-center gap-14 border border-dashed border-border bg-linear-to-tr from-foreground/10 to-background to-30% p-10 sm:p-16 lg:border-s-0 dark:from-foreground/20">
+        <div>
+          <p class="text-center text-2xl font-semibold">{m.home_certified()}</p>
+          <div class="mt-8 grid grid-cols-3 gap-4 sm:gap-8">
+            {registered.map((item) => (
+              <a href={localePath('/certificate')} class="flex flex-col items-center gap-2 text-center">
+                <span class={badge}>{item.status}</span>
+                <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
+                <span class="text-sm font-semibold">{item.name}</span>
+                <span class="text-xs text-muted-foreground"><bdi dir="ltr">{item.caption}</bdi></span>
+              </a>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p class="text-center text-2xl font-semibold">{m.trust_h().replace(/\*/g, '')}</p>
+          <div class="mt-8 grid grid-cols-3 gap-4 sm:gap-8">
+            {aligned.map((item) => (
+              <div class="flex flex-col items-center gap-2 text-center">
+                <span class={badge}>{item.status}</span>
+                <img src={item.seal} alt="" width="288" height="288" loading="lazy" class="size-24 rounded-full sm:size-32" />
+                <span class="text-sm font-semibold">{item.name}</span>
+                <span class="text-xs text-muted-foreground">{item.caption}</span>
+              </div>
+            ))}
+          </div>
+          <p class="mt-8 text-center text-xs text-muted-foreground">{m.c4_note()}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

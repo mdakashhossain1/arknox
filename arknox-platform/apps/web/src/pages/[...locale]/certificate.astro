@@ -1,4 +1,5 @@
 ---
+import ComplianceSuite from '../../components/ComplianceSuite.astro';
 import Icon from '../../components/Icon.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import { documentDate, documentList } from '../../data/documents';
@@ -15,7 +16,8 @@ const logos: Record<string, string> = { udyam: 'msm.jpeg', gst: 'gs.jpeg' };
 
 <Base title={m.certificate_title()} description={m.certificate_description()}>
   <PageHeader title={m.certificate_heading()} lead={m.certificate_lead()} eyebrow={m.footer_certificates()} />
-  <div class="wrap max-w-4xl py-16 lg:py-24">
+  <ComplianceSuite />
+  <div class="wrap max-w-4xl pb-16 lg:pb-24">
     <ul class="space-y-6">
       {documentList.map((item) => (
         <li id={item.id} class="scroll-mt-28 rounded-xl border border-border bg-card p-7 md:p-8">

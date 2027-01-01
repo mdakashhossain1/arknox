@@ -161,7 +161,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --page: #0e1119;
-  --surface: #161a23;
+  --surface: #1d2330;
   --ink: #eef0f3;
   --muted: #a7adb8;
   --line: #272c37;
@@ -2218,3 +2218,9 @@ details.faq[open]::details-content {
 
 [data-p12-stage].p12-lit .p12-dot { border-color: var(--color-foreground); background-color: var(--color-foreground); }
 [data-p12-stage].p12-lit .p12-body { opacity: 1; }
+
+.cs-dots {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 45%, transparent) 1.2px, transparent 1.4px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+}
