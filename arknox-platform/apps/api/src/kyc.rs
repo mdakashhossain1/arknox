@@ -606,7 +606,11 @@ fn interpret(http: u16, bytes: &[u8]) -> Result<Answer, Failure> {
             Failure::Malformed
         }
     })?;
-    match envelope.status.as_ref().map(|status| status.as_i64().unwrap_or(-1)) {
+    match envelope
+        .status
+        .as_ref()
+        .map(|status| status.as_i64().unwrap_or(-1))
+    {
         Some(200) => Ok(Answer {
             data: envelope.data.unwrap_or_else(|| Value::Object(Map::new())),
         }),

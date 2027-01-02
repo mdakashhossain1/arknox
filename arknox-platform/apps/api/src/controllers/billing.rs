@@ -446,43 +446,54 @@ async fn order_status(
             .await?
             .ok_or_else(not_found)?;
     let settings = Settings::load(&ctx.config)?;
-    let order = confirmed_at_razorpay(&ctx, &settings, order).await?;
+    let order = confirmed_at_gateway(&ctx, &settings, order).await?;
     format::json(order_response(&settings, &ctx.environment, &order, false)?)
 }
 
-/// The least time between two reads of Razorpay about one order.
-const RAZORPAY_READ_GAP: Duration = Duration::from_secs(5);
-/// Orders read lately, kept per process so a polling panel cannot hammer Razorpay.
+/// The least time between two reads of the gateway about one order.
+const GATEWAY_READ_GAP: Duration = Duration::from_secs(5);
+/// Orders read lately, kept per process so a polling panel cannot hammer a gateway.
 static LATELY_READ: LazyLock<Mutex<HashMap<Uuid, Instant>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn may_read_razorpay(order: Uuid) -> bool {
+fn may_read_gateway(order: Uuid) -> bool {
     let mut read = LATELY_READ.lock().unwrap_or_else(PoisonError::into_inner);
     let now = Instant::now();
-    read.retain(|_, at| now.duration_since(*at) < RAZORPAY_READ_GAP);
+    read.retain(|_, at| now.duration_since(*at) < GATEWAY_READ_GAP);
     read.insert(order, now).is_none()
 }
 
-/// For an unpaid Razorpay order whose webhook has not come, asks Razorpay whether a payment was
+/// For an unpaid order whose webhook has not come, asks the gateway whether a payment was
 /// captured and credits it the way the webhook does. A failed read leaves the order as it is.
-async fn confirmed_at_razorpay(
+async fn confirmed_at_gateway(
     ctx: &AppContext,
     settings: &Settings,
     order: gateway_orders::Model,
 ) -> Result<gateway_orders::Model> {
-    let (Some(razorpay), true) = (
-        settings.razorpay(&ctx.environment),
-        order.paid_at.is_none() && order.gateway == RAZORPAY,
-    ) else {
-        return Ok(order);
-    };
-    if !may_read_razorpay(order.pid) {
+    if order.paid_at.is_some() || !may_read_gateway(order.pid) {
         return Ok(order);
     }
-    let Ok(Some(payment)) = razorpay::captured_payment(razorpay, &order.gateway_order).await else {
+    let payment = if order.gateway == RAZORPAY {
+        match settings.razorpay(&ctx.environment) {
+            Some(razorpay) => razorpay::captured_payment(razorpay, &order.gateway_order).await,
+            None => return Ok(order),
+        }
+    } else if order.gateway == CASHFREE {
+        match settings.cashfree(&ctx.environment) {
+            Some(cashfree) => cashfree::captured_payment(cashfree, &order.gateway_order).await,
+            None => return Ok(order),
+        }
+    } else {
         return Ok(order);
     };
-    billing::notices::sending(ctx, webhooks::handled(ctx, RAZORPAY, None, Some(payment))).await?;
+    let Ok(Some(payment)) = payment else {
+        return Ok(order);
+    };
+    billing::notices::sending(
+        ctx,
+        webhooks::handled(ctx, &order.gateway, None, Some(payment)),
+    )
+    .await?;
     Ok(
         gateway_orders::Model::find_in_organization(&ctx.db, order.organization_id, order.pid)
             .await?

@@ -188,6 +188,65 @@ pub async fn create_order(
     })
 }
 
+/// Asks Cashfree itself whether `order` has a successful payment: the fallback for a webhook
+/// that never came. Only what Cashfree answers to our own keys counts.
+///
+/// # Errors
+///
+/// `gateway_unavailable` when Cashfree cannot be reached or answers an error.
+pub async fn captured_payment(settings: &Cashfree, order: &str) -> Result<Option<Captured>> {
+    if !is_id(order) {
+        return Ok(None);
+    }
+    let failed = |why: &str| {
+        tracing::warn!(why, "cashfree payments not read");
+        unavailable()
+    };
+    let client = reqwest::Client::builder()
+        .timeout(TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("arknox-api")
+        .build()
+        .map_err(|_| failed("client"))?;
+    let mut response = client
+        .get(format!("{}/orders/{order}/payments", settings.base_url()))
+        .header("x-api-version", API_VERSION)
+        .header("x-client-id", settings.app_id.trim())
+        .header("x-client-secret", settings.secret_key())
+        .send()
+        .await
+        .map_err(|_| failed("unreachable"))?;
+    if !response.status().is_success() {
+        let status = response.status().as_u16();
+        tracing::warn!(status, "cashfree answered an error to a payments read");
+        return Err(unavailable());
+    }
+    let mut answer = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| failed("read"))? {
+        if answer.len() + chunk.len() > BODY_LIMIT {
+            return Err(failed("too large"));
+        }
+        answer.extend_from_slice(&chunk);
+    }
+    Ok(captured_in(&answer, order))
+}
+
+fn captured_in(body: &[u8], order: &str) -> Option<Captured> {
+    let payments: Vec<Value> = serde_json::from_slice(body).ok()?;
+    payments.iter().find_map(|payment| {
+        if payment.get("payment_status")?.as_str()? != "SUCCESS" {
+            return None;
+        }
+        let currency = currency_of(payment.get("payment_currency")?)?;
+        Some(Captured {
+            payment: payment_id(payment.get("cf_payment_id")?)?,
+            order: order.to_owned(),
+            amount: money_of(payment.get("payment_amount")?, &currency)?,
+            currency,
+        })
+    })
+}
+
 /// The comparison takes the same time whatever the signature.
 #[must_use]
 pub fn is_signed(secret: &str, timestamp: &str, body: &[u8], signature: &str) -> bool {
@@ -544,5 +603,17 @@ mod tests {
         assert!(!is_id("a/b"));
         assert!(!is_id(&"a".repeat(65)));
         assert_eq!(order_id(Uuid::nil()), format!("cf_{}", "0".repeat(32)));
+    }
+
+    #[test]
+    fn only_a_successful_payment_is_read_from_a_payments_list() {
+        let body = br#"[{"cf_payment_id":111,"payment_status":"NOT_ATTEMPTED","payment_amount":1.0,"payment_currency":"INR"},{"cf_payment_id":222,"payment_status":"SUCCESS","payment_amount":1.0,"payment_currency":"INR"}]"#;
+        let paid = captured_in(body, "cf_a1").unwrap();
+        assert_eq!(
+            (paid.payment.as_str(), paid.amount, paid.order.as_str()),
+            ("222", 100, "cf_a1")
+        );
+        assert!(captured_in(br#"[{"cf_payment_id":1,"payment_status":"FAILED","payment_amount":1.0,"payment_currency":"INR"}]"#, "cf_a1").is_none());
+        assert!(captured_in(b"{}", "cf_a1").is_none());
     }
 }
