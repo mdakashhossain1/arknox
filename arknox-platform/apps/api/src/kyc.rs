@@ -386,6 +386,43 @@ pub fn holder_name(data: &Value) -> Option<String> {
     }
 }
 
+/// The first text found under any of these keys, anywhere in a check's answer. An object found
+/// under a key is read as its values joined.
+#[must_use]
+pub fn find_text(data: &Value, keys: &[&str]) -> Option<String> {
+    match data {
+        Value::Object(map) => keys
+            .iter()
+            .find_map(|key| map.get(*key).and_then(flat_text))
+            .or_else(|| map.values().find_map(|inner| find_text(inner, keys))),
+        Value::Array(items) => items.iter().find_map(|inner| find_text(inner, keys)),
+        _ => None,
+    }
+}
+
+fn flat_text(value: &Value) -> Option<String> {
+    let text = match value {
+        Value::String(text) => text.trim().to_owned(),
+        Value::Object(map) => map
+            .values()
+            .filter_map(|inner| inner.as_str().map(str::trim))
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(", "),
+        _ => String::new(),
+    };
+    (!text.is_empty()).then_some(text)
+}
+
+/// A date of birth written day first or year first, with `-`, `/` or `.`.
+#[must_use]
+pub fn birth_date(text: &str) -> Option<NaiveDate> {
+    let text = text.trim().replace(['/', '.'], "-");
+    ["%d-%m-%Y", "%Y-%m-%d"]
+        .iter()
+        .find_map(|format| NaiveDate::parse_from_str(&text, format).ok())
+}
+
 /// Whether two names are the same person's, allowing another order of the words and a missing
 /// middle name: at least two words in common, or all of them when one name has fewer.
 #[must_use]
@@ -661,7 +698,7 @@ fn interpret(http: u16, bytes: &[u8]) -> Result<Answer, Failure> {
 
 #[cfg(test)]
 mod tests {
-    use super::{holder_name, names_match};
+    use super::{birth_date, holder_name, names_match};
     use serde_json::json;
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
@@ -852,5 +889,14 @@ mod tests {
         let data = json!({ "verified": true, "result": { "holder": { "full_name": "A B" } } });
         assert_eq!(holder_name(&data).as_deref(), Some("A B"));
         assert_eq!(holder_name(&json!({ "verified": true })), None);
+    }
+
+    #[test]
+    fn a_birth_date_is_read_either_way_round() {
+        let day = chrono::NaiveDate::from_ymd_opt(1994, 3, 7);
+        assert_eq!(birth_date("07-03-1994"), day);
+        assert_eq!(birth_date("1994-03-07"), day);
+        assert_eq!(birth_date("07/03/1994"), day);
+        assert_eq!(birth_date("soon"), None);
     }
 }

@@ -3,7 +3,7 @@
 //! sessions. The provider's answer is sealed with the staff key; the client is never charged.
 
 use axum::http::StatusCode;
-use chrono::{Duration, Utc};
+use chrono::{Datelike, Duration, Utc};
 use loco_rs::prelude::*;
 use sea_orm::{ActiveValue::Set, DatabaseTransaction, QueryOrder, TransactionTrait};
 use serde_json::{json, Value};
@@ -17,7 +17,7 @@ use crate::{
     billing::{invalid, Actor},
     controllers::coded_error,
     models::{
-        _entities::{kyc_settings, kyc_verifications, users},
+        _entities::{client_profiles, kyc_settings, kyc_verifications, users},
         audit_logs,
     },
     secrets::Keyring,
@@ -445,7 +445,16 @@ async fn settle(
                 ..Default::default()
             };
             active.error_code = Set(None);
-            guarded(ctx, row, active).await
+            let saved = guarded(ctx, row, active).await?;
+            if saved.status == "verified" {
+                apply_identity(
+                    ctx,
+                    &saved,
+                    &json!({ "user": user, "documents": documents }),
+                )
+                .await;
+            }
+            Ok(saved)
         }
         Stage::ConsentDenied => close(ctx, row, "denied", None).await,
         Stage::Expired | Stage::DataExpired => close(ctx, row, "expired", None).await,
@@ -645,7 +654,95 @@ pub async fn run_own_check(
     active.checked_at = Set(Some(Utc::now().into()));
     active.updated_at = Set(Utc::now().into());
     let saved = active.update(&ctx.db).await?;
+    if saved.status == "verified" {
+        if let Some(data) = answer(keys, &saved) {
+            apply_identity(ctx, &saved, &data).await;
+        }
+    }
     failure.map_or(Ok(saved), |failure| Err(client_error(failure)))
+}
+
+/// Whether a person's name, birthday and verified phone are fixed by a verified document.
+///
+/// # Errors
+///
+/// On a database error.
+pub async fn identity_locked<C: ConnectionTrait>(db: &C, user_id: i64) -> Result<bool> {
+    Ok(current_proof(db, user_id).await?.is_some())
+}
+
+/// Copies what a verified document says onto the account: the name, the birthday, a phone
+/// number the document carries, and the address of the client. Best effort; the proof stands
+/// even when this cannot be written.
+async fn apply_identity(ctx: &AppContext, row: &Verification, data: &Value) {
+    let Some(user_id) = row.user_id else { return };
+    if let Err(err) = copy_identity(ctx, user_id, row.organization_id, data).await {
+        tracing::warn!(error = %err, "a verified identity could not be copied to the account");
+    }
+}
+
+async fn copy_identity(
+    ctx: &AppContext,
+    user_id: i64,
+    organization_id: i64,
+    data: &Value,
+) -> Result<()> {
+    let Some(user) = users::Entity::find_by_id(user_id).one(&ctx.db).await? else {
+        return Ok(());
+    };
+    let mut active = user.clone().into_active_model();
+    if let Some(name) = super::holder_name(data).and_then(|name| super::person_name(&name)) {
+        active.name = Set(name);
+    }
+    if let Some(day) = super::find_text(data, &["dob", "date_of_birth", "birth_date"])
+        .and_then(|text| super::birth_date(&text))
+    {
+        active.birth_month = Set(i16::try_from(day.month()).ok());
+        active.birth_day = Set(i16::try_from(day.day()).ok());
+        active.birth_year = Set(i16::try_from(day.year()).ok());
+    }
+    if let Some((number, country)) = super::find_text(data, &["mobile", "mobile_number", "phone"])
+        .and_then(|text| crate::phone::normalize(&text, Some("IN")).ok().flatten())
+    {
+        if user.phone.as_deref() != Some(number.as_str()) {
+            active.phone = Set(Some(number));
+            active.phone_country = Set(Some(country.to_owned()));
+        }
+        active.phone_verified_at = Set(Some(Utc::now().into()));
+    }
+    active.update(&ctx.db).await?;
+    if let Some(address) = super::find_text(data, &["address", "full_address", "permanent_address"])
+    {
+        let existing = client_profiles::Entity::find_by_id(organization_id)
+            .one(&ctx.db)
+            .await?;
+        match existing {
+            Some(profile) => {
+                let mut profile = profile.into_active_model();
+                profile.address = Set(address);
+                profile.updated_at = Set(Utc::now().into());
+                profile.update(&ctx.db).await?;
+            }
+            None => {
+                let name = super::holder_name(data).unwrap_or_default();
+                client_profiles::ActiveModel {
+                    organization_id: Set(organization_id),
+                    legal_name: Set(name.clone()),
+                    contact_name: Set(name),
+                    phone: Set(String::new()),
+                    country: Set(String::new()),
+                    region: Set(String::new()),
+                    tax_id: Set(String::new()),
+                    address: Set(address),
+                    created_at: Set(Utc::now().into()),
+                    updated_at: Set(Utc::now().into()),
+                }
+                .insert(&ctx.db)
+                .await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn subject_shown(check: &Check) -> String {

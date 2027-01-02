@@ -81,6 +81,7 @@ const byCode: Record<string, () => string> = {
   kyc_consent_required: m.error_kyc_consent,
   kyc_provider_unavailable: m.error_kyc_provider,
   kyc_invalid_input: m.error_kyc_invalid_input,
+  identity_locked: m.identity_locked_note,
 }
 
 function errorMessage(path: string, method: string, status: number, code?: string) {

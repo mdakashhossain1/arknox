@@ -17,6 +17,7 @@ import { usePanel } from '../shell/panel'
 import { normalizeName } from '../useSubmit'
 import { Saved } from '../pages/Saved'
 import { AvatarImage } from './AvatarImage'
+import { useIdentityLocked } from '../identity/useLocked'
 import { BirthdayForm } from './BirthdayForm'
 import { VerifyPhone } from './VerifyPhone'
 import { AvatarError, preparePhoto, saveAvatar } from './avatar'
@@ -110,6 +111,8 @@ function Photo() {
 
 function Details() {
   const { user, setUser } = usePanel()
+  const locked = useIdentityLocked()
+  const phoneLocked = locked && user.phone_verified
   const locale = getLocale()
   const countries = useMemo(() => countryOptions(locale), [locale])
   const [name, setName] = useState(user.name)
@@ -166,12 +169,13 @@ function Details() {
   return (
     <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
       <FormError error={error} />
+      {locked && <p className="text-sm text-muted-foreground">{m.identity_locked_note()}</p>}
       <NameField
         label={m.field_name()}
         autoComplete="name"
         pattern="[^<>]*"
         value={name}
-        readOnly={busy}
+        readOnly={busy || locked}
         onChange={(event) => {
           setName(event.target.value)
           setSaved(false)
@@ -191,7 +195,7 @@ function Details() {
           <Select
             items={countries}
             value={country ?? null}
-            disabled={busy}
+            disabled={busy || phoneLocked}
             onValueChange={(value) => {
               setCountry((value as string | null) ?? undefined)
               edited()
@@ -228,7 +232,7 @@ function Details() {
               maxLength={24}
               aria-label={code ? `${m.field_phone()} (+${code})` : m.field_phone()}
               value={phone}
-              readOnly={busy}
+              readOnly={busy || phoneLocked}
               onChange={(event) => {
                 setPhone(event.target.value)
                 edited()

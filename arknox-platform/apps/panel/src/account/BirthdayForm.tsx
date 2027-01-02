@@ -14,6 +14,7 @@ import { formatNumber } from '../format'
 import { m } from '../paraglide/messages'
 import { getLocale } from '../paraglide/runtime'
 import { Saved } from '../pages/Saved'
+import { useIdentityLocked } from '../identity/useLocked'
 import { usePanel } from '../shell/panel'
 import { daysIn } from './birthday'
 
@@ -28,6 +29,7 @@ function monthNames(locale: string) {
 /** The optional birthday, and whether a wish is mailed on it. Saved apart from the details. */
 export function BirthdayForm() {
   const { user, setUser } = usePanel()
+  const fixed = useIdentityLocked() && !!user.birthday
   const locale = getLocale()
   const months = useMemo(() => monthNames(locale), [locale])
   const [month, setMonth] = useState(user.birthday ? String(user.birthday.month) : '')
@@ -109,7 +111,7 @@ export function BirthdayForm() {
           <Select
             items={months}
             value={month || null}
-            disabled={busy}
+            disabled={busy || fixed}
             onValueChange={(value) => {
               const next = (value as string | null) ?? ''
               setMonth(next)
@@ -140,7 +142,7 @@ export function BirthdayForm() {
             key={month}
             items={days}
             value={day || null}
-            disabled={busy}
+            disabled={busy || fixed}
             onValueChange={(value) => {
               setDay((value as string | null) ?? '')
               edited()
@@ -173,7 +175,7 @@ export function BirthdayForm() {
             aria-labelledby={yearLabel}
             aria-invalid={invalid}
             value={year}
-            readOnly={busy}
+            readOnly={busy || fixed}
             onChange={(event) => {
               setYear(asciiDigits(event.target.value).replace(/\D/g, ''))
               edited()
@@ -197,12 +199,12 @@ export function BirthdayForm() {
         <span id={wishLabel}>{m.birthday_wish()}</span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy || !changed}>
+        <Button type="submit" disabled={busy || fixed || !changed}>
           {busy && <Spinner aria-hidden="true" />}
           {m.birthday_save()}
         </Button>
         {stored && (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void save(null)}>
+          <Button type="button" variant="ghost" disabled={busy || fixed} onClick={() => void save(null)}>
             {m.birthday_remove()}
           </Button>
         )}

@@ -28,6 +28,7 @@ use crate::{
     identity::{check_password, clean_name, is_guessable, normalize_email, refusal},
     initializers::rate_limit::{self, ClientAddress},
     jobs::{self, NewJob},
+    kyc::service as kyc_service,
     mail_caps,
     models::{
         audit_logs,
@@ -426,6 +427,20 @@ async fn update_current(
     Json(params): Json<ProfileParams>,
 ) -> Result<Response> {
     let name = check_name(&params.name)?;
+    if kyc_service::identity_locked(&ctx.db, user.id).await?
+        && (name != user.name
+            || (user.phone_verified_at.is_some()
+                && params
+                    .phone
+                    .as_deref()
+                    .is_some_and(|number| user.phone.as_deref() != Some(number.trim()))))
+    {
+        return Err(coded_error(
+            StatusCode::CONFLICT,
+            "identity_locked",
+            "identity_locked",
+        ));
+    }
     let phone = params
         .phone
         .as_deref()
@@ -585,6 +600,13 @@ async fn save_birthday(
     State(ctx): State<AppContext>,
     Json(params): Json<BirthdayParams>,
 ) -> Result<Response> {
+    if kyc_service::identity_locked(&ctx.db, user.id).await? && user.birth_month.is_some() {
+        return Err(coded_error(
+            StatusCode::CONFLICT,
+            "identity_locked",
+            "identity_locked",
+        ));
+    }
     let user = birthdays::save(&ctx.db, user, params.birthday, params.birthday_mail).await?;
     format::json(CurrentResponse::new(&user))
 }

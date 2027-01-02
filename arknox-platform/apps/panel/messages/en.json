@@ -1104,5 +1104,6 @@
   "identity_verify_document": "Verify document",
   "identity_failed_name": "The name on this document does not match your account name. Use a document in your own name.",
   "identity_failed_record": "This document could not be confirmed. Check the details and try again.",
-  "error_kyc_invalid_input": "Some details look wrong. Check the number and dates."
+  "error_kyc_invalid_input": "Some details look wrong. Check the number and dates.",
+  "identity_locked_note": "Your name, birthday and verified phone come from your verified document and cannot be changed."
 }
