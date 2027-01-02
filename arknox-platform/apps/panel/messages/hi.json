@@ -1176,5 +1176,17 @@
   "projects_ongoing_short": "चालू",
   "projects_detail_subtitle": "माइलस्टोन, भुगतान शेड्यूल और रसीदें",
   "store_details": "विवरण",
-  "store_details_files": "शामिल फ़ाइलें: {count}"
+  "store_details_files": "शामिल फ़ाइलें: {count}",
+  "identity_more_methods": "+{count} और",
+  "store_buy_now": "अभी खरीदें",
+  "store_included_title": "इसमें क्या शामिल है",
+  "store_instant_delivery": "भुगतान के तुरंत बाद डिजिटल डाउनलोड",
+  "store_receipt_included": "PDF भुगतान रसीद शामिल",
+  "store_view_orders": "मेरे ऑर्डर देखें",
+  "store_tax_line": "टैक्स ({rate})",
+  "store_product_not_found": "प्रोडक्ट नहीं मिला",
+  "store_search_placeholder": "स्टोर प्रोडक्ट्स खोजें…",
+  "store_all_categories": "सभी ({count})",
+  "store_no_matches": "खोज से मेल खाने वाला कोई प्रोडक्ट नहीं मिला।",
+  "store_wallet_pill": "वॉलेट: {amount}"
 }

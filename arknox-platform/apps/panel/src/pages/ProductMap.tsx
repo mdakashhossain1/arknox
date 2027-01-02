@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { Tabs, TabsList, TabsTab } from '@/components/ui/tabs'
 import { balanceSource } from '../balance/source'
 import { formatDay, formatMoney, formatNumber } from '../format'
 import { hostingSource } from '../hosting/source'
@@ -249,26 +249,15 @@ export function ProductMap() {
             <h2 className="text-base font-semibold">{m.home_discover_title()}</h2>
           </div>
 
-          <div role="tablist" aria-label={m.home_discover_title()} className="mb-3 grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-            {discoverTabs.map((tab) => {
-              const selected = tab.id === discoverTab
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setDiscoverTab(tab.id)}
-                  className={cn(
-                    'cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    selected ? 'bg-background font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
+          <Tabs value={discoverTab} onValueChange={(value) => setDiscoverTab(value as DiscoverCategory)} className="mb-3 gap-0">
+            <TabsList className="grid w-full grid-cols-3 rounded-lg border border-border/70 bg-[#eef0f4] p-1 dark:bg-[#232630]">
+              {discoverTabs.map((tab) => (
+                <TabsTab key={tab.id} value={tab.id} size="sm" className="text-xs font-medium">
                   {tab.label()}
-                </button>
-              )
-            })}
-          </div>
+                </TabsTab>
+              ))}
+            </TabsList>
+          </Tabs>
 
           <ul className="flex flex-1 flex-col gap-1">
             {activeCategory.items.map((item) => (
@@ -350,7 +339,7 @@ function ToolTile({
             </Badge>
           )}
         </span>
-        <span className="truncate text-xs text-muted-foreground">{description}</span>
+        <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">{description}</span>
       </span>
       <HugeiconsIcon
         icon={ArrowRight02Icon}

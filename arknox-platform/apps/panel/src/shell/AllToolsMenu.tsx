@@ -26,7 +26,7 @@ import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
-import { Popover, PopoverPopup, PopoverTrigger } from '@/components/ui/popover'
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { cn } from '@/lib/utils'
 import { balanceSource } from '../balance/source'
 import { formatMoney, formatNumber } from '../format'
@@ -52,6 +52,7 @@ type ToolColumn = {
   id: string
   label: () => string
   items: ToolItem[]
+  extra?: { label: () => string; items: ToolItem[] }
 }
 
 const columns: ToolColumn[] = [
@@ -91,10 +92,15 @@ const columns: ToolColumn[] = [
       { id: 'identity', label: m.menu_identity, description: m.home_desc_identity, icon: SecurityCheckIcon, path: 'identity', managerOnly: true },
       { id: 'members', label: m.members, description: m.home_desc_members, icon: UserGroupIcon, path: 'members' },
       { id: 'settings', label: m.organization_settings, description: m.home_desc_settings, icon: Settings01Icon, path: 'settings' },
-      { id: 'email', label: m.menu_email, description: m.home_desc_email, icon: Mail01Icon, soon: true },
-      { id: 'whatsapp', label: m.menu_whatsapp, description: m.home_desc_whatsapp, icon: WhatsappIcon, soon: true },
-      { id: 'sms', label: m.menu_sms, description: m.home_desc_sms, icon: SmartPhone01Icon, soon: true },
     ],
+    extra: {
+      label: m.group_communicate,
+      items: [
+        { id: 'email', label: m.menu_email, description: m.home_desc_email, icon: Mail01Icon, soon: true },
+        { id: 'whatsapp', label: m.menu_whatsapp, description: m.home_desc_whatsapp, icon: WhatsappIcon, soon: true },
+        { id: 'sms', label: m.menu_sms, description: m.home_desc_sms, icon: SmartPhone01Icon, soon: true },
+      ],
+    },
   },
 ]
 
@@ -140,27 +146,29 @@ export function AllToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChan
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
+    const match = (item: ToolItem) => {
+      if (item.managerOnly && !manages) return false
+      if (!q) return true
+      return item.label().toLowerCase().includes(q) || (item.description?.().toLowerCase().includes(q) ?? false)
+    }
     return columns
       .map((column) => ({
         ...column,
-        items: column.items.filter((item) => {
-          if (item.managerOnly && !manages) return false
-          if (!q) return true
-          return item.label().toLowerCase().includes(q) || (item.description?.().toLowerCase().includes(q) ?? false)
-        }),
+        items: column.items.filter(match),
+        extra: column.extra ? { ...column.extra, items: column.extra.items.filter(match) } : undefined,
       }))
-      .filter((column) => column.items.length > 0)
+      .filter((column) => column.items.length > 0 || (column.extra?.items.length ?? 0) > 0)
   }, [query, manages])
 
   return (
-    <Popover
+    <PopoverPrimitive.Root
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next)
         if (!next) setQuery('')
       }}
     >
-      <PopoverTrigger
+      <PopoverPrimitive.Trigger
         aria-expanded={open}
         className={cn(
           'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
@@ -176,98 +184,130 @@ export function AllToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChan
           className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180 text-primary')}
           aria-hidden="true"
         />
-      </PopoverTrigger>
-      <PopoverPopup
-        align="start"
-        sideOffset={10}
-        className="w-[min(56rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-popover p-0 shadow-xl/10"
-      >
-        <div className="border-b p-3">
-          <div className="relative">
-            <HugeiconsIcon
-              icon={Search01Icon}
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={m.all_tools_search()}
-              aria-label={m.all_tools_search()}
-              className="ps-9"
-            />
-          </div>
-        </div>
-        <div className="max-h-[min(70vh,32rem)] overflow-y-auto p-4 sm:p-5">
-          {filtered.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{m.all_tools_empty()}</p>
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {filtered.map((column) => (
-                <div key={column.id} className="flex flex-col gap-2">
-                  <p className="px-2 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
-                    {column.label()}
-                  </p>
-                  <ul className="flex flex-col gap-0.5">
-                    {column.items.map((item) => {
-                      const meta = !item.soon ? liveMeta(item.id) : {}
-                      if (item.soon || !item.path || !current) {
-                        return (
-                          <li key={item.id}>
-                            <div className="flex items-start gap-2.5 rounded-lg px-2 py-2 opacity-75">
-                              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                                <HugeiconsIcon icon={item.icon} className="size-4" aria-hidden="true" />
-                              </span>
-                              <div className="flex min-w-0 flex-1 items-center justify-between gap-2 pt-1">
-                                <span className="truncate text-sm font-medium text-muted-foreground">{item.label()}</span>
-                                <Badge variant="secondary" size="sm">
-                                  {m.coming_soon_badge()}
-                                </Badge>
-                              </div>
-                            </div>
-                          </li>
-                        )
-                      }
-                      return (
-                        <li key={item.id}>
-                          <Link
-                            to={`/o/${current.pid}/${item.path}`}
-                            onClick={() => onOpenChange(false)}
-                            className="group flex items-start gap-2.5 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary transition-colors group-hover:bg-primary/15">
-                              <HugeiconsIcon icon={item.icon} className="size-4" aria-hidden="true" />
-                            </span>
-                            <div className="flex min-w-0 flex-1 flex-col">
-                              <span className="truncate text-sm font-semibold text-foreground">{item.label()}</span>
-                              {meta.text && (
-                                <span
-                                  className={cn(
-                                    'flex items-center gap-1.5 truncate text-xs text-muted-foreground',
-                                    meta.warn && 'text-warning-foreground',
-                                  )}
-                                >
-                                  {meta.warn && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />}
-                                  {meta.text}
-                                </span>
-                              )}
-                            </div>
-                          </Link>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              ))}
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Backdrop className="fixed inset-0 z-40 bg-black/10 backdrop-blur-[1px] transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <PopoverPrimitive.Positioner
+          anchor={() => document.querySelector('header')}
+          align="center"
+          side="bottom"
+          sideOffset={8}
+          collisionPadding={16}
+          className="z-50 max-w-[calc(100vw-2rem)] outline-none"
+        >
+          <PopoverPrimitive.Popup className="flex w-[min(64rem,calc(100vw-2rem))] origin-top flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-xl/12 outline-none transition-[scale,opacity] duration-150 data-ending-style:scale-98 data-ending-style:opacity-0 data-starting-style:scale-98 data-starting-style:opacity-0">
+            <div className="border-b p-3 sm:px-4">
+              <div className="relative">
+                <HugeiconsIcon
+                  icon={Search01Icon}
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  autoFocus
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={m.all_tools_search()}
+                  aria-label={m.all_tools_search()}
+                  className="ps-9"
+                />
+              </div>
             </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
-          <span>{m.all_tools_tip()}</span>
-          <Kbd dir="ltr">{findShortcut()}</Kbd>
-        </div>
-      </PopoverPopup>
-    </Popover>
+            <div className="max-h-[min(70vh,32rem)] overflow-y-auto p-4 sm:p-5">
+              {filtered.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">{m.all_tools_empty()}</p>
+              ) : (
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                  {filtered.map((column) => (
+                    <div key={column.id} className="flex flex-col gap-2">
+                      <p className="px-2 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
+                        {column.label()}
+                      </p>
+                      <ul className="flex flex-col gap-0.5">
+                        {column.items.map((item) => {
+                          const meta = !item.soon ? liveMeta(item.id) : {}
+                          if (item.soon || !item.path || !current) {
+                            return (
+                              <li key={item.id}>
+                                <div className="flex items-start gap-2.5 rounded-lg px-2 py-2 opacity-75">
+                                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+                                    <HugeiconsIcon icon={item.icon} className="size-4" aria-hidden="true" />
+                                  </span>
+                                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3 pt-1">
+                                    <span className="truncate text-sm font-medium text-muted-foreground">{item.label()}</span>
+                                    <Badge variant="secondary" size="sm" className="shrink-0">
+                                      {m.coming_soon_badge()}
+                                    </Badge>
+                                  </div>
+                                </div>
+                              </li>
+                            )
+                          }
+                          return (
+                            <li key={item.id}>
+                              <Link
+                                to={`/o/${current.pid}/${item.path}`}
+                                onClick={() => onOpenChange(false)}
+                                className="group flex items-start gap-2.5 rounded-lg px-2 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary transition-colors group-hover:bg-primary/15">
+                                  <HugeiconsIcon icon={item.icon} className="size-4" aria-hidden="true" />
+                                </span>
+                                <div className="flex min-w-0 flex-1 flex-col">
+                                  <span className="truncate text-sm font-semibold text-foreground">{item.label()}</span>
+                                  {meta.text && (
+                                    <span
+                                      className={cn(
+                                        'flex items-center gap-1.5 truncate text-xs text-muted-foreground',
+                                        meta.warn && 'text-warning-foreground',
+                                      )}
+                                    >
+                                      {meta.warn && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />}
+                                      {meta.text}
+                                    </span>
+                                  )}
+                                </div>
+                              </Link>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                      {column.extra && column.extra.items.length > 0 && (
+                        <div className="mt-2 border-t pt-3">
+                          <p className="mb-2 px-2 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
+                            {column.extra.label()}
+                          </p>
+                          <ul className="flex flex-col gap-0.5">
+                            {column.extra.items.map((item) => (
+                              <li key={item.id}>
+                                <div className="flex items-start gap-2.5 rounded-lg px-2 py-2 opacity-75">
+                                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+                                    <HugeiconsIcon icon={item.icon} className="size-4" aria-hidden="true" />
+                                  </span>
+                                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3 pt-1">
+                                    <span className="truncate text-sm font-medium text-muted-foreground">{item.label()}</span>
+                                    <Badge variant="secondary" size="sm" className="shrink-0">
+                                      {m.coming_soon_badge()}
+                                    </Badge>
+                                  </div>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+              <span>{m.all_tools_tip()}</span>
+              <Kbd dir="ltr">{findShortcut()}</Kbd>
+            </div>
+          </PopoverPrimitive.Popup>
+        </PopoverPrimitive.Positioner>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   )
 }

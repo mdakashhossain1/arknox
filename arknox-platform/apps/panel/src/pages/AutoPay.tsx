@@ -1,3 +1,5 @@
+import { CloudServerIcon, KanbanIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useId, useState } from 'react'
 import {
   AlertDialog,
@@ -8,9 +10,11 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
+import { toastManager } from '@/components/ui/toast'
 import { byCurrency, overdueBills } from '../balance/forecast'
 import { balanceSource } from '../balance/source'
 import type { AutoPay, Money, Wallet } from '../balance/types'
@@ -52,8 +56,8 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
   const [failed, setFailed] = useState(false)
   const id = useId()
   const rows = [
-    ['hosting', m.menu_hosting(), m.balance_auto_hosting()],
-    ['projects', m.menu_projects(), m.balance_auto_projects()],
+    ['hosting', m.menu_hosting(), m.balance_auto_hosting(), CloudServerIcon],
+    ['projects', m.menu_projects(), m.balance_auto_projects(), KanbanIcon],
   ] as const
 
   async function set(kind: keyof AutoPay, on: boolean, switches = wallet.autoPay) {
@@ -62,8 +66,10 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
     try {
       onChange(await balanceSource.setAutoPay(current!.pid, { ...switches, [kind]: on }))
       setConfirming(false)
+      toastManager.add({ title: m.saved(), type: 'success' })
     } catch {
       setFailed(true)
+      toastManager.add({ title: m.error_generic(), type: 'error' })
     } finally {
       setBusy(false)
     }
@@ -105,28 +111,45 @@ export function AutoPaySwitches({ wallet, sites, projects, onChange }: Props) {
   )
 
   return (
-    <div role="group" aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
-      <h2 id={`${id}-title`} className="text-lg font-bold">
-        {m.balance_auto()}
-      </h2>
-      {rows.map(([key, label, text]) => (
-        <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
-          <span className="flex min-w-0 flex-col">
-            <span id={`${id}-${key}`} className="font-semibold">
-              {label}
+    <div role="group" aria-labelledby={`${id}-title`} className="flex flex-col gap-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="text-base font-semibold">
+          {m.balance_auto()}
+        </h2>
+        <Badge
+          variant={wallet.autoPay.hosting || wallet.autoPay.projects ? 'success' : 'secondary'}
+          size="sm"
+        >
+          {wallet.autoPay.hosting || wallet.autoPay.projects ? m.home_kpi_autopay_on() : m.home_kpi_autopay_off()}
+        </Badge>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {rows.map(([key, label, text, icon]) => (
+          <label
+            key={key}
+            className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-background px-3.5 py-3 transition-colors hover:bg-muted/30"
+          >
+            <span className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+                <HugeiconsIcon icon={icon} className="size-4" aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span id={`${id}-${key}`} className="text-sm font-semibold">
+                  {label}
+                </span>
+                <span className="text-xs text-muted-foreground">{text}</span>
+              </span>
             </span>
-            <span className="text-sm text-muted-foreground">{text}</span>
-          </span>
-          <Switch
-            checked={wallet.autoPay[key]}
-            disabled={busy}
-            aria-labelledby={`${id}-${key}`}
-            onCheckedChange={(checked) => toggle(key, checked)}
-          />
-        </label>
-      ))}
+            <Switch
+              checked={wallet.autoPay[key]}
+              disabled={busy}
+              aria-labelledby={`${id}-${key}`}
+              onCheckedChange={(checked) => toggle(key, checked)}
+            />
+          </label>
+        ))}
+      </div>
       {!confirming && error}
-      {/* While the server is asked, closing would look like a cancel that does not cancel. */}
       <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
         <AlertDialogPopup>
           {ask && (

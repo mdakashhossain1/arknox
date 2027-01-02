@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { AttentionStrip } from '../attention/AttentionStrip'
+import { IdentityPrompt } from '../identity/IdentityPrompt'
 import { IdentityNotice } from '../identity/Notice'
 import { m } from '../paraglide/messages'
 import { canManage, usePanel } from '../shell/panel'
@@ -60,6 +61,7 @@ export function Home() {
       <StartHere />
       <TourRunner />
       <ProductMap />
+      <IdentityPrompt />
     </div>
   )
 }

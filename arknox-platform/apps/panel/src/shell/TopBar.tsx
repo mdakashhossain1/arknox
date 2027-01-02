@@ -72,8 +72,8 @@ export function TopBar({ allToolsOpen, setAllToolsOpen }: { allToolsOpen: boolea
 
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b bg-background/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-2 px-3 sm:px-6 lg:gap-4 lg:px-8">
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center gap-2 px-3 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3 lg:justify-self-start">
           {current && (
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger render={<Button variant="ghost" size="icon" className="lg:hidden" aria-label={m.open_menu()} />}>
@@ -145,7 +145,7 @@ export function TopBar({ allToolsOpen, setAllToolsOpen }: { allToolsOpen: boolea
         </div>
 
         {current && (
-          <nav aria-label={m.all_tools()} className="hidden h-full items-center gap-1 lg:flex">
+          <nav aria-label={m.all_tools()} className="hidden h-full items-center justify-center gap-1 lg:flex lg:justify-self-center">
             {pinnedTabs
               .filter((tab) => !tab.managerOnly || manages)
               .map((tab) => {
@@ -156,10 +156,15 @@ export function TopBar({ allToolsOpen, setAllToolsOpen }: { allToolsOpen: boolea
                     to={tab.path ? `${base}/${tab.path}` : base}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'relative inline-flex h-full items-center px-3 text-sm font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                      'relative inline-flex h-full items-center gap-1.5 whitespace-nowrap px-3 text-sm font-medium outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                       active ? 'font-semibold text-primary' : 'text-muted-foreground',
                     )}
                   >
+                    <HugeiconsIcon
+                      icon={tab.icon}
+                      className={cn('size-4 shrink-0', active ? 'text-primary' : 'opacity-75')}
+                      aria-hidden="true"
+                    />
                     {tab.label()}
                     {active && <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-0.5 rounded-t-full bg-primary" />}
                   </Link>
@@ -171,7 +176,7 @@ export function TopBar({ allToolsOpen, setAllToolsOpen }: { allToolsOpen: boolea
           </nav>
         )}
 
-        <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5 lg:ms-0 lg:justify-self-end">
           <button
             type="button"
             onClick={openFind}

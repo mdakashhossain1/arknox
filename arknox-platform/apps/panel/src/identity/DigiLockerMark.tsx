@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils'
+import { formatNumber } from '../format'
+import { m } from '../paraglide/messages'
 
 /**
  * Clean vector mark representing DigiLocker on a white rounded tile so it reads
@@ -50,6 +52,24 @@ export function DigiLockerBadge({ className }: { className?: string }) {
         <path d="M14.6 17.3h2.8l.45 3.2h-3.7l.45-3.2Z" fill="#ffffff" />
       </svg>
       DigiLocker
+    </span>
+  )
+}
+
+/** Compact row of accepted eKYC method pills (DigiLocker, PAN, GST, +3 more). */
+export function VerificationMethodChips({ className }: { className?: string }) {
+  return (
+    <span className={cn('inline-flex flex-wrap items-center gap-1.5', className)}>
+      <DigiLockerBadge />
+      <span className="inline-flex items-center rounded-full border border-border bg-background/90 px-2 py-0.5 text-[0.6875rem] font-semibold text-foreground shadow-xs dark:bg-card">
+        PAN
+      </span>
+      <span className="inline-flex items-center rounded-full border border-border bg-background/90 px-2 py-0.5 text-[0.6875rem] font-semibold text-foreground shadow-xs dark:bg-card">
+        GST
+      </span>
+      <span className="inline-flex items-center rounded-full border border-border/80 bg-muted/80 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+        {m.identity_more_methods({ count: formatNumber(3) })}
+      </span>
     </span>
   )
 }

@@ -29,6 +29,7 @@ import { Projects } from './pages/Projects'
 import { Services } from './pages/Services'
 import { Store, StoreAdd } from './pages/Store'
 import { StoreOrderPage, StoreOrders } from './pages/StoreOrders'
+import { StoreProductPage } from './pages/StoreProduct'
 import { m } from './paraglide/messages'
 import { forgetSession } from './session'
 import { AppShell, ShellSkeleton } from './shell/AppShell'
@@ -188,6 +189,7 @@ function Screens() {
             <Route path="store" element={<Store />} />
             <Route path="store/orders" element={<StoreOrders />} />
             <Route path="store/orders/:order" element={<StoreOrderPage />} />
+            <Route path="store/:slug" element={<StoreProductPage />} />
             <Route path="hosting" element={<Hosting />} />
             <Route path="hosting/:site" element={<HostingSite />} />
             <Route path="identity" element={<Identity />} />

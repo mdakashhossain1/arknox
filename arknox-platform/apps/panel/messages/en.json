@@ -1176,5 +1176,17 @@
   "projects_ongoing_short": "Ongoing",
   "projects_detail_subtitle": "Milestones, payment schedule and receipts",
   "store_details": "Details",
-  "store_details_files": "Files included: {count}"
+  "store_details_files": "Files included: {count}",
+  "identity_more_methods": "+{count} more",
+  "store_buy_now": "Buy now",
+  "store_included_title": "What's included",
+  "store_instant_delivery": "Instant digital download after payment",
+  "store_receipt_included": "PDF payment receipt included",
+  "store_view_orders": "View my orders",
+  "store_tax_line": "Tax ({rate})",
+  "store_product_not_found": "Product not found",
+  "store_search_placeholder": "Search store products…",
+  "store_all_categories": "All ({count})",
+  "store_no_matches": "No products match your search.",
+  "store_wallet_pill": "Wallet: {amount}"
 }

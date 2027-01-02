@@ -1196,5 +1196,17 @@
   "projects_ongoing_short": "جارٍ",
   "projects_detail_subtitle": "المراحل وجدول الدفعات والإيصالات",
   "store_details": "التفاصيل",
-  "store_details_files": "الملفات المضمّنة: {count}"
+  "store_details_files": "الملفات المضمّنة: {count}",
+  "identity_more_methods": "+{count} أخرى",
+  "store_buy_now": "اشترِ الآن",
+  "store_included_title": "ماذا يشمل المنتج",
+  "store_instant_delivery": "تحميل رقمي فوري بعد الدفع",
+  "store_receipt_included": "إيصال دفع PDF مشمول",
+  "store_view_orders": "عرض طلباتي",
+  "store_tax_line": "الضريبة ({rate})",
+  "store_product_not_found": "المنتج غير موجود",
+  "store_search_placeholder": "ابحث في منتجات المتجر…",
+  "store_all_categories": "الكل ({count})",
+  "store_no_matches": "لا توجد منتجات مطابقة لبحثك.",
+  "store_wallet_pill": "المحفظة: {amount}"
 }
