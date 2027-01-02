@@ -31,7 +31,7 @@ pub use kyc_verifications::Model as Verification;
 const SESSION_MINUTES: i64 = 20;
 const STALE_GRACE_MINUTES: i64 = 5;
 const SWEEP_LIMIT: u64 = 200;
-const DIGILOCKER_DOCUMENTS: [&str; 3] = ["AADHAAR", "PAN", "DRIVING_LICENSE"];
+const DIGILOCKER_DOCUMENTS: [&str; 3] = ["AADHAAR", "PAN", "DRVLC"];
 
 fn key_context() -> &'static str {
     "kyc_settings/authkey"
