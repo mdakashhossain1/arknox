@@ -153,6 +153,10 @@ impl Hooks for App {
                 rate_limit::apply_coded(ctx, controllers::quotation_link::routes()),
             ))
             .add_route(rate_limit::apply_coded(ctx, controllers::contact::routes()))
+            .add_route(rate_limit::apply_reads(
+                ctx,
+                controllers::receipt_check::routes(),
+            ))
             .add_route(controllers::store::public_routes())
             .add_route(during_maintenance(
                 ctx,

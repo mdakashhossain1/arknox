@@ -1078,5 +1078,14 @@
   "home_more_tools_hint": "Open all tools",
   "home_overdue_tag": "Overdue",
   "home_due_soon_tag": "Due soon",
-  "identity_with_digilocker": "with DigiLocker"
+  "identity_with_digilocker": "with DigiLocker",
+  "verify_receipt_valid": "This receipt is genuine",
+  "verify_receipt_reversed": "This payment was reversed",
+  "verify_receipt_text": "Arknox issued this receipt. Only these details are shown here.",
+  "verify_receipt_missing": "Receipt not found",
+  "verify_receipt_missing_text": "We have no receipt for this code. Check the code on the paper or ask Arknox for a new copy.",
+  "verify_receipt_failed": "Could not check the receipt",
+  "verify_receipt_number": "Receipt number",
+  "verify_receipt_date": "Paid on",
+  "verify_receipt_amount": "Amount paid"
 }

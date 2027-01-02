@@ -1078,5 +1078,14 @@
   "home_more_tools_hint": "सभी टूल्स खोलें",
   "home_overdue_tag": "देय तिथि बीती",
   "home_due_soon_tag": "जल्द देय",
-  "identity_with_digilocker": "DigiLocker के साथ"
+  "identity_with_digilocker": "DigiLocker के साथ",
+  "verify_receipt_valid": "यह रसीद असली है",
+  "verify_receipt_reversed": "यह भुगतान वापस किया जा चुका है",
+  "verify_receipt_text": "यह रसीद Arknox ने जारी की है। यहाँ सिर्फ़ यही जानकारी दिखती है।",
+  "verify_receipt_missing": "रसीद नहीं मिली",
+  "verify_receipt_missing_text": "इस कोड की कोई रसीद हमारे पास नहीं है। काग़ज़ पर कोड जाँचिए या Arknox से नई प्रति माँगिए।",
+  "verify_receipt_failed": "रसीद की जाँच नहीं हो सकी",
+  "verify_receipt_number": "रसीद संख्या",
+  "verify_receipt_date": "भुगतान की तारीख़",
+  "verify_receipt_amount": "भुगतान की राशि"
 }

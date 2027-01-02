@@ -1098,5 +1098,14 @@
   "home_more_tools_hint": "فتح كل الأدوات",
   "home_overdue_tag": "متأخر",
   "home_due_soon_tag": "مستحق قريباً",
-  "identity_with_digilocker": "عبر DigiLocker"
+  "identity_with_digilocker": "عبر DigiLocker",
+  "verify_receipt_valid": "هذا الإيصال أصلي",
+  "verify_receipt_reversed": "تم استرداد هذه الدفعة",
+  "verify_receipt_text": "أصدرت Arknox هذا الإيصال. هذه هي التفاصيل الوحيدة المعروضة هنا.",
+  "verify_receipt_missing": "لم يتم العثور على الإيصال",
+  "verify_receipt_missing_text": "لا يوجد لدينا إيصال لهذا الرمز. تحقق من الرمز على الورقة أو اطلب نسخة جديدة من Arknox.",
+  "verify_receipt_failed": "تعذّر التحقق من الإيصال",
+  "verify_receipt_number": "رقم الإيصال",
+  "verify_receipt_date": "تاريخ الدفع",
+  "verify_receipt_amount": "المبلغ المدفوع"
 }

@@ -39,6 +39,8 @@ import { PlatformGate } from './platform/PlatformGate'
 
 const QuotePage = lazy(() => import('./quote/QuotePage').then((module) => ({ default: module.QuotePage })))
 
+const ReceiptCheck = lazy(() => import('./verify/ReceiptCheck').then((module) => ({ default: module.ReceiptCheck })))
+
 type Session = { user: User | null; left?: boolean } | { failure: unknown } | undefined
 
 export default function App() {
@@ -49,6 +51,15 @@ export default function App() {
         element: (
           <Suspense fallback={<div className="grid min-h-svh place-items-center"><Spinner className="size-8" /></div>}>
             <QuotePage />
+          </Suspense>
+        ),
+        errorElement: <Crash />,
+      },
+      {
+        path: '/verify/receipt/:payment',
+        element: (
+          <Suspense fallback={<div className="grid min-h-svh place-items-center"><Spinner className="size-8" /></div>}>
+            <ReceiptCheck />
           </Suspense>
         ),
         errorElement: <Crash />,

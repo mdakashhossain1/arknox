@@ -14,6 +14,7 @@ pub mod oauth;
 pub mod organizations;
 pub mod platform;
 pub mod quotation_link;
+pub mod receipt_check;
 pub mod store;
 pub mod tour;
 pub mod webhooks;
