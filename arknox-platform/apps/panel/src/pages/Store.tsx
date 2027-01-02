@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogDescription, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Radio, RadioGroup } from '@/components/ui/radio-group'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -196,6 +197,18 @@ export function Store() {
 }
 
 function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduct; held?: 'owned' | 'open'; inCart: boolean; onToggle: () => void }) {
+  const [open, setOpen] = useState(false)
+  const action =
+    held === 'owned' ? (
+      <Badge variant="success">{m.store_owned()}</Badge>
+    ) : held === 'open' ? (
+      <Badge variant="warning">{m.store_in_open_order()}</Badge>
+    ) : (
+      <Button size="sm" variant={inCart ? 'outline' : 'default'} onClick={onToggle} aria-pressed={inCart}>
+        {inCart && <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />}
+        {inCart ? m.store_in_cart() : m.store_add_to_cart()}
+      </Button>
+    )
   return (
     <article className={`${surface} flex h-full flex-col overflow-hidden`}>
       {product.images[0] ? (
@@ -218,18 +231,46 @@ function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduc
         </p>
         <div className="flex items-center justify-between gap-3">
           <bdi className="text-lg font-bold tabular-nums">{formatMoney(product.gross, product.currency)}</bdi>
-          {held === 'owned' ? (
-            <Badge variant="success">{m.store_owned()}</Badge>
-          ) : held === 'open' ? (
-            <Badge variant="warning">{m.store_in_open_order()}</Badge>
-          ) : (
-            <Button size="sm" variant={inCart ? 'outline' : 'default'} onClick={onToggle} aria-pressed={inCart}>
-              {inCart && <HugeiconsIcon icon={Tick02Icon} aria-hidden="true" />}
-              {inCart ? m.store_in_cart() : m.store_add_to_cart()}
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+              {m.store_details()}
             </Button>
-          )}
+            {action}
+          </div>
         </div>
       </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogPopup className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              <bdi>{product.title}</bdi>
+            </DialogTitle>
+            {product.category && <DialogDescription>{product.category.name}</DialogDescription>}
+          </DialogHeader>
+          <DialogPanel className="flex flex-col gap-4">
+            {product.images.length > 0 && (
+              <div className="base-ui-disable-scrollbar flex snap-x gap-2 overflow-x-auto">
+                {product.images.map((url) => (
+                  <img key={url} src={url} alt="" className="aspect-video w-full max-w-md shrink-0 snap-start rounded-lg bg-muted/40 object-cover" loading="lazy" />
+                ))}
+              </div>
+            )}
+            {(product.description || product.summary) && (
+              <p className="text-sm leading-relaxed whitespace-pre-line wrap-anywhere">{product.description || product.summary}</p>
+            )}
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              <li>{m.store_details_files({ count: product.files })}</li>
+              <li>
+                {m.store_downloads_per_file({ count: product.downloadLimit })} · {m.store_downloads_days({ count: product.downloadDays })}
+              </li>
+            </ul>
+            <div className="flex items-center justify-between gap-3">
+              <bdi className="text-lg font-bold tabular-nums">{formatMoney(product.gross, product.currency)}</bdi>
+              {action}
+            </div>
+          </DialogPanel>
+        </DialogPopup>
+      </Dialog>
     </article>
   )
 }
