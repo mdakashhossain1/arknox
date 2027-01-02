@@ -114,7 +114,7 @@ function AddMoneyForm({ wallet, currency, suggested, onSubmitted, onPaid }: Form
         addThroughGateway(current!.pid, { gateway, amount: value, currency }, keyFor(gateway, value), m.panel_title(), {
           confirming,
           signal,
-          prefill: { name: user.name, email: user.email },
+          prefill: { name: user.name, email: user.email, ...(user.phone && { contact: user.phone }) },
         })
       }
       onGatewayDone={onPaid}

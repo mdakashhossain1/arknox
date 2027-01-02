@@ -16,7 +16,7 @@ type CheckoutOptions = {
 }
 
 /** The only things about the client that are sent to Razorpay's window. */
-export type Prefill = { name: string; email: string }
+export type Prefill = { name: string; email: string; contact?: string }
 
 type Checkout = { open: () => void }
 
@@ -51,7 +51,7 @@ export function loadCheckout(): Promise<void> {
 /**
  * Opens Razorpay's window for `order`, unless `signal` says the dialog closed meanwhile. Answers
  * `done` when Razorpay reports a payment and `closed` when the client closes the window. Only
- * `prefill` (name and email) is given to it; Razorpay asks for the rest.
+ * `prefill` (name, email and the saved phone) is given to it; Razorpay asks for the rest.
  */
 export async function openCheckout(
   order: GatewayOrder,

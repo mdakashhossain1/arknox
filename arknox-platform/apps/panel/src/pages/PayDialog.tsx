@@ -106,7 +106,7 @@ function ProjectPay({ instalment, project, onSubmitted, onPaid }: PayProps) {
             ),
           (pid) => balanceSource.gatewayOrder(current!.pid, pid),
           m.panel_title(),
-          { confirming, signal, prefill: { name: user.name, email: user.email } },
+          { confirming, signal, prefill: { name: user.name, email: user.email, ...(user.phone && { contact: user.phone }) } },
         )
       }
       onGatewayDone={onPaid}
