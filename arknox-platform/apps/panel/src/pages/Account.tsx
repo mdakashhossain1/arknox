@@ -26,11 +26,11 @@ export function Account() {
   return (
     <Page title={m.account()}>
       <LastSignIn signIns={state} />
-      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Section title={m.profile()}>
           <Profile />
         </Section>
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-6">
           <Section title={m.password_change()} description={m.password_change_text()}>
             <Password />
           </Section>
@@ -57,7 +57,7 @@ export function Account() {
 }
 
 function Password() {
-  const { user } = usePanel()
+  const { user, notify } = usePanel()
   const location = useLocation()
   const navigate = useNavigate()
   const form = useRef<HTMLFormElement>(null)
@@ -83,6 +83,7 @@ function Password() {
       })
       setRound((last) => last + 1)
       setState({ done: true })
+      notify(m.password_changed(), 'success')
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'invalid_current_password') {
         setState({ wrong: m.password_wrong_current() })

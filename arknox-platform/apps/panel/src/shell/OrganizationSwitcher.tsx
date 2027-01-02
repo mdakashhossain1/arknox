@@ -1,6 +1,7 @@
 import {
   Add01Icon,
   ArrowDown01Icon,
+  Building06Icon,
   CloudServerIcon,
   Invoice01Icon,
   KanbanIcon,
@@ -13,6 +14,7 @@ import {
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useNavigate } from 'react-router'
+import { Badge } from '@/components/ui/badge'
 import {
   Menu,
   MenuGroup,
@@ -47,10 +49,16 @@ export function OrganizationSwitcher() {
     <Menu>
       <MenuTrigger
         aria-label={m.organization_switch({ name })}
-        className="flex min-h-9 min-w-20 max-w-64 cursor-pointer items-center gap-1.5 rounded-lg px-2 font-semibold outline-none transition-colors hover:bg-stage focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-stage"
+        className="flex h-8.5 min-w-16 max-w-60 cursor-pointer items-center gap-2 rounded-lg border border-transparent px-2 text-sm font-semibold outline-none transition-colors hover:border-border hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:border-border data-popup-open:bg-muted/60"
       >
+        <HugeiconsIcon icon={Building06Icon} className="size-4 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         <bdi className="truncate">{name}</bdi>
-        <HugeiconsIcon icon={ArrowDown01Icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {current && (
+          <Badge variant="secondary" size="sm" className="max-sm:hidden">
+            {roleLabel[current.role]()}
+          </Badge>
+        )}
+        <HugeiconsIcon icon={ArrowDown01Icon} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </MenuTrigger>
       <MenuPopup align="start" className="w-72 max-w-[calc(100vw-2rem)]">
         <MenuGroup>

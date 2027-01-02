@@ -77,7 +77,7 @@ export function Project() {
     >
       <IdentityNotice />
       <Summary project={project} onPay={payable ? () => setPaying({}) : undefined} />
-      <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Payments project={project} bills={bills} onPay={payable ? (instalment) => setPaying({ instalment }) : undefined} />
         <AmountChanges project={project} />
       </div>
@@ -142,17 +142,18 @@ function Summary({ project, onPay }: { project: ProjectData; onPay?: () => void 
   const progress = m.project_progress({ percent: formatPercent(ratio) })
 
   return (
-    <div className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+    <div className={`${surface} overflow-hidden`}>
+      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
         {figures.map(({ label, amount, alert }) => (
-          <div key={label} className="flex min-w-0 flex-col items-start gap-0.5">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
+          <div key={label} className="flex min-w-0 flex-col items-start gap-0.5 bg-card p-4 sm:p-5">
+            <dt className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</dt>
             <dd className={`text-xl font-bold tabular-nums wrap-anywhere ${alert ? 'text-destructive-foreground' : ''}`}>
               <bdi>{formatMoney(amount, project.currency)}</bdi>
             </dd>
           </div>
         ))}
       </dl>
+      <div className="flex flex-col gap-3 border-t p-5 sm:p-6">
       <div className="flex flex-col gap-2">
         <Progress value={Math.round(ratio * 100)} aria-label={progress} />
         <p className="text-sm text-muted-foreground">{progress}</p>
@@ -168,6 +169,7 @@ function Summary({ project, onPay }: { project: ProjectData; onPay?: () => void 
           {m.pay_balance()}
         </Button>
       )}
+      </div>
     </div>
   )
 }

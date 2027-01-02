@@ -60,10 +60,10 @@ function ServiceCard({ service }: { service: Service }) {
   const titleId = `service-${service.pid}`
 
   return (
-    <section aria-labelledby={titleId} className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-labelledby={titleId} className={`${surface} overflow-hidden`}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/20 px-5 py-4 sm:px-6">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={titleId} className="text-lg font-bold wrap-anywhere">
+          <h2 id={titleId} className="text-base font-semibold wrap-anywhere sm:text-lg">
             <bdi>{service.name}</bdi>
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -73,8 +73,9 @@ function ServiceCard({ service }: { service: Service }) {
         </div>
         <Badge variant={statusVariant[service.status]}>{statusLabel[service.status]()}</Badge>
       </div>
+      <div className="flex flex-col gap-4 p-5 sm:p-6">
       {service.owed > 0 && (
-        <p className="font-semibold">
+        <p className="text-sm font-semibold">
           {m.service_owed({ amount: money(service.owed) })}
         </p>
       )}
@@ -85,8 +86,9 @@ function ServiceCard({ service }: { service: Service }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">{m.service_no_bills()}</p>
+        <p className="text-sm text-muted-foreground">{m.service_no_bills()}</p>
       )}
+      </div>
     </section>
   )
 }

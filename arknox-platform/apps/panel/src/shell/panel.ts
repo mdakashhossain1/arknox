@@ -3,6 +3,7 @@ import type { ApiKey, Organization, User } from '../api'
 import { m } from '../paraglide/messages'
 
 export type Keys = { org: string; data?: ApiKey[]; error?: string }
+export type NotifyType = 'info' | 'success' | 'error' | 'warning'
 
 export type Panel = {
   user: User
@@ -20,8 +21,9 @@ export type Panel = {
   reloadKeys: () => Promise<void>
   openFind: () => void
   guardFind: (ask: (() => void) | null) => void
+  openAllTools: () => void
   openNewOrganization: () => void
-  notify: (message: string) => void
+  notify: (message: string, type?: NotifyType) => void
 }
 
 export const PanelContext = createContext<Panel | null>(null)

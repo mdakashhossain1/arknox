@@ -69,23 +69,48 @@
     to { top: 100%; opacity: 0; }
   }
   --animate-skeleton: skeleton 2s -1s infinite linear;
+  --animate-toast-success-odd: toast-success-odd 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
+  --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
   @keyframes skeleton {
     to { background-position: -200% 0; }
   }
+  @keyframes toast-success-odd {
+    0%, 100% { scale: 1; }
+    30% { scale: 1.025; }
+    60% { scale: 0.99; }
+  }
+  @keyframes toast-error-odd {
+    0%, 100% { translate: 0 0; }
+    25%, 75% { translate: -3px 0; }
+    50% { translate: 3px 0; }
+  }
+  @keyframes toast-success-even {
+    0%, 100% { scale: 1; }
+    30% { scale: 1.025; }
+    60% { scale: 0.99; }
+  }
+  @keyframes toast-error-even {
+    0%, 100% { translate: 0 0; }
+    25%, 75% { translate: -3px 0; }
+    50% { translate: 3px 0; }
+  }
 }
 
-/* Same palette as apps/web; coss calls the brand orange "primary" and its hover tint "accent". */
+/* Aligned with apps/admin crisp coss ui palette; coss calls the brand orange "primary". */
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: #fbfbfc;
-  --stage: #f5f3ee;
+  --background: #ffffff;
+  --stage: #f7f8fa;
   --window: #ffffff;
-  --card: #f0f1f3;
+  --card: #ffffff;
+  --muted: rgb(21 30 48 / 0.055);
   --popover: #ffffff;
   --foreground: #15171c;
-  --muted-foreground: #50555f;
-  --border: #dcdfe4;
+  --muted-foreground: #565b66;
+  --border: #e1e4e9;
   --primary: #b84300;
   --primary-foreground: #ffffff;
   --accent: #fdeee4;
@@ -101,10 +126,11 @@
 
 .dark {
   color-scheme: dark;
-  --background: #101115;
-  --stage: #15161b;
-  --window: #1b1d23;
-  --card: #191b21;
+  --background: #15171c;
+  --stage: #111216;
+  --window: #181a20;
+  --card: #181a20;
+  --muted: rgb(226 232 255 / 0.065);
   --popover: #1b1d23;
   --foreground: #eef0f3;
   --muted-foreground: #a7adb8;
@@ -124,9 +150,10 @@
     border-color: var(--border);
   }
   body {
-    background: var(--background);
+    background: var(--stage);
     color: var(--foreground);
     font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 {
     text-wrap: balance;

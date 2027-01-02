@@ -21,3 +21,9 @@ A new gateway needs one entry in `src/projects/gateways.ts` and its mark here.
   news room. Contact `media@cashfree.com` for approval and an official kit.
 
 Confirm both before launch. The trademarks belong to their owners.
+
+## DigiLocker mark
+
+`src/identity/DigiLockerMark.tsx` renders a temporary clean vector badge on a white tile
+for the DigiLocker verification flow. Replace it with an approved official DigiLocker brand
+asset before launch if required by MeitY / NeGD branding guidelines.

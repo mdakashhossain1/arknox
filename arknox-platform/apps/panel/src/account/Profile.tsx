@@ -200,7 +200,7 @@ function Details() {
             <span id={countryLabel} hidden>
               {m.phone_country()}
             </span>
-            <SelectTrigger aria-labelledby={countryLabel} className="w-auto min-w-28 shrink-0 bg-window sm:text-base">
+            <SelectTrigger aria-labelledby={countryLabel} className="w-auto min-w-28 shrink-0 bg-background sm:text-base">
               <SelectValue placeholder={m.phone_country_placeholder()}>
                 {(value: string | null) => {
                   const dial = value && callingCode(value)

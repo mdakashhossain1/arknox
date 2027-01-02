@@ -68,7 +68,7 @@ export function Keys() {
       action={data?.length ? createButton : undefined}
     >
       {!user.email_verified && (
-        <div className={`${surface} flex flex-col items-start gap-3 p-5 sm:p-7`}>
+        <div className={`${surface} flex flex-col items-start gap-3 p-5 sm:p-6`}>
           <h2 className="text-lg font-bold">{m.keys_verify_title()}</h2>
           <p className="text-muted-foreground">{m.keys_verify_text()}</p>
           <ResendVerification />
@@ -91,7 +91,7 @@ export function Keys() {
       )}
       {!!data?.length && <KeyList keys={data} onRevoke={setRevoking} />}
       {!!data?.length && data.every((key) => !key.last_used_at) && (
-        <div className={`${surface} flex flex-col gap-3 p-5 sm:p-7`}>
+        <div className={`${surface} flex flex-col gap-3 p-5 sm:p-6`}>
           <h2 className="text-lg font-bold">{m.keys_unused_title()}</h2>
           <p className="text-muted-foreground">{m.keys_unused_text()}</p>
           <TestCommand />
@@ -112,7 +112,7 @@ const columns = 'sm:grid sm:grid-cols-[1.4fr_1fr_1.2fr_auto] sm:items-center sm:
 function KeyList({ keys, onRevoke }: { keys: ApiKey[]; onRevoke: (key: ApiKey) => void }) {
   return (
     <div className={`${surface} overflow-hidden`}>
-      <div aria-hidden="true" className={`hidden border-b px-6 py-3 text-sm font-semibold text-muted-foreground ${columns}`}>
+      <div aria-hidden="true" className={`hidden border-b bg-muted/30 px-6 py-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase ${columns}`}>
         <span>{m.keys_column_name()}</span>
         <span>{m.keys_column_key()}</span>
         <span>{m.keys_column_last_used()}</span>
@@ -122,7 +122,7 @@ function KeyList({ keys, onRevoke }: { keys: ApiKey[]; onRevoke: (key: ApiKey) =
         {keys.map((key) => (
           <li
             key={key.pid}
-            className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b px-4 py-3.5 transition-colors last:border-b-0 hover:bg-stage/60 sm:px-6 ${columns}`}
+            className={`grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b px-4 py-3.5 transition-colors last:border-b-0 hover:bg-muted/30 sm:px-6 ${columns}`}
           >
             <span className="col-start-1 truncate font-bold sm:col-start-auto">
               <bdi>{key.name}</bdi>

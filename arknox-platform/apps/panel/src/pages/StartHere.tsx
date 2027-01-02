@@ -23,15 +23,15 @@ export function StartHere() {
   if (manages && !keys?.data) {
     if (keys?.error) {
       return (
-        <div role="alert" className={`${surface} flex flex-wrap items-center justify-between gap-3 p-5 sm:p-7`}>
-          <p>{keys.error}</p>
-          <Button variant="outline" onClick={() => void reloadKeys()}>
+        <div role="alert" className={`${surface} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
+          <p className="text-sm">{keys.error}</p>
+          <Button variant="outline" size="sm" onClick={() => void reloadKeys()}>
             {m.retry()}
           </Button>
         </div>
       )
     }
-    return <Skeleton className="h-37.5 rounded-xl motion-reduce:animate-none" />
+    return <Skeleton className="h-18 rounded-xl motion-reduce:animate-none" />
   }
 
   const created = !!keys?.data?.length
@@ -46,7 +46,7 @@ export function StartHere() {
       body: user.email_verified ? (
         <Label>{m.step_email_done()}</Label>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <Label>{m.step_email()}</Label>
           <ResendVerification />
         </div>
@@ -61,9 +61,12 @@ export function StartHere() {
         body: created ? (
           <Label>{m.step_key_done()}</Label>
         ) : user.email_verified ? (
-          <Button size="lg" className="font-semibold" render={<Link to={keysPath} state={{ create: true }} />}>
-            {m.keys_create()}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>{m.keys_create()}</Label>
+            <Button size="xs" variant="outline" render={<Link to={keysPath} state={{ create: true }} />}>
+              {m.keys_create()}
+            </Button>
+          </div>
         ) : (
           <Label muted>{m.step_key_needs_email()}</Label>
         ),
@@ -74,36 +77,47 @@ export function StartHere() {
         body: used ? (
           <Label>{m.step_use_done()}</Label>
         ) : created ? (
-          <Button size="lg" className="font-semibold" render={<Link to={keysPath} />}>
-            {m.step_use_action()}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label>{m.step_use()}</Label>
+            <Button size="xs" variant="outline" render={<Link to={keysPath} />}>
+              {m.step_use_action()}
+            </Button>
+          </div>
         ) : (
           <Label muted>{m.step_use()}</Label>
         ),
       },
     )
   }
+
+  const doneCount = steps.filter((step) => step.state === 'done').length
+  const pct = Math.round((doneCount / steps.length) * 100)
   const active = steps.find((step) => step.state === 'current')
 
   return (
-    <section aria-labelledby="start-here" className={`${surface} p-5 sm:p-7`}>
-      <h2 id="start-here" className="font-semibold text-muted-foreground">
-        {m.start_here()}
-      </h2>
-      <ol className="mt-4 flex flex-col md:mt-6 md:flex-row md:items-center">
+    <section aria-labelledby="start-here" className={`${surface} flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:gap-6`}>
+      <div className="flex shrink-0 flex-col gap-1.5 lg:w-52">
+        <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+          <h2 id="start-here" className="text-foreground">
+            {m.start_here()}
+          </h2>
+          <span className="text-muted-foreground tabular-nums">
+            {m.home_step_progress({ done: formatNumber(doneCount), total: formatNumber(steps.length) })}
+          </span>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+          <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <ol className="flex flex-1 flex-col gap-2.5 lg:flex-row lg:items-center lg:gap-5">
         {steps.map((step, index) => (
           <li
             key={step.id}
             aria-current={step === active ? 'step' : undefined}
-            className="flex flex-col md:flex-row md:items-center md:not-last:flex-1"
+            className="flex min-w-0 items-center gap-2.5 lg:not-last:border-e lg:not-last:pe-5"
           >
-            <div className="flex min-h-9 items-center gap-3.5">
-              <Marker state={step.state} number={index + 1} />
-              {step.body}
-            </div>
-            {index < steps.length - 1 && (
-              <span aria-hidden="true" className="ms-4.25 h-4 w-px bg-border md:mx-4.5 md:h-px md:w-auto md:min-w-6 md:flex-1" />
-            )}
+            <Marker state={step.state} number={index + 1} />
+            <div className="min-w-0 text-sm">{step.body}</div>
           </li>
         ))}
       </ol>
@@ -112,21 +126,21 @@ export function StartHere() {
 }
 
 function Label({ muted, children }: { muted?: boolean; children: ReactNode }) {
-  return <span className={`font-semibold ${muted ? 'text-muted-foreground' : ''}`}>{children}</span>
+  return <span className={`font-medium ${muted ? 'text-muted-foreground' : 'text-foreground'}`}>{children}</span>
 }
 
 const markers: Record<State, string> = {
-  done: 'border-primary bg-accent text-primary',
-  current: 'bg-window',
-  later: 'bg-stage text-muted-foreground',
+  done: 'border-success bg-success text-white',
+  current: 'border-primary bg-accent text-primary',
+  later: 'border-border bg-background text-muted-foreground',
 }
 
 function Marker({ state, number }: { state: State; number: number }) {
   return (
-    <span className={`grid size-9 shrink-0 place-items-center rounded-full border-2 font-bold ${markers[state]}`}>
+    <span className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs font-bold ${markers[state]}`}>
       {state === 'done' ? (
         <>
-          <HugeiconsIcon icon={Tick02Icon} className="size-4.5" strokeWidth={2.5} aria-hidden="true" />
+          <HugeiconsIcon icon={Tick02Icon} className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
           <span className="sr-only">{m.step_done()}</span>
         </>
       ) : (

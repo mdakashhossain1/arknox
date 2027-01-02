@@ -44,7 +44,7 @@ export function Projects() {
         </div>
       )}
       {!!data?.length && (
-        <div className="grid items-start gap-7 xl:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
           <Owed projects={data} />
           <Tabs value={tab} onValueChange={(value) => setTab(value as ProjectStatus)} className="gap-4">
             <TabsList className="max-w-full text-muted-foreground!">
@@ -78,7 +78,7 @@ export function Projects() {
 
 function Owed({ projects }: { projects: Project[] }) {
   return (
-    <section aria-labelledby="owed" className={`${surface} flex flex-col gap-3 p-5 sm:p-7`}>
+    <section aria-labelledby="owed" className={`${surface} flex flex-col gap-3 p-5 sm:p-6`}>
       <h2 id="owed" className="font-semibold text-muted-foreground">
         {m.projects_owed()}
       </h2>
@@ -107,7 +107,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
     <div className={`${surface} overflow-hidden`}>
       <div
         aria-hidden="true"
-        className={`hidden border-b px-6 py-3 text-sm font-semibold text-muted-foreground sm:grid ${columns}`}
+        className={`hidden border-b bg-muted/30 px-6 py-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:grid ${columns}`}
       >
         <span>{m.project_column_name()}</span>
         <span className="text-end">{m.project_total()}</span>
@@ -122,7 +122,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
             <li key={project.pid} className="border-b last:border-b-0">
               <Link
                 to={`/o/${current!.pid}/projects/${project.pid}`}
-                className={`grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-4 transition-colors -outline-offset-2! hover:bg-stage/60 sm:px-6 ${columns}`}
+                className={`grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-4 transition-colors -outline-offset-2! hover:bg-muted/30 sm:px-6 ${columns}`}
               >
                 <span className="col-span-2 font-bold wrap-anywhere sm:col-span-1">
                   <bdi>{project.name}</bdi>

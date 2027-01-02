@@ -34,11 +34,12 @@ export function RevokeKeyDialog({ target, onDone }: { target: ApiKey | undefined
     setError('')
     try {
       await api(`/organizations/${current!.pid}/api-keys/${shown!.pid}`, 'DELETE')
+      notify(m.keys_revoke_title({ name: shown?.name ?? '' }), 'success')
       await reloadKeys()
       onDone()
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 404) {
-        notify(m.keys_already_revoked())
+        notify(m.keys_already_revoked(), 'warning')
         await reloadKeys()
         onDone()
       } else if (roleLost(cause)) onDone()

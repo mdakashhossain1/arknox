@@ -58,7 +58,7 @@ export function InviteDialog({ organization, open, onOpenChange, onDone }: Invit
     setError('')
     try {
       await api(invitationsPath(organization.pid), 'POST', { email, role })
-      notify(m.invite_sent({ email: isolate(email) }))
+      notify(m.invite_sent({ email: isolate(email) }), 'success')
       onOpenChange(false)
       onDone()
     } catch (cause) {
@@ -158,7 +158,7 @@ export function ConfirmDialog({ question, onClose, onStale }: { question?: Quest
       onClose()
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 404) {
-        notify(m.members_gone())
+        notify(m.members_gone(), 'warning')
         onClose()
         onStale()
       } else if (roleLost(cause)) onClose()
@@ -250,7 +250,7 @@ function OwnerSteps({ organization, person, busy, setBusy, onClose, onDone }: St
       const failure = cause instanceof ApiError ? cause : undefined
       if (failure?.code === 'invalid_code') setCodeError(m.delete_code_wrong())
       else if (failure?.status === 404) {
-        notify(m.members_gone())
+        notify(m.members_gone(), 'warning')
         onClose()
         onDone()
       } else if (roleLost(cause)) onClose()
@@ -280,7 +280,7 @@ function OwnerSteps({ organization, person, busy, setBusy, onClose, onDone }: St
     }
     void attempt(async () => {
       await api(path, 'POST', { code })
-      notify(m.members_role_changed({ name: isolate(person.name), role: roleLabel.owner() }))
+      notify(m.members_role_changed({ name: isolate(person.name), role: roleLabel.owner() }), 'success')
       onClose()
       onDone()
     })

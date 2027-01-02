@@ -75,9 +75,9 @@ export function Balance() {
             : m.balance_short({ date: formatDay(short.on), amount: formatMoney(short.amount, short.currency) })}
         </p>
       )}
-      <div className="grid gap-7 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2">
         <Available wallet={data} currency={addCurrency} />
-        <div className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
+        <div className={`${surface} flex flex-col gap-5 p-5 sm:p-6`}>
           <AutoPaySwitches
             wallet={data}
             sites={sites.data!}
@@ -128,7 +128,7 @@ function BankCard(bank: { data: BankAccount | undefined; failed: boolean; reload
   const [open, setOpen] = useState(false)
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className={`${surface} flex flex-col gap-4 p-5 sm:p-7`}>
+    <Collapsible open={open} onOpenChange={setOpen} className={`${surface} flex flex-col gap-4 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <HugeiconsIcon icon={BankIcon} className="size-5.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -158,7 +158,7 @@ function Available({ wallet, currency }: { wallet: Wallet; currency?: string }) 
   const shown = wallet.balances.filter((balance) => balance.amount > 0)
 
   return (
-    <dl className={`${surface} flex flex-col justify-center gap-1 p-5 sm:p-7`}>
+    <dl className={`${surface} flex flex-col justify-center gap-1 p-5 sm:p-6`}>
       <dt className="text-muted-foreground">{m.balance_available()}</dt>
       {shown.map(({ currency, amount }) => (
         <dd key={currency} className="text-4xl font-bold tabular-nums wrap-anywhere">
@@ -229,7 +229,7 @@ function Figure({ label, amount, currency, strong }: { label: string; amount: nu
 
 function Summary({ items }: { items: BalanceRange[] }) {
   return (
-    <div className="flex flex-col gap-4 rounded-lg bg-stage p-4">
+    <div className="flex flex-col gap-4 rounded-lg border bg-muted/30 p-4">
       {items.map((item) => (
         <dl key={item.currency} className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
           <Figure label={m.balance_opening()} amount={item.opening} currency={item.currency} />
@@ -257,7 +257,7 @@ function History({ wallet, range, onAdd }: { wallet: Wallet; range: RangeState; 
       {!!wallet.summary?.length && <Summary items={wallet.summary} />}
       {wallet.deposits.map((deposit) =>
         deposit.status === 'rejected' ? (
-          <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-destructive-foreground wrap-anywhere">
+          <p key={deposit.pid} className="rounded-lg border border-destructive/30 bg-destructive/8 px-3.5 py-2.5 text-sm font-medium text-destructive-foreground wrap-anywhere">
             {m.balance_transfer_rejected({
               amount: formatMoney(deposit.amount, deposit.currency),
               reference: deposit.reference,
@@ -266,7 +266,7 @@ function History({ wallet, range, onAdd }: { wallet: Wallet; range: RangeState; 
             })}
           </p>
         ) : (
-          <p key={deposit.pid} className="rounded-lg bg-stage px-3 py-2 text-sm font-semibold text-warning-foreground">
+          <p key={deposit.pid} className="rounded-lg border border-warning/35 bg-warning/8 px-3.5 py-2.5 text-sm font-medium text-warning-foreground">
             {m.balance_waiting({
               amount: formatMoney(deposit.amount, deposit.currency),
               reference: deposit.reference,

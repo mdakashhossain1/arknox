@@ -1,6 +1,6 @@
 # Panel shell and Home
 
-Status: approved 2026-12-13, concept Harbor. Planned products show on the map by name, marked "Planned", not clickable, no dates.
+Status: redesigned 2027-01-02 (approved Option 1: No-Sidebar Top Bar + "All tools" Mega-Menu + Progressive Home Dashboard + `coss ui` parity with `apps/admin`, including `toast.tsx` / `toastManager`). Supersedes the 2026-12-13 Harbor layout (warm beige stage + full dashed product map). Planned products appear inside the tabbed "Discover Arknox" spotlight and the searchable "All tools" mega-menu, marked "Soon", not clickable, no dates.
 
 ## Who and why
 

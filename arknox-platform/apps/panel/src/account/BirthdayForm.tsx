@@ -123,7 +123,7 @@ export function BirthdayForm() {
             <SelectTrigger
               aria-labelledby={monthLabel}
               aria-invalid={invalid}
-              className="min-h-12 min-w-0 bg-window sm:min-h-12 sm:text-base @max-xs:col-span-2"
+              className="min-h-12 min-w-0 bg-background sm:min-h-12 sm:text-base @max-xs:col-span-2"
             >
               <SelectValue placeholder={m.birthday_month()} />
             </SelectTrigger>
@@ -149,7 +149,7 @@ export function BirthdayForm() {
             <span id={dayLabel} hidden>
               {m.birthday_day()}
             </span>
-            <SelectTrigger aria-labelledby={dayLabel} aria-invalid={invalid} className="min-h-12 min-w-0 bg-window sm:min-h-12 sm:text-base">
+            <SelectTrigger aria-labelledby={dayLabel} aria-invalid={invalid} className="min-h-12 min-w-0 bg-background sm:min-h-12 sm:text-base">
               <SelectValue placeholder={m.birthday_day()} />
             </SelectTrigger>
             <SelectPopup alignItemWithTrigger={false} className="max-h-80">

@@ -53,7 +53,7 @@ export function Notifications() {
   if (!current) return null
 
   const markRead = (pids: string[]) =>
-    projectsSource.markRead(current.pid, pids).then(reload, () => notify(m.error_generic()))
+    projectsSource.markRead(current.pid, pids).then(reload, () => notify(m.error_generic(), 'error'))
 
   return (
     <Menu onOpenChange={(open) => open && reload()}>

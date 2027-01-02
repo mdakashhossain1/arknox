@@ -67,9 +67,9 @@ function MembersOf({ organization }: { organization: Organization }) {
       reload()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) {
-        notify(m.members_gone())
+        notify(m.members_gone(), 'warning')
         reload()
-      } else if (!roleLost(failure)) notify(words(failure))
+      } else if (!roleLost(failure)) notify(words(failure), 'error')
     } finally {
       setBusy('')
     }
@@ -78,7 +78,7 @@ function MembersOf({ organization }: { organization: Organization }) {
   const changeRole = (person: Person, role: Role) =>
     atOnce(person.pid, async () => {
       await api(`${membersPath(organization.pid)}/${person.pid}`, 'PATCH', { role })
-      notify(m.members_role_changed({ name: isolate(person.name), role: roleLabel[role]() }))
+      notify(m.members_role_changed({ name: isolate(person.name), role: roleLabel[role]() }), 'success')
     })
 
   const sendAgain = (invitation: Invitation) =>
@@ -86,7 +86,7 @@ function MembersOf({ organization }: { organization: Organization }) {
       invitation.pid,
       async () => {
         await api(`${invitationsPath(organization.pid)}/${invitation.pid}/resend`, 'POST')
-        notify(m.invite_sent({ email: isolate(invitation.email) }))
+        notify(m.invite_sent({ email: isolate(invitation.email) }), 'success')
       },
       (failure) =>
         failure instanceof ApiError && failure.code === 'email_not_verified' ? m.invite_unverified() : errorText(failure),
@@ -143,7 +143,7 @@ function MembersOf({ organization }: { organization: Organization }) {
       action={data && !alone ? inviteButton : undefined}
     >
       {manages && !user.email_verified && (
-        <div className={`${surface} flex flex-col items-start gap-3 p-5 sm:p-7`}>
+        <div className={`${surface} flex flex-col items-start gap-3 p-5 sm:p-6`}>
           <h2 className="text-lg font-bold">{m.keys_verify_title()}</h2>
           <p className="text-muted-foreground">{m.invite_unverified()}</p>
           <ResendVerification />
@@ -293,7 +293,7 @@ function PersonRow({ person, own, busy, onRole, onOwner, onRemove, onLeave }: Pe
 function RoleSelect({ person, busy, onRole }: { person: Person; busy: boolean; onRole: (role: Role) => void }) {
   return (
     <Select value={person.role} disabled={busy} onValueChange={(role) => role && role !== person.role && onRole(role as Role)}>
-      <SelectTrigger aria-label={m.members_role_of({ name: isolate(person.name) })} className="w-36 bg-window">
+      <SelectTrigger aria-label={m.members_role_of({ name: isolate(person.name) })} className="w-36 bg-background">
         <SelectValue>{roleLabel[person.role]()}</SelectValue>
       </SelectTrigger>
       <SelectPopup alignItemWithTrigger={false}>

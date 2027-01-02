@@ -76,7 +76,7 @@ export function Store() {
       )
       setCart([])
       await navigate(`/o/${org}/store/orders/${placed.pid}`)
-      notify(m.store_order_placed())
+      notify(m.store_order_placed(), 'success')
     } catch (cause) {
       setProblem(storeError(cause))
       const code = cause instanceof ApiError ? cause.code : undefined
@@ -113,7 +113,7 @@ export function Store() {
         </div>
       )}
       {!!data?.length && (
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {data.map((product) => (
               <li key={product.pid}>
@@ -121,7 +121,7 @@ export function Store() {
               </li>
             ))}
           </ul>
-          <section aria-labelledby="cart" className={`${surface} flex flex-col gap-4 p-5 xl:sticky xl:top-6`}>
+          <section aria-labelledby="cart" className={`${surface} flex flex-col gap-4 p-5 xl:sticky xl:top-20`}>
             <h2 id="cart" className="flex items-center gap-2 text-lg font-bold">
               <HugeiconsIcon icon={ShoppingCart01Icon} className="size-5" aria-hidden="true" />
               {m.store_cart()}
@@ -199,9 +199,9 @@ function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduc
   return (
     <article className={`${surface} flex h-full flex-col overflow-hidden`}>
       {product.images[0] ? (
-        <img src={product.images[0]} alt="" className="aspect-[4/3] w-full bg-stage object-cover" loading="lazy" />
+        <img src={product.images[0]} alt="" className="aspect-[4/3] w-full bg-muted/40 object-cover" loading="lazy" />
       ) : (
-        <div className="grid aspect-[4/3] place-items-center bg-stage text-muted-foreground">
+        <div className="grid aspect-[4/3] place-items-center bg-muted/40 text-muted-foreground">
           <HugeiconsIcon icon={ShoppingBag02Icon} className="size-10" aria-hidden="true" />
         </div>
       )}
@@ -251,7 +251,7 @@ export function StoreAdd() {
     const product = data.find((item) => item.slug === slug)
     if (product) writeCart(orgPid, [...readCart(orgPid), product.pid])
     void Promise.resolve(navigate(`/o/${orgPid}/store`, { replace: true })).then(() => {
-      if (!product) notify(m.store_product_gone())
+      if (!product) notify(m.store_product_gone(), 'warning')
     })
   }, [orgPid, data, slug, navigate, notify])
 

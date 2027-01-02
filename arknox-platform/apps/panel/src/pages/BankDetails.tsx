@@ -53,7 +53,7 @@ export function BankDetails({ data, failed, reload }: Props) {
       )}
       {data && !filled.length && <p className="text-sm text-muted-foreground">{m.bank_none()}</p>}
       {!!filled.length && (
-        <dl aria-labelledby={id} className="grid gap-x-4 gap-y-1.5 rounded-lg bg-stage px-3 py-2 text-sm sm:grid-cols-2">
+        <dl aria-labelledby={id} className="grid gap-x-4 gap-y-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm sm:grid-cols-2">
           {filled.map(({ key, label, text, html }) => (
             <div key={key} className={`min-w-0 ${html === undefined ? '' : 'sm:col-span-2'}`}>
               <dt className="text-muted-foreground">{label}</dt>

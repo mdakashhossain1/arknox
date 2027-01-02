@@ -128,7 +128,7 @@ function Split({ parts, terms }: { parts: Part[]; terms: Pick<Project, 'currency
       <p id={id} className="text-sm font-semibold">
         {m.pay_split_title()}
       </p>
-      <ul aria-labelledby={id} className="flex flex-col gap-1 rounded-lg bg-stage px-3 py-2 text-sm tabular-nums">
+      <ul aria-labelledby={id} className="flex flex-col gap-1 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-sm tabular-nums">
         {parts.map((part) => (
           <li key={part.instalmentPid ?? 'balance'} className="flex justify-between gap-4">
             <span className="min-w-0 wrap-anywhere">{label(part)}</span>

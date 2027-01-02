@@ -15,10 +15,25 @@ import { useAttention } from './context'
 import { describe, type Described } from './describe'
 import type { AttentionItem, Severity } from './types'
 
-const severity: Record<Severity, { icon: typeof Alert02Icon; label: () => string; tone: string }> = {
-  high: { icon: Alert02Icon, label: m.attention_severity_high, tone: 'text-destructive-foreground' },
-  medium: { icon: Notification03Icon, label: m.attention_severity_medium, tone: 'text-warning-foreground' },
-  low: { icon: InformationCircleIcon, label: m.attention_severity_low, tone: 'text-muted-foreground' },
+const severity: Record<Severity, { icon: typeof Alert02Icon; label: () => string; iconWrap: string; badge: 'error' | 'warning' | 'secondary' }> = {
+  high: {
+    icon: Alert02Icon,
+    label: m.attention_severity_high,
+    iconWrap: 'bg-destructive/10 text-destructive-foreground',
+    badge: 'error',
+  },
+  medium: {
+    icon: Notification03Icon,
+    label: m.attention_severity_medium,
+    iconWrap: 'bg-warning/12 text-warning-foreground',
+    badge: 'warning',
+  },
+  low: {
+    icon: InformationCircleIcon,
+    label: m.attention_severity_low,
+    iconWrap: 'bg-muted text-muted-foreground',
+    badge: 'secondary',
+  },
 }
 
 type Row = { item: AttentionItem; described: Described }
@@ -30,7 +45,7 @@ export function AttentionStrip() {
   const [open, setOpen] = useState(false)
 
   if (!current || !canManage(current)) return null
-  if (status === 'loading') return <Skeleton aria-hidden="true" className="h-17 rounded-xl motion-reduce:animate-none" />
+  if (status === 'loading') return <Skeleton aria-hidden="true" className="h-14 rounded-xl motion-reduce:animate-none" />
 
   const rows = items.flatMap((item): Row[] => {
     const described = describe(item, current.pid)
@@ -42,39 +57,45 @@ export function AttentionStrip() {
   const rest = rows.slice(shown)
 
   return (
-    <section aria-labelledby="attention-title" className={`${surface} flex flex-col gap-1 p-3 sm:p-5`}>
-      <h2 id="attention-title" className="flex items-center gap-2.5 px-2 pb-1 font-semibold text-muted-foreground">
-        {m.attention_title()}
-        <Badge variant="secondary">{formatNumber(rows.length)}</Badge>
-      </h2>
+    <section aria-labelledby="attention-title" className={`${surface} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5 sm:px-5">
+        <h2 id="attention-title" className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {m.attention_title()}
+          <Badge variant="secondary" size="sm">
+            {formatNumber(rows.length)}
+          </Badge>
+        </h2>
+        {!!rest.length && (
+          <Collapsible open={open} onOpenChange={setOpen}>
+            <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
+              {open ? m.attention_less() : m.attention_more({ count: formatNumber(rest.length) })}
+              <HugeiconsIcon
+                icon={ArrowDown01Icon}
+                className={`size-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </CollapsibleTrigger>
+          </Collapsible>
+        )}
+      </div>
       <Collapsible open={open} onOpenChange={setOpen}>
-        <ul className="flex flex-col">
+        <ul className="divide-y">
           {rows.slice(0, shown).map((row) => (
-            <li key={row.item.key} className="border-t first:border-t-0">
+            <li key={row.item.key}>
               <AttentionRow {...row} />
             </li>
           ))}
         </ul>
         {!!rest.length && (
           <CollapsiblePanel>
-            <ul className="flex flex-col">
+            <ul className="divide-y border-t">
               {rest.map((row) => (
-                <li key={row.item.key} className="border-t">
+                <li key={row.item.key}>
                   <AttentionRow {...row} />
                 </li>
               ))}
             </ul>
           </CollapsiblePanel>
-        )}
-        {!!rest.length && (
-          <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="mt-1 max-sm:min-h-11" />}>
-            {open ? m.attention_less() : m.attention_more({ count: formatNumber(rest.length) })}
-            <HugeiconsIcon
-              icon={ArrowDown01Icon}
-              className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </CollapsibleTrigger>
         )}
       </Collapsible>
     </section>
@@ -83,32 +104,46 @@ export function AttentionStrip() {
 
 function AttentionRow({ item, described }: Row) {
   const { dismiss } = useAttention()
-  const [failed, setFailed] = useState(false)
+  const { notify } = usePanel()
   const [busy, setBusy] = useState(false)
-  const { icon, label, tone } = severity[item.severity] ?? severity.low
+  const { icon, label, iconWrap, badge } = severity[item.severity] ?? severity.low
 
   const remove = () => {
     setBusy(true)
-    setFailed(false)
     dismiss(item.key).catch(() => {
-      setFailed(true)
+      notify(m.attention_dismiss_failed(), 'error')
       setBusy(false)
     })
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 py-3">
-      <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
-        <HugeiconsIcon icon={icon} className={`mt-0.5 size-5 shrink-0 ${tone}`} aria-hidden="true" />
-        <p className="min-w-0 wrap-anywhere">
-          <span className="sr-only">{label()}: </span>
-          {described.text}
-        </p>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+      <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full ${iconWrap}`}>
+          <HugeiconsIcon icon={icon} className="size-4" aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p className="min-w-0 text-sm font-medium wrap-anywhere">
+            <span className="sr-only">{label()}: </span>
+            {described.text}
+          </p>
+          {item.kind === 'instalment_overdue' && (
+            <Badge variant={badge} size="sm">
+              {m.home_overdue_tag()}
+            </Badge>
+          )}
+          {item.kind === 'payment_due' && (
+            <Badge variant={badge} size="sm">
+              {m.home_due_soon_tag()}
+            </Badge>
+          )}
+        </div>
       </div>
       <div className="flex items-center gap-1.5 max-sm:w-full">
         <Button
           variant={item.severity === 'high' ? 'default' : 'outline'}
-          className="max-sm:min-h-11 max-sm:flex-1"
+          size="sm"
+          className="max-sm:flex-1"
           aria-label={described.actionName}
           render={<Link to={described.to} />}
         >
@@ -117,21 +152,15 @@ function AttentionRow({ item, described }: Row) {
         {item.dismissible && (
           <Button
             variant="ghost"
-            size="icon"
-            className="max-sm:size-11"
+            size="icon-sm"
             disabled={busy}
             aria-label={m.attention_dismiss_named({ item: described.text })}
             onClick={remove}
           >
-            <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
+            <HugeiconsIcon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
           </Button>
         )}
       </div>
-      {failed && (
-        <p role="alert" className="w-full text-sm text-destructive-foreground">
-          {m.attention_dismiss_failed()}
-        </p>
-      )}
     </div>
   )
 }

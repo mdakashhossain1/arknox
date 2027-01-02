@@ -70,7 +70,7 @@ export function Payments() {
             {m.payments_project()}
           </span>
           <Select value={project ?? ALL} onValueChange={(value) => setProject(value && value !== ALL ? (value as string) : undefined)}>
-            <SelectTrigger aria-labelledby={`${id}-project`} className="bg-window">
+            <SelectTrigger aria-labelledby={`${id}-project`} className="bg-background">
               <SelectValue>
                 {(value: string | null) =>
                   !value || value === ALL ? m.payments_all_projects() : (projects.data?.find((item) => item.pid === value)?.name ?? '')

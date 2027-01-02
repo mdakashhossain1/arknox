@@ -21,13 +21,13 @@ export function OrganizationSettings() {
 
   return (
     <Page title={m.organization_settings()} description={<bdi>{current.name}</bdi>}>
-      <div className="grid gap-7 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
       <Section title={m.organization_name()} description={m.your_role({ role: roleLabel[current.role]() })}>
         {canManage(current) ? (
           <Rename key={current.pid} organization={current} />
         ) : (
           <>
-            <p className="rounded-lg border bg-stage px-3.5 py-2.5 font-semibold wrap-anywhere">
+            <p className="rounded-lg border bg-muted/40 px-3.5 py-2.5 text-sm font-semibold wrap-anywhere">
               <bdi>{current.name}</bdi>
             </p>
             <p className="text-sm text-muted-foreground">{m.organization_read_only()}</p>
@@ -63,7 +63,7 @@ export function OrganizationSettings() {
 }
 
 function Rename({ organization }: { organization: Organization }) {
-  const { organizations, setOrganizations } = usePanel()
+  const { organizations, setOrganizations, notify } = usePanel()
   const roleLost = useRoleLost()
   const [name, setName] = useState(organization.name)
   const [saved, setSaved] = useState(false)
@@ -75,6 +75,7 @@ function Rename({ organization }: { organization: Organization }) {
         setOrganizations(organizations.map((entry) => (entry.pid === renamed.pid ? renamed : entry)))
         setName(renamed.name)
         setSaved(true)
+        notify(m.saved(), 'success')
       } catch (cause) {
         if (!roleLost(cause)) throw cause
       }

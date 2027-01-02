@@ -53,7 +53,7 @@ export function StoreOrders() {
             <li key={order.pid} className="border-b last:border-b-0">
               <Link
                 to={`/o/${org}/store/orders/${order.pid}`}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 -outline-offset-2! hover:bg-stage/60 sm:grid-cols-[1fr_1.5fr_auto_auto_1.25rem] sm:px-6"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 -outline-offset-2! transition-colors hover:bg-muted/30 sm:grid-cols-[1fr_1.5fr_auto_auto_1.25rem] sm:px-6"
               >
                 <bdi dir="ltr" className="justify-self-start font-bold">{order.number}</bdi>
                 <span className="truncate text-muted-foreground max-sm:hidden">{order.items.map((item) => item.title).join(', ')}</span>
@@ -125,7 +125,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
     setProblem(undefined)
     try {
       await storeSource.payFromBalance(org, order.pid)
-      notify(m.store_paid_now())
+      notify(m.store_paid_now(), 'success')
     } catch (cause) {
       setProblem({ at: 'pay', text: storeError(cause, payErrors) })
     } finally {
@@ -151,18 +151,18 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
 
   return (
     <div className="flex flex-col gap-6">
-      <section className={`${surface} flex flex-col gap-4 p-5 sm:p-7`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted-foreground">{m.store_placed_on({ date: formatDateTime(order.placedAt) })}</p>
+      <section className={`${surface} overflow-hidden`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 px-5 py-3.5 sm:px-6">
+          <p className="text-sm text-muted-foreground">{m.store_placed_on({ date: formatDateTime(order.placedAt) })}</p>
           <StateBadge state={order.state} />
         </div>
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-px bg-border sm:grid-cols-3">
           {[
             { label: m.store_before_tax(), value: money(order.subtotal) },
             { label: m.store_tax_sample(), value: money(order.tax) },
             { label: m.store_total_with_tax(), value: money(order.total) },
           ].map((row) => (
-            <div key={row.label} className="flex flex-col gap-0.5">
+            <div key={row.label} className="flex flex-col gap-0.5 bg-card p-4 sm:p-5">
               <dt className="text-sm text-muted-foreground">{row.label}</dt>
               <dd className="text-xl font-bold tabular-nums">
                 <bdi>{row.value}</bdi>
@@ -171,7 +171,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
           ))}
         </dl>
         {order.state === 'awaiting_payment' && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 border-t px-5 py-4 sm:px-6">
             <Button loading={busy === 'pay'} onClick={() => void pay()}>
               {m.store_pay_balance()}
             </Button>
@@ -180,7 +180,7 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
             </Button>
           </div>
         )}
-        {problem?.at === 'pay' && <Problem text={problem.text} />}
+        {problem?.at === 'pay' && <Problem text={problem.text} className="border-t px-5 py-3 sm:px-6" />}
       </section>
 
       <Section title={m.store_downloads()} description={downloadsText[order.state]()}>

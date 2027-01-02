@@ -11,7 +11,7 @@ export function useRoleLost() {
     // The form says so itself; the refreshed organization shows the notice on every page.
     if (cause.code === 'organization_suspended') void refreshOrganizations()
     if (cause.code !== 'forbidden') return false
-    notify(m.role_lost())
+    notify(m.role_lost(), 'warning')
     void refreshOrganizations()
     return true
   }

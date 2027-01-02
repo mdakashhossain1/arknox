@@ -80,7 +80,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
       <Standing site={site} payTo={projectLink(site.projectPid) || undefined} />
       {site.monitor && <Summary monitor={site.monitor} pending={money(pending)} />}
       {site.monitor && (
-        <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <Section title={m.hosting_invoices()} description={m.hosting_rate_note()}>
             <ul className="-my-1 flex flex-col">
               {rows.map((invoice) => {
@@ -162,7 +162,7 @@ function Details({ orgPid, site, reload }: { orgPid: string; site: Site; reload:
           )}
         </div>
       )}
-      <div className="grid items-start gap-7 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Received site={site} received={received} confirming={confirming} />
         {!!site.monitor?.daily.length && <Daily daily={site.monitor.daily} />}
       </div>
@@ -209,14 +209,14 @@ function Summary({ monitor, pending }: { monitor: Monitor; pending: string }) {
   ]
 
   return (
-    <dl className={`${surface} grid grid-cols-2 gap-4 p-5 sm:p-7 md:grid-cols-4`}>
+    <dl className={`${surface} grid grid-cols-2 gap-px overflow-hidden bg-border md:grid-cols-4`}>
       {figures.map(({ label, value, note }) => (
-        <div key={label} className="flex min-w-0 flex-col items-start gap-0.5">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
+        <div key={label} className="flex min-w-0 flex-col items-start gap-0.5 bg-card p-4 sm:p-5">
+          <dt className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</dt>
           <dd className="text-xl font-bold tabular-nums wrap-anywhere">
             <bdi>{value}</bdi>
           </dd>
-          {note && <dd className="text-sm text-muted-foreground">{note}</dd>}
+          {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
         </div>
       ))}
     </dl>

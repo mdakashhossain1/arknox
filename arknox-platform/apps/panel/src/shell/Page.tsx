@@ -1,7 +1,15 @@
-import { AlertCircleIcon, ArrowLeft01Icon, Compass01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
+import { AlertCircleIcon, Compass01Icon, RefreshIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { useContext, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '../usePageTitle'
 import { m } from '../paraglide/messages'
@@ -20,34 +28,41 @@ export function Page({ title, description, action, back, children }: PageProps) 
   const current = useContext(PanelContext)?.current
 
   return (
-    <div className="mx-auto flex w-full max-w-400 flex-col gap-7">
-      <Link
-        to={back?.to ?? (current ? `/o/${current.pid}` : '/')}
-        className="-mb-3 inline-flex min-h-8 items-center gap-1.5 self-start rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <HugeiconsIcon icon={ArrowLeft01Icon} className="size-4.5 rtl:-scale-x-100" aria-hidden="true" />
-        {back?.label ?? m.menu_home()}
-      </Link>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <Breadcrumb className="-mb-2">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink render={<Link to={back?.to ?? (current ? `/o/${current.pid}` : '/')} />}>
+              {back?.label ?? current?.name ?? m.menu_home()}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>{title}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight wrap-anywhere sm:text-[2.125rem]">{title}</h1>
-          {description && <p className="wrap-anywhere text-muted-foreground">{description}</p>}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl leading-tight font-bold tracking-tight wrap-anywhere sm:text-[1.75rem]">{title}</h1>
+          {description && <p className="text-sm wrap-anywhere text-muted-foreground sm:text-[0.9375rem]">{description}</p>}
         </div>
-        {action}
+        {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
       </div>
       {children}
     </div>
   )
 }
 
-export const surface = 'rounded-xl border bg-window shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-16px_rgb(0_0_0/0.16)]'
+/** Unified flat bordered coss ui card surface matching apps/admin. */
+export const surface = 'rounded-xl border bg-card text-card-foreground'
 
 export function Section({ title, description, children }: { title: ReactNode; description?: string; children: ReactNode }) {
   return (
-    <section className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
+    <section className={`${surface} flex flex-col gap-5 p-5 sm:p-6`}>
       <div className="flex flex-col gap-1">
-        <h2 className="flex flex-wrap items-center gap-2.5 text-lg font-bold">{title}</h2>
-        {description && <p className="text-muted-foreground">{description}</p>}
+        <h2 className="flex flex-wrap items-center gap-2.5 text-base font-semibold sm:text-lg">{title}</h2>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {children}
     </section>

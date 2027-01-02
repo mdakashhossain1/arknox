@@ -42,7 +42,7 @@ export function Hosting() {
         </div>
       )}
       {!!data?.length && (
-        <div className="grid items-start gap-7 xl:grid-cols-[20rem_minmax(0,1fr)]">
+        <div className="grid items-start gap-6 xl:grid-cols-[20rem_minmax(0,1fr)]">
           <PendingTotal sites={data} />
           <ul className="flex min-w-0 flex-col gap-5">
             {data.map((site) => (
@@ -69,7 +69,7 @@ function PendingTotal({ sites }: { sites: Site[] }) {
   }
 
   return (
-    <section className={`${surface} flex flex-col gap-3 p-5 sm:p-7`}>
+    <section className={`${surface} flex flex-col gap-3 p-5 sm:p-6`}>
       <h2 className="font-semibold text-muted-foreground">{m.hosting_total_pending()}</h2>
       {[...totals].map(([currency, pending]) => (
         <bdi key={currency} className="self-start text-3xl font-bold tabular-nums">
@@ -86,7 +86,7 @@ function PendingTotal({ sites }: { sites: Site[] }) {
 
 export function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-stage px-4 py-3">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3">
       <HugeiconsIcon icon={AlertCircleIcon} className="size-5 shrink-0 text-destructive-foreground" aria-hidden="true" />
       <p className="min-w-48 flex-1 text-sm">{m.hosting_unreachable_text()}</p>
       <Button variant="outline" size="sm" onClick={onRetry}>
@@ -106,7 +106,7 @@ function SiteCard({ site, bill, orgPid, onRetry }: SiteCardProps) {
   const id = useId()
 
   return (
-    <section aria-labelledby={id} className={`${surface} flex flex-col gap-5 p-5 sm:p-7`}>
+    <section aria-labelledby={id} className={`${surface} flex flex-col gap-5 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={id} className="min-w-0 text-lg font-bold wrap-anywhere">
           <Link to={`/o/${orgPid}/hosting/${site.pid}`} className="inline-flex items-center gap-1.5 rounded-md hover:underline">
