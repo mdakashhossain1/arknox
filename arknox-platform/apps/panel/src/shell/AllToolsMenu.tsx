@@ -135,7 +135,6 @@ export function AllToolsMenu({ open, onOpenChange }: { open: boolean; onOpenChan
       if (identity.data.proof?.status === 'verified') return { text: m.identity_status_verified() }
       if (identity.data.available) return { text: m.home_tool_pending(), warn: true }
     }
-    if (id === 'payments') return { text: m.home_desc_payments() }
     return {}
   }
 

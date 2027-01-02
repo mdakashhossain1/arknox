@@ -128,7 +128,7 @@ export function ProductMap() {
             />
             <KpiCell
               label={m.menu_api_keys()}
-              value={keyCount !== undefined ? m.keys_active({ count: formatNumber(keyCount) }) : keys?.error ? m.load_failed() : '—'}
+              value={keyCount !== undefined ? formatNumber(keyCount) : keys?.error ? m.load_failed() : '—'}
               note={
                 lastUsedKey?.last_used_at
                   ? m.home_kpi_last_used({ date: formatDay(lastUsedKey.last_used_at) })
@@ -173,7 +173,7 @@ export function ProductMap() {
                 to={`${base}/hosting`}
                 icon={CloudServerIcon}
                 title={m.menu_hosting()}
-                badge={siteCount !== undefined ? m.home_hosting_healthy({ count: formatNumber(siteCount) }) : undefined}
+                badge={siteCount ? m.home_hosting_healthy({ count: formatNumber(siteCount) }) : undefined}
                 badgeTone="success"
                 description={m.home_desc_hosting()}
                 tour="hosting"
