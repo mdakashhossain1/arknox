@@ -1,4 +1,4 @@
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { ArrowRight01Icon, UserIdVerificationIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useCallback } from 'react'
 import { Link } from 'react-router'
@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { m } from '../paraglide/messages'
 import { useSource } from '../projects/useSource'
 import { usePanel } from '../shell/panel'
-import { DigiLockerMark } from './DigiLockerMark'
 import { identitySource } from './source'
 
 export function IdentityNotice() {
@@ -18,7 +17,9 @@ export function IdentityNotice() {
 
   return (
     <div className="flex flex-wrap items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5 sm:px-5">
-      <DigiLockerMark />
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <HugeiconsIcon icon={UserIdVerificationIcon} className="size-5.5" aria-hidden="true" />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold sm:text-[0.9375rem]">{m.identity_notice_title()}</p>

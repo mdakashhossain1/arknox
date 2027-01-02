@@ -5,6 +5,7 @@ import {
   LinkSquare02Icon,
   RefreshIcon,
   SecurityCheckIcon,
+  UserIdVerificationIcon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
@@ -225,7 +226,7 @@ function Consent({ state, orgPid, onChange }: { state: IdentityState; orgPid: st
     <Section
       title={
         <>
-          <DigiLockerMark />
+          <HugeiconsIcon icon={UserIdVerificationIcon} className="size-6 text-primary" aria-hidden="true" />
           <span>{m.identity_consent_title()}</span>
         </>
       }
