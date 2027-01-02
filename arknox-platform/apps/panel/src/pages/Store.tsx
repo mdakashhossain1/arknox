@@ -199,19 +199,19 @@ function ProductCard({ product, held, inCart, onToggle }: { product: StoreProduc
   return (
     <article className={`${surface} flex h-full flex-col overflow-hidden`}>
       {product.images[0] ? (
-        <img src={product.images[0]} alt="" className="aspect-[4/3] w-full bg-muted/40 object-cover" loading="lazy" />
+        <img src={product.images[0]} alt="" className="aspect-video w-full bg-muted/40 object-cover" loading="lazy" />
       ) : (
-        <div className="grid aspect-[4/3] place-items-center bg-muted/40 text-muted-foreground">
+        <div className="grid aspect-video place-items-center bg-muted/40 text-muted-foreground">
           <HugeiconsIcon icon={ShoppingBag02Icon} className="size-10" aria-hidden="true" />
         </div>
       )}
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-col gap-1">
           {product.category && <span className="text-xs font-semibold text-muted-foreground">{product.category.name}</span>}
-          <h2 className="font-bold wrap-anywhere">
+          <h2 className="line-clamp-2 font-bold wrap-anywhere">
             <bdi>{product.title}</bdi>
           </h2>
-          {product.summary && <p className="text-sm text-muted-foreground">{product.summary}</p>}
+          {product.summary && <p className="line-clamp-2 text-sm text-muted-foreground">{product.summary}</p>}
         </div>
         <p className="mt-auto text-sm text-muted-foreground">
           {m.store_downloads_per_file({ count: product.downloadLimit })} · {m.store_downloads_days({ count: product.downloadDays })}

@@ -224,7 +224,7 @@ async fn check_caps(db: &DatabaseConnection, row: &KycSettings, user: Option<i64
     Ok(())
 }
 
-/// A person's current proof: the newest verified DigiLocker check that has not lapsed.
+/// A person's current proof: the newest verified check, by DigiLocker or by a document, that has not lapsed.
 ///
 /// # Errors
 ///
@@ -235,7 +235,6 @@ pub async fn current_proof<C: ConnectionTrait>(
 ) -> Result<Option<Verification>> {
     Ok(kyc_verifications::Entity::find()
         .filter(kyc_verifications::Column::UserId.eq(user_id))
-        .filter(kyc_verifications::Column::Kind.eq("digilocker"))
         .filter(kyc_verifications::Column::Status.eq("verified"))
         .filter(kyc_verifications::Column::ValidUntil.gt(Utc::now()))
         .order_by_desc(kyc_verifications::Column::VerifiedAt)
@@ -251,7 +250,6 @@ pub async fn current_proof<C: ConnectionTrait>(
 pub async fn latest<C: ConnectionTrait>(db: &C, user_id: i64) -> Result<Option<Verification>> {
     Ok(kyc_verifications::Entity::find()
         .filter(kyc_verifications::Column::UserId.eq(user_id))
-        .filter(kyc_verifications::Column::Kind.eq("digilocker"))
         .order_by_desc(kyc_verifications::Column::CreatedAt)
         .one(db)
         .await?)
@@ -563,6 +561,91 @@ pub async fn run_check(
     event.target = Some(format!("{} {}", saved.kind, saved.pid));
     audit_logs::Model::record_staff(&ctx.db, event).await?;
     failure.map_or(Ok(saved), |failure| Err(staff_error(failure)))
+}
+
+/// Checks for a client's own document, by the kinds a person can hold. An answer that names another
+/// person than the account is not taken as proof.
+///
+/// # Errors
+///
+/// `kyc_consent_required`, `kyc_unavailable`, `kyc_daily_cap`, `kyc_rate_limited`, or a coded
+/// provider failure; `kyc_name_mismatch` when the document belongs to another name.
+pub async fn run_own_check(
+    ctx: &AppContext,
+    keys: &Keyring,
+    start: Start<'_>,
+    check: &Check,
+) -> Result<Verification> {
+    if start.consent_version != CONSENT_VERSION {
+        return Err(invalid("kyc_consent_required"));
+    }
+    let (provider, row) = provider(ctx, keys).await?;
+    if let Some(proof) = current_proof(&ctx.db, start.user.id).await? {
+        return Ok(proof);
+    }
+    check_caps(&ctx.db, &row, Some(start.user.id)).await?;
+    let pid = Uuid::new_v4();
+    let hashed = start.ip.map(|ip| keys.hash(ip.as_bytes()).1);
+    let created = kyc_verifications::ActiveModel {
+        pid: Set(pid),
+        organization_id: Set(start.organization_id),
+        user_id: Set(Some(start.user.id)),
+        kind: Set(check.kind().to_owned()),
+        status: Set("pending".to_owned()),
+        subject_masked: Set(Some(subject_shown(check))),
+        documents: Set(json!([])),
+        consent_version: Set(Some(CONSENT_VERSION.to_owned())),
+        consent_at: Set(Some(Utc::now().into())),
+        consent_ip_hash: Set(hashed),
+        currency: Set(CURRENCY.to_owned()),
+        by_pid: Set(start.user.pid),
+        by_name: Set(start.user.name.clone()),
+        ..Default::default()
+    }
+    .insert(&ctx.db)
+    .await?;
+    let outcome = provider.run(check).await;
+    note_outcome(&ctx.db, outcome.as_ref().err().copied()).await;
+    let mut active = created.into_active_model();
+    let mut failure = None;
+    match outcome {
+        Ok(mut data) => {
+            scrub(&mut data);
+            let valid = super::is_verified(&data);
+            let theirs = matches!(check, Check::Gst { .. })
+                || super::holder_name(&data)
+                    .is_none_or(|holder| super::names_match(&start.user.name, &holder));
+            let months = u32::try_from(row.validity_months).unwrap_or(60);
+            let until = Utc::now()
+                .checked_add_months(chrono::Months::new(months))
+                .unwrap_or_else(Utc::now);
+            let verified = valid && theirs;
+            active.status = Set(if verified { "verified" } else { "failed" }.to_owned());
+            active.error_code = Set(if !valid {
+                Some("kyc_record_not_valid".to_owned())
+            } else if !theirs {
+                Some("kyc_name_mismatch".to_owned())
+            } else {
+                None
+            });
+            active.documents = Set(json!([check.kind()]));
+            active.result_sealed = Set(Some(
+                keys.encrypt(data.to_string().as_bytes(), &result_context(pid)),
+            ));
+            active.cost_minor = Set(price_minor(check.kind()));
+            active.verified_at = Set(verified.then(|| Utc::now().into()));
+            active.valid_until = Set(verified.then(|| until.into()));
+        }
+        Err(provider_failure) => {
+            active.status = Set("failed".to_owned());
+            active.error_code = Set(Some(provider_failure.code().to_owned()));
+            failure = Some(provider_failure);
+        }
+    }
+    active.checked_at = Set(Some(Utc::now().into()));
+    active.updated_at = Set(Utc::now().into());
+    let saved = active.update(&ctx.db).await?;
+    failure.map_or(Ok(saved), |failure| Err(client_error(failure)))
 }
 
 fn subject_shown(check: &Check) -> String {

@@ -75,6 +75,9 @@ export const storeSource = {
   payFromBalance: async (orgPid: string, orderPid: string) => {
     await api(`${orders(orgPid)}/${enc(orderPid)}/pay`, 'POST', {})
   },
+  cancel: async (orgPid: string, orderPid: string) => {
+    await api(`${orders(orgPid)}/${enc(orderPid)}/cancel`, 'POST', {})
+  },
   link: (orgPid: string, orderPid: string, itemPid: string, filePid: string) =>
     api<{ url: string; expiresAt: string }>(
       `${orders(orgPid)}/${enc(orderPid)}/items/${enc(itemPid)}/files/${enc(filePid)}/link`,

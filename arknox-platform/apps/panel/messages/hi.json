@@ -1087,5 +1087,22 @@
   "verify_receipt_failed": "रसीद की जाँच नहीं हो सकी",
   "verify_receipt_number": "रसीद संख्या",
   "verify_receipt_date": "भुगतान की तारीख़",
-  "verify_receipt_amount": "भुगतान की राशि"
+  "verify_receipt_amount": "भुगतान की राशि",
+  "store_cancel_order": "ऑर्डर रद्द करें",
+  "store_cancel_title": "ऑर्डर {number} रद्द करें?",
+  "store_cancel_text": "अभी कुछ भुगतान नहीं हुआ है, इसलिए कुछ नहीं कटेगा। ऑर्डर बंद हो जाएगा और उसका बिल हट जाएगा। आप बाद में फिर ऑर्डर कर सकते हैं।",
+  "store_cancel_keep": "ऑर्डर रखें",
+  "store_cancelled_now": "ऑर्डर रद्द हो गया",
+  "identity_method_title": "सत्यापन का तरीक़ा चुनें",
+  "identity_method_digilocker": "डिजीलॉकर",
+  "identity_doc_gst": "GST नंबर",
+  "identity_doc_passport": "पासपोर्ट",
+  "identity_doc_voter_id": "वोटर आईडी",
+  "identity_field_number": "दस्तावेज़ संख्या",
+  "identity_field_name": "दस्तावेज़ पर लिखा नाम",
+  "identity_field_dob": "जन्म तिथि",
+  "identity_verify_document": "दस्तावेज़ सत्यापित करें",
+  "identity_failed_name": "इस दस्तावेज़ का नाम आपके खाते के नाम से नहीं मिलता। अपने ही नाम का दस्तावेज़ इस्तेमाल कीजिए।",
+  "identity_failed_record": "यह दस्तावेज़ पक्का नहीं हो सका। जानकारी जाँचकर फिर कोशिश कीजिए।",
+  "error_kyc_invalid_input": "कुछ जानकारी ग़लत लगती है। नंबर और तारीख़ें जाँचिए।"
 }

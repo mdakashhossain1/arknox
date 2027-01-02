@@ -364,6 +364,43 @@ pub fn is_verified(data: &Value) -> bool {
         })
 }
 
+/// The holder's name in a check's answer: the first of the usual name fields, found anywhere in it.
+#[must_use]
+pub fn holder_name(data: &Value) -> Option<String> {
+    const FIELDS: [&str; 5] = [
+        "name",
+        "full_name",
+        "holder_name",
+        "legal_name",
+        "name_on_card",
+    ];
+    match data {
+        Value::Object(map) => FIELDS
+            .iter()
+            .find_map(|field| map.get(*field).and_then(Value::as_str))
+            .filter(|name| !name.trim().is_empty())
+            .map(str::to_owned)
+            .or_else(|| map.values().find_map(holder_name)),
+        Value::Array(items) => items.iter().find_map(holder_name),
+        _ => None,
+    }
+}
+
+/// Whether two names are the same person's, allowing another order of the words and a missing
+/// middle name: at least two words in common, or all of them when one name has fewer.
+#[must_use]
+pub fn names_match(account: &str, document: &str) -> bool {
+    let words = |text: &str| -> std::collections::BTreeSet<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|word| word.chars().count() >= 2)
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let (ours, theirs) = (words(account), words(document));
+    let shared = ours.intersection(&theirs).count();
+    shared >= 2 || (shared >= 1 && shared == ours.len().min(theirs.len()))
+}
+
 /// Keeps only the last four digits of a number.
 #[must_use]
 pub fn mask_number(number: &str) -> String {
@@ -624,6 +661,7 @@ fn interpret(http: u16, bytes: &[u8]) -> Result<Answer, Failure> {
 
 #[cfg(test)]
 mod tests {
+    use super::{holder_name, names_match};
     use serde_json::json;
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
@@ -798,5 +836,21 @@ mod tests {
         let provider = Provider::local("http://127.0.0.1:9/", "SECRETKEY").unwrap();
         let failure = provider.digilocker_status("X").await.unwrap_err();
         assert!(!format!("{failure} {failure:?} {provider:?}").contains("SECRETKEY"));
+    }
+
+    #[test]
+    fn a_document_name_matches_the_account_in_any_order() {
+        assert!(names_match("Asha Rao", "RAO ASHA"));
+        assert!(names_match("Asha Kumari Rao", "Asha Rao"));
+        assert!(names_match("Asha", "ASHA"));
+        assert!(!names_match("Asha Rao", "Ravi Rao"));
+        assert!(!names_match("Asha Rao", "Meera Shah"));
+    }
+
+    #[test]
+    fn the_holder_name_is_found_in_a_nested_answer() {
+        let data = json!({ "verified": true, "result": { "holder": { "full_name": "A B" } } });
+        assert_eq!(holder_name(&data).as_deref(), Some("A B"));
+        assert_eq!(holder_name(&json!({ "verified": true })), None);
     }
 }

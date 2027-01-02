@@ -16,6 +16,10 @@ pub struct ProofResponse {
     /// `pending`, `verified`, `failed`, `expired` or `denied`.
     pub status: String,
     pub documents: Vec<String>,
+    /// Why a check failed, as a code.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub error_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub name: Option<String>,
@@ -50,6 +54,20 @@ pub struct StatusResponse {
 #[serde(rename_all = "camelCase")]
 pub struct StartInput {
     pub consent_version: String,
+}
+
+/// A person's own document, checked by its number.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnCheckInput {
+    pub consent_version: String,
+    pub kind: String,
+    #[serde(default)]
+    pub number: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub dob: Option<String>,
 }
 
 /// One check as staff list it: status and what was asked, never the answer.

@@ -147,10 +147,12 @@ pub enum Kind {
     HostingReconcile,
     /// Reads waiting identity-check sessions once and closes those that lapsed.
     KycReconcile,
+    /// Closes store orders that stayed unpaid for a month.
+    StoreExpire,
 }
 
 impl Kind {
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::BillingAutopay,
         Self::JobsCleanup,
         Self::MailAccountVerify,
@@ -183,6 +185,7 @@ impl Kind {
         Self::HostingMarkPaid,
         Self::HostingReconcile,
         Self::KycReconcile,
+        Self::StoreExpire,
     ];
 
     #[must_use]
@@ -220,6 +223,7 @@ impl Kind {
             Self::HostingMarkPaid => "hosting.mark_paid",
             Self::HostingReconcile => "hosting.reconcile",
             Self::KycReconcile => "kyc.reconcile",
+            Self::StoreExpire => "store.expire",
         }
     }
 
@@ -270,6 +274,7 @@ impl Kind {
             }
             Self::HostingReconcile => crate::hosting::bills::reconcile(ctx).await,
             Self::KycReconcile => crate::kyc::service::reconcile(ctx).await,
+            Self::StoreExpire => crate::store::orders::expire(ctx).await,
         }
     }
 
@@ -631,6 +636,7 @@ impl Schedule {
                     NewJob::new(Kind::ActivityDue).unique(format!("activity.due:{today}")),
                     NewJob::new(Kind::HostingReconcile)
                         .unique(format!("hosting.reconcile:{today}")),
+                    NewJob::new(Kind::StoreExpire).unique(format!("store.expire:{today}")),
                 ]
             }
             // Behind the daily run, should it have missed a month. Invoices on the 1st join

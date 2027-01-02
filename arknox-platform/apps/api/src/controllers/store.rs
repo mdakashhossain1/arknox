@@ -209,6 +209,21 @@ async fn pay(
 }
 
 #[debug_handler]
+async fn cancel(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    Path((pid, order)): Path<(String, String)>,
+) -> Result<Response> {
+    let organization = organization(&ctx, &pid, &user).await?;
+    let found = orders::of_organization(&ctx.db, organization.id, path_pid(&order)?).await?;
+    let txn = ctx.db.begin().await?;
+    let order = orders::locked(&txn, found.pid).await?;
+    orders::cancel_unpaid(&txn, order).await?;
+    txn.commit().await?;
+    format::json(json!({}))
+}
+
+#[debug_handler]
 async fn link(
     CurrentUser(user): CurrentUser<users::Model>,
     State(ctx): State<AppContext>,
@@ -270,6 +285,7 @@ pub fn guarded_routes() -> Routes {
         .prefix("/api/v1/organizations")
         .add("/{pid}/store/orders", post(place))
         .add("/{pid}/store/orders/{order}/pay", post(pay))
+        .add("/{pid}/store/orders/{order}/cancel", post(cancel))
         .add(
             "/{pid}/store/orders/{order}/items/{item}/files/{file}/link",
             post(link),

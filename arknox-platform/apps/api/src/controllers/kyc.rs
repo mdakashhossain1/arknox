@@ -5,11 +5,11 @@ use sea_orm::QueryOrder;
 
 use super::{admin::path_pid, organizations::manageable_logged};
 use crate::{
-    dtos::kyc::{documents, ProofResponse, StartInput, StatusResponse},
+    dtos::kyc::{documents, OwnCheckInput, ProofResponse, StartInput, StatusResponse},
     initializers::rate_limit::ClientAddress,
     kyc::{
         service::{self, Start, Verification},
-        CONSENT_VERSION,
+        Check, CheckInput, CONSENT_VERSION,
     },
     models::{_entities::kyc_verifications, users},
     secrets::Keyring,
@@ -33,6 +33,7 @@ fn proof(keys: &Keyring, row: &Verification) -> ProofResponse {
         pid: row.pid.to_string(),
         status: row.status.clone(),
         documents: documents(row),
+        error_code: row.error_code.clone().filter(|_| row.status == "failed"),
         name,
         masked_id: row.subject_masked.clone(),
         authorize_url: service::link(keys, row),
@@ -120,6 +121,45 @@ async fn begin(
     format::json(proof(&keys, &row))
 }
 
+/// Checks the person's own PAN, GST number, passport, driving licence or voter id.
+#[debug_handler]
+async fn own_check(
+    CurrentUser(user): CurrentUser<users::Model>,
+    State(ctx): State<AppContext>,
+    ClientAddress(ip): ClientAddress,
+    Path(pid): Path<String>,
+    Json(input): Json<OwnCheckInput>,
+) -> Result<Response> {
+    let (organization, _) = manageable_logged(&ctx, path_pid(&pid)?, &user).await?;
+    if organization.is_suspended() {
+        return Err(not_found());
+    }
+    if !["gst", "pan", "passport", "driving_licence", "voter_id"].contains(&input.kind.as_str()) {
+        return Err(not_found());
+    }
+    let details = CheckInput {
+        number: input.number,
+        name: input.name,
+        dob: input.dob,
+    };
+    let check = Check::parse(&input.kind, &details)
+        .map_err(|_| crate::billing::invalid("kyc_invalid_input"))?;
+    let keys = staff_access::keys(&ctx)?;
+    let row = service::run_own_check(
+        &ctx,
+        &keys,
+        Start {
+            user: &user,
+            organization_id: organization.id,
+            consent_version: &input.consent_version,
+            ip: ip.as_deref(),
+        },
+        &check,
+    )
+    .await?;
+    format::json(proof(&keys, &row))
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
@@ -131,4 +171,5 @@ pub fn guarded_routes() -> Routes {
     Routes::new()
         .prefix("/api/v1/organizations")
         .add("/{pid}/kyc/start", post(begin))
+        .add("/{pid}/kyc/check", post(own_check))
 }

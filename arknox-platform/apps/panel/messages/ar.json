@@ -1107,5 +1107,22 @@
   "verify_receipt_failed": "تعذّر التحقق من الإيصال",
   "verify_receipt_number": "رقم الإيصال",
   "verify_receipt_date": "تاريخ الدفع",
-  "verify_receipt_amount": "المبلغ المدفوع"
+  "verify_receipt_amount": "المبلغ المدفوع",
+  "store_cancel_order": "إلغاء الطلب",
+  "store_cancel_title": "إلغاء الطلب {number}؟",
+  "store_cancel_text": "لم يتم دفع أي مبلغ، لذلك لن يُخصم شيء. يُغلق الطلب وتُزال فاتورته. يمكنك الطلب مرة أخرى لاحقًا.",
+  "store_cancel_keep": "الإبقاء على الطلب",
+  "store_cancelled_now": "تم إلغاء الطلب",
+  "identity_method_title": "اختر طريقة التحقق",
+  "identity_method_digilocker": "DigiLocker",
+  "identity_doc_gst": "رقم GST",
+  "identity_doc_passport": "جواز السفر",
+  "identity_doc_voter_id": "بطاقة الناخب",
+  "identity_field_number": "رقم المستند",
+  "identity_field_name": "الاسم كما في المستند",
+  "identity_field_dob": "تاريخ الميلاد",
+  "identity_verify_document": "التحقق من المستند",
+  "identity_failed_name": "اسم هذا المستند لا يطابق اسم حسابك. استخدم مستندًا باسمك.",
+  "identity_failed_record": "تعذّر تأكيد هذا المستند. تحقق من التفاصيل وحاول مرة أخرى.",
+  "error_kyc_invalid_input": "بعض التفاصيل تبدو خاطئة. تحقق من الرقم والتواريخ."
 }

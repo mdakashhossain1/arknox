@@ -2,6 +2,15 @@ import { ArrowRight01Icon, Download04Icon, Invoice01Icon } from '@hugeicons/core
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -134,6 +143,24 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
     }
   }
 
+  const [cancelling, setCancelling] = useState(false)
+
+  async function cancelOrder() {
+    setBusy('cancel')
+    setProblem(undefined)
+    try {
+      await storeSource.cancel(org, order.pid)
+      notify(m.store_cancelled_now(), 'success')
+      setCancelling(false)
+    } catch (cause) {
+      setProblem({ at: 'pay', text: storeError(cause, payErrors) })
+      setCancelling(false)
+    } finally {
+      reload()
+      setBusy(undefined)
+    }
+  }
+
   async function download(item: string, file: string) {
     setBusy(file)
     setProblem(undefined)
@@ -178,10 +205,30 @@ function OrderView({ order, reload }: { order: StoreOrder; reload: () => void })
             <Button variant="outline" render={<Link to={`/o/${org}/projects/${order.projectPid}`} />}>
               {m.store_pay_other()}
             </Button>
+            <Button variant="ghost" className="text-destructive-foreground" onClick={() => setCancelling(true)}>
+              {m.store_cancel_order()}
+            </Button>
           </div>
         )}
         {problem?.at === 'pay' && <Problem text={problem.text} className="border-t px-5 py-3 sm:px-6" />}
       </section>
+
+      <AlertDialog open={cancelling} onOpenChange={(open) => busy !== 'cancel' && setCancelling(open)}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{m.store_cancel_title({ number: order.number })}</AlertDialogTitle>
+            <AlertDialogDescription>{m.store_cancel_text()}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="ghost" />} disabled={busy === 'cancel'}>
+              {m.store_cancel_keep()}
+            </AlertDialogClose>
+            <Button variant="destructive" loading={busy === 'cancel'} onClick={() => void cancelOrder()}>
+              {m.store_cancel_order()}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
 
       <Section title={m.store_downloads()} description={downloadsText[order.state]()}>
         <ul className="flex flex-col gap-5">

@@ -443,6 +443,65 @@ pub async fn pay_from_balance(txn: &DatabaseTransaction, order: &Order) -> Resul
     billing::pay_from_balance(txn, &project, &instalment).await
 }
 
+/// The client takes back an order nothing was paid for: its bill comes off the project and the
+/// order closes. Safe to repeat.
+///
+/// # Errors
+///
+/// `order_closed` for a refunded order, `already_paid` when any money came in.
+pub async fn cancel_unpaid(txn: &DatabaseTransaction, order: Order) -> Result<()> {
+    if order.status == "cancelled" {
+        return Ok(());
+    }
+    if order.status != "open" {
+        return Err(conflict("order_closed"));
+    }
+    if paid(txn, &order).await?.amount > 0 {
+        return Err(conflict("already_paid"));
+    }
+    billing::projects::close_store_bill(txn, billing::Actor::default(), order.project_id).await?;
+    let mut row = order.into_active_model();
+    row.status = Set("cancelled".to_owned());
+    row.status_note = Set(Some("Cancelled by the client".to_owned()));
+    row.updated_at = Set(Utc::now().into());
+    row.update(txn).await?;
+    Ok(())
+}
+
+/// Days an order may wait unpaid before it is closed.
+pub const UNPAID_DAYS: i64 = 30;
+
+/// The daily job `store.expire`: closes orders nothing was paid for within [`UNPAID_DAYS`], so
+/// the client's list and the database do not keep what was abandoned.
+///
+/// # Errors
+///
+/// On a database error reading the orders; one that cannot be closed is left for the next run.
+pub async fn expire(ctx: &AppContext) -> Result<()> {
+    let before = Utc::now() - Duration::days(UNPAID_DAYS);
+    let stale = store_orders::Entity::find()
+        .filter(store_orders::Column::Status.eq("open"))
+        .filter(store_orders::Column::CreatedAt.lt(before))
+        .order_by_asc(store_orders::Column::Id)
+        .limit(200)
+        .all(&ctx.db)
+        .await?;
+    for order in stale {
+        let pid = order.pid;
+        let closed = async {
+            let txn = ctx.db.begin().await?;
+            let order = locked(&txn, pid).await?;
+            cancel_unpaid(&txn, order).await?;
+            txn.commit().await?;
+            Ok::<_, Error>(())
+        };
+        if let Err(err) = closed.await {
+            tracing::warn!(order = %pid, error = %err, "an unpaid order was not closed");
+        }
+    }
+    Ok(())
+}
+
 /// Staff change an order's status.
 ///
 /// Cancelling is for an order nothing was paid for, and takes its bill off the project.
